@@ -9,7 +9,8 @@ DIR for --art is what actions/download-artifact leaves (one sub-directory per
 artifact; the files are found by pattern, anywhere below). Writes into --out
 (which must be empty or missing):
 
-  varsto-daily-linux-x86_64.tar.gz       varsto-daily-android-debug.apk
+  varsto-daily-linux-x86_64.tar.gz       varsto-daily-linux-aarch64.tar.gz
+  varsto-daily-android-debug.apk
   varsto-daily-windows-setup.exe         varsto-daily-macos-apple-silicon.dmg
   varsto-daily-ios-unsigned.ipa          varsto-daily-screenshots.tar.gz
   varsto-daily-rendezvous-linux-x86_64   (the rendezvous server, static)
@@ -35,6 +36,7 @@ import tarfile
 # android_apk() prefers varsto-*-android.apk and still accepts this one.
 PLATFORMS = [
     ("linux-x86_64", "varsto-*-x86_64-unknown-linux-musl.tar.gz", "varsto-daily-linux-x86_64.tar.gz"),
+    ("linux-aarch64", "varsto-*-aarch64-unknown-linux-musl.tar.gz", "varsto-daily-linux-aarch64.tar.gz"),
     ("android", "varsto-*-android-debug.apk", "varsto-daily-android-debug.apk"),
     ("windows-setup", "Varsto-*-setup.exe", "varsto-daily-windows-setup.exe"),
     ("macos", "Varsto-*-macos.dmg", "varsto-daily-macos-apple-silicon.dmg"),

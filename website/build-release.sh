@@ -3,9 +3,12 @@
 # Build release archives for the website downloads directory.
 #
 # Usage: website/build-release.sh [target ...]
-# Default targets: x86_64-unknown-linux-musl, x86_64-pc-windows-gnu and, when
-# cargo-zigbuild is available, aarch64-apple-darwin + x86_64-apple-darwin
-# (combined into one universal binary with llvm-lipo and packaged as Varsto.app).
+# Default targets: x86_64-unknown-linux-musl, aarch64-unknown-linux-musl,
+# x86_64-pc-windows-gnu and, when cargo-zigbuild is available,
+# aarch64-apple-darwin (cross-compiled command line, packaged as a lite app).
+# aarch64-unknown-linux-musl needs aarch64-linux-musl-gcc on PATH
+# (https://musl.cc/aarch64-linux-musl-cross.tgz). The x86_64 musl build uses
+# musl-gcc when it is installed, otherwise the host gcc.
 # Windows is not packaged here: the cross-compiled varsto.exe and varsto-window.exe
 # are staged in dist/windows/app and CI turns them into Varsto-<version>-setup.exe
 # (installer/windows/build.ps1, Inno Setup, on a Windows runner).
@@ -27,7 +30,7 @@ targets=("$@")
 have_zig=0
 command -v cargo-zigbuild >/dev/null 2>&1 && have_zig=1
 if [ ${#targets[@]} -eq 0 ]; then
-  targets=(x86_64-unknown-linux-musl x86_64-pc-windows-gnu)
+  targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-gnu)
   [ "$have_zig" = 1 ] && targets+=(aarch64-apple-darwin)
 fi
 mac_bins=()
@@ -39,19 +42,40 @@ build_target() {
       if [ "$have_zig" != 1 ]; then echo "!! cargo-zigbuild missing, cannot build $t" >&2; return 1; fi
       cargo zigbuild --release --target "$t" -p varsto-cli 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
     *musl*)
-      # musl-gcc when present (Debian/Ubuntu musl-tools). Otherwise the host gcc:
-      # its distribution default _FORTIFY_SOURCE emits __memcpy_chk, which musl
-      # lacks, and its default C23 mode breaks linking against musl, so the
-      # fallback uses gnu17 and turns fortify off.
-      if musl_cc="$(command -v musl-gcc)"; then
-        musl_cflags="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+      # x86_64: musl-gcc when present (Debian/Ubuntu musl-tools). Otherwise the
+      # host gcc: its distribution default _FORTIFY_SOURCE emits __memcpy_chk,
+      # which musl lacks, and its default C23 mode breaks linking against musl,
+      # so the fallback uses gnu17 and turns fortify off.
+      # Other architectures need a musl cross compiler named <arch>-linux-musl-gcc.
+      # The host gcc cannot link them.
+      arch="${t%%-*}"
+      musl_cflags="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+      if [ "$arch" = x86_64 ]; then
+        if musl_cc="$(command -v musl-gcc)"; then
+          :
+        else
+          musl_cc=gcc
+          musl_cflags="-std=gnu17 $musl_cflags"
+        fi
       else
-        musl_cc=gcc
-        musl_cflags="-std=gnu17 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+        musl_cc="$(command -v "${arch}-linux-musl-gcc" || true)"
+        if [ -z "$musl_cc" ]; then
+          echo "!! ${arch}-linux-musl-gcc missing, cannot build $t" >&2
+          return 1
+        fi
       fi
-      export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$musl_cc}"
-      export CFLAGS_x86_64_unknown_linux_musl="${CFLAGS_x86_64_unknown_linux_musl:-$musl_cflags}"
-      echo "   musl C compiler: $CC_x86_64_unknown_linux_musl (CFLAGS: $CFLAGS_x86_64_unknown_linux_musl)"
+      cc_var="CC_${arch}_unknown_linux_musl"
+      cflags_var="CFLAGS_${arch}_unknown_linux_musl"
+      if [ -z "${!cc_var:-}" ]; then export "$cc_var=$musl_cc"; fi
+      if [ -z "${!cflags_var:-}" ]; then export "$cflags_var=$musl_cflags"; fi
+      # Rust links the final binary with the host cc unless told otherwise,
+      # and the host ld rejects aarch64 flags such as --fix-cortex-a53-843419.
+      if [ "$arch" != x86_64 ]; then
+        linker_var="CARGO_TARGET_$(printf '%s' "$arch" | tr '[:lower:]' '[:upper:]')_UNKNOWN_LINUX_MUSL_LINKER"
+        if [ -z "${!linker_var:-}" ]; then export "$linker_var=$musl_cc"; fi
+        echo "   musl linker ($t): ${!linker_var}"
+      fi
+      echo "   musl C compiler ($t): ${!cc_var} (CFLAGS: ${!cflags_var})"
       cargo build --release --target "$t" -p varsto-cli 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
     *windows-gnu*)
       export CC_x86_64_pc_windows_gnu="${CC_x86_64_pc_windows_gnu:-x86_64-w64-mingw32-gcc}" AR_x86_64_pc_windows_gnu="${AR_x86_64_pc_windows_gnu:-x86_64-w64-mingw32-ar}"
@@ -88,7 +112,14 @@ for t in "${targets[@]}"; do
       ;;
     *)
       cp "$root/target/$t/release/varsto" "$stage/$name/"
-      strip "$stage/$name/varsto" 2>/dev/null || true
+      # Host strip corrupts a cross-compiled binary. Use the musl cross strip
+      # when this target has one (aarch64-linux-musl-strip).
+      arch="${t%%-*}"
+      if command -v "${arch}-linux-musl-strip" >/dev/null 2>&1; then
+        "${arch}-linux-musl-strip" "$stage/$name/varsto" 2>/dev/null || true
+      elif [ "$arch" = x86_64 ] || [ "$arch" = "$(uname -m)" ]; then
+        strip "$stage/$name/varsto" 2>/dev/null || true
+      fi
       cp "$root/brand/logo.svg" "$stage/$name/varsto.svg"
       printf '[Desktop Entry]\nType=Application\nName=Varsto\nComment=Encrypted sync with your own storage\nExec=varsto tray --open\nIcon=varsto\nTerminal=false\nCategories=Network;Utility;\n' > "$stage/$name/varsto.desktop"
       printf 'Varsto for Linux (alpha; static binary).\n\n./varsto            tray icon + background service (default)\n./varsto desktop    service + browser interface, no tray\n./varsto service install   start the tray app at login (autostart entry)\n./varsto update     self-update from the download page\nInstall: copy varsto to ~/.local/bin, varsto.desktop to ~/.local/share/applications and varsto.svg to ~/.local/share/icons/hicolor/scalable/apps/.\n' > "$stage/$name/README-Linux.txt"

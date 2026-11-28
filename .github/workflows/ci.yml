@@ -61,13 +61,13 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-musl, x86_64-pc-windows-gnu
+          targets: x86_64-unknown-linux-musl, aarch64-unknown-linux-musl, x86_64-pc-windows-gnu
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Packages for the build and the tests
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq musl-tools mingw-w64 ffmpeg libdbus-1-dev zip python3-pil >/dev/null
+          sudo apt-get install -y -qq musl-tools mingw-w64 ffmpeg libdbus-1-dev zip python3-pil qemu-user >/dev/null
           curl -fsS https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 || true
           rclone version | head -1 || true
       - uses: taiki-e/install-action@v2.87.28
@@ -88,8 +88,13 @@ jobs:
         run: cargo test --workspace 2>&1 | tee test.log
       - name: Site tooling (daily-sync.py against a fake release)
         run: python3 -I -m unittest discover -s ops/site -p 'test_*.py'
+      - name: aarch64 musl cross compiler
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/aarch64-linux-musl-cross.tgz" https://musl.cc/aarch64-linux-musl-cross.tgz
+          sudo tar -C /opt -xzf "$RUNNER_TEMP/aarch64-linux-musl-cross.tgz"
+          echo "/opt/aarch64-linux-musl-cross/bin" >> "$GITHUB_PATH"
       - name: Linux package and Windows programs
-        run: website/build-release.sh x86_64-unknown-linux-musl x86_64-pc-windows-gnu 2>&1 | tee build.log
+        run: website/build-release.sh x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-gnu 2>&1 | tee build.log
       - name: Smoke test the Linux package
         run: |
           set -x
@@ -97,6 +102,10 @@ jobs:
           bin="$(ls -d "$PWD"/smoke/varsto-*/)varsto"
           file "$bin"; "$bin" --version
           echo "VARSTO_BIN=$bin" >> "$GITHUB_ENV"
+          mkdir -p smoke-arm && tar -C smoke-arm -xzf website/public/downloads/varsto-*-aarch64-unknown-linux-musl.tar.gz
+          arm="$(ls -d "$PWD"/smoke-arm/varsto-*/)varsto"
+          file "$arm" | grep -q 'ARM aarch64'
+          qemu-aarch64 "$arm" --version
       - name: Demo vault (invented user aino)
         run: |
           sudo mkdir -p /home/aino && sudo chown "$USER" /home/aino
@@ -151,6 +160,7 @@ jobs:
           name: packages-linux-windows
           path: |
             website/public/downloads/varsto-*-x86_64-unknown-linux-musl.tar.gz
+            website/public/downloads/varsto-*-aarch64-unknown-linux-musl.tar.gz
           if-no-files-found: error
       # The rendezvous server (spec 83) as a
       # static musl binary, for the lead to deploy; the daily set carries it as

@@ -22,6 +22,7 @@ Related: [TESTING.md](TESTING.md) (tests and the VM lab: [docs/testing/lab.md](d
 | Output | Built by | Notes |
 |---|---|---|
 | `varsto` (CLI, service, tray, local interface), Linux x86_64 static (musl) | `website/build-release.sh x86_64-unknown-linux-musl` | `varsto-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| `varsto`, Linux arm64 static (musl) | `website/build-release.sh aarch64-unknown-linux-musl` (needs `aarch64-linux-musl-gcc` on `PATH`) | `varsto-<version>-aarch64-unknown-linux-musl.tar.gz`. The daily name is `varsto-daily-linux-aarch64.tar.gz`. |
 | `varsto.exe` and `varsto-window.exe`, Windows | `website/build-release.sh x86_64-pc-windows-gnu` (cross-compiled with mingw-w64) | staged in `dist/windows/app`; input of the installer, not a download |
 | `Varsto-<version>-setup.exe` | `installer/windows/build.ps1` (Inno Setup, on Windows) | the only Windows download |
 | Android APK | `apps/android/build.sh` | release-signed with four secrets, else debug |
@@ -53,8 +54,9 @@ On Debian or Ubuntu:
 
 ```bash
 sudo apt-get install musl-tools mingw-w64 zip libdbus-1-dev
-rustup target add x86_64-unknown-linux-musl x86_64-pc-windows-gnu
-website/build-release.sh x86_64-unknown-linux-musl x86_64-pc-windows-gnu
+rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-gnu
+# arm64 also needs aarch64-linux-musl-gcc (musl.cc aarch64-linux-musl-cross) on PATH
+website/build-release.sh x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-gnu
 ```
 
 Output: `website/public/downloads/varsto-<version>-x86_64-unknown-linux-musl.tar.gz`, `manifest.json`, `SHA256SUMS` and a source archive (`website/assemble-release.sh` runs at the end; it signs only if the release key is available, which it normally is not), and `dist/windows/app/{varsto.exe,varsto-window.exe,...}`. With no arguments the script builds Linux and Windows, plus macOS command-line binaries when `cargo-zigbuild` is installed. The script uses `musl-gcc` when present and turns `_FORTIFY_SOURCE` off, because musl lacks `__memcpy_chk`. A target that fails to build is skipped with a message (`!! build failed`), so read the output, not only the exit code.

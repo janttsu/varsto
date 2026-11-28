@@ -41,6 +41,7 @@ class Publisher:
         art = tmp / f"art-{build_id}"
         for rel, data in {
             "packages-linux-windows/varsto-1-x86_64-unknown-linux-musl.tar.gz": b"linux" + payload,
+            "packages-linux-windows/varsto-1-aarch64-unknown-linux-musl.tar.gz": b"arm" + payload,
             "packages-android/varsto-1-android-debug.apk": b"apk" + payload,
             "installer-windows/Varsto-1-setup.exe": b"exe" + payload,
             "Varsto-macos/dist/Varsto-1-macos.dmg": b"dmg" + payload,
@@ -126,7 +127,7 @@ class DailySyncTest(unittest.TestCase):
         self.assertEqual(latest["id"], "20261016-316c579")
         self.assertEqual(latest["version"], "0.0.1-test")
         self.assertEqual([h["id"] for h in latest["history"]], ["20261016-316c579"])
-        self.assertEqual({p["key"] for p in latest["platforms"]}, {"linux-x86_64", "android", "windows-setup", "macos", "ios", "rendezvous-linux-x86_64", "screenshots"})
+        self.assertEqual({p["key"] for p in latest["platforms"]}, {"linux-x86_64", "linux-aarch64", "android", "windows-setup", "macos", "ios", "rendezvous-linux-x86_64", "screenshots"})
         # the local list still verifies with the same primitive
         ds.verify_list((d / "latest/SHA256SUMS").read_bytes(), (d / "latest/SHA256SUMS.sig").read_text(), pub.pub_text)
         # a second run finds nothing to do
