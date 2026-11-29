@@ -275,7 +275,7 @@ impl Engine {
 
     fn letter_views(&self) -> Vec<Letter> {
         let mut letters = self.load_letters().unwrap_or_default().letters;
-        letters.sort_by(|a, b| a.sent_utc.cmp(&b.sent_utc).then(a.id.cmp(&b.id)));
+        letters.sort_by_key(|a| (a.sent_utc, a.id.clone()));
         letters.into_iter().map(|l| l.view()).collect()
     }
 
@@ -328,7 +328,7 @@ impl Engine {
                 via: self.letter_via(folder),
             });
         }
-        out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        out.sort_by_key(|a| a.name.to_lowercase());
         out
     }
 
