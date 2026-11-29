@@ -39,19 +39,34 @@ build_target() {
       if [ "$have_zig" != 1 ]; then echo "!! cargo-zigbuild missing, cannot build $t" >&2; return 1; fi
       cargo zigbuild --release --target "$t" -p varsto-cli 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
     *musl*)
-      # musl-gcc when present (Debian/Ubuntu musl-tools). Otherwise the host gcc:
-      # its distribution default _FORTIFY_SOURCE emits __memcpy_chk, which musl
-      # lacks, and its default C23 mode breaks linking against musl, so the
-      # fallback uses gnu17 and turns fortify off.
-      if musl_cc="$(command -v musl-gcc)"; then
-        musl_cflags="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
-      else
-        musl_cc=gcc
-        musl_cflags="-std=gnu17 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+      # musl-gcc (Debian/Ubuntu musl-tools) compiles for the host architecture.
+      # Use it only when this target is that architecture. A cross target needs
+      # CC_<triple> set already; the host compiler would emit the wrong machine
+      # code. Without musl-gcc, the host gcc: its default _FORTIFY_SOURCE emits
+      # __memcpy_chk, which musl lacks, and its default C23 mode breaks linking
+      # against musl, so the fallback uses gnu17 and turns fortify off.
+      host_arch="$(uname -m)"
+      case "$t" in
+        aarch64-*) target_arch=aarch64 ;;
+        x86_64-*) target_arch=x86_64 ;;
+        *) target_arch="" ;;
+      esac
+      cc_var="CC_${t//-/_}"
+      cflags_var="CFLAGS_${t//-/_}"
+      if [ -z "${!cc_var:-}" ]; then
+        if [ "$host_arch" != "$target_arch" ]; then
+          echo "!! no C compiler for $t (this machine is $host_arch). Set $cc_var." >&2
+          return 1
+        fi
+        if musl_cc="$(command -v musl-gcc)"; then
+          musl_cflags="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+        else
+          musl_cc=gcc
+          musl_cflags="-std=gnu17 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+        fi
+        export "$cc_var=$musl_cc" "$cflags_var=$musl_cflags"
       fi
-      export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$musl_cc}"
-      export CFLAGS_x86_64_unknown_linux_musl="${CFLAGS_x86_64_unknown_linux_musl:-$musl_cflags}"
-      echo "   musl C compiler: $CC_x86_64_unknown_linux_musl (CFLAGS: $CFLAGS_x86_64_unknown_linux_musl)"
+      echo "   musl C compiler: ${!cc_var} (CFLAGS: ${!cflags_var:-})"
       cargo build --release --target "$t" -p varsto-cli 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
     *windows-gnu*)
       export CC_x86_64_pc_windows_gnu="${CC_x86_64_pc_windows_gnu:-x86_64-w64-mingw32-gcc}" AR_x86_64_pc_windows_gnu="${AR_x86_64_pc_windows_gnu:-x86_64-w64-mingw32-ar}"

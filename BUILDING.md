@@ -112,7 +112,9 @@ The `.ipa` is for AltStore, SideStore or Sideloadly, which sign it with your own
 ```bash
 cargo build --release -p varsto-rendezvous                                   # for this machine
 CC_x86_64_unknown_linux_musl=musl-gcc CFLAGS_x86_64_unknown_linux_musl="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
-  cargo build --release --target x86_64-unknown-linux-musl -p varsto-rendezvous   # static
+  cargo build --release --target x86_64-unknown-linux-musl -p varsto-rendezvous   # static x86_64
+CC_aarch64_unknown_linux_musl=musl-gcc CFLAGS_aarch64_unknown_linux_musl="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
+  cargo build --release --target aarch64-unknown-linux-musl -p varsto-rendezvous  # static arm64, on an arm64 machine
 ```
 
 `varsto-rendezvous --self-test` checks it. The lab needs a host build of it (see the lab runbook).
@@ -148,12 +150,13 @@ A push to a branch that is not `main` and has no pull request starts nothing. Op
 | Job | Runner | What it does | Artifacts |
 |---|---|---|---|
 | `linux` | `ubuntu-24.04` | `cargo fmt --check`, `clippy -D warnings`, `cargo audit`, `cargo deny check`, `cargo test --workspace`, the site-tool unit tests (`ops/site`), builds the Linux musl package and the cross-compiled Windows programs (`website/build-release.sh`), smoke-tests the Linux package, builds the rendezvous binary and runs its `--self-test`, then seeds the invented demo vault and takes the Linux screenshots (interface in English, Finnish, Swedish, German, Spanish and Russian; the 4K TV scene, allowed to fail; tray and own window) | `packages-linux-windows`, `rendezvous-linux`, `windows-programs`, `shots-linux`, `shots-linux-fi`, `shots-linux-sv`, `shots-linux-de`, `shots-linux-es`, `shots-linux-ru`, `shots-linux-viz` |
+| `linux-arm` | `ubuntu-24.04-arm` | builds the arm64 musl package (`website/build-release.sh aarch64-unknown-linux-musl`), smoke-tests it, builds the arm64 rendezvous binary and runs its `--self-test` | `packages-linux-arm64`, `rendezvous-linux-arm64` |
 | `windows` | `windows-2025`, 30 min limit | smoke test of `varsto.exe` (`scripts/cloud-build/remote-windows.ps1`) and Windows screenshots (`windows-desktop.ps1`); needs `linux` | `shots-windows` |
 | `windows-installer` | `windows-2025`, 30 min limit | builds the setup with Inno Setup, builds a `99.0.0` setup, runs `smoke-test.ps1` (install, upgrade, repair, window, uninstall); needs `linux` | `installer-windows`, `installer-windows-logs` |
 | `android` | `ubuntu-24.04` | builds the APK with `apps/android/build.sh` (release-signed when the four secrets exist, otherwise the job fails at "Refuse a debug APK as the published package"), builds the debug APK for the emulator, runs it in an API 34 emulator with KVM, takes the Android screenshots | `packages-android`, `shots-android` |
 | `macos` | `macos-15` | `cargo test --workspace`, builds `Varsto.app` and the dmg, smoke-tests the bundled command line, Finder placeholder double-click and Services, takes the window screenshot | `Varsto-macos` |
 | `ios` | `macos-15` | builds the app for the Simulator and takes a screenshot | `Varsto-ios-simulator` |
-| `downloads` | `ubuntu-24.04` | gathers the Linux, installer, Android, rendezvous and macOS packages and runs `website/assemble-release.sh`: source archive, `manifest.json`, unsigned `SHA256SUMS`; needs `linux`, `windows-installer`, `android`, `macos` | `downloads` |
+| `downloads` | `ubuntu-24.04` | gathers the Linux (x86_64 and arm64), installer, Android, rendezvous and macOS packages and runs `website/assemble-release.sh`: source archive, `manifest.json`, unsigned `SHA256SUMS`; needs `linux`, `linux-arm`, `windows-installer`, `android`, `macos` | `downloads` |
 | `release` | `ubuntu-24.04` | only on a `v*` tag: attaches the `downloads` files to a draft pre-release of that tag (`gh release create --draft --prerelease`, `gh release upload --clobber`); needs `downloads` | none |
 | `screenshots` | `ubuntu-24.04` | runs after the platform jobs even if some failed; tests the website sync against a fixture; packs all screenshots with `scripts/screenshots/finalize.py --pack` | `screenshots` |
 | `screenshots-publish` | `ubuntu-24.04` | only on a push (`main` or a tag): uploads `screenshots.tar.gz` to the rolling pre-release `screenshots-latest` | none |
@@ -231,7 +234,7 @@ A development build of `main` for every platform, signed with a daily key (not t
 
 1. Someone starts `daily.yml` by hand (Actions, Daily builds, Run workflow). Job `check` resolves `main` (or the `ref` input) and validates the version string from `Cargo.toml`. A manual run always builds.
 2. Job `ci` calls `ci.yml` for that commit and job `ipa` calls `ios-ipa.yml`.
-3. Job `package`: `scripts/daily-assemble.py` collects the artifacts under stable names (`varsto-daily-linux-x86_64.tar.gz`, `-windows-setup.exe`, `-macos-apple-silicon.dmg`, `-android-debug.apk` (release bytes; the name is kept so the signed list stays valid), `-ios-unsigned.ipa`, `-rendezvous-linux-x86_64`, `-screenshots.tar.gz`) and writes an unsigned `SHA256SUMS` and `latest.json`; every file must be found exactly once or the script stops. `scripts/sign-daily.sh` signs the list with the key from the secret `VARSTO_DAILY_KEY`, refusing a key that does not match `daily-key.pub`, and the step verifies it. The files go to the artifact `daily-assets` (14 days).
+3. Job `package`: `scripts/daily-assemble.py` collects the artifacts under stable names (`varsto-daily-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-windows-setup.exe`, `-macos-apple-silicon.dmg`, `-android-debug.apk` (release bytes; the name is kept so the signed list stays valid), `-ios-unsigned.ipa`, `-rendezvous-linux-x86_64`, `-rendezvous-linux-aarch64`, `-screenshots.tar.gz`) and writes an unsigned `SHA256SUMS` and `latest.json`; every file must be found exactly once or the script stops. `scripts/sign-daily.sh` signs the list with the key from the secret `VARSTO_DAILY_KEY`, refusing a key that does not match `daily-key.pub`, and the step verifies it. The files go to the artifact `daily-assets` (14 days).
 4. If publishing is on (the `publish` input, default true), the old `daily` release and tag are deleted and a new pre-release `daily` is created with the files; its notes start with `commit: <sha>` and `build: <id>` (`YYYYMMDD-<short sha>`).
 5. On the web server, `ops/site/daily-sync.py` (cron, hourly) fetches the release, verifies `SHA256SUMS.sig` against the built-in daily public key and every size and hash, and only then writes `daily/builds/<id>/` and the `daily/latest/` links; it keeps the newest 7 builds and refuses a rollback. Setup of the cron line and the one-time secret: [ops/site/README.md](ops/site/README.md). Nothing on GitHub writes to the server.
 

@@ -12,6 +12,11 @@
       "latest": "varsto-daily-linux-x86_64.tar.gz"
     },
     {
+      "key": "linux-aarch64",
+      "label": "Linux arm64 (static, musl)",
+      "latest": "varsto-daily-linux-aarch64.tar.gz"
+    },
+    {
       "key": "android",
       "label": "Android (debug APK)",
       "latest": "varsto-daily-android-debug.apk"
@@ -30,6 +35,11 @@
       "key": "ios",
       "label": "iOS (unsigned ipa)",
       "latest": "varsto-daily-ios-unsigned.ipa"
+    },
+    {
+      "key": "rendezvous-linux-aarch64",
+      "label": "Rendezvous server, Linux arm64 (static)",
+      "latest": "varsto-daily-rendezvous-linux-aarch64"
     }
   ],
   "known_gaps": [

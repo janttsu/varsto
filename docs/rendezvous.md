@@ -126,8 +126,9 @@ network, scan the QR code or open the link, or start the new device with
 
 ## Running your own
 
-The server is one static binary, `varsto-rendezvous` (Linux x86_64, in the
-daily build as `varsto-daily-rendezvous-linux-x86_64`). It keeps everything
+The server is one static binary, `varsto-rendezvous`. The daily build has it
+for Linux x86_64 (`varsto-daily-rendezvous-linux-x86_64`) and Linux arm64
+(`varsto-daily-rendezvous-linux-aarch64`). It keeps everything
 in memory and writes nothing to disk. It needs:
 
 - one TCP port on loopback for HTTP and WebSocket, behind a TLS proxy;
@@ -140,8 +141,11 @@ port, pass it with `--public-udp-addr host:port`.
 
 ### Quick install
 
-Download `varsto-daily-rendezvous-linux-x86_64` from the daily page, then on
-the server (any Linux with systemd; the binary has no dependencies):
+Download the file for the server's architecture from the daily page
+(`varsto-daily-rendezvous-linux-x86_64` or
+`varsto-daily-rendezvous-linux-aarch64`), then on the server (any Linux with
+systemd; the binary has no dependencies). On arm64, use the arm64 file in
+these commands:
 
 ```
 mkdir -p ~/bin ~/.config/systemd/user

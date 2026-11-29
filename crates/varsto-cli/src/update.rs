@@ -84,6 +84,8 @@ pub fn downloads_base() -> String {
 pub fn target_triple() -> &'static str {
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         "x86_64-unknown-linux-musl"
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        "aarch64-unknown-linux-musl"
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         "aarch64-apple-darwin"
     } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
@@ -1244,6 +1246,7 @@ fn daily_file(
 ) -> Result<&'static str, String> {
     match (os, arch) {
         ("linux", "x86_64") => Ok("varsto-daily-linux-x86_64.tar.gz"),
+        ("linux", "aarch64") => Ok("varsto-daily-linux-aarch64.tar.gz"),
         ("windows", "x86_64") if by_setup => Ok(DAILY_SETUP),
         ("windows", "x86_64") => Err(
             "this copy was not installed with the setup program, and on Windows only the setup program updates Varsto. Download and run the installer once (varsto-daily-windows-setup.exe); your vault and settings stay as they are, and updates continue automatically after that"
@@ -2021,6 +2024,21 @@ mod tests {
             pick(false, false, "x86_64-unknown-linux-musl").as_deref(),
             Some("varsto-9.9.9-x86_64-unknown-linux-musl.tar.gz")
         );
+        let both = [
+            "varsto-9.9.9-x86_64-unknown-linux-musl.tar.gz",
+            "varsto-9.9.9-aarch64-unknown-linux-musl.tar.gz",
+        ];
+        assert_eq!(
+            pick_archive(
+                both.into_iter(),
+                "9.9.9",
+                "aarch64-unknown-linux-musl",
+                false,
+                false
+            )
+            .as_deref(),
+            Some("varsto-9.9.9-aarch64-unknown-linux-musl.tar.gz")
+        );
         assert_eq!(pick(false, true, win), None);
     }
 
@@ -2564,6 +2582,10 @@ mod tests {
             daily_file("linux", "x86_64", false, false),
             Ok("varsto-daily-linux-x86_64.tar.gz")
         );
+        assert_eq!(
+            daily_file("linux", "aarch64", false, false),
+            Ok("varsto-daily-linux-aarch64.tar.gz")
+        );
         // A Windows copy the setup program did not install is sent to the installer.
         let e = daily_file("windows", "x86_64", false, false).unwrap_err();
         assert!(e.contains("not installed with the setup program"), "{e}");
@@ -2579,7 +2601,6 @@ mod tests {
         assert!(e.contains("disk image"), "{e}");
         assert!(daily_file("macos", "aarch64", false, false).is_err());
         assert!(daily_file("android", "aarch64", false, false).is_err());
-        assert!(daily_file("linux", "aarch64", false, false).is_err());
     }
 
     #[test]
