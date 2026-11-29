@@ -346,8 +346,10 @@ figure.hero figcaption { color: var(--muted); font-size: .95rem; margin-top: .5r
   .compare-overview td:nth-child(8)::before { content: "git-annex"; }
 }
 .compare-overview td:nth-child(2) { background: var(--surface); }
+/* Unmarked competitor cells stay neutral. The reddish --noqc-bg was left
+   over from a quantum-encryption legend that the pages no longer use. */
 .compare-overview thead th:nth-child(n+3),
-.compare-overview td:nth-child(n+3) { background: var(--noqc-bg); }
+.compare-overview td:nth-child(n+3) { background: var(--bg); }
 /* Where Varsto does more than the tools it is compared with. */
 .compare-overview td.win { background: var(--win-bg); color: var(--win-text); box-shadow: inset 3px 0 0 var(--win-border); }
 .compare-overview td.closed { background: var(--closed-bg); color: var(--closed-text); box-shadow: inset 3px 0 0 var(--closed-border); }
