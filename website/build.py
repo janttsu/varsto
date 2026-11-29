@@ -38,7 +38,7 @@ ALPHA = (
 REPO = "https://github.com/janttsu/varsto"
 # The last tagged release. Update it when tagging a release: the pages say
 # "released" with this value, while {{VERSION}} follows Cargo.toml (main).
-RELEASED_VERSION = "0.0.1-alpha.16"
+RELEASED_VERSION = "0.0.1-alpha.17"
 RELEASE_KEY = ROOT / "release-key.pub"
 # The daily channel has its own key; it signs only daily/latest/SHA256SUMS.
 DAILY_KEY = ROOT / "daily-key.pub"
@@ -101,7 +101,7 @@ DOCS = [
 # index: it was matching unrelated testing queries.
 DOC_DESCRIPTIONS = {
     "resilio-vs-varsto": "Varsto's peer-to-peer sync measured against Resilio Sync on three rented machines in Paris, Amsterdam and Warsaw: eight scenarios, two builds, times, bytes, CPU and memory, the method, its limits and the raw data.",
-    "quick-start": "Install the Varsto alpha on Linux, macOS, Windows or Android and create a vault on storage you already have. The first command is varsto init. Source and issues are on GitHub.",
+    "quick-start": "Install a Varsto alpha package for Linux, Windows, macOS, Android or iOS, then create a vault on storage you already have. Source and issues are on GitHub.",
     "alpha-0-format": "The Varsto storage format and sync model: encrypted blocks in packs, the signed ledger, and what a storage is allowed to see.",
     "format-versions": "Which storage format each Varsto release uses, and which older vaults that release can still open.",
     "key-hierarchy": "Draft of how Varsto derives and seals keys, from the vault key to folder keys and device keys.",

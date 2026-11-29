@@ -6,37 +6,47 @@ description: Lade Varsto für Linux, Windows, macOS und Android herunter, oder d
 ---
     <h1>Downloads</h1>
     <p class="note">Sieh in den <a href="{{L}}screenshots/">Screenshots</a>, wie die Alpha aussieht.</p>
-    <p class="note">Willst du den neuesten Entwicklungs-Build? Die <a href="{{L}}daily/">täglichen Builds</a> sind unsigniert und nicht für Produktionsdaten.</p>
     <p class="lead">Ein Paket je Plattform, darin der Hintergrunddienst, die Oberfläche und dieselbe Kommandozeile; unter Linux und macOS startet der Dienst bei der Anmeldung (eine systemd-User-Unit oder ein Launch Agent), unter Windows führt ihn die Infobereich-App. Unter Linux und Windows öffnet sich die Oberfläche in deinem Browser; unter macOS hat die native App ein eigenes Fenster. Alpha: benutze sie nur mit Testdaten und behalte deine eigenen Sicherungen.</p>
-    <p class="note"><strong>Android.</strong> Die APK ist für die Veröffentlichung unter einem neuen Schlüssel signiert, sodass spätere Veröffentlichungen als Update darüber installiert werden. Eine frühere Debug-APK (alpha.15 oder ein älterer täglicher Build) lässt sich nicht darauf aktualisieren: deinstalliere zuerst die alte App, was die Tresorkopie dieses Geräts entfernt. Stell also sicher, dass der Tresor noch auf einem anderen Gerät oder einem Speicher liegt, und installiere dann die neue APK.</p>
     <p class="note">Die Download-Liste ist auf Englisch.</p>
-        <p class="note">Die Alpha ist nicht in einem App Store. Prüfe die Datei gegen die mit dem Veröffentlichungsschlüssel signierte Prüfsummenliste. Code-Signatur von Apple und Microsoft gibt es noch nicht, deshalb warnen macOS und Windows bei der Installation. Das Android-Paket ist mit dem eigenen Schlüssel des Projekts signiert.</p>
+    <p class="note">Die Alpha ist nicht in einem App Store. Prüfe die Datei gegen die mit dem Veröffentlichungsschlüssel signierte Prüfsummenliste. Code-Signatur von Apple und Microsoft gibt es noch nicht, deshalb warnen macOS und Windows bei der Installation. Das Android-Paket ist mit dem eigenen Schlüssel des Projekts signiert. Der tägliche Kanal gehört nicht zu dieser Installation.</p>
     {{DOWNLOADS_GROUPED}}
-    <p class="note"><strong>iOS.</strong> Das iOS-Paket ist eine unsignierte <code>.ipa</code>. Sie lässt sich nicht aus der Datei allein installieren. AltStore, SideStore oder Sideloadly signieren sie mit deiner eigenen Apple ID und installieren sie. Varsto hat keine Entwickler-Signatur von Apple. Ein Fehler von Sideloadly zur Signatur, eine Apple ID, die keine weiteren Apps signieren kann, ein abgelaufenes Sideload oder ein Gerät, das dem Entwickler nicht vertraut, kommt von diesem Werkzeug oder von Apple, nicht von einem defekten Paket. Dieselbe Datei ist es, die diese Werkzeuge installieren. Die App wurde in CI gebaut und ist noch nicht auf einem echten Gerät gelaufen. Der Quellcode der Hülle liegt in <code>apps/ios</code> auf <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
-    <p class="note"><strong>Linux-Dateimanager.</strong> <code>varsto install</code> registriert den Platzhaltertyp. In Ubuntus Dateien (Nautilus) und in Linux Mints Nemo lädt ein Doppelklick auf eine <code>.varsto-placeholder</code> die Datei herunter und öffnet sie. Nautilus bekommt außerdem zwei Skripte, Herunterladen und Speicher freigeben. Nemo bekommt dieselben zwei Aktionen im Rechtsklickmenü. Herunterladen holt die Datei auf diesen Rechner. Speicher freigeben setzt einen Platzhalter zurück und lässt die Kopien in deinem Speicher. Das ist selektive Synchronisierung.</p>
-    <h2>Installieren und prüfen</h2>
+    <h2>Installieren, ein Gerät nach dem anderen</h2>
+    <p>Richte ein Gerät ein, dann das nächste. Die Dateien auf dieser Seite sind <code>varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz</code>, <code>Varsto-{{VERSION}}-setup.exe</code>, <code>Varsto-{{VERSION}}-macos.dmg</code>, <code>varsto-{{VERSION}}-android.apk</code> und <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>.</p>
+    <h3>Linux</h3>
+    <p>Das statische Paket. Entpacke es und führe <code>./varsto</code> einmal aus: es installiert sich für deinen Benutzer (<code>varsto</code> auf deinem PATH, das Infobereich-Symbol bei der Anmeldung, ein Menüeintrag; kein Root).</p>
     <pre><code>curl -O https://varsto.net/downloads/SHA256SUMS
 curl -O https://varsto.net/downloads/varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 sha256sum -c SHA256SUMS --ignore-missing
 tar xzf varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 cd varsto-{{VERSION}}-x86_64-unknown-linux-musl
-./varsto desktop        # opens the desktop interface in your browser
-./varsto --help         # command line</code></pre>
-    <h2>Aus dem Quellcode bauen</h2>
-    <p>Der Quellcode liegt unter <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; jede Veröffentlichung ist dort ein Tag, an dessen <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub-Release</a> dieselben Dateien hängen, und das Quellarchiv unten entspricht ihm. Mit einer stabilen Rust-Toolchain (1.85 oder neuer): <code>git clone https://github.com/janttsu/varsto.git</code> oder das Archiv auspacken, dann <code>cargo build --release</code>; die Programmdatei ist <code>target/release/varsto</code>. <code>cargo test --workspace</code> führt die Testsuite aus, einschließlich der Szenarien mit zwei Geräten.</p>
-    <h2>Desktop-Oberfläche</h2>
-    <p>Unter Linux und Windows ist die Voreinstellung <code>varsto tray</code>: ein Symbol im Infobereich mit Öffnen und Pause und einem Eintrag zum Installieren, wenn eine neuere Version da ist; der Hintergrunddienst synchronisiert Änderungen innerhalb von Sekunden von selbst. <code>varsto desktop</code> startet einen kleinen Webserver, gebunden an 127.0.0.1 auf einem zufälligen Port, gibt einen Einmallink mit einem Sitzungs-Token aus und öffnet ihn in deinem Standardbrowser. Nur Programme auf diesem Rechner erreichen ihn; die Seite lehnt Anfragen ohne das Token ab und Anfragen, deren Host-Header nicht die lokale Adresse ist. Aus der Oberfläche kannst du einen Tresor anlegen oder einem beitreten, Speicher und Ordner hinzufügen, freigeben, Aufbewahrungsregeln setzen und Duplikate auflisten; Synchronisierung, Prüfung und Reparatur laufen von selbst. Das App-Bundle und <code>Varsto.cmd</code> tun genau das.</p>
+./varsto                 # installs itself for your user; then run varsto</code></pre>
+    <p class="note"><strong>Linux-Dateimanager.</strong> <code>varsto install</code> registriert den Platzhaltertyp. In Ubuntus Dateien (Nautilus) und in Linux Mints Nemo lädt ein Doppelklick auf eine <code>.varsto-placeholder</code> die Datei herunter und öffnet sie. Nautilus bekommt außerdem zwei Skripte, Herunterladen und Speicher freigeben. Nemo bekommt dieselben zwei Aktionen im Rechtsklickmenü. Herunterladen holt die Datei auf diesen Rechner. Speicher freigeben setzt einen Platzhalter zurück und lässt die Kopien in deinem Speicher. Das ist selektive Synchronisierung.</p>
+    <h3>Windows</h3>
+    <p><code>Varsto-{{VERSION}}-setup.exe</code>. Es ist unsigniert, deshalb kann SmartScreen „Windows hat Ihren PC geschützt“ sagen: wähle Weitere Informationen, dann Trotzdem ausführen.</p>
+    <h3>macOS</h3>
+    <p><code>Varsto-{{VERSION}}-macos.dmg</code> (Apple Silicon). Öffne das Volume, ziehe Varsto in Programme, und öffne die App beim ersten Mal mit Rechtsklick und Öffnen, weil sie unsigniert ist.</p>
+    <h3>Android</h3>
+    <p>Die für die Veröffentlichung signierte APK zum Seitenladen, <code>varsto-{{VERSION}}-android.apk</code>. Erlaube die Installation, wenn das Telefon fragt. Sie ist unter einem neuen Schlüssel signiert, sodass spätere Veröffentlichungen als Update darüber installiert werden. Eine frühere Debug-APK (alpha.15 oder ein älterer täglicher Build) lässt sich nicht darauf aktualisieren: deinstalliere zuerst die alte App, was die Tresorkopie dieses Geräts entfernt. Stell also sicher, dass der Tresor noch auf einem anderen Gerät oder einem Speicher liegt, und installiere dann die neue APK.</p>
+    <h3>iOS</h3>
+    <p>Das Paket ist eine unsignierte <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>. Sie ist keine Store-App und lässt sich nicht aus der Datei allein installieren. AltStore, SideStore oder Sideloadly signieren sie mit deiner eigenen Apple ID und installieren sie. Varsto hat keine Entwickler-Signatur von Apple. Ein Fehler von Sideloadly zur Signatur, eine Apple ID, die keine weiteren Apps signieren kann, ein abgelaufenes Sideload oder ein Gerät, das dem Entwickler nicht vertraut, kommt von diesem Werkzeug oder von Apple, nicht von einem defekten Paket. Dieselbe Datei ist es, die diese Werkzeuge installieren. Die App wurde in CI gebaut und ist noch nicht auf einem echten Gerät gelaufen. Der Quellcode der Hülle liegt in <code>apps/ios</code> auf <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
     <h2>Schnellstart (Kommandozeile)</h2>
     <pre><code>export VARSTO_PASSPHRASE='a long passphrase'
-varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key once; keep it offline
+varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key and two word sets (vault words, recovery words) once
 varsto --home ~/.varsto-laptop storage add-local box /mnt/box
-varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced
+varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced   # asks for the 24 recovery words
 varsto --home ~/.varsto-laptop sync
 
 # another device that can reach the same storage
-varsto --home ~/.varsto-desk join --name desk --vault-key &lt;hex&gt; --storage-path /mnt/box
+varsto --home ~/.varsto-desk join --name desk --storage-path /mnt/box   # asks for the vault key (hex or the 24 vault words)
+varsto --home ~/.varsto-desk folder request docs        # no content yet: ask an owner
+varsto --home ~/.varsto-laptop sync &amp;&amp; varsto --home ~/.varsto-laptop folder approve docs desk   # on an owner device
+varsto --home ~/.varsto-desk sync                        # reads the grant
 varsto --home ~/.varsto-desk folder attach docs ~/synced
 varsto --home ~/.varsto-desk sync
-varsto --home ~/.varsto-desk status --json
-varsto --home ~/.varsto-desk fsck --verify</code></pre>
-    <p class="note">Der Tresorschlüssel ist der Hauptschlüssel in Hex. Ihn und jedes Gerät zu verlieren heißt, die Daten zu verlieren: es gibt kein Konto und keine Hinterlegung.</p>
+varsto --home ~/.varsto-desk status --json</code></pre>
+    <p class="note">Schreib beide Wortgruppen auf, die <code>init</code> ausgibt. Die Tresorwörter öffnen Gerätenamen, Ordnernamen und das Speicher-Ledger. Der Inhalt der Ordner braucht die Wiederherstellungswörter. Es gibt kein Konto, das sie ersetzen kann.</p>
+    <h2>Desktop-Oberfläche</h2>
+    <p>Unter Linux und Windows ist die Voreinstellung <code>varsto tray</code>: ein Symbol im Infobereich mit Öffnen und Pause und einem Eintrag zum Installieren, wenn eine neuere Version da ist; der Hintergrunddienst synchronisiert Änderungen innerhalb von Sekunden von selbst. <code>varsto desktop</code> startet einen kleinen Webserver, gebunden an 127.0.0.1 auf einem zufälligen Port, gibt einen Einmallink mit einem Sitzungs-Token aus und öffnet ihn in deinem Standardbrowser. Nur Programme auf diesem Rechner erreichen ihn; die Seite lehnt Anfragen ohne das Token ab und Anfragen, deren Host-Header nicht die lokale Adresse ist. Aus der Oberfläche kannst du einen Tresor anlegen oder einem beitreten, Speicher und Ordner hinzufügen, freigeben, Aufbewahrungsregeln setzen und Duplikate auflisten; Synchronisierung, Prüfung und Reparatur laufen von selbst. Das App-Bundle und <code>Varsto.cmd</code> tun genau das.</p>
+    <h2>Aus dem Quellcode bauen</h2>
+    <p>Der Quellcode liegt unter <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; jede Veröffentlichung ist dort ein Tag, an dessen <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub-Release</a> dieselben Dateien hängen, und das Quellarchiv unten entspricht ihm. Mit einer stabilen Rust-Toolchain (1.85 oder neuer): <code>git clone https://github.com/janttsu/varsto.git</code> oder das Archiv auspacken, dann <code>cargo build --release</code>; die Programmdatei ist <code>target/release/varsto</code>. <code>cargo test --workspace</code> führt die Testsuite aus, einschließlich der Szenarien mit zwei Geräten.</p>
+    <p class="note">Zum Testen: die <a href="{{L}}daily/">täglichen Builds</a> sind ein eigener Kanal, nicht diese Installation. <code>varsto update --daily</code> installiert den neuesten täglichen Build statt einer Veröffentlichung. Er ist mit einem eigenen Schlüssel signiert und nie automatisch.</p>

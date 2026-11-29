@@ -6,37 +6,47 @@ description: Ladda ner Varsto för Linux, Windows, macOS och Android, eller den 
 ---
     <h1>Nedladdningar</h1>
     <p class="note">Se <a href="{{L}}screenshots/">skärmbilderna</a> för att se hur alfaversionen ser ut.</p>
-    <p class="note">Vill du ha det senaste utvecklingsbygget? De <a href="{{L}}daily/">dagliga byggena</a> är osignerade och inte för produktionsdata.</p>
     <p class="lead">Ett paket per plattform med bakgrundstjänsten, gränssnittet och samma kommandorad; på Linux och macOS startar tjänsten vid inloggning (en systemd-användarenhet eller en launch agent), på Windows körs den av appen i systemfältet. På Linux och Windows öppnas gränssnittet i din webbläsare; på macOS har den inbyggda appen ett eget fönster. Alfa: använd den bara med testdata och behåll egna säkerhetskopior.</p>
-    <p class="note"><strong>Android.</strong> APK:n är signerad för release med en ny nyckel, så senare versioner installeras över den som en uppdatering. En tidigare debug-APK (alpha.15 eller ett äldre dagligt bygge) kan inte uppdateras till den: avinstallera den gamla appen först, vilket tar bort enhetens kopia av valvet, så se till att valvet finns på en annan enhet eller en lagringsplats, och installera sedan den nya APK:n.</p>
     <p class="note">Nedladdningslistan är på engelska.</p>
-        <p class="note">Alfan finns inte i en appbutik. Kontrollera filen mot kontrollsummelistan som är signerad med utgivningsnyckeln. Kodsignering från Apple och Microsoft finns inte ännu, så macOS och Windows varnar vid installation. Android-paketet är signerat med projektets egen nyckel.</p>
+    <p class="note">Alfan finns inte i en appbutik. Kontrollera filen mot kontrollsummelistan som är signerad med utgivningsnyckeln. Kodsignering från Apple och Microsoft finns inte ännu, så macOS och Windows varnar vid installation. Android-paketet är signerat med projektets egen nyckel. Den dagliga kanalen ingår inte i den här installationen.</p>
     {{DOWNLOADS_GROUPED}}
-    <p class="note"><strong>iOS.</strong> iOS-paketet är en osignerad <code>.ipa</code>. Den installeras inte från filen ensam. AltStore, SideStore eller Sideloadly signerar den med ditt eget Apple-ID och installerar den. Varsto har ingen Apple-utvecklarsignatur. Ett Sideloadly-fel om signering, ett Apple-ID som inte kan signera fler appar, en installation som har gått ut, eller en enhet som inte litar på utvecklaren kommer från det verktyget eller från Apple, inte från ett trasigt paket. Samma fil är den som verktygen installerar. Appen har byggts i CI och har inte körts på en riktig enhet. Skalets källa ligger i <code>apps/ios</code> på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
-    <p class="note"><strong>Filhanterare i Linux.</strong> <code>varsto install</code> registrerar platshållartypen. I Ubuntus Filer (Nautilus) och i Linux Mints Nemo laddar ett dubbelklick på en <code>.varsto-placeholder</code> ner filen och öppnar den. Nautilus får också två skript, Ladda ner och Frigör utrymme. Nemo får samma två åtgärder i högerklicksmenyn. Nedladdning hämtar filen till den här datorn. Frigör utrymme sätter tillbaka en platshållare och lämnar kopiorna i din lagring. Det är selektiv synkronisering.</p>
-    <h2>Installera och verifiera</h2>
+    <h2>Installera, en enhet i taget</h2>
+    <p>Sätt upp en enhet, sedan nästa. Filerna på den här sidan är <code>varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz</code>, <code>Varsto-{{VERSION}}-setup.exe</code>, <code>Varsto-{{VERSION}}-macos.dmg</code>, <code>varsto-{{VERSION}}-android.apk</code> och <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>.</p>
+    <h3>Linux</h3>
+    <p>Det statiska paketet. Packa upp det och kör <code>./varsto</code> en gång: det installerar sig självt för din användare (<code>varsto</code> på din PATH, ikonen i systemfältet vid inloggning, ett menyval; ingen root).</p>
     <pre><code>curl -O https://varsto.net/downloads/SHA256SUMS
 curl -O https://varsto.net/downloads/varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 sha256sum -c SHA256SUMS --ignore-missing
 tar xzf varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 cd varsto-{{VERSION}}-x86_64-unknown-linux-musl
-./varsto desktop        # opens the desktop interface in your browser
-./varsto --help         # command line</code></pre>
-    <h2>Bygg från källkod</h2>
-    <p>Källkoden finns på <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; varje release är en tagg där, med samma filer bifogade till sin <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub-release</a>, och källkodsarkivet nedan motsvarar den. Med en stabil Rust-verktygskedja (1.85 eller nyare): <code>git clone https://github.com/janttsu/varsto.git</code> eller packa upp arkivet, och sedan <code>cargo build --release</code>; den körbara filen är <code>target/release/varsto</code>. <code>cargo test --workspace</code> kör testsviten, inklusive scenarierna med två enheter.</p>
-    <h2>Skrivbordsgränssnitt</h2>
-    <p>På Linux och Windows är standard <code>varsto tray</code>: en ikon i systemfältet med öppna och pausa, och ett installationsval när en nyare version finns; bakgrundstjänsten synkroniserar ändringar inom några sekunder på egen hand. <code>varsto desktop</code> startar en liten webbserver bunden till 127.0.0.1 på en slumpmässig port, skriver ut en engångslänk med en sessionstoken och öppnar den i din standardwebbläsare. Bara program på den här datorn når den; sidan avvisar förfrågningar utan token och förfrågningar vars Host-huvud inte är den lokala adressen. I gränssnittet kan du skapa eller ansluta till ett valv, lägga till lagringsplatser och mappar, dela, ställa in regler och lista dubbletter; synkronisering, verifiering och reparation sköts automatiskt. Appaketet och <code>Varsto.cmd</code> gör precis detta.</p>
+./varsto                 # installs itself for your user; then run varsto</code></pre>
+    <p class="note"><strong>Filhanterare i Linux.</strong> <code>varsto install</code> registrerar platshållartypen. I Ubuntus Filer (Nautilus) och i Linux Mints Nemo laddar ett dubbelklick på en <code>.varsto-placeholder</code> ner filen och öppnar den. Nautilus får också två skript, Ladda ner och Frigör utrymme. Nemo får samma två åtgärder i högerklicksmenyn. Nedladdning hämtar filen till den här datorn. Frigör utrymme sätter tillbaka en platshållare och lämnar kopiorna i din lagring. Det är selektiv synkronisering.</p>
+    <h3>Windows</h3>
+    <p><code>Varsto-{{VERSION}}-setup.exe</code>. Den är osignerad, så SmartScreen kan säga att Windows skyddade din dator: välj Mer information och sedan Kör ändå.</p>
+    <h3>macOS</h3>
+    <p><code>Varsto-{{VERSION}}-macos.dmg</code> (Apple Silicon). Öppna skivavbildningen, dra Varsto till Program, och öppna appen första gången med högerklick och Öppna, eftersom den är osignerad.</p>
+    <h3>Android</h3>
+    <p>Den releasesignerade APK:n för sidladdning, <code>varsto-{{VERSION}}-android.apk</code>. Tillåt installationen när telefonen frågar. Den är signerad för release med en ny nyckel, så senare versioner installeras över den som en uppdatering. En tidigare debug-APK (alpha.15 eller ett äldre dagligt bygge) kan inte uppdateras till den: avinstallera den gamla appen först, vilket tar bort enhetens kopia av valvet, så se till att valvet finns på en annan enhet eller en lagringsplats, och installera sedan den nya APK:n.</p>
+    <h3>iOS</h3>
+    <p>Paketet är en osignerad <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>. Det är inte en butiksapp och installeras inte från filen ensam. AltStore, SideStore eller Sideloadly signerar den med ditt eget Apple-ID och installerar den. Varsto har ingen Apple-utvecklarsignatur. Ett Sideloadly-fel om signering, ett Apple-ID som inte kan signera fler appar, en installation som har gått ut, eller en enhet som inte litar på utvecklaren kommer från det verktyget eller från Apple, inte från ett trasigt paket. Samma fil är den som verktygen installerar. Appen har byggts i CI och har inte körts på en riktig enhet. Skalets källa ligger i <code>apps/ios</code> på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
     <h2>Snabbstart (kommandorad)</h2>
     <pre><code>export VARSTO_PASSPHRASE='a long passphrase'
-varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key once; keep it offline
+varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key and two word sets (vault words, recovery words) once
 varsto --home ~/.varsto-laptop storage add-local box /mnt/box
-varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced
+varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced   # asks for the 24 recovery words
 varsto --home ~/.varsto-laptop sync
 
 # another device that can reach the same storage
-varsto --home ~/.varsto-desk join --name desk --vault-key &lt;hex&gt; --storage-path /mnt/box
+varsto --home ~/.varsto-desk join --name desk --storage-path /mnt/box   # asks for the vault key (hex or the 24 vault words)
+varsto --home ~/.varsto-desk folder request docs        # no content yet: ask an owner
+varsto --home ~/.varsto-laptop sync &amp;&amp; varsto --home ~/.varsto-laptop folder approve docs desk   # on an owner device
+varsto --home ~/.varsto-desk sync                        # reads the grant
 varsto --home ~/.varsto-desk folder attach docs ~/synced
 varsto --home ~/.varsto-desk sync
-varsto --home ~/.varsto-desk status --json
-varsto --home ~/.varsto-desk fsck --verify</code></pre>
-    <p class="note">Valvnyckeln är huvudnyckeln i hex. Förlorar du den och alla enheter förlorar du dina data: det finns inget konto och ingen deponering.</p>
+varsto --home ~/.varsto-desk status --json</code></pre>
+    <p class="note">Skriv ner båda orduppsättningarna som <code>init</code> skriver ut. Valvorden öppnar enhetsnamn, mappnamn och lagringsliggaren. Mappinnehåll behöver återställningsorden. Det finns inget konto som kan ersätta dem.</p>
+    <h2>Skrivbordsgränssnitt</h2>
+    <p>På Linux och Windows är standard <code>varsto tray</code>: en ikon i systemfältet med öppna och pausa, och ett installationsval när en nyare version finns; bakgrundstjänsten synkroniserar ändringar inom några sekunder på egen hand. <code>varsto desktop</code> startar en liten webbserver bunden till 127.0.0.1 på en slumpmässig port, skriver ut en engångslänk med en sessionstoken och öppnar den i din standardwebbläsare. Bara program på den här datorn når den; sidan avvisar förfrågningar utan token och förfrågningar vars Host-huvud inte är den lokala adressen. I gränssnittet kan du skapa eller ansluta till ett valv, lägga till lagringsplatser och mappar, dela, ställa in regler och lista dubbletter; synkronisering, verifiering och reparation sköts automatiskt. Appaketet och <code>Varsto.cmd</code> gör precis detta.</p>
+    <h2>Bygg från källkod</h2>
+    <p>Källkoden finns på <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; varje release är en tagg där, med samma filer bifogade till sin <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub-release</a>, och källkodsarkivet nedan motsvarar den. Med en stabil Rust-verktygskedja (1.85 eller nyare): <code>git clone https://github.com/janttsu/varsto.git</code> eller packa upp arkivet, och sedan <code>cargo build --release</code>; den körbara filen är <code>target/release/varsto</code>. <code>cargo test --workspace</code> kör testsviten, inklusive scenarierna med två enheter.</p>
+    <p class="note">För testare: de <a href="{{L}}daily/">dagliga byggena</a> är en egen kanal, inte den här installationen. <code>varsto update --daily</code> installerar det nyaste dagliga bygget i stället för en release. Det är signerat med en egen nyckel och det är aldrig automatiskt.</p>

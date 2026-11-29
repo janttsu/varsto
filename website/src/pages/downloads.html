@@ -6,36 +6,46 @@ description: Download Varsto for Linux, Windows, macOS and Android, or the unsig
 ---
     <h1>Downloads</h1>
     <p class="note">See the <a href="../screenshots/">screenshots</a> for what the alpha looks like.</p>
-    <p class="note">Want the newest development build? The <a href="../daily/">daily builds</a> are unsigned and not for production data.</p>
     <p class="lead">One package per platform with the background service, the interface and the same command line inside; on Linux and macOS the service starts at login (a systemd user unit or a launch agent), on Windows the tray app runs it. On Linux and Windows the interface opens in your browser; on macOS the native app has its own window. Alpha: use it with test data only and keep your own backups.</p>
-    <p class="note"><strong>Android.</strong> The APK is signed for release under a new key, so later releases install over it as an update. An earlier debug APK (alpha.15 or an older daily build) cannot be updated to it: uninstall the old app first, which removes that device's copy of the vault, so make sure the vault has another device or a storage, then install the new APK.</p>
-    <p class="note">The alpha is not in an app store. Check the file against the checksum list signed with the release key. Apple and Microsoft code signing is not in place yet, so macOS and Windows warn on install. The Android package is signed with the project's own key.</p>
+    <p class="note">The alpha is not in an app store. Check the file against the checksum list signed with the release key. Apple and Microsoft code signing is not in place yet, so macOS and Windows warn on install. The Android package is signed with the project's own key. The daily channel is not part of this install.</p>
     {{DOWNLOADS_GROUPED}}
-    <p class="note"><strong>iOS.</strong> The package is an unsigned <code>.ipa</code>. It does not install from the file alone. AltStore, SideStore or Sideloadly sign it with your own Apple ID and install it. Varsto does not have an Apple developer signature. A Sideloadly error about signing, an Apple ID that cannot sign more apps, an expired sideload, or a device that does not trust the developer comes from that tool or from Apple, not from a broken package. The same file is what those tools install. The app has been built in CI and has not been run on a real device yet. The source of the shell is in <code>apps/ios</code> on <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
-    <p class="note"><strong>Linux file managers.</strong> <code>varsto install</code> registers the placeholder type. In Ubuntu's Files (Nautilus) and in Linux Mint's Nemo, double-clicking a <code>.varsto-placeholder</code> downloads the file and opens it. Nautilus also gets two scripts, Download and Free up space. Nemo gets the same two actions on the right-click menu. Download brings the file onto this computer. Free up space puts a placeholder back and leaves the copies in your storage. That is selective sync.</p>
-    <h2>Install and verify</h2>
+    <h2>Install, one device at a time</h2>
+    <p>Set up one device, then the next. The files on this page are <code>varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz</code>, <code>Varsto-{{VERSION}}-setup.exe</code>, <code>Varsto-{{VERSION}}-macos.dmg</code>, <code>varsto-{{VERSION}}-android.apk</code> and <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>.</p>
+    <h3>Linux</h3>
+    <p>The static package. Unpack it and run <code>./varsto</code> once: it installs itself for your user (<code>varsto</code> on your PATH, the tray at login, a menu entry; no root).</p>
     <pre><code>curl -O https://varsto.net/downloads/SHA256SUMS
 curl -O https://varsto.net/downloads/varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 sha256sum -c SHA256SUMS --ignore-missing
 tar xzf varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 cd varsto-{{VERSION}}-x86_64-unknown-linux-musl
-./varsto desktop        # opens the desktop interface in your browser
-./varsto --help         # command line</code></pre>
-    <h2>Build from source</h2>
-    <p>The source lives at <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; every release is a tag there with the same files attached to its <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub release</a>, and the source archive below matches it. With a stable Rust toolchain (1.85 or newer): <code>git clone https://github.com/janttsu/varsto.git</code> or unpack the archive, then <code>cargo build --release</code>; the binary is <code>target/release/varsto</code>. <code>cargo test --workspace</code> runs the test suite, including the two-device scenarios.</p>
-    <h2>Desktop interface</h2>
-    <p>On Linux and Windows the default is <code>varsto tray</code>: a tray icon with open and pause, and an install item when a newer version exists; the background service syncs changes within seconds on its own. <code>varsto desktop</code> starts a small web server bound to 127.0.0.1 on a random port, prints a one-time link with a session token and opens it in your default browser. Only programs on this computer can reach it; the page refuses requests without the token and requests whose Host header is not the local address. From the interface you can create or join a vault, add storages and folders, share, set policies and list duplicates; sync, verification and repair run on their own. The app bundle and <code>Varsto.cmd</code> do exactly this.</p>
+./varsto                 # installs itself for your user; then run varsto</code></pre>
+    <p class="note"><strong>Linux file managers.</strong> <code>varsto install</code> registers the placeholder type. In Ubuntu's Files (Nautilus) and in Linux Mint's Nemo, double-clicking a <code>.varsto-placeholder</code> downloads the file and opens it. Nautilus also gets two scripts, Download and Free up space. Nemo gets the same two actions on the right-click menu. Download brings the file onto this computer. Free up space puts a placeholder back and leaves the copies in your storage. That is selective sync.</p>
+    <h3>Windows</h3>
+    <p><code>Varsto-{{VERSION}}-setup.exe</code>. It is unsigned, so SmartScreen may say "Windows protected your PC": choose More info, then Run anyway.</p>
+    <h3>macOS</h3>
+    <p><code>Varsto-{{VERSION}}-macos.dmg</code> (Apple Silicon). Open the disk image, drag Varsto to Applications, then right-click the app and choose Open the first time, because it is unsigned.</p>
+    <h3>Android</h3>
+    <p>The release-signed sideload APK <code>varsto-{{VERSION}}-android.apk</code>. Allow the install when the phone asks. It is signed for release under a new key, so later releases install over it as an update. An earlier debug APK (alpha.15 or an older daily build) cannot be updated to it: uninstall the old app first, which removes that device's copy of the vault, so make sure the vault has another device or a storage, then install the new APK.</p>
+    <h3>iOS</h3>
+    <p>The package is an unsigned <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>. It is not a store app and does not install from the file alone. AltStore, SideStore or Sideloadly sign it with your own Apple ID and install it. Varsto does not have an Apple developer signature. A Sideloadly error about signing, an Apple ID that cannot sign more apps, an expired sideload, or a device that does not trust the developer comes from that tool or from Apple, not from a broken package. The same file is what those tools install. The app has been built in CI and has not been run on a real device yet. The source of the shell is in <code>apps/ios</code> on <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
     <h2>Quick start (command line)</h2>
     <pre><code>export VARSTO_PASSPHRASE='a long passphrase'
-varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key once; keep it offline
+varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key and two word sets (vault words, recovery words) once
 varsto --home ~/.varsto-laptop storage add-local box /mnt/box
-varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced
+varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced   # asks for the 24 recovery words
 varsto --home ~/.varsto-laptop sync
 
 # another device that can reach the same storage
-varsto --home ~/.varsto-desk join --name desk --vault-key &lt;hex&gt; --storage-path /mnt/box
+varsto --home ~/.varsto-desk join --name desk --storage-path /mnt/box   # asks for the vault key (hex or the 24 vault words)
+varsto --home ~/.varsto-desk folder request docs        # no content yet: ask an owner
+varsto --home ~/.varsto-laptop sync &amp;&amp; varsto --home ~/.varsto-laptop folder approve docs desk   # on an owner device
+varsto --home ~/.varsto-desk sync                        # reads the grant
 varsto --home ~/.varsto-desk folder attach docs ~/synced
 varsto --home ~/.varsto-desk sync
-varsto --home ~/.varsto-desk status --json
-varsto --home ~/.varsto-desk fsck --verify</code></pre>
-    <p class="note">The vault key is the master key in hex. Losing it and every device means losing the data: there is no account and no escrow.</p>
+varsto --home ~/.varsto-desk status --json</code></pre>
+    <p class="note">Write down both word sets that <code>init</code> prints. The vault words open device names, folder names and the storage ledger. Folder contents need the recovery words. There is no account that can replace them.</p>
+    <h2>Desktop interface</h2>
+    <p>On Linux and Windows the default is <code>varsto tray</code>: a tray icon with open and pause, and an install item when a newer version exists; the background service syncs changes within seconds on its own. <code>varsto desktop</code> starts a small web server bound to 127.0.0.1 on a random port, prints a one-time link with a session token and opens it in your default browser. Only programs on this computer can reach it; the page refuses requests without the token and requests whose Host header is not the local address. From the interface you can create or join a vault, add storages and folders, share, set policies and list duplicates; sync, verification and repair run on their own. The app bundle and <code>Varsto.cmd</code> do exactly this.</p>
+    <h2>Build from source</h2>
+    <p>The source lives at <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; every release is a tag there with the same files attached to its <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub release</a>, and the source archive below matches it. With a stable Rust toolchain (1.85 or newer): <code>git clone https://github.com/janttsu/varsto.git</code> or unpack the archive, then <code>cargo build --release</code>; the binary is <code>target/release/varsto</code>. <code>cargo test --workspace</code> runs the test suite, including the two-device scenarios.</p>
+    <p class="note">Testers: the <a href="../daily/">daily builds</a> are a separate channel, not this install. <code>varsto update --daily</code> installs the newest daily build instead of a release. It is signed with its own key and it is never automatic.</p>
