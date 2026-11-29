@@ -16,6 +16,10 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Added
+
+- Letters between your own devices, and between people who already share a folder. `varsto message send --to <device> --text <text>` seals the text to the recipient's device key (X25519 + ML-KEM-768) and leaves it on a storage those devices already use. Only that device can open it. A storage, the sender's other devices, and anyone else who can list the bucket cannot. Other people's Varsto installations are not asked to carry the letter. `varsto message contacts`, `list`, `show` and `delete`, the Letters page, and `GET/POST /api/messages` ([docs/messages.md](docs/messages.md)). An inbox letter stays unread until it is opened. Deleting one removes it from this device and from the storages, and a later sync does not bring it back.
+
 ## [0.0.1-alpha.17] - 2026-11-22
 
 The storage format is unchanged from alpha.16. Vaults open as they are and do not have to be recreated. This is still an alpha: not for production data.

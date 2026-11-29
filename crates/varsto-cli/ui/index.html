@@ -69,6 +69,7 @@
   <nav class="nav" aria-label="Sections">
     <button type="button" class="nav-item" data-nav="overview" aria-current="page"><svg class="icon"><use href="#i-overview"/></svg><span>Overview</span></button>
     <button type="button" class="nav-item" data-nav="files"><svg class="icon"><use href="#i-files"/></svg><span>Files</span></button>
+    <button type="button" class="nav-item" data-nav="letters"><svg class="icon"><use href="#i-bell"/></svg><span>Letters</span><span class="nav-count hidden" data-letter-count data-no-i18n></span></button>
     <ul id="foldertree" class="tree" aria-label="Folders"></ul>
     <button type="button" class="nav-item tree-add" id="treeadd"><svg class="icon"><use href="#i-plus"/></svg><span>Add folder</span></button>
     <button type="button" class="nav-item" data-nav="shared"><svg class="icon"><use href="#i-sharing"/></svg><span>Shared</span></button>
@@ -824,6 +825,70 @@
     <!-- Visualization (viz.js draws into this page) -->
     <div class="page hidden" data-page="viz"></div>
 
+    <!-- Letters -->
+    <div class="page hidden" data-page="letters">
+      <div class="mail" id="mail" data-screen="people" data-mode="pick">
+        <aside class="mail-people">
+          <div class="mail-people-head">
+            <h2 class="card-title"><svg class="icon accent"><use href="#i-bell"/></svg>Letters</h2>
+            <button id="letternew" type="button">New letter</button>
+          </div>
+          <p class="muted small">Only the recipient can read a letter.</p>
+          <div class="mail-filters" role="tablist">
+            <button type="button" class="secondary mail-filter on" data-filter="all">All</button>
+            <button type="button" class="secondary mail-filter" data-filter="unread">Unread</button>
+          </div>
+          <ul id="letterpeople" class="mail-people-list"></ul>
+          <div id="letter-empty" class="empty-state hidden">
+            <div class="empty-icon"><svg class="icon"><use href="#i-bell"/></svg></div>
+            <p class="empty-title">No letters yet</p>
+            <p class="muted">Start a letter, or open one from the list.</p>
+          </div>
+          <div id="letter-nounread" class="empty-state hidden">
+            <p class="empty-title">No unread letters</p>
+          </div>
+        </aside>
+        <section class="mail-thread" id="mailthread">
+          <div id="letter-pick" class="empty-state">
+            <div class="empty-icon"><svg class="icon"><use href="#i-bell"/></svg></div>
+            <p class="empty-title">Choose a person</p>
+            <p class="muted">Start a letter, or open one from the list.</p>
+          </div>
+          <div id="letter-new" class="mail-new hidden">
+            <div class="mail-thread-head">
+              <button id="letterbacknew" type="button" class="secondary mail-back">Back</button>
+              <h2 class="card-title">New letter</h2>
+            </div>
+            <p class="muted small">Choose who receives it</p>
+            <ul id="lettercontacts" class="mail-people-list"></ul>
+            <div id="letter-nocontact" class="empty-state hidden">
+              <p class="empty-title">No one to write to yet</p>
+              <p class="muted">Another device of this vault, or someone you share a folder with, can receive a letter.</p>
+            </div>
+          </div>
+          <div id="letter-talk" class="mail-talk hidden">
+            <header class="mail-thread-head">
+              <button id="letterback" type="button" class="secondary mail-back">Back</button>
+              <div class="mail-who">
+                <span id="letteravatar" class="mail-avatar" data-no-i18n></span>
+                <div>
+                  <h2 id="lettername" class="card-title" data-no-i18n></h2>
+                  <p id="lettervia" class="muted small"></p>
+                </div>
+              </div>
+            </header>
+            <div id="letterthread" class="mail-bubbles"></div>
+            <form id="letterform" class="mail-compose">
+              <label class="sr-only" for="lettertext">Write a letter</label>
+              <textarea id="lettertext" rows="2" maxlength="16384" placeholder="Write a letter" required></textarea>
+              <button type="submit">Send letter</button>
+            </form>
+            <p id="letternote" class="muted small" role="status"></p>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- Peers -->
     <div class="page hidden" data-page="peers">
       <div class="card">
@@ -1099,6 +1164,7 @@
         <button type="button" class="more-item" data-nav="backups"><svg class="icon"><use href="#i-backup"/></svg><span>Backups</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="viz"><svg class="icon"><use href="#i-viz"/></svg><span>Visualization</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="import"><svg class="icon"><use href="#i-backup"/></svg><span>Import</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
+        <button type="button" class="more-item" data-nav="letters"><svg class="icon"><use href="#i-bell"/></svg><span>Letters</span><span class="nav-count hidden" data-letter-count data-no-i18n></span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="trash"><svg class="icon"><use href="#i-trash"/></svg><span>Trash</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="policies"><svg class="icon"><use href="#i-policies"/></svg><span>Policies</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="peers"><svg class="icon"><use href="#i-peers"/></svg><span>Peers</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>

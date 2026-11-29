@@ -105,6 +105,30 @@ impl Trust<'_> {
         }
     }
 
+    /// A letter is sealed to one device the writer already knows: another
+    /// device of this vault, or someone in a folder the writer belongs to.
+    /// The body opens only with that device's K8.
+    fn may_send_letter(&self, device: &Id16, key_id: &KeyId) -> bool {
+        if self.revoked.contains(device) {
+            return false;
+        }
+        let KeyId::Kem(recipient) = key_id else {
+            return false;
+        };
+        if self.devices.get(device).is_some() {
+            return true;
+        }
+        let Some(members) = self.members else {
+            return false;
+        };
+        let folders = members.folders_of(device);
+        if folders.is_empty() {
+            return false;
+        }
+        self.devices.get(recipient).is_some()
+            || folders.iter().any(|f| members.get(f, recipient).is_some())
+    }
+
     /// The folder a member's record belongs to: its scope for folder
     /// kinds, the folder of a `share-ledger:` key for batches.
     fn member_folder(kind: Kind, scope: &Id16, key_id: Option<&KeyId>) -> Option<Id16> {
@@ -127,11 +151,25 @@ impl RecordTrust for Trust<'_> {
         if let Some(k) = self.devices.signing_key(device) {
             return Some(k);
         }
+        if kind == Kind::Letter {
+            // A member has no device record. Any folder that lists them
+            // carries the same K6.
+            let members = self.members?;
+            for folder in members.folders_of(device) {
+                if let Some(k) = members.signing_key(&folder, device) {
+                    return Some(k);
+                }
+            }
+            return None;
+        }
         let folder = Self::member_folder(kind, scope, None)?;
         self.members?.signing_key(&folder, device)
     }
 
     fn may_write(&self, device: &Id16, kind: Kind, scope: &Id16, key_id: &KeyId) -> bool {
+        if kind == Kind::Letter {
+            return self.may_send_letter(device, key_id);
+        }
         if self.devices.get(device).is_none() {
             // A member device: its folder's rows only, under that folder's keys.
             let Some(folder) = Self::member_folder(kind, scope, Some(key_id)) else {

@@ -49,6 +49,10 @@ Alpha-0-format.md sections 76 and 77.20. Commands, local API routes, event-strea
 4. Update this table before publishing each storage format version, with the release number and reader status.
 5. Once the product launches (first public release), every subsequent format change requires forward compatibility for at least one previous version.
 
+## Letters (kind 29; packs and folder bytes unchanged)
+
+A `letter` record lives at `vault/letters/<recipient>/<sender>/<seq>-<part>.rec`. The body is sealed with `kem:<recipient>` (the recipient device's K8, hybrid X25519 + ML-KEM-768) and signed by the sender. Every seq is one letter; a later record does not replace an earlier one. The record is not announced in the ledger. Device-local `state/letters.json` holds letters this device opened and letters it sent (the sender cannot open the stored record). Earlier versions do not know kind 29: they leave the objects in place and cannot read them. See [../messages.md](../messages.md).
+
 ## Notification channels (storage format unchanged)
 
 Two device-local files in the device directory, never synced and never read from a storage: `notify.json` (the push channels with their tokens, keys and passwords, and the summary hour; mode 0600) and `notify-outbox.json` (messages waiting for the network, the alerts of the last 24 hours for the daily summary and the day the summary was sent for; mode 0600). See [docs/notifications.md](../notifications.md). Nothing is written to a storage or to the ledger, so devices of any version work together.

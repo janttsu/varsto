@@ -480,7 +480,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("themetoggle2").onclick = toggleTheme;
 
   // Navigation between the pages of the app section.
-  var titles = { overview: "Overview", files: "Files", shared: "Shared", storages: "Storages", backups: "Backups", import: "Import", trash: "Trash", policies: "Policies", peers: "Peers", viz: "Visualization", organization: "Organization", settings: "Settings", recovery: "Recovery package", help: "Help", more: "More" };
+  var titles = { overview: "Overview", files: "Files", letters: "Letters", shared: "Shared", storages: "Storages", backups: "Backups", import: "Import", trash: "Trash", policies: "Policies", peers: "Peers", viz: "Visualization", organization: "Organization", settings: "Settings", recovery: "Recovery package", help: "Help", more: "More" };
   var legacyPages = { folders: "files", sharing: "shared" };
   function pageTitle(p) { return titles[p] || "Overview"; }
   var currentPage = (function () { try { var p = sessionStorage.getItem("varsto-page"); p = legacyPages[p] || p; return titles[p] ? p : "overview"; } catch (e) { return "overview"; } })();
@@ -496,10 +496,11 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     currentPage = page;
     try { sessionStorage.setItem("varsto-page", page); } catch (e) {}
     document.querySelectorAll(".page").forEach(function (d) { d.classList.toggle("hidden", d.dataset.page !== page); });
-    var tab = page === "help" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
+    var tab = page === "help" || page === "letters" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
     document.querySelectorAll(".sidebar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === page) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     document.querySelectorAll(".tabbar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === tab) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     if (document.body.dataset.view === "app") { $("pagetitle").textContent = pageTitle(page); }
+    if (page === "letters") { loadLetters(true); }
     if (page === "peers") { loadP2p(); }
     if (page === "organization") { loadOrg(); }
     if (page === "backups") { loadBackups(); }
@@ -568,6 +569,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!st.has_vault) { show("setup"); showPreHelp(true); takeLink(); return; }
       if (!st.unlocked) { show("unlock"); showPreHelp(false); return; }
       show("app");
+      refreshLetterBadge();
       if (currentPage === "settings") { loadLogs(); loadNotify(); }
       return refreshStatus().then(takeLink);
     }).catch(function (e) { log("error: " + e.message); });
@@ -4593,6 +4595,11 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     on("sync.started", function () { syncLive = true; statusSoon(); });
     ["move.waiting", "move.done", "policy.changed", "ledger.health", "backup", "trash", "files.new", "space.low", "space.ok", "storage.problem", "storage.ok", "folder.paused", "peer.connected", "peer.disconnected"].forEach(function (k) { on(k, function () { serviceSoon(); }); });
     on("config.changed", function () { serviceSoon(); statusSoon(); });
+    on("letters.arrived", function () {
+      log("A new letter arrived");
+      if (currentPage === "letters") { loadLetters(true); }
+      else { refreshLetterBadge(); }
+    });
     // A device asked for a folder, or membership changed on another device: the access card follows.
     on("folder.request", function (d) { f3Reload(); if (d.device) { log(d.device + " asks for folder " + d.folder); } });
     on("folder.changed", function () { f3Reload(); });
@@ -6088,6 +6095,224 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       busy(true);
       return api("POST", "/api/reset", { confirm: "reset" }).then(function (r) { log("device reset: removed " + ((r.removed || []).join(", ") || "nothing")); ev.target.reset(); $("resetbtn").disabled = true; $("resetbtn").dataset.keepDisabled = "1"; lastStatus = null; selectedFile = null; nav("overview"); return refreshState(); }).catch(function (e) { alertBox(e.message); }).then(function () { busy(false); });
     });
+  };
+
+  var letterThread = null;
+  var letterFilter = "all";
+  var letterCache = [];
+  var letterContacts = [];
+  function letterBadge(letters) {
+    var n = (letters || []).filter(function (m) { return m.unread; }).length;
+    document.querySelectorAll("[data-letter-count]").forEach(function (node) {
+      node.textContent = n ? String(n) : "";
+      node.classList.toggle("hidden", !n);
+    });
+  }
+  function refreshLetterBadge() {
+    return api("GET", "/api/messages").then(letterBadge).catch(function () {});
+  }
+  function letterWho(m) { return m.place === "sent" ? m.recipient_name : m.sender_name; }
+  function letterOther(m) { return m.place === "sent" ? m.recipient : m.sender; }
+  function letterInitial(name) {
+    var t = (name || "?").trim();
+    return t ? t.charAt(0).toUpperCase() : "?";
+  }
+  function letterPreview(text) {
+    return (text || "").replace(/\s+/g, " ").trim();
+  }
+  function letterViaText(via) {
+    return via === "this vault" ? "This vault" : (via || "");
+  }
+  function letterGroups() {
+    var map = {};
+    letterCache.forEach(function (m) {
+      var id = letterOther(m);
+      if (!map[id]) { map[id] = { id: id, name: letterWho(m), via: "", letters: [], unread: 0, last: 0 }; }
+      var g = map[id];
+      g.letters.push(m);
+      if (m.unread) { g.unread += 1; }
+      if (m.sent_utc >= g.last) { g.last = m.sent_utc; g.name = letterWho(m) || g.name; }
+    });
+    letterContacts.forEach(function (c) {
+      if (!map[c.device]) { return; }
+      map[c.device].via = c.via || "";
+      if (c.name) { map[c.device].name = c.name; }
+    });
+    return Object.keys(map).map(function (id) { return map[id]; }).sort(function (a, b) { return b.last - a.last; });
+  }
+  function letterGroup(id) {
+    var found = null;
+    letterGroups().forEach(function (g) { if (g.id === id) { found = g; } });
+    return found;
+  }
+  function showLetterPane(mode) {
+    var mail = $("mail");
+    mail.dataset.mode = mode;
+    mail.dataset.screen = mode === "pick" ? "people" : "thread";
+    $("letter-pick").classList.toggle("hidden", mode !== "pick");
+    $("letter-new").classList.toggle("hidden", mode !== "new");
+    $("letter-talk").classList.toggle("hidden", mode !== "thread");
+  }
+  function renderPeople() {
+    var groups = letterGroups().filter(function (g) { return letterFilter !== "unread" || g.unread > 0; });
+    var list = $("letterpeople");
+    list.innerHTML = "";
+    groups.forEach(function (g) {
+      var b = el("button", "mail-person" + (g.unread ? " unread" : "") + (g.id === letterThread ? " selected" : ""));
+      b.type = "button";
+      var av = el("span", "mail-avatar", letterInitial(g.name));
+      av.setAttribute("data-no-i18n", "");
+      var body = el("span", "mail-person-body");
+      var top = el("span", "mail-person-top");
+      var name = el("span", "mail-person-name", g.name || g.id);
+      name.setAttribute("data-no-i18n", "");
+      var when = el("span", "mail-person-time", fmtWhen(g.last));
+      when.setAttribute("data-no-i18n", "");
+      top.appendChild(name);
+      top.appendChild(when);
+      var last = g.letters[g.letters.length - 1];
+      g.letters.forEach(function (m) { if (m.sent_utc >= last.sent_utc) { last = m; } });
+      var preview = el("span", "mail-person-preview", letterPreview(last.text));
+      preview.setAttribute("data-no-i18n", "");
+      body.appendChild(top);
+      body.appendChild(preview);
+      b.appendChild(av);
+      b.appendChild(body);
+      if (g.unread) { b.appendChild(el("span", "mail-dot")); }
+      b.onclick = function () { openThread(g.id); };
+      var li = el("li");
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    var none = letterCache.length === 0;
+    var nounread = !none && letterFilter === "unread" && groups.length === 0;
+    $("letter-empty").classList.toggle("hidden", !none);
+    $("letter-nounread").classList.toggle("hidden", !nounread);
+    list.classList.toggle("hidden", none || nounread);
+  }
+  function renderContacts() {
+    var list = $("lettercontacts");
+    list.innerHTML = "";
+    letterContacts.forEach(function (c) {
+      var b = el("button", "mail-contact");
+      b.type = "button";
+      var av = el("span", "mail-avatar", letterInitial(c.name));
+      av.setAttribute("data-no-i18n", "");
+      var body = el("span", "mail-person-body");
+      var name = el("span", "mail-person-name", c.name);
+      name.setAttribute("data-no-i18n", "");
+      var via = el("span", "mail-person-preview", letterViaText(c.via));
+      if (c.via && c.via !== "this vault") { via.setAttribute("data-no-i18n", ""); }
+      body.appendChild(name);
+      if (c.via) { body.appendChild(via); }
+      b.appendChild(av);
+      b.appendChild(body);
+      b.onclick = function () { openThread(c.device, true); };
+      var li = el("li");
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    $("letter-nocontact").classList.toggle("hidden", letterContacts.length > 0);
+    list.classList.toggle("hidden", letterContacts.length === 0);
+  }
+  function renderThread() {
+    var g = letterGroup(letterThread);
+    var contact = null;
+    letterContacts.forEach(function (c) { if (c.device === letterThread) { contact = c; } });
+    if (!g && !contact) { letterThread = null; showLetterPane("pick"); return; }
+    showLetterPane("thread");
+    var name = (g && g.name) || (contact && contact.name) || letterThread;
+    $("lettername").textContent = name;
+    $("letteravatar").textContent = letterInitial(name);
+    var via = (contact && contact.via) || (g && g.via) || "";
+    var viaNode = $("lettervia");
+    viaNode.textContent = letterViaText(via);
+    if (via && via !== "this vault") { viaNode.setAttribute("data-no-i18n", ""); }
+    else { viaNode.removeAttribute("data-no-i18n"); }
+    var box = $("letterthread");
+    box.innerHTML = "";
+    var letters = (g ? g.letters.slice() : []).sort(function (a, b) { return a.sent_utc - b.sent_utc || a.id.localeCompare(b.id); });
+    letters.forEach(function (m) {
+      var wrap = el("div", "mail-bubble " + (m.place === "sent" ? "mine" : "theirs"));
+      var text = el("p", "mail-text", m.text);
+      text.setAttribute("data-no-i18n", "");
+      var meta = el("div", "mail-meta");
+      var when = el("span", null, fmtWhen(m.sent_utc));
+      when.setAttribute("data-no-i18n", "");
+      meta.appendChild(when);
+      if (m.unread) { meta.appendChild(el("span", null, "New")); }
+      var del = el("button", "secondary mail-del", "Delete letter");
+      del.type = "button";
+      del.onclick = function () { deleteLetter(m.id); };
+      meta.appendChild(del);
+      wrap.appendChild(text);
+      wrap.appendChild(meta);
+      box.appendChild(wrap);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  function renderLetters() {
+    renderPeople();
+    if ($("mail").dataset.mode === "new") { renderContacts(); return; }
+    if (letterThread) { renderThread(); }
+    else { showLetterPane("pick"); }
+  }
+  function loadLetters(keep) {
+    if (!keep) { letterThread = null; }
+    return Promise.all([api("GET", "/api/messages/contacts"), api("GET", "/api/messages")]).then(function (pair) {
+      letterContacts = pair[0] || [];
+      letterCache = pair[1] || [];
+      letterBadge(letterCache);
+      renderLetters();
+    }).catch(function (e) { alertBox(e.message); });
+  }
+  function openThread(id, focus) {
+    letterThread = id;
+    renderThread();
+    var g = letterGroup(id);
+    if (focus || !g || !g.letters.length) { $("lettertext").focus(); }
+    var unread = letterCache.filter(function (m) { return letterOther(m) === id && m.unread; });
+    if (!unread.length) { return; }
+    var chain = Promise.resolve();
+    unread.forEach(function (m) {
+      chain = chain.then(function () { return api("GET", "/api/messages?id=" + encodeURIComponent(m.id)); });
+    });
+    chain.then(function () { return loadLetters(true); }).catch(function (e) { alertBox(e.message); });
+  }
+  function deleteLetter(id) {
+    confirmBox("Delete this letter from this device and from the storage?", { ok: "Delete letter", danger: true }).then(function (yes) {
+      if (!yes) { return; }
+      return api("POST", "/api/messages/delete", { id: id }).then(function () {
+        $("letternote").textContent = "Letter deleted";
+        return loadLetters(true);
+      });
+    }).catch(function (e) { alertBox(e.message); });
+  }
+  function startLetter() {
+    letterThread = null;
+    showLetterPane("new");
+    renderContacts();
+  }
+  document.querySelectorAll(".mail-filter").forEach(function (b) {
+    b.onclick = function () {
+      letterFilter = b.dataset.filter || "all";
+      document.querySelectorAll(".mail-filter").forEach(function (x) { x.classList.toggle("on", x === b); });
+      renderPeople();
+    };
+  });
+  $("letternew").onclick = startLetter;
+  $("letterback").onclick = function () { letterThread = null; showLetterPane("pick"); renderPeople(); };
+  $("letterbacknew").onclick = function () { showLetterPane("pick"); };
+  $("letterform").onsubmit = function (ev) {
+    ev.preventDefault();
+    var text = $("lettertext").value;
+    if (!letterThread) { alertBox("Choose who receives it"); return; }
+    if (!text.trim()) { alertBox("Write the letter first"); return; }
+    api("POST", "/api/messages", { to: letterThread, text: text }).then(function () {
+      $("lettertext").value = "";
+      $("letternote").textContent = "Letter sent";
+      return loadLetters(true);
+    }).catch(function (e) { alertBox(e.message); });
   };
 
   refreshState();

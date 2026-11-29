@@ -4058,6 +4058,24 @@ fn api_unlocked(
             service.forward = Some(engine.forward_status());
             Ok(serde_json::to_value(r)?)
         }
+        // Letters sealed to this device, or sent from it (messages).
+        (Method::Get, "/api/messages/contacts") => {
+            Ok(serde_json::to_value(engine.message_contacts()?)?)
+        }
+        (Method::Get, "/api/messages") => {
+            if let Some(id) = query_param(query, "id") {
+                Ok(serde_json::to_value(engine.message_show(&id)?)?)
+            } else {
+                Ok(serde_json::to_value(engine.message_list()?)?)
+            }
+        }
+        (Method::Post, "/api/messages") => Ok(serde_json::to_value(engine.message_send(
+            &s(input, "to")?,
+            &s(input, "text")?,
+        )?)?),
+        (Method::Post, "/api/messages/delete") => {
+            Ok(serde_json::to_value(engine.message_delete(&s(input, "id")?)?)?)
+        }
         // The mailbox for offline pool disks (section 78).
         (Method::Get, "/api/mailbox") => Ok(serde_json::to_value(engine.mailbox_status())?),
         (Method::Post, "/api/mailbox") => {
