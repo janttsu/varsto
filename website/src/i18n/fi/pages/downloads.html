@@ -6,37 +6,47 @@ description: Lataa Varsto-sovellus Linuxille, Windowsille, macOS:lle ja Androidi
 ---
     <h1>Lataukset</h1>
     <p class="note">Katso <a href="{{L}}screenshots/">kuvakaappauksista</a>, miltä alfa näyttää.</p>
-    <p class="note">Haluatko uusimman kehitysversion? <a href="{{L}}daily/">Päivittäiset versiot</a> ovat allekirjoittamattomia, eivätkä ne sovi tuotantodatalle.</p>
     <p class="lead">Jokaiselle alustalle yksi paketti, jossa ovat taustapalvelu, käyttöliittymä ja sama komentorivi; Linuxissa ja macOS:ssä palvelu käynnistyy kirjautuessa (systemd-käyttäjäyksikkönä tai launch agentina), Windowsissa sitä ajaa ilmoitusalueen sovellus. Linuxissa ja Windowsissa käyttöliittymä avautuu selaimeesi; macOS:ssä natiivisovelluksella on oma ikkunansa. Alfa: käytä vain testidatalla ja pidä huolta omista varmuuskopioistasi.</p>
-    <p class="note"><strong>Android.</strong> APK on allekirjoitettu julkaisua varten uudella avaimella, joten seuraavat versiot asentuvat sen päälle päivityksenä. Aiempi debug-APK (alpha.15 tai vanhempi päivittäinen versio) ei päivity siihen: poista vanha sovellus ensin, mikä poistaa laitteen holvikopion, joten varmista, että holvi on vielä toisella laitteella tai tallennuspaikassa, ja asenna sitten uusi APK.</p>
     <p class="note">Latauslista on englanniksi.</p>
-        <p class="note">Alfa ei ole sovelluskaupassa. Tarkista tiedosto julkaisuavaimella allekirjoitetusta tarkistussummalistasta. Applen ja Microsoftin koodiallekirjoitusta ei vielä ole, joten macOS ja Windows varoittavat asennuksessa. Android-paketti on allekirjoitettu projektin omalla avaimella.</p>
+    <p class="note">Alfa ei ole sovelluskaupassa. Tarkista tiedosto julkaisuavaimella allekirjoitetusta tarkistussummalistasta. Applen ja Microsoftin koodiallekirjoitusta ei vielä ole, joten macOS ja Windows varoittavat asennuksessa. Android-paketti on allekirjoitettu projektin omalla avaimella. Päivittäinen kanava ei kuulu tähän asennukseen.</p>
     {{DOWNLOADS_GROUPED}}
-    <p class="note"><strong>iOS.</strong> iOS-paketti on allekirjoittamaton <code>.ipa</code>. Se ei asennu pelkästä tiedostosta. AltStore, SideStore tai Sideloadly allekirjoittaa sen omalla Apple ID:lläsi ja asentaa sen. Varstolla ei ole Applen kehittäjäallekirjoitusta. Sideloadlyn virhe allekirjoituksesta, Apple ID:stä joka ei voi allekirjoittaa enempää sovelluksia, vanhentuneesta asennuksesta tai laitteesta joka ei luota kehittäjään tulee siltä työkalulta tai Applelta, ei rikkinäisestä paketista. Sama tiedosto on se, jonka nämä työkalut asentavat. Sovellus on käännetty CI:ssä, eikä sitä ole ajettu oikealla laitteella. Kuoren lähde on hakemistossa <code>apps/ios</code> <a href="https://github.com/janttsu/varsto" rel="noopener">GitHubissa</a>.</p>
-    <p class="note"><strong>Linuxin tiedostoselaimet.</strong> <code>varsto install</code> rekisteröi paikkamerkin tyypin. Ubuntun Filesissä (Nautilus) ja Linux Mintin Nemossa <code>.varsto-placeholder</code>-tiedoston kaksoisnapsautus lataa tiedoston ja avaa sen. Nautilus saa myös kaksi skriptiä, Lataa ja Vapauta tilaa. Nemo saa samat kaksi toimintoa hiiren oikean painikkeen valikkoon. Lataus tuo tiedoston tälle koneelle. Tilan vapautus palauttaa paikkamerkin ja jättää kopiot tallennuspaikkoihisi. Se on valikoiva synkronointi.</p>
-    <h2>Asennus ja tarkistus</h2>
+    <h2>Asennus, yksi laite kerrallaan</h2>
+    <p>Ota yksi laite käyttöön, sitten seuraava. Tämän sivun tiedostot ovat <code>varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz</code>, <code>Varsto-{{VERSION}}-setup.exe</code>, <code>Varsto-{{VERSION}}-macos.dmg</code>, <code>varsto-{{VERSION}}-android.apk</code> ja <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>.</p>
+    <h3>Linux</h3>
+    <p>Staattinen paketti. Pura se ja aja <code>./varsto</code> kerran: se asentaa itsensä käyttäjällesi (<code>varsto</code> PATH-polussa, ilmoitusalue kirjautuessa, valikkokohta; ei rootia).</p>
     <pre><code>curl -O https://varsto.net/downloads/SHA256SUMS
 curl -O https://varsto.net/downloads/varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 sha256sum -c SHA256SUMS --ignore-missing
 tar xzf varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 cd varsto-{{VERSION}}-x86_64-unknown-linux-musl
-./varsto desktop        # opens the desktop interface in your browser
-./varsto --help         # command line</code></pre>
-    <h2>Kääntäminen lähdekoodista</h2>
-    <p>Lähdekoodi on osoitteessa <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; jokainen julkaisu on siellä tagi, jonka <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub-julkaisuun</a> on liitetty samat tiedostot, ja alla oleva lähdekoodiarkisto vastaa sitä. Vakaalla Rust-työkaluketjulla (1.85 tai uudempi): <code>git clone https://github.com/janttsu/varsto.git</code> tai pura arkisto, sitten <code>cargo build --release</code>; ohjelmatiedosto on <code>target/release/varsto</code>. <code>cargo test --workspace</code> ajaa testisarjan, mukaan lukien kahden laitteen skenaariot.</p>
-    <h2>Työpöytäkäyttöliittymä</h2>
-    <p>Linuxissa ja Windowsissa oletus on <code>varsto tray</code>: ilmoitusalueen kuvake, josta voi avata ja keskeyttää ja josta löytyy asennuskohta, kun uudempi versio on saatavilla; taustapalvelu synkronoi muutokset sekunneissa itsestään. <code>varsto desktop</code> käynnistää pienen verkkopalvelimen, joka kuuntelee osoitteessa 127.0.0.1 satunnaisessa portissa, tulostaa kertakäyttöisen linkin istuntotunnisteineen ja avaa sen oletusselaimessasi. Siihen pääsevät vain tämän tietokoneen ohjelmat; sivu hylkää pyynnöt, joissa ei ole tunnistetta, sekä pyynnöt, joiden Host-otsake ei ole paikallinen osoite. Käyttöliittymästä voit luoda holvin tai liittyä holviin, lisätä tallennuspaikkoja ja kansioita, jakaa, asettaa säilytyssääntöjä ja listata kaksoiskappaleita; synkronointi, tarkistus ja korjaus toimivat itsestään. Sovelluspaketti ja <code>Varsto.cmd</code> tekevät täsmälleen tämän.</p>
+./varsto                 # installs itself for your user; then run varsto</code></pre>
+    <p class="note"><strong>Linuxin tiedostoselaimet.</strong> <code>varsto install</code> rekisteröi paikkamerkin tyypin. Ubuntun Filesissä (Nautilus) ja Linux Mintin Nemossa <code>.varsto-placeholder</code>-tiedoston kaksoisnapsautus lataa tiedoston ja avaa sen. Nautilus saa myös kaksi skriptiä, Lataa ja Vapauta tilaa. Nemo saa samat kaksi toimintoa hiiren oikean painikkeen valikkoon. Lataus tuo tiedoston tälle koneelle. Tilan vapautus palauttaa paikkamerkin ja jättää kopiot tallennuspaikkoihisi. Se on valikoiva synkronointi.</p>
+    <h3>Windows</h3>
+    <p><code>Varsto-{{VERSION}}-setup.exe</code>. Se on allekirjoittamaton, joten SmartScreen voi sanoa, että Windows suojasi tietokonettasi: valitse Lisätietoja ja sitten Suorita silti.</p>
+    <h3>macOS</h3>
+    <p><code>Varsto-{{VERSION}}-macos.dmg</code> (Apple Silicon). Avaa levykuva, vedä Varsto Ohjelmiin, ja avaa sovellus ensimmäisellä kerralla oikealla painikkeella ja Avaa, koska se on allekirjoittamaton.</p>
+    <h3>Android</h3>
+    <p>Julkaisuallekirjoitettu sivulataus-APK <code>varsto-{{VERSION}}-android.apk</code>. Salli asennus, kun puhelin kysyy. Se on allekirjoitettu julkaisua varten uudella avaimella, joten seuraavat versiot asentuvat sen päälle päivityksenä. Aiempi debug-APK (alpha.15 tai vanhempi päivittäinen versio) ei päivity siihen: poista vanha sovellus ensin, mikä poistaa laitteen holvikopion, joten varmista, että holvi on vielä toisella laitteella tai tallennuspaikassa, ja asenna sitten uusi APK.</p>
+    <h3>iOS</h3>
+    <p>Paketti on allekirjoittamaton <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>. Se ei ole kaupan sovellus, eikä se asennu pelkästä tiedostosta. AltStore, SideStore tai Sideloadly allekirjoittaa sen omalla Apple ID:lläsi ja asentaa sen. Varstolla ei ole Applen kehittäjäallekirjoitusta. Sideloadlyn virhe allekirjoituksesta, Apple ID:stä joka ei voi allekirjoittaa enempää sovelluksia, vanhentuneesta asennuksesta tai laitteesta joka ei luota kehittäjään tulee siltä työkalulta tai Applelta, ei rikkinäisestä paketista. Sama tiedosto on se, jonka nämä työkalut asentavat. Sovellus on käännetty CI:ssä, eikä sitä ole ajettu oikealla laitteella. Kuoren lähde on hakemistossa <code>apps/ios</code> <a href="https://github.com/janttsu/varsto" rel="noopener">GitHubissa</a>.</p>
     <h2>Pika-aloitus (komentorivi)</h2>
     <pre><code>export VARSTO_PASSPHRASE='a long passphrase'
-varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key once; keep it offline
+varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key and two word sets (vault words, recovery words) once
 varsto --home ~/.varsto-laptop storage add-local box /mnt/box
-varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced
+varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced   # asks for the 24 recovery words
 varsto --home ~/.varsto-laptop sync
 
 # another device that can reach the same storage
-varsto --home ~/.varsto-desk join --name desk --vault-key &lt;hex&gt; --storage-path /mnt/box
+varsto --home ~/.varsto-desk join --name desk --storage-path /mnt/box   # asks for the vault key (hex or the 24 vault words)
+varsto --home ~/.varsto-desk folder request docs        # no content yet: ask an owner
+varsto --home ~/.varsto-laptop sync &amp;&amp; varsto --home ~/.varsto-laptop folder approve docs desk   # on an owner device
+varsto --home ~/.varsto-desk sync                        # reads the grant
 varsto --home ~/.varsto-desk folder attach docs ~/synced
 varsto --home ~/.varsto-desk sync
-varsto --home ~/.varsto-desk status --json
-varsto --home ~/.varsto-desk fsck --verify</code></pre>
-    <p class="note">Holviavain on pääavain heksamuodossa. Jos menetät sen ja kaikki laitteesi, menetät datan: tiliä tai avaimen talletusta ei ole.</p>
+varsto --home ~/.varsto-desk status --json</code></pre>
+    <p class="note">Kirjoita muistiin molemmat sanajoukot, jotka <code>init</code> tulostaa. Holvisanat avaavat laitteiden nimet, kansioiden nimet ja tallennuksen kirjanpidon. Kansioiden sisältö tarvitsee palautussanat. Tiliä, joka voisi korvata ne, ei ole.</p>
+    <h2>Työpöytäkäyttöliittymä</h2>
+    <p>Linuxissa ja Windowsissa oletus on <code>varsto tray</code>: ilmoitusalueen kuvake, josta voi avata ja keskeyttää ja josta löytyy asennuskohta, kun uudempi versio on saatavilla; taustapalvelu synkronoi muutokset sekunneissa itsestään. <code>varsto desktop</code> käynnistää pienen verkkopalvelimen, joka kuuntelee osoitteessa 127.0.0.1 satunnaisessa portissa, tulostaa kertakäyttöisen linkin istuntotunnisteineen ja avaa sen oletusselaimessasi. Siihen pääsevät vain tämän tietokoneen ohjelmat; sivu hylkää pyynnöt, joissa ei ole tunnistetta, sekä pyynnöt, joiden Host-otsake ei ole paikallinen osoite. Käyttöliittymästä voit luoda holvin tai liittyä holviin, lisätä tallennuspaikkoja ja kansioita, jakaa, asettaa säilytyssääntöjä ja listata kaksoiskappaleita; synkronointi, tarkistus ja korjaus toimivat itsestään. Sovelluspaketti ja <code>Varsto.cmd</code> tekevät täsmälleen tämän.</p>
+    <h2>Kääntäminen lähdekoodista</h2>
+    <p>Lähdekoodi on osoitteessa <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; jokainen julkaisu on siellä tagi, jonka <a href="https://github.com/janttsu/varsto/releases" rel="noopener">GitHub-julkaisuun</a> on liitetty samat tiedostot, ja alla oleva lähdekoodiarkisto vastaa sitä. Vakaalla Rust-työkaluketjulla (1.85 tai uudempi): <code>git clone https://github.com/janttsu/varsto.git</code> tai pura arkisto, sitten <code>cargo build --release</code>; ohjelmatiedosto on <code>target/release/varsto</code>. <code>cargo test --workspace</code> ajaa testisarjan, mukaan lukien kahden laitteen skenaariot.</p>
+    <p class="note">Testaajille: <a href="{{L}}daily/">päivittäiset versiot</a> ovat erillinen kanava, eivät tämä asennus. <code>varsto update --daily</code> asentaa uusimman päivittäisen version julkaisun sijaan. Se on allekirjoitettu omalla avaimellaan, eikä se ole koskaan automaattinen.</p>

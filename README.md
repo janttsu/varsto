@@ -25,7 +25,7 @@ None of this is finished. See [docs/architecture](docs/architecture/README.md) f
 
 ## Status
 
-Alpha (0.0.1-alpha.16, storage format 3): the core works on Linux, macOS and Windows (since alpha.9 the macOS and Windows packages are built and tested on GitHub-hosted runners on every change, the Windows one on Windows Server 2025; they have not been through the manual checklists on real machines yet) as a background service with a tray or menu-bar app, a local desktop interface, a command line, and an Android shell (a release-signed, sideloadable APK; an earlier debug APK must be uninstalled before it is installed, which removes that device's copy of the vault). The iOS app (`apps/ios`, `crates/varsto-ffi`) is built and launched on the iOS Simulator in CI but has not run on a real device yet; there is no vendor relay for vaults without a reachable device, and no audit yet. See [docs/spec/alpha-0-format.md](docs/spec/alpha-0-format.md) for what it does and does not do.
+Alpha (0.0.1-alpha.17, storage format 3): the core works on Linux, macOS and Windows (since alpha.9 the macOS and Windows packages are built and tested on GitHub-hosted runners on every change, the Windows one on Windows Server 2025; they have not been through the manual checklists on real machines yet) as a background service with a tray or menu-bar app, a local desktop interface, a command line, and an Android shell (a release-signed, sideloadable APK; an earlier debug APK must be uninstalled before it is installed, which removes that device's copy of the vault). The iOS app (`apps/ios`, `crates/varsto-ffi`) is built and launched on the iOS Simulator in CI but has not run on a real device yet; there is no vendor relay for vaults without a reachable device, and no audit yet. See [docs/spec/alpha-0-format.md](docs/spec/alpha-0-format.md) for what it does and does not do.
 
 **Released in 0.0.1-alpha.13** (spec sections 1 to 31): small blocks stored in packs (fewer objects and requests on buckets), the interface, tray and website in English, Finnish and Swedish, organizations for business use (administrators, device approval, removing a person, a signed log), peer-to-peer and the background service on by default, a default durability policy, block sizes that follow the file size, encrypted chunked sync through any directory, S3-compatible bucket or rclone remote, signed per-device ledger and convergence between devices that are never online together, conflict copies and a local trash copy of deleted files, selective sync with placeholders, transferrer disks, untrusted replica devices, folder sharing with another user by key (sealed to a post-quantum request code), encrypted thumbnails, self-update, hybrid Ed25519 + ML-DSA-65 signatures, an MCP server with per-folder grants, durability policies with alerts, peer-to-peer transfer between your devices on the LAN and over the internet (QUIC with hole punching, and a relay through one of your own reachable devices when punching fails; tested on localhost and on the maintainer's own networks only), zstd compression before encryption, Strongroom folders that open only with a FIDO2 security key (libfido2 tools), a printable recovery kit (24 words, 2-of-3 shares), a pool of removable disks that are filled, checked, ejected and recognized when they come back (with "attach this disk" prompts for files that are on a disk that is away), Varsto's own last-accessed record with cost advice from open price data, and backups: read-only snapshots of a directory kept on the storages only (never on your other devices), deleted from them once their retention in days has passed, and restored only into a directory you name.
 
@@ -35,10 +35,19 @@ Alpha (0.0.1-alpha.16, storage format 3): the core works on Linux, macOS and Win
 
 **Released in 0.0.1-alpha.16** (spec sections 72 to 83, [docs/spec/format-3-design.md](docs/spec/format-3-design.md)): storage format 3. The ledger claims packs of a few fixed sizes instead of every block, each folder keeps a signed block map, every record is signed and names its key, manifests and trash lists are a base plus small deltas, and a storage sees opaque objects of a few sizes and nothing else. A folder key reaches a device only as a grant an owner approved by hand, so a device that joins with the vault words sees folder names and no content until it asks (`varsto folder request`) and an owner answers (`varsto folder approve`); `varsto folder add` asks for a second set of 24 recovery words, which give every folder a recovery copy, and pairing shows six words on both devices. Peers talk TLS only and compare ledger heads, so a storage that withholds or rolls back batches shows a warning. Also in this release: an optional rendezvous service for finding peers across networks and relaying when nothing else works ([docs/rendezvous.md](docs/rendezvous.md)), joining and membership changes that work offline and a sync that no longer fails because one storage is down, one Import page with torrent and YouTube imports ([docs/torrents.md](docs/torrents.md), [docs/youtube.md](docs/youtube.md)), a mailbox that carries blocks to disks that are away, and `varsto service remember` on servers without a desktop session. **Vaults from alpha.15 and earlier must be recreated; there is no upgrade path** (a format 3 build refuses them and says how; the alpha.15 binary stays the tool to read an old vault; [docs/spec/format-versions.md](docs/spec/format-versions.md)).
 
+**Released in 0.0.1-alpha.17** (storage format unchanged from alpha.16): an alpha.16 vault opens as it is and does not have to be recreated. Push notifications through ntfy, Pushover or Telegram (`varsto notify`, or Settings): alerts are on by default, finished backups, new files and a daily summary are opt-in, the tokens stay on the device, and the messages are not end-to-end encrypted on the way through the service. A pull copies blocks this device already has instead of fetching them (the unchanged parts of a changed file, a renamed or moved file, each distinct block of a duplicate once; spec section 84), and a device serves each file it has put in place while its own sync is still running. A pull that fails no longer publishes deletions of files this device has not read. The recovery kit prints both word sets (the vault words open names and the ledger; content needs the recovery words). Share and organization request keys are sealed under the device passphrase. Pausing the service also stops peer-to-peer until it is resumed. Application identifiers are `net.varsto.app` (Android and macOS), `net.varsto.app.ios` (iOS) and `net.varsto.app.alpha` (the unsigned macOS alpha); an already installed app keeps its previous identifier, and its vault is not moved, until it is installed again.
+
 ### Quick start
 
+Install one device at a time. The packages are on <https://varsto.net/downloads/>. Check the file against the signed checksum list on that page before you install it. The daily channel is not part of this install.
+
+- **Linux.** The static package `varsto-0.0.1-alpha.17-x86_64-unknown-linux-musl.tar.gz`. Unpack it and run `./varsto` once: it installs itself for your user (`varsto` on your PATH, the tray at login, a menu entry; no root).
+- **Windows.** `Varsto-0.0.1-alpha.17-setup.exe`. It is unsigned, so SmartScreen may say "Windows protected your PC": choose More info, then Run anyway. [docs/windows.md](docs/windows.md).
+- **macOS.** `Varsto-0.0.1-alpha.17-macos.dmg` (Apple Silicon). Open the disk image, drag Varsto to Applications, then right-click the app and choose Open the first time, because it is unsigned.
+- **Android.** The release-signed sideload APK `varsto-0.0.1-alpha.17-android.apk`. Allow the install when the phone asks. An older debug APK (alpha.15 or an older daily build) must be uninstalled first, which removes that device's copy of the vault, so make sure the vault has another device or a storage.
+- **iOS.** The unsigned `Varsto-0.0.1-alpha.17-ios-unsigned.ipa`. It is not a store app and does not install from the file alone. AltStore, SideStore or Sideloadly sign it with your own Apple ID and install it. The app has not been run on a real device yet. [docs/ios-build.md](docs/ios-build.md).
+
 ```bash
-cargo build --release                      # produces target/release/varsto
 varsto desktop                             # local graphical interface in your browser (127.0.0.1 only)
 export VARSTO_PASSPHRASE='a long passphrase'
 varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key and a kit with two word sets (vault words, recovery words) once
@@ -51,7 +60,6 @@ varsto install                             # Linux: varsto on PATH, tray at logi
 varsto tray                                # Linux/Windows: tray icon + background service (macOS: Varsto.app; Windows: use the installer, docs/windows.md)
 varsto service remember                # keep the passphrase so the service unlocks itself after a restart: desktop keyring, else (also over SSH) systemd-creds, else the kernel keyring until reboot; says which one. varsto service forget removes it
 varsto update --check                      # self-update from the download page (also checked automatically)
-varsto update --daily                      # the newest daily (test) build instead of a release; signed with its own key, never automatic
 varsto transfers --watch                   # uploads, downloads and peer traffic running now
 
 # on another device that can reach the same storage:
@@ -133,6 +141,18 @@ varsto --home ~/.varsto-shared share accept --name laptop --owner-words "<your s
 ```
 
 Test data only. Keep your own backups.
+
+Testers: `varsto update --daily` installs the newest daily build instead of a release. It is signed with its own key, it is never automatic, and it is not part of the install above. The files are at <https://varsto.net/daily/>.
+
+## Developers
+
+Compiling is for people changing Varsto, not for a first install. With a stable Rust toolchain:
+
+```bash
+cargo build --release                      # produces target/release/varsto
+```
+
+The Linux tray needs the D-Bus development package (`libdbus-1-dev` on Debian and Ubuntu). Packages for every platform, CI and the website are in [BUILDING.md](BUILDING.md).
 
 ## Repository layout
 

@@ -6,37 +6,47 @@ description: Descarga Varsto para Linux, Windows, macOS y Android, o el ipa de i
 ---
     <h1>Descargas</h1>
     <p class="note">Mira las <a href="{{L}}screenshots/">capturas</a> para ver cómo es la alfa.</p>
-    <p class="note">¿Quieres la compilación de desarrollo más reciente? Las <a href="{{L}}daily/">compilaciones diarias</a> no están firmadas y no sirven para datos de producción.</p>
     <p class="lead">Un paquete por plataforma, con el servicio en segundo plano, la interfaz y la misma línea de comandos dentro; en Linux y en macOS el servicio arranca al iniciar sesión (una unidad de usuario de systemd o un launch agent) y en Windows lo ejecuta la aplicación de la bandeja. En Linux y en Windows la interfaz se abre en tu navegador; en macOS la aplicación nativa tiene su propia ventana. Alfa: úsala solo con datos de prueba y conserva tus propias copias de seguridad.</p>
-    <p class="note"><strong>Android.</strong> El APK está firmado para la publicación con una clave nueva, así que las publicaciones posteriores se instalan encima como actualización. Un APK de depuración anterior (alpha.15 o una compilación diaria más antigua) no se puede actualizar a este: desinstala antes la aplicación vieja, lo que borra la copia de la bóveda de ese dispositivo, así que asegúrate de que la bóveda esté en otro dispositivo o en un almacenamiento y luego instala el APK nuevo.</p>
     <p class="note">La lista de descargas está en inglés.</p>
-        <p class="note">La alfa no está en una tienda de aplicaciones. Comprueba el archivo con la lista de sumas de comprobación firmada con la clave de publicación. La firma de código de Apple y de Microsoft aún no está, así que macOS y Windows avisan al instalar. El paquete de Android está firmado con la clave propia del proyecto.</p>
+    <p class="note">La alfa no está en una tienda de aplicaciones. Comprueba el archivo con la lista de sumas de comprobación firmada con la clave de publicación. La firma de código de Apple y de Microsoft aún no está, así que macOS y Windows avisan al instalar. El paquete de Android está firmado con la clave propia del proyecto. El canal diario no forma parte de esta instalación.</p>
     {{DOWNLOADS_GROUPED}}
-    <p class="note"><strong>iOS.</strong> El paquete de iOS es un <code>.ipa</code> sin firmar. No se instala solo con el archivo. AltStore, SideStore o Sideloadly lo firman con tu propio Apple ID y lo instalan. Varsto no tiene firma de desarrollador de Apple. Un error de Sideloadly sobre la firma, un Apple ID que no puede firmar más aplicaciones, un sideload caducado o un dispositivo que no confía en el desarrollador viene de esa herramienta o de Apple, no de un paquete roto. El mismo archivo es el que instalan esas herramientas. La aplicación se ha compilado en CI y todavía no se ha ejecutado en un dispositivo real. El código fuente del envoltorio está en <code>apps/ios</code> en <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
-    <p class="note"><strong>Gestores de archivos de Linux.</strong> <code>varsto install</code> registra el tipo del marcador de posición. En Archivos de Ubuntu (Nautilus) y en el Nemo de Linux Mint, un doble clic en un <code>.varsto-placeholder</code> descarga el archivo y lo abre. Nautilus recibe además dos scripts, Descargar y Liberar espacio. Nemo recibe las mismas dos acciones en el menú del botón derecho. Descargar trae el archivo a este equipo. Liberar espacio vuelve a dejar un marcador y deja las copias en tu almacenamiento. Eso es la sincronización selectiva.</p>
-    <h2>Instalar y verificar</h2>
+    <h2>Instalar, un dispositivo cada vez</h2>
+    <p>Prepara un dispositivo y después el siguiente. Los archivos de esta página son <code>varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz</code>, <code>Varsto-{{VERSION}}-setup.exe</code>, <code>Varsto-{{VERSION}}-macos.dmg</code>, <code>varsto-{{VERSION}}-android.apk</code> y <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code>.</p>
+    <h3>Linux</h3>
+    <p>El paquete estático. Descomprímelo y ejecuta <code>./varsto</code> una vez: se instala solo para tu usuario (<code>varsto</code> en tu PATH, la bandeja al iniciar sesión, una entrada de menú; sin root).</p>
     <pre><code>curl -O https://varsto.net/downloads/SHA256SUMS
 curl -O https://varsto.net/downloads/varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 sha256sum -c SHA256SUMS --ignore-missing
 tar xzf varsto-{{VERSION}}-x86_64-unknown-linux-musl.tar.gz
 cd varsto-{{VERSION}}-x86_64-unknown-linux-musl
-./varsto desktop        # opens the desktop interface in your browser
-./varsto --help         # command line</code></pre>
-    <h2>Compilar desde el código fuente</h2>
-    <p>El código fuente está en <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; cada publicación es un tag allí, con los mismos archivos adjuntos a su <a href="https://github.com/janttsu/varsto/releases" rel="noopener">publicación de GitHub</a>, y el archivo de código fuente de abajo coincide con ella. Con una cadena de herramientas de Rust estable (1.85 o posterior): <code>git clone https://github.com/janttsu/varsto.git</code> o descomprime el archivo, y luego <code>cargo build --release</code>; el binario es <code>target/release/varsto</code>. <code>cargo test --workspace</code> ejecuta la batería de pruebas, incluidos los escenarios de dos dispositivos.</p>
-    <h2>Interfaz de escritorio</h2>
-    <p>En Linux y en Windows lo predeterminado es <code>varsto tray</code>: un icono en la bandeja con abrir y pausar, y una entrada para instalar cuando hay una versión más reciente; el servicio en segundo plano sincroniza los cambios en unos segundos por su cuenta. <code>varsto desktop</code> arranca un servidor web pequeño vinculado a 127.0.0.1 en un puerto aleatorio, imprime un enlace de un solo uso con un token de sesión y lo abre en tu navegador predeterminado. Solo los programas de este ordenador pueden alcanzarlo; la página rechaza las peticiones sin el token y las peticiones cuya cabecera Host no es la dirección local. Desde la interfaz puedes crear una bóveda o unirte a una, añadir almacenamientos y carpetas, compartir, fijar políticas de conservación y listar duplicados; la sincronización, la verificación y la reparación se ejecutan solas. El paquete de la aplicación y <code>Varsto.cmd</code> hacen exactamente esto.</p>
+./varsto                 # installs itself for your user; then run varsto</code></pre>
+    <p class="note"><strong>Gestores de archivos de Linux.</strong> <code>varsto install</code> registra el tipo del marcador de posición. En Archivos de Ubuntu (Nautilus) y en el Nemo de Linux Mint, un doble clic en un <code>.varsto-placeholder</code> descarga el archivo y lo abre. Nautilus recibe además dos scripts, Descargar y Liberar espacio. Nemo recibe las mismas dos acciones en el menú del botón derecho. Descargar trae el archivo a este equipo. Liberar espacio vuelve a dejar un marcador y deja las copias en tu almacenamiento. Eso es la sincronización selectiva.</p>
+    <h3>Windows</h3>
+    <p><code>Varsto-{{VERSION}}-setup.exe</code>. No está firmado, así que SmartScreen puede decir que Windows protegió tu PC: elige Más información y luego Ejecutar de todas formas.</p>
+    <h3>macOS</h3>
+    <p><code>Varsto-{{VERSION}}-macos.dmg</code> (Apple Silicon). Abre la imagen de disco, arrastra Varsto a Aplicaciones y, la primera vez, abre la aplicación con el botón derecho y Abrir, porque no está firmada.</p>
+    <h3>Android</h3>
+    <p>El APK de carga lateral firmado para la publicación, <code>varsto-{{VERSION}}-android.apk</code>. Permite la instalación cuando el teléfono lo pida. Está firmado para la publicación con una clave nueva, así que las publicaciones posteriores se instalan encima como actualización. Un APK de depuración anterior (alpha.15 o una compilación diaria más antigua) no se puede actualizar a este: desinstala antes la aplicación vieja, lo que borra la copia de la bóveda de ese dispositivo, así que asegúrate de que la bóveda esté en otro dispositivo o en un almacenamiento y luego instala el APK nuevo.</p>
+    <h3>iOS</h3>
+    <p>El paquete es un <code>Varsto-{{VERSION}}-ios-unsigned.ipa</code> sin firmar. No es una aplicación de tienda y no se instala solo con el archivo. AltStore, SideStore o Sideloadly lo firman con tu propio Apple ID y lo instalan. Varsto no tiene firma de desarrollador de Apple. Un error de Sideloadly sobre la firma, un Apple ID que no puede firmar más aplicaciones, un sideload caducado o un dispositivo que no confía en el desarrollador viene de esa herramienta o de Apple, no de un paquete roto. El mismo archivo es el que instalan esas herramientas. La aplicación se ha compilado en CI y todavía no se ha ejecutado en un dispositivo real. El código fuente del envoltorio está en <code>apps/ios</code> en <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>.</p>
     <h2>Inicio rápido (línea de comandos)</h2>
     <pre><code>export VARSTO_PASSPHRASE='a long passphrase'
-varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key once; keep it offline
+varsto --home ~/.varsto-laptop init --name laptop            # prints the vault key and two word sets (vault words, recovery words) once
 varsto --home ~/.varsto-laptop storage add-local box /mnt/box
-varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced
+varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced   # asks for the 24 recovery words
 varsto --home ~/.varsto-laptop sync
 
 # another device that can reach the same storage
-varsto --home ~/.varsto-desk join --name desk --vault-key &lt;hex&gt; --storage-path /mnt/box
+varsto --home ~/.varsto-desk join --name desk --storage-path /mnt/box   # asks for the vault key (hex or the 24 vault words)
+varsto --home ~/.varsto-desk folder request docs        # no content yet: ask an owner
+varsto --home ~/.varsto-laptop sync &amp;&amp; varsto --home ~/.varsto-laptop folder approve docs desk   # on an owner device
+varsto --home ~/.varsto-desk sync                        # reads the grant
 varsto --home ~/.varsto-desk folder attach docs ~/synced
 varsto --home ~/.varsto-desk sync
-varsto --home ~/.varsto-desk status --json
-varsto --home ~/.varsto-desk fsck --verify</code></pre>
-    <p class="note">La clave de la bóveda es la clave maestra en hexadecimal. Perderla, y perder todos los dispositivos, es perder los datos: no hay cuenta ni custodia.</p>
+varsto --home ~/.varsto-desk status --json</code></pre>
+    <p class="note">Apunta los dos conjuntos de palabras que imprime <code>init</code>. Las palabras de la bóveda abren los nombres de los dispositivos, los nombres de las carpetas y el libro mayor del almacenamiento. El contenido de las carpetas necesita las palabras de recuperación. No hay una cuenta que pueda sustituirlas.</p>
+    <h2>Interfaz de escritorio</h2>
+    <p>En Linux y en Windows lo predeterminado es <code>varsto tray</code>: un icono en la bandeja con abrir y pausar, y una entrada para instalar cuando hay una versión más reciente; el servicio en segundo plano sincroniza los cambios en unos segundos por su cuenta. <code>varsto desktop</code> arranca un servidor web pequeño vinculado a 127.0.0.1 en un puerto aleatorio, imprime un enlace de un solo uso con un token de sesión y lo abre en tu navegador predeterminado. Solo los programas de este ordenador pueden alcanzarlo; la página rechaza las peticiones sin el token y las peticiones cuya cabecera Host no es la dirección local. Desde la interfaz puedes crear una bóveda o unirte a una, añadir almacenamientos y carpetas, compartir, fijar políticas de conservación y listar duplicados; la sincronización, la verificación y la reparación se ejecutan solas. El paquete de la aplicación y <code>Varsto.cmd</code> hacen exactamente esto.</p>
+    <h2>Compilar desde el código fuente</h2>
+    <p>El código fuente está en <a href="https://github.com/janttsu/varsto" rel="noopener">github.com/janttsu/varsto</a>; cada publicación es un tag allí, con los mismos archivos adjuntos a su <a href="https://github.com/janttsu/varsto/releases" rel="noopener">publicación de GitHub</a>, y el archivo de código fuente de abajo coincide con ella. Con una cadena de herramientas de Rust estable (1.85 o posterior): <code>git clone https://github.com/janttsu/varsto.git</code> o descomprime el archivo, y luego <code>cargo build --release</code>; el binario es <code>target/release/varsto</code>. <code>cargo test --workspace</code> ejecuta la batería de pruebas, incluidos los escenarios de dos dispositivos.</p>
+    <p class="note">Para quien prueba: las <a href="{{L}}daily/">compilaciones diarias</a> son un canal aparte, no esta instalación. <code>varsto update --daily</code> instala la compilación diaria más reciente en lugar de una publicación. Está firmada con su propia clave y nunca es automática.</p>
