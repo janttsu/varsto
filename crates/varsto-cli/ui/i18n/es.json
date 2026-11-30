@@ -26,31 +26,31 @@
     ],
     [
       "(\\d+) chunks have fewer than (\\d+) copies in external storage \\(S3 and the like\\)",
-      "Bloques con menos de $2 copias en almacenamiento externo (S3 y similares): $1"
+      "bloques con menos de $2 copias en almacenamiento externo (S3 y similares): $1"
     ],
     [
       "(\\d+) chunks have fewer than (\\d+) copies on your own disks",
-      "Bloques con menos de $2 copias en tus propios discos: $1"
+      "bloques con menos de $2 copias en tus propios discos: $1"
     ],
     [
       "(\\d+) chunks have no copy on your own disks",
-      "Bloques sin copia en tus propios discos: $1"
+      "bloques sin copia en tus propios discos: $1"
     ],
     [
       "(\\d+) chunks have no copy in external storage \\(S3 and the like\\)",
-      "Bloques sin copia en almacenamiento externo (S3 y similares): $1"
+      "bloques sin copia en almacenamiento externo (S3 y similares): $1"
     ],
     [
       "(\\d+) chunks have no copy on any storage",
-      "Bloques sin copia en ningún almacenamiento: $1"
+      "bloques sin copia en ningún almacenamiento: $1"
     ],
     [
       "(\\d+) chunks have fewer than (\\d+) copies",
-      "Bloques con menos de $2 copias: $1"
+      "bloques con menos de $2 copias: $1"
     ],
     [
       "(\\d+) chunks were not verified by another device within (\\d+) days",
-      "Bloques no comprobados por otro dispositivo en un plazo de $2 días: $1"
+      "bloques no comprobados por otro dispositivo en un plazo de $2 días: $1"
     ],
     [
       "(\\d+) folders?: (\\d+) updated, (\\d+) deleted, (\\d+) conflicts, (\\d+) chunks uploaded",
@@ -2082,6 +2082,7 @@
     "Analysis": "Análisis",
     "Stale": "Desactualizado",
     "The file changed after it was analysed": "El archivo cambió después de analizarlo",
+    "No analysis yet. Write one yourself.": "Aún no hay análisis. Escribe uno tú.",
     "No analysis yet. An assistant can record one through MCP, or write one yourself.": "Aún no hay análisis. Un asistente puede registrar uno por MCP, o puedes escribirlo tú.",
     "Written on": "Escrito el",
     "Analysed": "Analizado",
