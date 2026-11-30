@@ -12,7 +12,7 @@ Alpha.15 change le format de stockage. C’est la chose principale à savoir ava
 La relecture de sécurité derrière alpha.14 a trouvé deux problèmes dans la façon dont les blocs étaient stockés, qui ne pouvaient pas être corrigés sans changer le format. Le format 2 les corrige :
 
 - Le nonce d’un bloc chiffré est maintenant dérivé des octets exacts qui sont chiffrés (après compression), et non du texte en clair. Avant, le nonce dépendait d’un résultat de compression qui n’était pas garanti identique d’une version de zstd à l’autre.
-- Le découpeur est à clé par dossier. Les points de coupe étaient une fonction publique du contenu du fichier, de sorte qu’un stockage qui connaissait un fichier pouvait le reconnaître aux tailles de ses blocs. Maintenant, le même fichier dans deux dossiers est coupé à des endroits différents.
+- Le découpeur utilise une clé par dossier. Les points de coupe étaient une fonction publique du contenu du fichier, de sorte qu’un stockage qui connaissait un fichier pouvait le reconnaître aux tailles de ses blocs. Maintenant, le même fichier dans deux dossiers est coupé à des endroits différents.
 - Chaque bloc est stocké dans un paquet (64 Mio, 256 Mio sur les stockages à froid) et aucun bloc n’est un objet à lui seul, de sorte qu’un stockage voit les tailles des paquets et non les tailles ni le nombre de blocs dedans. Les paquets ont des index chiffrés, et les blocs supprimés sont suivis par dossier, puis retirés quand le paquet est réécrit.
 - La compression est zstd au niveau 3 après une sonde rapide : le texte se compresse presque aussi bien qu’avant et s’écrit plusieurs fois plus vite.
 
@@ -32,12 +32,12 @@ Le zip portable n’existe plus. Windows n’a plus qu’un téléchargement, `V
 
 ## Tout le reste depuis alpha.14
 
-- Une vue d’ensemble des dossiers avec un indicateur de sécurité par dossier : 100 % dans un stockage externe, 100 % sur vos propres disques seulement, partiellement protégé, ou seulement sur les appareils.
+- Une vue d’ensemble des dossiers avec un indicateur de sécurité par dossier : 100 % dans un stockage externe, 100 % sur vos propres disques seulement, partiellement protégé, ou seulement sur les appareils.
 - Une visualisation en direct des appareils, des stockages, des disques et du cloud, avec des flux animés, et un vrai plein écran dans le navigateur et dans les enveloppes Android, macOS et Windows (Échap en sort).
 - Acheminement : un appareil attaché à un dossier, même en synchronisation sélective, peut porter les blocs d’autres appareils vers les stockages où il peut écrire, de sorte que les photos d’un téléphone atteignent un bucket pour lequel seul le portable a les identifiants. Le dialogue d’attachement demande maintenant la synchronisation complète ou sélective, et le sens.
 - L’appairage propose chaque adresse locale utilisable, la meilleure d’abord, et rejoindre se rabat de l’une à l’autre et sur une recherche du réseau local, avec une progression visible et une erreur qui nomme ce qui a été essayé.
-- Les données nouvelles ont un délai de grâce avant que la vérification signale une infraction : les blocs stockés dans le plus grand de la fenêtre de vérification et de 24 heures s’affichent comme « vérification en attente ».
-- L’interface reste utilisable pendant les longues synchronisations : les lectures sont répondues depuis la dernière réponse conservée quand le service est occupé, les listes se dessinent au fur et à mesure, et la page n’est jamais rechargée.
+- Les données nouvelles ont un délai de grâce avant que la vérification signale un manquement : les blocs stockés depuis moins que la plus longue de la fenêtre de vérification et de 24 heures s’affichent comme « vérification en attente ».
+- L’interface reste utilisable pendant les longues synchronisations : les lectures reçoivent la dernière réponse conservée quand le service est occupé, les listes se dessinent au fur et à mesure, et la page n’est jamais rechargée.
 - Corrections : le vidage et l’emplacement refusent maintenant les choix contradictoires, les vignettes pour les stockages ajoutés plus tard, les téléphones n’acceptent que les stockages S3 et rclone, les photos et vidéos déjà sur un téléphone sont sauvegardées de la plus récente à la plus ancienne, l’impression du kit de récupération, l’icône du Dock macOS, le bouton Retour et le clavier d’Android, `reset` et les redémarrages du service, et l’initialisation d’un disque avec une disposition GPT moderne.
 - Un `.ipa` iOS non signé pour AltStore, SideStore et Sideloadly.
 - Le site a une traduction française, et les pages finnoises et suédoises montrent des captures d’écran de l’interface dans leur propre langue.
