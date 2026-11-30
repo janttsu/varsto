@@ -20,7 +20,7 @@ Les instantanés sont pris chaque jour par défaut, chaque semaine, ou seulement
 
 ## En lecture seule, et conservés pour une durée fixée
 
-Un instantané n’est jamais modifié après avoir été pris. Sa date d’expiration est scellée dedans au moment de l’écriture, de sorte que changer la durée de conservation plus tard ne touche que les nouveaux instantanés. Une fois qu’un instantané a expiré, l’appareil qui a fait la sauvegarde le supprime des stockages. Seuls les blocs dont plus aucun instantané restant n’a besoin sont supprimés, et un jour de grâce laisse de la marge aux horloges un peu fausses. Si cet appareil a disparu, n’importe quel autre appareil du coffre le fait un peu plus tard. Arrêter une sauvegarde ne prend plus de nouveaux instantanés, mais ne supprime rien en avance.
+Un instantané n’est jamais modifié après avoir été pris. Sa date d’expiration est scellée à l’intérieur au moment de l’écriture, de sorte que changer la durée de conservation plus tard ne touche que les nouveaux instantanés. Une fois qu’un instantané a expiré, l’appareil qui a fait la sauvegarde le supprime des stockages. Seuls les blocs dont plus aucun instantané restant n’a besoin sont supprimés, et un jour de grâce laisse de la marge aux horloges un peu fausses. Si cet appareil a disparu, n’importe quel autre appareil du coffre le fait un peu plus tard. Arrêter une sauvegarde ne prend plus de nouveaux instantanés, mais ne supprime rien avant l’heure.
 
 ## Restaurer
 

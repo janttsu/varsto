@@ -6,7 +6,7 @@ description: Comment Varsto se compare à Syncthing, Resilio Sync, MEGA, Filen, 
 ---
     <h1>Comment Varsto se compare</h1>
     <figure class="qpace" data-qpace>
-      <h2>Le chiffrement résistant au quantique est-il lent ?</h2>
+      <h2>Le chiffrement résistant au quantique est-il lent ?</h2>
       <p class="qpace-scene">Dix mille petits fichiers, environ 330 Mo, sur une liaison à 100 Mbit/s avec 40 ms de délai, 1 % de perte de paquets et une coupure de 0,3 s toutes les 4 s. Chaque barre avance selon le rapport du temps d’arrivée mesuré.</p>
       <canvas width="720" height="150" role="img" aria-label="Varsto finit en 432 secondes, Syncthing en 489 secondes et Resilio Sync en 934 secondes."></canvas>
       <ol class="qpace-lanes">
@@ -15,7 +15,7 @@ description: Comment Varsto se compare à Syncthing, Resilio Sync, MEGA, Filen, 
         <li data-lane="resilio" data-sec="934"><i class="qpace-swatch" aria-hidden="true"></i><span>Resilio Sync</span><b>934 s</b><small>328 Mo</small></li>
       </ol>
       <p class="qpace-answer">Varsto est arrivé le premier, en 432 s. Syncthing a pris 489 s et Resilio Sync 934 s. Sur cette mesure, l’outil résistant au quantique a été le plus rapide.</p>
-      <button type="button" class="qpace-play" hidden>Lecture</button>
+      <button type="button" class="qpace-play" hidden>Rejouer</button>
     </figure>
     <p class="lead">Les outils qui gardent des fichiers synchronisés se répartissent en trois groupes. Les outils pair à pair comme Syncthing et Resilio Sync copient des dossiers entre vos propres appareils. Les clouds chiffrés comme MEGA, Filen et Tresorit gardent vos fichiers chez un seul fournisseur. git-annex suit de gros fichiers sur tous les disques et destinations que vous possédez. Varsto combine des éléments des trois : des fichiers chiffrés de bout en bout sur les stockages que vous choisissez, un transfert pair à pair entre vos appareils, et un registre de l’emplacement de chaque copie.</p>
 
@@ -30,7 +30,7 @@ description: Comment Varsto se compare à Syncthing, Resilio Sync, MEGA, Filen, 
       <tr><th scope="row">Sauvegardes</th><td class="win"><strong>Instantanés en lecture seule sur vos stockages, conservés N jours</strong></td><td>Gestion des versions sur les appareils récepteurs uniquement</td><td>Dossier d’archive, 30 jours par défaut</td><td>Sauvegardes en lecture seule dans le cloud de MEGA</td><td>Mode de sauvegarde à sens unique vers le cloud de Filen</td><td class="closed">Historique des versions, pas de sauvegardes séparées</td><td>Copies comptées, ni instantanés ni durée de conservation</td></tr>
       <tr><th scope="row">Chiffrement résistant au quantique</th><td class="win"><strong>Oui, hybride (pas audité)</strong></td><td>Non</td><td>Non</td><td>Non</td><td>Non</td><td>Non</td><td>Non</td></tr>
       <tr><th scope="row">Licence</th><td class="win"><strong>Code source disponible</strong></td><td class="win">Open source</td><td class="cloud">Propriétaire</td><td class="closed">Code des clients publié</td><td class="closed">Clients open source</td><td class="closed">Propriétaire</td><td class="cloud">Logiciel libre</td></tr>
-      <tr><th scope="row">Prix</th><td class="win"><strong>Gratuit</strong></td><td class="win">Gratuit</td><td class="plain">Offre gratuite</td><td class="plain">20 Go gratuits ; à partir de 4,99 € par mois, avec des quotas de transfert</td><td class="plain">10 Go gratuits ; à partir de 1,99 € par mois</td><td class="plain">3 Go gratuits ; à partir de 5,99 € par mois</td><td class="win">Gratuit</td></tr>
+      <tr><th scope="row">Prix</th><td class="win"><strong>Gratuit</strong></td><td class="win">Gratuit</td><td class="plain">Offre gratuite</td><td class="plain">20 Go gratuits ; à partir de 4,99 € par mois, avec des quotas de transfert</td><td class="plain">10 Go gratuits ; à partir de 1,99 € par mois</td><td class="plain">3 Go gratuits ; à partir de 5,99 € par mois</td><td class="win">Gratuit</td></tr>
       </tbody>
     </table>
     <p class="note">« Une copie chez le fournisseur » signifie que la copie hors site se trouve chez ce fournisseur ; vos appareils gardent aussi leurs propres copies. Chaque page de comparaison explique les détails et renvoie aux sources.</p>
