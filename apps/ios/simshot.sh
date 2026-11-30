@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Boot an iPhone Simulator, install the app built by build.sh, launch it and
 # save a screenshot plus the app bundle:  apps/ios/simshot.sh [OUT_DIR]
 set -euxo pipefail

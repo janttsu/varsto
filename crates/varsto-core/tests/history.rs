@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Version history (`docs/spec/alpha-0-format.md`, the section after the
 //! trash): a file overwritten on one device keeps its previous version,
 //! listed and restorable on every device; versions share unchanged blocks;

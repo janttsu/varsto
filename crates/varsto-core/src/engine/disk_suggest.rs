@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Per-disk bookkeeping and the "next disk to dock" suggestion
 //! (`crate::disksuggest`). Everything here comes from the pool index, the
 //! ledger view, the repair queue, the fetch plan and `disk-checks.json`: no

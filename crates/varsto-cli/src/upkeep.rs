@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto verify`, `varsto repair`, `varsto scrub`, `varsto advice` and
 //! `varsto storage price|quota|drain`: automatic verification and repair,
 //! bit-rot checks, placement suggestions, storage prices, quotas and

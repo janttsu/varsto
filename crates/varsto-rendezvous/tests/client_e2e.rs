@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The core library's client against the server: peer slots under the
 //! vault tag, pairing offers found by code and by link token, the control
 //! channel with claims, a coordinated punch and a relayed byte stream.

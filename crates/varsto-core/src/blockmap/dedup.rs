@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Dedup for a writer and the settling query (section 3, "Dedup for a
 //! writer" and "Dead marks, settling and collection").
 

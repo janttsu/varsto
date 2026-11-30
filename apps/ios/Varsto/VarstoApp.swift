@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Varsto for iOS: runs the Rust service in-process and shows the local interface.
 import AVFoundation
 import SwiftUI

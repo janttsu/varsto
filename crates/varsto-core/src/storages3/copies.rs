@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Copies of a block on the pack-level ledger (design section 4): the
 //! storages holding a live place of it. A place is live on storage S when
 //! its pack is held there (claimed, not dropped, S not retired) and the

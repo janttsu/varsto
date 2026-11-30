@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storage health: one storage that cannot be reached never fails a whole
 //! run (`docs/spec/alpha-0-format.md` section 79.1).
 //!

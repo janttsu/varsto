@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Automatic repair (`docs/spec/alpha-0-format.md` section 25).
 //!
 //! `fsck` (objects missing from a storage that the ledger says holds them,

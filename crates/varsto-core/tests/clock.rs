@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The logical clock: handed out from memory, reserved on disk in blocks,
 //! never the same value twice, even from two processes on one device.
 

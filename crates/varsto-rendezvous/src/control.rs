@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The control hub (spec 83.6): which control connection speaks for which
 //! slot, and what a `hello`, `claim`, `punch` or `relay` makes the server
 //! send to whom. Pure logic: [`Hub::handle`] returns the messages to

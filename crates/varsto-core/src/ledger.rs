@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Per-device append-only ledger (plan 6.19, `docs/spec/ledger-signing-notes.md`
 //! model B). Each device writes only its own log: batches are numbered,
 //! hash-chained, encrypted under a vault-derived key and signed by the device.

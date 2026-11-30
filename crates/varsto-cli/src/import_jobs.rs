@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Every import of this device in one list, for `varsto import jobs` and the
 //! Import page (`GET /api/import/jobs`):
 //!

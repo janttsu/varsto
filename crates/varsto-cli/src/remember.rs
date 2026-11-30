@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Where `varsto service remember` keeps the vault passphrase so that the
 //! background service starts unlocked (spec section 72).
 //!

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! "Where is this cheapest to keep?" Cost estimates for files that have not
 //! been used for a while, from the open, dated price data in `data/providers`.
 //! The data set is embedded at build time so the estimate works offline; each

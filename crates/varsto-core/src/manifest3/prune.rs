@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Pruning a writer's manifest records (section 25 with "base" in place of
 //! "manifest", design section 7): records below the writer's newest base B
 //! go from the hot metadata storages once every reader of the folder

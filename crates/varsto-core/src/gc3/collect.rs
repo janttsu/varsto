@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Garbage collection (section 3, "Garbage collection"): which places are
 //! collectable, which packs are dropped, rewritten or compacted, and the
 //! orphan rule.

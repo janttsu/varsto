@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Runs on a fresh Ubuntu build instance: installs the toolchain, runs the
 # whole test suite on a real Linux, builds the release archives.
 set -euo pipefail

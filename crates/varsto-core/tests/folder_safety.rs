@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder safety (spec section 47): the folder marker that keeps an
 //! unmounted disk from reading as "every file deleted", the mass-deletion
 //! guard, send-only and receive-only folders, and downloads newest first.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Every device lists the storages of the whole vault (configured here or
 //! "known, not configured here"), in both directions, and the same bucket,
 //! remote or directory cannot be added twice (spec section 20).

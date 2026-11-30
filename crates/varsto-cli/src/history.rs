@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto history`: earlier versions of overwritten files, kept on a
 //! thinning schedule for the history days (90 by default) and restorable on
 //! every device.

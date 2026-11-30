@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Block sizes follow the file size: a big file is cut into larger blocks,
 //! and the same blocks come out again when a storage added later needs
 //! copies of them.

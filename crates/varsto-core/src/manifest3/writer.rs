@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Publishing a device's manifests of one folder as base + delta records
 //! (section 7): what changed since the last record, when to write a base,
 //! `prev` chaining, sealing through `RecordWriter`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The six-word fingerprint of a device's public keys (format 3 design,
 //! sections 6 and 8): what a person compares before a device is approved
 //! for a folder or let in by pairing. The derivation is the one of

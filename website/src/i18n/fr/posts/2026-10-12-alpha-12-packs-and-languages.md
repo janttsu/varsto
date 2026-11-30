@@ -13,7 +13,7 @@ Jusqu’ici chaque bloc chiffré était son propre objet sur le stockage. C’es
 
 Au laboratoire, un dossier de 20 000 petits fichiers est parti vers le bucket en 79 paquets au lieu de 20 000 objets. Chaque membre a été contrôlé par rapport à son nom après l’exécution.
 
-Supprimer un bloc qui vit dans un paquet écrit un petit marqueur de suppression, et le paquet lui-même est supprimé une fois que chaque membre a disparu. La réparation, la vérification, les répliques, les déplacements de données et le retrait d’un stockage comprennent tous les paquets. Le format de stockage est décrit dans la section 30 de la [spécification du format](../docs/alpha-0-format.html).
+Supprimer un bloc qui vit dans un paquet écrit un petit marqueur de suppression, et le paquet lui-même est supprimé une fois que chaque membre a disparu. La réparation, la vérification, les répliques, les déplacements de données et le retrait d’un stockage comprennent tous les paquets. Le format de stockage est décrit dans la section 30 de la [spécification du format](../../docs/alpha-0-format.html).
 
 Il n’y a pas de compatibilité avec les versions plus anciennes : un appareil en alpha.11 ou avant ne voit pas les blocs dans les paquets. Mettez à jour chaque appareil.
 

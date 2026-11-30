@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The membership of a format-3 vault as the engine keeps it
 //! (`docs/spec/format-3-design.md` sections 5, 6 and 9): device records,
 //! folder records, the folder keys granted to this device, member devices

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! An in-process transmission-daemon for tests: an HTTP server on
 //! 127.0.0.1 answering the RPC methods a torrent job uses, with the
 //! session-id handshake (409) and optional sign-in. Nothing is downloaded

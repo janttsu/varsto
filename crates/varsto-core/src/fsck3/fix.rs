@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `fsck --fix`: only the repairs section 3 allows without a folder key.
 
 use super::report::{FixAction, Fsck3Report, PackIssue};

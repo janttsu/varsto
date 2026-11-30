@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Screenshots of the Visualization page of the demo vault (demo-vault.sh):
 4K at device pixel ratio 1 and 2, a laptop size and a phone, on the theme's
 own background and on pure black.

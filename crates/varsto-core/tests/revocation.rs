@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Device removal, key rotation and remote wipe with three devices of one
 //! vault (`docs/spec/format-3-design.md` section 6, "Removal";
 //! `alpha-0-format.md` section 77.6): A removes C, A and B keep syncing

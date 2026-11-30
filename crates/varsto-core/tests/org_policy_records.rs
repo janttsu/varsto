@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Signed policy records (kind 11, `docs/spec/alpha-0-format.md` sections
 //! 27 and 77): a tampered or junk record in a device's policy stream is
 //! refused and does not hide the real one, and in an organization a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Readers help each other: a device that pulled a folder serves the
 //! blocks it wrote to another device pulling the same folder right away,
 //! before its next snapshot (`p2p::FreshPieces`), so the second one does

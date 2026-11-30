@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Folder overview, safety indicator and list density. Loaded after app.js,
 // which hands over every /api/status through `window.varstoFolders.update`.
 // The indicator is computed by the service from the ledger (`protection` of

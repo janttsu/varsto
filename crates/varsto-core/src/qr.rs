@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Invitations as `varsto://` links and QR codes
 //! (`docs/spec/alpha-0-format.md` section 51).
 //!

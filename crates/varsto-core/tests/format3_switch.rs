@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The switch to storage format 3 end to end (`docs/spec/format-3-design.md`,
 //! the minimal path of work package 12): a vault made by `init`, a folder
 //! added (folder record, grant to itself, escrow), a push (packs per target

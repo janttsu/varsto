@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Strongroom conversion and key management (S-012) on storage format 3
 //! (`docs/spec/format-3-design.md` section 5, "Strongroom keys and
 //! conversion"; `alpha-0-format.md` section 77.16).

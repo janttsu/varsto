@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto restic`: backups of the whole vault with restic, from one device
 //! that keeps every folder as a full plaintext copy under one directory
 //! (the mirror). See `varsto_core::restic` and the spec section "Backups

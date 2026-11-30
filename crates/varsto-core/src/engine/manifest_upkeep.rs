@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Keeping folder manifests cheap as they accumulate
 //! (`docs/spec/alpha-0-format.md` section 24; format 3: section 77).
 //!

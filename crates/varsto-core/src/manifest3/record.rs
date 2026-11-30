@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The body of a format-3 `manifest` record (section 7) and its entries.
 //!
 //! On the wire (postcard, then zstd, then the record envelope's padding and

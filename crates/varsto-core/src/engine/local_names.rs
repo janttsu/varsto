@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Where the vault paths of a folder are on this device's disk: the
 //! folder state's local name map and the filesystem's rules
 //! (`crate::names`).

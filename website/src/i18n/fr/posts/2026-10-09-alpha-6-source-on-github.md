@@ -7,7 +7,7 @@ Depuis alpha-0, les alphas ont ajouté l’essentiel de ce que le plan appelle l
 
 ## Le code source est public
 
-Le dépôt est sur [github.com/janttsu/varsto](https://github.com/janttsu/varsto), sous la [PolyForm Shield License 1.0.0](../docs/licence.html) : à code source disponible, pas open source. Lisez-le, compilez-le, signalez ce qui casse dans le suivi des tickets. L’historique a été réécrit avant la publication pour qu’il ne porte ni chemins ni adresses personnels ; si vous avez cloné une copie privée plus ancienne, clonez de nouveau.
+Le dépôt est sur [github.com/janttsu/varsto](https://github.com/janttsu/varsto), sous la [PolyForm Shield License 1.0.0](../../docs/licence.html) : à code source disponible, pas open source. Lisez-le, compilez-le, signalez ce qui casse dans le suivi des tickets. L’historique a été réécrit avant la publication pour qu’il ne porte ni chemins ni adresses personnels ; si vous avez cloné une copie privée plus ancienne, clonez de nouveau.
 
 ## Chaque plateforme est construite par une machine qui n’existait pas une heure plus tôt
 
@@ -22,4 +22,4 @@ L’interface a été refaite : une barre latérale avec une arborescence de do
 
 ## Encore une alpha
 
-Rien ici ne change l’avertissement de chaque page : la cryptographie n’a pas été auditée, le format peut encore changer, et un bogue peut détruire des données. Utilisez des données de test, conservez vos propres sauvegardes, et lisez le [modèle de défaillances](../docs/failure-model.html) avant de lui confier autre chose.
+Rien ici ne change l’avertissement de chaque page : la cryptographie n’a pas été auditée, le format peut encore changer, et un bogue peut détruire des données. Utilisez des données de test, conservez vos propres sauvegardes, et lisez le [modèle de défaillances](../../docs/failure-model.html) avant de lui confier autre chose.

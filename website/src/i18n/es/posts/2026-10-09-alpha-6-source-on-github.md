@@ -7,7 +7,7 @@ Desde alpha-0, las alfas han añadido casi todo lo que el plan llama el núcleo:
 
 ## El código fuente es público
 
-El repositorio está en [github.com/janttsu/varsto](https://github.com/janttsu/varsto), bajo la [PolyForm Shield License 1.0.0](../docs/licence.html): el código fuente está disponible, pero no es código abierto. Léelo, compílalo y cuenta lo que se rompe en el seguimiento de incidencias. El historial se reescribió antes de publicarlo para que no lleve rutas ni direcciones personales; si clonaste una copia privada anterior, clónalo de nuevo.
+El repositorio está en [github.com/janttsu/varsto](https://github.com/janttsu/varsto), bajo la [PolyForm Shield License 1.0.0](../../docs/licence.html): el código fuente está disponible, pero no es código abierto. Léelo, compílalo y cuenta lo que se rompe en el seguimiento de incidencias. El historial se reescribió antes de publicarlo para que no lleve rutas ni direcciones personales; si clonaste una copia privada anterior, clónalo de nuevo.
 
 ## Cada plataforma la compila una máquina que no existía una hora antes
 
@@ -22,4 +22,4 @@ La interfaz se rehízo: una barra lateral con el árbol de carpetas, una vista A
 
 ## Sigue siendo una alfa
 
-Nada de esto cambia el aviso de cada página: la criptografía no se ha auditado, el formato aún puede cambiar y un fallo puede destruir datos. Usa datos de prueba, conserva tus propias copias de seguridad y lee el [modelo de fallos](../docs/failure-model.html) antes de confiarle cualquier otra cosa.
+Nada de esto cambia el aviso de cada página: la criptografía no se ha auditado, el formato aún puede cambiar y un fallo puede destruir datos. Usa datos de prueba, conserva tus propias copias de seguridad y lee el [modelo de fallos](../../docs/failure-model.html) antes de confiarle cualquier otra cosa.

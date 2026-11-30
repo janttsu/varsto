@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Thumbnails of storage format 3 (`docs/spec/format-3-design.md`
 //! section 5, record kind 22; `crate::thumbs` makes the pictures).
 //!

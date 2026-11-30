@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The background service as the window sees it: `service.json` in the device
 //! directory names its port and session token; a one-time boot code (valid
 //! for a minute) opens the interface, so the token is in no address.

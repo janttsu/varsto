@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Invented example data for screenshots that a small demo vault cannot
 show well: peer-to-peer traffic between several devices, where the data
 of a few folders is kept, and imports of every kind in progress. Names and numbers are made up; the addresses are

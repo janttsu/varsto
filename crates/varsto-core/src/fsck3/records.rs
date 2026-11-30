@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Probing the records a batch announced: are they on a storage, complete,
 //! and accepted by `record::accept`.
 

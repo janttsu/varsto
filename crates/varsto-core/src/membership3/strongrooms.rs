@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `strongroom` records (kind 24, format 3 design section 5, "Kinds and
 //! rules of the switch"): `vault/strongroom/<folder>/<device>/`, key id
 //! `registry@<e>`, written by an owner of the folder (`Trust` checks the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Section 3's marks, collection, verification, repair and pruning end to
 //! end: devices with their own map tables, map writers and manifests,
 //! sharing local-directory storages (two hot, one cold with a minimum

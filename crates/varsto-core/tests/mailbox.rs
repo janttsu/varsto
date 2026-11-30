@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The mailbox for offline pool disks (spec section 78). One dock: disk A
 //! holds the only copy of blocks that disk B (another place of the same
 //! pool, or another pool) should hold too, and the two are never docked at

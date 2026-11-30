@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Device details for the device list: system, version and when each device
 //! last synced. Format 3 (`docs/spec/format-3-design.md` section 5, "Kinds
 //! and rules of the switch"): they are a field of the device's own `device`

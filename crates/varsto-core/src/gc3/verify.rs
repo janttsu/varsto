@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Verification and repair per pack (section 3, "Verification and
 //! repair"; section 26 per pack).
 //!

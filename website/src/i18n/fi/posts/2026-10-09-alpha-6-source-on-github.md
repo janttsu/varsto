@@ -7,7 +7,7 @@ Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnite
 
 ## Lähdekoodi on julkinen
 
-Tietovarasto on osoitteessa [github.com/janttsu/varsto](https://github.com/janttsu/varsto) [PolyForm Shield License 1.0.0](../docs/licence.html) -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro ongelmaseurannassa mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.
+Tietovarasto on osoitteessa [github.com/janttsu/varsto](https://github.com/janttsu/varsto) [PolyForm Shield License 1.0.0](../../docs/licence.html) -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro ongelmaseurannassa mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.
 
 ## Jokainen alusta käännetään koneella, jota ei ollut tuntia aiemmin
 
@@ -22,4 +22,4 @@ Käyttöliittymä tehtiin uudelleen: sivupalkki, jossa on kansiopuu, Tiedostot-n
 
 ## Yhä alfa
 
-Mikään tässä ei muuta varoitusta, joka on jokaisella sivulla: salausta ei ole auditoitu, muoto voi vielä muuttua, ja virhe voi hävittää dataa. Käytä testidataa, pidä omat varmuuskopiosi ja lue [vikamalli](../docs/failure-model.html), ennen kuin luotat siihen missään muussa.
+Mikään tässä ei muuta varoitusta, joka on jokaisella sivulla: salausta ei ole auditoitu, muoto voi vielä muuttua, ja virhe voi hävittää dataa. Käytä testidataa, pidä omat varmuuskopiosi ja lue [vikamalli](../../docs/failure-model.html), ennen kuin luotat siihen missään muussa.

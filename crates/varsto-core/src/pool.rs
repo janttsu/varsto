@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Removable-disk pool (plan 6.35 and 6.41, "offline disk pool").
 //!
 //! A pool is one storage made of disks that come and go. Every disk is a

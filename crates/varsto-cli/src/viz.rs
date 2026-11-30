@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `GET /api/viz`: the snapshot behind the live visualization page (spec
 //! section 63). Answered on the dispatching thread without waiting for the
 //! state lock: the engine parts are computed only when the lock is free and

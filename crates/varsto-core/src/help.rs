@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The Help page: where this device stands, where the vault's data is, what
 //! needs attention and what to do next, in that order.
 //!

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: PolyForm-Shield-1.0.0
+; SPDX-License-Identifier: AGPL-3.0-only
 ; Inno Setup script of the Varsto installer for Windows.
 ;
 ;   iscc /DAppVersion=0.0.1-alpha.15 /DSourceDir=<folder with varsto.exe and varsto-window.exe> installer\windows\varsto.iss
@@ -75,6 +75,7 @@ Source: "{#SourceDir}\varsto.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\varsto-window.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\varsto.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\LICENSE-ADDITIONAL-TERMS.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\NOTICE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\TRADEMARK.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist

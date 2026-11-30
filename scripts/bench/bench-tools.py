@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Helper that runs on the benchmark machines for resilio-vs-varsto.py
 (standard library only). Every file list skips what the tools keep in the
 synced directory for themselves: `.sync/` and `*.!sync` (Resilio Sync),

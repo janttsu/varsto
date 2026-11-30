@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Trash and version history of storage format 3 as signed base + delta
 //! records (`docs/spec/format-3-design.md`, section 7; work package 7),
 //! the `settings` record they are timed by, and the combined references

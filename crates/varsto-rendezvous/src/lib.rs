@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The Varsto rendezvous service (`docs/spec/alpha-0-format.md` section 83,
 //! `docs/rendezvous.md`): where devices of a vault find each other across
 //! networks, coordinate UDP hole punching and, as the last route, relay

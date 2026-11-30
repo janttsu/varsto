@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Data placement: which storages a folder is written to, and moving blocks
 //! from one storage to another (`docs/spec/alpha-0-format.md` sections 23
 //! and 77.9).

@@ -556,7 +556,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
 
   function refreshState() {
     return api("GET", "/api/state").then(function (st) {
-      $("version").textContent = st.version; $("version2").textContent = st.version;
+      $("version").textContent = st.version; $("version2").textContent = st.version; $("version3").textContent = st.version;
       appState.mobile = !!st.mobile; appState.folder_root = st.folder_root || ""; appState.platform = st.platform || ""; joinKindForDevice();
       appState.plain_root = st.plain_root || ""; appState.plain_root_writable = st.plain_root_writable !== false;
       f3Reload();

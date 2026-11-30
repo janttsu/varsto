@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Vault-wide settings of one storage: its quota and whether it is being
 //! drained (`docs/spec/alpha-0-format.md`, section "Storage quotas and
 //! draining").

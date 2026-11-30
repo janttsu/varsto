@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The HTTP routes of the push notification channels (`/api/notify/...`),
 //! answered by the service without the engine: a file in the device
 //! directory, so they work while the vault is locked. Shared with the

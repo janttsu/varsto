@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto p2p rendezvous status | set <url> | on | --off` through the
 //! binary, with no background service running: the setting is saved in the
 //! device's configuration, a service that does not answer only warns, and a

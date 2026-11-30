@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The rendezvous service with real engines (`alpha-0-format.md` section
 //! 83.9), against the server run in-process: peer records published there
 //! reach a device that asks no storage, a coordinated punch finds a peer

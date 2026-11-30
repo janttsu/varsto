@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto backup`: read-only snapshots of a directory of this device, kept
 //! on the storages only (never on the vault's other devices), with a
 //! retention in days; restored only into a directory named here.

@@ -28,6 +28,6 @@ Une restauration va toujours dans un répertoire que vous nommez, et ce réperto
 
 ## Détails et limites
 
-Le format est dans la section 31 de la [spécification](../docs/alpha-0-format.html). Dans cette première version, l’expiration suit l’horloge propre de chaque appareil, les politiques de durabilité ne couvrent pas encore les sauvegardes, et la vue des emplacements des données ne les montre pas.
+Le format est dans la section 31 de la [spécification](../../docs/alpha-0-format.html). Dans cette première version, l’expiration suit l’horloge propre de chaque appareil, les politiques de durabilité ne couvrent pas encore les sauvegardes, et la vue des emplacements des données ne les montre pas.
 
 Les versions plus anciennes ne comprennent pas les sauvegardes : mettez à jour chaque appareil d’un coffre vers alpha.13 avant d’en ajouter une.

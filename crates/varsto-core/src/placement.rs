@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Per-folder placement: which storages a folder's blocks are written to.
 //! By default a block goes to every storage of the device; a placement names
 //! storages ("box", "glacier") or places ("home", "cloud", "offsite"), and

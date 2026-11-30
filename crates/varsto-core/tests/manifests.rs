@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Incremental manifest listing and pruning (`docs/spec/alpha-0-format.md`
 //! section 24): a pull lists only manifests the ledger announced since the
 //! last one applied, and a device deletes its superseded manifests only once

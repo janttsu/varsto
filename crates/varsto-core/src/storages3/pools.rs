@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Disk pools on packs (design sections 4 and 13; spec sections 19, 34, 40
 //! and 59 of `alpha-0-format.md`). A pool holds `packs/<xx>/<pack id>` files
 //! on removable disks; which packs a pool should keep is known from the

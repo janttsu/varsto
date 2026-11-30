@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Reading and writing the record streams the engine keeps outside the
 //! ledger's announcements (`docs/spec/format-3-design.md` section 5): the
 //! records of snapshots (announced), access times, analyses and thumbnails

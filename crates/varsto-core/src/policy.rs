@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Durability policies (F-032): "at least two cloud copies and one at home,
 //! verified within 30 days". A policy belongs to a folder, travels with the
 //! folder record, and is evaluated on every device from the ledger alone, so

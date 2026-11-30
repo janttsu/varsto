@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A torrent three times larger than the room on its download disk goes
 //! into a folder on a directory storage in batches, through the
 //! in-process fake transmission: every file arrives with its content, the

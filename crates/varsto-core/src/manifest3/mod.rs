@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder manifests of storage format 3 as base + delta records
 //! (`docs/spec/format-3-design.md`, section 7; work package 6), and the
 //! per-file `held` flag that replaces the `chunk_on_device` event

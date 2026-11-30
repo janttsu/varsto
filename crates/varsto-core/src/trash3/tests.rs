@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of format-3 trash, history and settings: the body and its limits,
 //! base + delta reconstruction against a full-state reference over random
 //! sequences, the merge rules, expiry, references, pruning and parser

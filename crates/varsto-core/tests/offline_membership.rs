@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Membership changes while the vault's storage does not answer: they are
 //! made from this device's copy of the records, kept in its outbox, counted
 //! as waiting to upload, and sent by the next refresh once the storage is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! S3-compatible object storage (AWS S3, MinIO, Scaleway, Hetzner, Backblaze
 //! B2, Cloudflare R2, `rclone serve s3`, ...). Plain HTTP(S) with Signature
 //! Version 4; no SDK. Objects are written with `If-None-Match: *` so that an

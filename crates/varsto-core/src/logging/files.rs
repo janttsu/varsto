@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Log files: `<home>/logs/varsto-<component>.log`, rotated by size into
 //! zstd-compressed `varsto-<component>.<n>.log.zst`, with a cap on the whole
 //! directory. Several processes may write the same component's file (two

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Where the window was last: size, position and whether it was maximised,
 //! kept in `window.json` and restored at the next start. A saved position on
 //! a monitor that is no longer there is dropped, so the window never opens

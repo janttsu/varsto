@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Ignore rules (`.varstoignore` and device-local patterns) and file
 //! metadata (permissions, symbolic links, extended attributes, ownership)
 //! between two devices through one storage.

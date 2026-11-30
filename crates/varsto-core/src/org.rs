@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Organizations (`docs/spec/alpha-0-format.md` section 27): the objects
 //! that let a company run one vault for many people, with administrators
 //! who decide which devices belong, and nothing of it for a vault without

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Self-update from the project download page, with signed releases.
 //!
 //! `varsto update` fetches `manifest.json` with its detached signature

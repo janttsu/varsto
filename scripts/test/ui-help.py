@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Browser test of the Help page, on a throwaway vault in a temporary
 directory (never the user's own): with no vault, with a vault but no
 storage, and with a storage and a folder, in English and in Finnish. It

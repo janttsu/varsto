@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Per-folder ignore rules and metadata settings on this device: reading
 //! and changing them (`ignore_rules`, `fsmeta`; spec sections "Ignore
 //! rules" and "File metadata").

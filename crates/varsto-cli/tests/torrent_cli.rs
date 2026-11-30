@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto import torrent` and `import jobs` through the binary, against the in-process fake
 //! transmission: add, run to completion, list, status, remove; a YouTube job in the same list.
 #![cfg(target_os = "linux")]

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of format-3 manifests: the body and its limits, base + delta
 //! reconstruction against full snapshots, forks, the merge rules, `held`,
 //! references, listing and pruning.

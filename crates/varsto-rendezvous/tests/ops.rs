@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Operations behaviour over real sockets: replay window and owner checks,
 //! expiry sweeps, rate limits per tag and per address, the server's pings,
 //! graceful shutdown with open connections, the per-tag relay quota, junk

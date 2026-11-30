@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Last-accessed times across devices (`access` records, kind 20 of storage
 //! format 3): each device publishes the times it recorded as one record per
 //! folder, replaced as a whole, and reads the other devices' newest ones;

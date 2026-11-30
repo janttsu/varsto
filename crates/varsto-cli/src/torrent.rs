@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto import torrent`: download a
 //! torrent larger than the local disk straight into a Varsto folder through
 //! a local transmission-daemon, in batches that fit above a free-space

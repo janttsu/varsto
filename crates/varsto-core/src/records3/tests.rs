@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of the record bodies of kinds 11, 12, 19, 20, 21 and 22.
 
 use super::*;

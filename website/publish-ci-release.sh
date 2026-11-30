@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Publish a release that CI built: run it where the release key is.
 #   website/publish-ci-release.sh v<version> [--publish]
 # 1. finds the CI run of the tag and downloads its download set (every

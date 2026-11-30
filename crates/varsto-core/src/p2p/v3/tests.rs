@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of the format-3 peers and transport (design section 12, test 14,
 //! and the acceptance list of work package 9).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Publish a Mac-built Varsto disk image to the download page (built on a Mac,
 # or the one CI attached to the GitHub release): fetches the live checksum
 # list and manifest, adds (or replaces) the macOS entry, signs the final

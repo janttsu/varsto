@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The snapshots of one backup as a device reads them: which announced
 //! records a pull loads, rebuilding any snapshot from its base + itself,
 //! expiry (which records may go, which bases stay), and the references

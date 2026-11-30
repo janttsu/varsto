@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto-rendezvous --self-test`: the binary starts a server of its own on
 //! loopback and plays two devices against it over real sockets: register,
 //! lookup, a refused overwrite, UDP observe, the control channel with

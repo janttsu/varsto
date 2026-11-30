@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Signed LAN beacons of format 3 (design section 8):
 //! `VARSTO3 <tag> <device> <port> <seq> <sig>` to the multicast group, where
 //! `sig` is the Ed25519 part of the device's K6 (64 bytes, hex) over

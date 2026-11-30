@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Importing a git-annex repository from two disks into one folder. The
 //! fixtures are built in a temporary directory with the real git-annex
 //! (`git annex get/drop` run on the fixture clones only); the import itself

@@ -13,7 +13,7 @@ Tästä versiosta alkaen enintään 128 KiB:n lohkot kootaan noin 4 MiB:n tai 25
 
 Laboratoriossa 20 000 pienen tiedoston kansio meni säilöön 79 pakettina 20 000 objektin sijaan. Jokainen jäsen tarkistettiin nimeään vasten ajon jälkeen.
 
-Paketissa olevan lohkon poistaminen kirjoittaa pienen poistomerkin, ja itse paketti poistuu, kun jokainen jäsen on poissa. Korjaus, tarkistus, replikat, datan siirrot ja tallennuspaikan poistaminen ymmärtävät kaikki paketit. Tallennusmuoto on kuvattu [muodon määrittelyn](../docs/alpha-0-format.html) kohdassa 30.
+Paketissa olevan lohkon poistaminen kirjoittaa pienen poistomerkin, ja itse paketti poistuu, kun jokainen jäsen on poissa. Korjaus, tarkistus, replikat, datan siirrot ja tallennuspaikan poistaminen ymmärtävät kaikki paketit. Tallennusmuoto on kuvattu [muodon määrittelyn](../../docs/alpha-0-format.html) kohdassa 30.
 
 Yhteensopivuutta vanhempien versioiden kanssa ei ole: laite, joka on versiossa alpha.11 tai vanhemmassa, ei näe paketeissa olevia lohkoja. Päivitä jokainen laite.
 

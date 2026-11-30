@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Change history of files on the engine (`crate::changes`): recording the
 //! versions of every manifest view a pull takes (`manifest3`: the paths a
 //! writer's records changed) and of every manifest this device publishes,

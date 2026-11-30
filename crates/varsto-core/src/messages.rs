@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Letters between devices that already share a vault or a folder.
 //!
 //! A letter is one `letter` record (`record::Kind::Letter`) at

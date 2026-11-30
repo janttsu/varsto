@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder epochs, vault epochs and revocations as signed records (format 3
 //! design, sections 1, 5 and 6; format 2's section 21 and 58 rules).
 //!

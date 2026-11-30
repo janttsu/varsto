@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Gaps and freshness of the ledger (`docs/spec/alpha-0-format.md` section
 //! 58): a storage that withholds one batch of a device cannot make the
 //! batches after it count as if nothing were missing, a gap that another

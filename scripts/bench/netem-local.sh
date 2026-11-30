@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Peer to peer against an S3 bucket on one machine, over an emulated long
 # link: a network namespace of its own (no root needed: `unshare -Urn`)
 # whose loopback gets `tc netem` delay and rate, an S3 bucket served by

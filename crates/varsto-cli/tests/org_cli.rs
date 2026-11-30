@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The `varsto org` commands end to end: create, request and approve, join
 //! with the token, status, policy, remove a user, log; all with JSON output.
 

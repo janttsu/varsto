@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder names are unique in the vault; a folder can be detached on one
 //! device or removed from the vault on all of them, and files stay.
 

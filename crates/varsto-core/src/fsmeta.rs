@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! File metadata beyond the content: permissions, symbolic links, extended
 //! attributes and ownership (spec section "File metadata").
 //!

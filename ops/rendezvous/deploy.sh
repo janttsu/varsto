@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Deploy the rendezvous server (docs/rendezvous.md) from the CI build of one
 # commit to a server you reach over SSH, as an unprivileged systemd user
 # service. Run it from a checkout, on a machine with `gh` logged in:

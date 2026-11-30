@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The Help page's next steps follow the vault's situation: no vault, a
 //! locked vault, a fresh vault, a storage only, a folder on one device, two
 //! devices, a broken policy, paused syncing, a folder not synced here, the

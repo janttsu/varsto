@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Checkpoints of one device's ledger with the pack-level view as body
 //! (`docs/spec/format-3-design.md` section 4): a signed record of kind
 //! `checkpoint` at `ledger/<device>/checkpoint-<seq 16>-<part 4>.rec`, in

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Generate the benchmark data sets (deterministic layout, random content).
 
     gen-data.py small <dir> [--files 50000]   many small files, nested directories

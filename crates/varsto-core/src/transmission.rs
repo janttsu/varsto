@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A client for the RPC interface of a local transmission-daemon (JSON over
 //! HTTP, `docs/spec/alpha-0-format.md` section "Torrents through a local
 //! transmission daemon"), the little of the BitTorrent metainfo format that

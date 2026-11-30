@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Importing data that lives elsewhere into Varsto folders
 //! (`docs/spec/alpha-0-format.md`, section "Importing git-annex
 //! repositories, cloud drives and local directories").

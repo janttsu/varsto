@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! YouTube jobs against a fake yt-dlp (a shell script; nothing goes to the
 //! network): a channel of five videos, one private (it fails, is recorded
 //! and tried again later without stopping the job), one already in another

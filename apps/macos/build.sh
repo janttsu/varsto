@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build Varsto.app for Apple Silicon on a Mac: the native Rust binary (service
 # and command line, placed inside the bundle), the Swift app (own window with
 # the interface, menu-bar item), an ad-hoc code signature, and a zip.
@@ -117,7 +117,7 @@ else
   done
   iconutil -c icns "$iconset" -o "$app/Resources/Varsto.icns"
 fi
-cp "$root/README.md" "$root/LICENSE" "$root/NOTICE" "$root/TRADEMARK.md" "$app/Resources/"
+cp "$root/README.md" "$root/LICENSE" "$root/LICENSE-ADDITIONAL-TERMS.md" "$root/NOTICE" "$root/TRADEMARK.md" "$app/Resources/"
 cp "$root/brand/png/menubar-template.png" "$root/brand/png/menubar-template@2x.png" "$app/Resources/"
 echo "== ad-hoc signature"
 codesign --force --sign - "$app/Helpers/varsto"

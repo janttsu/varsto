@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Runs on a Linux jump machine: opens an RDP session to a fresh Windows Server
 # (whose cloud-init did not run), types a PowerShell command into the Run
 # dialog that enables OpenSSH with our public key, and captures the desktop.

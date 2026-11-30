@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A small vault for the tests of fsck, rebuild and scrub: real packs on
 //! local-directory storages, real signed map and manifest records, real
 //! ledger batches pushed to every storage.

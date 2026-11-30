@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Data placement: the drop event, per-folder placement, moving blocks
 //! between storages (policy kept, never the last copy, resumable) and disk
 //! group rules.

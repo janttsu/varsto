@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! How well a folder is protected, from the ledger view alone: the share of
 //! the bytes of its current files that has a copy in external storage (S3 and
 //! rclone targets), on the user's own disks (directories and disk pools), or

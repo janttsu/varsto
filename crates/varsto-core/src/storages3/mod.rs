@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storages on the pack-level ledger of storage format 3
 //! (`docs/spec/format-3-design.md` sections 3, 4, 10 and 13, work package
 //! 10a). The engine calls these engine-independent functions in

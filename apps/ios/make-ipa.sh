@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build an UNSIGNED iOS/iPadOS .ipa on a Mac (Xcode, xcodegen, rustup needed).
 # AltStore, SideStore, Sideloadly and similar tools re-sign it with your own
 # Apple ID when they install it; nothing here needs an Apple account.

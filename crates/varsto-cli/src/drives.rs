@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Whole drives of disk pools on Linux: `varsto disk init` (partition,
 //! format, mount and fill a drive), `varsto disk insert` (mount a known
 //! drive and bring it up to date) and `varsto disk unmount` (sync, unmount,

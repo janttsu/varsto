@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Two devices that create a folder under one name while they cannot see
 //! each other's records end up with two folders of that name, with
 //! different ids. Every device shows the older one under the name and the

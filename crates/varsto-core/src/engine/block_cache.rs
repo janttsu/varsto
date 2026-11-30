@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folders kept "encrypted on this device" (phones).
 //!
 //! Such a folder keeps no plaintext on the device. Its files are kept as the

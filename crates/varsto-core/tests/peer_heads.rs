@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Ledger heads between peers in storage format 3 (`format-3-design.md`
 //! section 8, `alpha-0-format.md` section 77.8): a peer proves batches the
 //! storage withholds (signed envelopes, and the writer's own peer record)

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The last line of defence of the local log: every finished line passes
 //! through [`scrub`] before it is written, so a secret that slipped into a
 //! message (a token in an error text, a key printed by mistake) still never

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto restic` with the real restic: device B keeps the mirror of the
 //! vault device A fills, backs it up into a local repository, and what
 //! `restic restore` gives back is A's folders byte for byte; a run with a

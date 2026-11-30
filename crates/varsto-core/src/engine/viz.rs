@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The engine side of the live visualization snapshot (`crate::viz`,
 //! spec section 63): `viz_heavy` (a few passes over the ledger view, the
 //! folder states and the policy check) and `viz_light` (pool indexes, small

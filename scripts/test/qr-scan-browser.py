@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Browser test of the QR scanner (docs/spec/alpha-0-format.md section 51):
 Chromium with a fake camera that films QR codes, driving the setup page.
 

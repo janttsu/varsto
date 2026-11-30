@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A pull copies the blocks this device already has instead of fetching
 //! them: the unchanged blocks of a changed file, every block of a renamed
 //! directory (from the old files, or from their trash copies when the

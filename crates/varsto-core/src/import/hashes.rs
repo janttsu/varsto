@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Content hashes of import sources, computed while the content is read so
 //! that what goes into the vault is exactly what the source vouches for:
 //! git-annex key hashes (SHA-2, SHA-1, MD5, BLAKE2), git blob ids, and the

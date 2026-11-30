@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Varsto peer-to-peer against Resilio Sync on the same machines.
 
 Uses the machines, bucket and Varsto vault of p2p-bench.py (writer in

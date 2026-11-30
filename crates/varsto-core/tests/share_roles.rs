@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Read-only members of shared folders: a viewer reads; its own client keeps
 //! its changes aside instead of publishing them; what a modified client
 //! publishes anyway is refused by the owner's devices and the editors; an

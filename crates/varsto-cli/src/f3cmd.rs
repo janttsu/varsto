@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The commands of folder membership in storage format 3 (design section 6,
 //! work package 8b): `folder request | requests | approve | deny | members |
 //! role | remove <folder> <device> | resolve-epoch`, `recovery escrow`,

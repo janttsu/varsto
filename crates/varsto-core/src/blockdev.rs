@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Whole drives for disk pools on Linux: what `lsblk` says about them, the
 //! checks that keep `varsto disk init` away from any drive in use, the one
 //! privileged script that partitions and formats a drive, and mounting and

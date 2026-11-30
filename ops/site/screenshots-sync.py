@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Keep the website's screenshots at those of the newest CI build.
 
 Runs on the web server from a timer (screenshots-sync.timer). CI publishes

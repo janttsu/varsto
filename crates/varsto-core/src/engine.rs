@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The sync engine: ties keys, storages, the ledger and folder manifests
 //! together. One `Engine` is one device of one vault.
 //!

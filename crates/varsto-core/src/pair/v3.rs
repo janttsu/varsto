@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Pairing of format 3 (design sections 6 and 8). The SPAKE2 exchange is
 //! the one of section 68, with three changes:
 //!

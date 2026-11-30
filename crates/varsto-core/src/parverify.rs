@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Parallel verification with read-ahead, aware of the medium (`crate::media`).
 //!
 //! Every path that re-hashes stored data (bit-rot checks, `fsck --verify`,

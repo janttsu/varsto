@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Steps 4 and 5 of a rebuild: the events this device must sign again
 //! because the batches that carried them are gone.
 

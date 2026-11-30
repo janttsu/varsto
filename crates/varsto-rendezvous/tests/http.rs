@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The server over real HTTP and UDP on loopback, with plain `ureq` and a
 //! UDP socket as the client: register, lookup, a pairing offer, refusals,
 //! the `/rv` prefix, `/info`, `/health`.

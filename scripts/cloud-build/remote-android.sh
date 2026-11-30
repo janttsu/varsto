@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Runs on a fresh Ubuntu build instance: installs a JDK, the Android SDK
 # (platform 35, build-tools 34 and 35, NDK 27) and Rust, then builds the APK.
 # With the four VARSTO_ANDROID_* variables set, build.sh produces a release

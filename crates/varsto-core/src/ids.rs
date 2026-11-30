@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Identifiers. All identifiers are random or derived byte strings shown as
 //! lower-case hex. Nothing in an identifier reveals a file name or content.
 

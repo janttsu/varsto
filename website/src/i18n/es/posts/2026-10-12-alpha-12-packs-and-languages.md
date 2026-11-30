@@ -13,7 +13,7 @@ Desde esta versión, los bloques de hasta 128 KiB se reúnen en paquetes de unos
 
 En el laboratorio, una carpeta de 20 000 archivos pequeños llegó al bucket como 79 paquetes en lugar de 20 000 objetos. Después de la pasada se comprobó cada miembro contra su nombre.
 
-Borrar un bloque que vive en un paquete escribe una marca de borrado pequeña, y el propio paquete desaparece cuando ya no queda ningún miembro. La reparación, la verificación, las réplicas, los movimientos de datos y quitar un almacenamiento entienden los paquetes. El formato de almacenamiento se describe en la sección 30 de la [especificación del formato](../docs/alpha-0-format.html).
+Borrar un bloque que vive en un paquete escribe una marca de borrado pequeña, y el propio paquete desaparece cuando ya no queda ningún miembro. La reparación, la verificación, las réplicas, los movimientos de datos y quitar un almacenamiento entienden los paquetes. El formato de almacenamiento se describe en la sección 30 de la [especificación del formato](../../docs/alpha-0-format.html).
 
 No hay compatibilidad con las versiones anteriores: un dispositivo con alpha.11 o anterior no ve los bloques que están en paquetes. Actualiza todos los dispositivos.
 

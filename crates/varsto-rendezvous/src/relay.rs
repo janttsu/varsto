@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Relay sessions (spec 83.7): the table of one-time tokens, and the
 //! splicer that copies bytes between the two sides with a rate cap and an
 //! idle timeout. The bytes are the peers' TLS 1.3 records (or, for

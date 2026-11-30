@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! How a second device gets a folder in storage format 3: a device that
 //! holds the vault key learns the folder record (its name, who takes part)
 //! from the storage but no folder key. It asks for the folder, a device that

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The in-memory registry: tags → slots → (owner key, blob, last write,
 //! expiry). No database: a restart loses everything, and clients write
 //! their slots again within minutes (spec 83.4).

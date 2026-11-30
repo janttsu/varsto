@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! UDP observe handling (spec 83.5) as pure functions over datagrams: an
 //! observe request (a STUN Binding Request, optionally with the control
 //! connection's UDP token) is answered with the address it came from, and

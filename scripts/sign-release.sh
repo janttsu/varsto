@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Sign (or check) the release checksum list with the release key.
 #
 #   scripts/sign-release.sh [SHA256SUMS]            sign, writes SHA256SUMS.sig next to it and,

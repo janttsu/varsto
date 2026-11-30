@@ -7,7 +7,7 @@ Seit alpha-0 haben die Alphas das meiste hinzugefügt, was der Plan den Kern nen
 
 ## Der Quelltext ist öffentlich
 
-Das Repository liegt bei [github.com/janttsu/varsto](https://github.com/janttsu/varsto) unter der [PolyForm Shield License 1.0.0](../docs/licence.html): Quelltext einsehbar, nicht Open Source. Lies ihn, bau ihn, melde im Issue-Tracker, was bricht. Die Historie wurde vor der Veröffentlichung umgeschrieben, sodass sie keine persönlichen Pfade oder Adressen trägt; wenn du eine frühere private Kopie geklont hast, klone erneut.
+Das Repository liegt bei [github.com/janttsu/varsto](https://github.com/janttsu/varsto) unter der [PolyForm Shield License 1.0.0](../../docs/licence.html): Quelltext einsehbar, nicht Open Source. Lies ihn, bau ihn, melde im Issue-Tracker, was bricht. Die Historie wurde vor der Veröffentlichung umgeschrieben, sodass sie keine persönlichen Pfade oder Adressen trägt; wenn du eine frühere private Kopie geklont hast, klone erneut.
 
 ## Jede Plattform wird von einem Rechner gebaut, den es eine Stunde zuvor nicht gab
 
@@ -22,4 +22,4 @@ Die Oberfläche wurde neu gemacht: eine Seitenleiste mit einem Ordnerbaum, eine 
 
 ## Immer noch Alpha
 
-Nichts hier ändert die Warnung auf jeder Seite: die Kryptografie ist nicht auditiert, das Format kann sich noch ändern, und ein Fehler kann Daten zerstören. Nimm Testdaten, behalte eigene Sicherungen, und lies das [Fehlermodell](../docs/failure-model.html), bevor du ihm etwas anderes anvertraust.
+Nichts hier ändert die Warnung auf jeder Seite: die Kryptografie ist nicht auditiert, das Format kann sich noch ändern, und ein Fehler kann Daten zerstören. Nimm Testdaten, behalte eigene Sicherungen, und lies das [Fehlermodell](../../docs/failure-model.html), bevor du ihm etwas anderes anvertraust.

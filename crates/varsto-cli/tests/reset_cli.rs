@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `reset --yes` leaves a home where a new vault can be set up again.
 
 use std::path::Path;

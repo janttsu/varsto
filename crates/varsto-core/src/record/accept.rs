@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `record::accept`: the one acceptance rule for every kind (format 3
 //! design, section 5), the refusal reasons, the `records_refused` counter
 //! and `RecordStore`, which reads streams through the storage trait.

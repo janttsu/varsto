@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Varsto logo fan items for 3D printing (Bambu Lab P1S + AMS), generated from brand/render.py.
 
     python3 generate.py                 # write every item into this directory

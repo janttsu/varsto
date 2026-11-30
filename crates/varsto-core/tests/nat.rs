@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! NAT traversal pieces on localhost: QUIC transfer between two devices with
 //! certificates pinned from their signed peer records, rejection of a device
 //! whose certificate no accepted record names, and a relayed fetch A -> R ->

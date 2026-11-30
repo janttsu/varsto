@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The snapshot behind the live visualization page (`GET /api/viz`, spec
 //! section 63). Two parts from the engine, both read from data the engine
 //! already holds (the ledger view, the folder states, the pool indexes and the
