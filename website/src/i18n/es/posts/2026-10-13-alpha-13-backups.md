@@ -28,6 +28,6 @@ Una restauración va siempre a un directorio que tú nombras, y ese directorio t
 
 ## Detalles y límites
 
-El formato está en la sección 31 de la [especificación](../docs/alpha-0-format.html). En esta primera versión, la caducidad sigue el reloj de cada dispositivo, las políticas de conservación aún no cubren las copias de seguridad, y la vista de dónde están los datos no las muestra.
+El formato está en la sección 31 de la [especificación](../docs/alpha-0-format.html). En esta primera versión, la caducidad sigue el reloj de cada dispositivo, las políticas de durabilidad aún no cubren las copias de seguridad, y la vista de dónde están los datos no las muestra.
 
 Las versiones anteriores no entienden las copias de seguridad: actualiza a alpha.13 todos los dispositivos de una bóveda antes de añadir una.

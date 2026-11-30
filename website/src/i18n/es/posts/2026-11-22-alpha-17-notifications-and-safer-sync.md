@@ -37,11 +37,11 @@ Un par que respondía y luego falla descansa un segundo, y el descanso se duplic
 
 Una descarga que falla ya no publica borrados de archivos que este dispositivo no ha leído. Lo que añadiste o editaste aquí se sigue subiendo. La siguiente descarga trae las copias que los otros dispositivos aún tienen, antes de que un archivo que falta se pueda dar por desaparecido.
 
-Si la versión de otro dispositivo gana un conflicto, el archivo de aquí se aparta solo cuando el ganador ha llegado de verdad. Un ganador que no se podía obtener dejaba la ruta vacía, y la siguiente subida publicaba entonces un borrado. Un archivo que crece o encoge mientras el examen lo está leyendo espera al examen siguiente. No se publica con un tamaño que sus bloques no sostienen, cosa que hacía que todos los demás dispositivos rechazaran la lista entera de la carpeta.
+Si la versión de otro dispositivo gana un conflicto, el archivo de aquí se aparta solo cuando el ganador ha llegado de verdad. Un ganador que no se podía obtener dejaba la ruta vacía, y la siguiente subida publicaba entonces un borrado. Un archivo que crece o encoge mientras el escaneo lo lee espera al siguiente escaneo. No se publica con un tamaño que sus bloques no sostienen, cosa que hacía que todos los demás dispositivos rechazaran la lista entera de la carpeta.
 
 Los paquetes sin reclamar se borran a las 48 horas, o a las 24 cuando un almacenamiento local está por debajo del 10 % libre. Eran siete días. Una subida, una importación o una copia de seguridad cuyo registro de mapa no llegó a publicarse borra los paquetes que acaba de escribir, y lo mismo hace una reparación cuyo lote no se selló. Si el sello falla después de que el registro de mapa se publicó, los paquetes se quedan, porque la declaración ya está en el libro mayor. `varsto gc orphans` borra ahora los paquetes sin reclamar, si prefieres no esperar.
 
-El plazo de conservación de una copia de seguridad ya no se come la instantánea más reciente solo porque sea antigua. Un directorio de origen perdido, o un dispositivo que nunca tomó una más nueva, hacía caducar esa instantánea en su fecha y luego recogía sus bloques, y no quedaba nada que restaurar. Parar la copia de seguridad sigue dejando que caduque la última instantánea. Esa parte no cambia, y es la forma de decir que has terminado con ella.
+El plazo de conservación de una copia de seguridad ya no se come la instantánea más reciente solo porque sea antigua. Un directorio de origen perdido, o un dispositivo que nunca tomó una más nueva, hacía caducar esa instantánea en su fecha y luego eliminaba sus bloques, y no quedaba nada que restaurar. Parar la copia de seguridad sigue dejando que caduque la última instantánea. Esa parte no cambia, y es la forma de decir que has terminado con ella.
 
 ## Relojes, nombres y una clave que sobrevivió al dispositivo
 
@@ -61,7 +61,7 @@ Una solicitud de uso compartido y una solicitud de organización guardaban sus c
 
 Los registros reciben el mismo trato en la forma en que la depuración escribe un valor opcional. Una línea como `password: Some("…")` se cortaba en la comilla y dejaba el secreto en el resto de la línea. La frase de contraseña se registra en el filtro que tapa los secretos en cada camino de desbloqueo, incluido el servicio al volver del llavero. Antes, ese servicio podía estar días en marcha sin nada registrado.
 
-## Una pausa que significa en pausa
+## Una pausa que de verdad pausa
 
 <figure class="shot">
 <picture class="theme-dark"><source type="image/webp" srcset="../assets/img/blog/pause-dark.webp"><img src="../assets/img/blog/pause-dark.png" alt="Un teléfono en pausa entre un portátil de casa y un NAS de la oficina. Los dos enlaces figuran como apagados." width="640" height="320"></picture>
