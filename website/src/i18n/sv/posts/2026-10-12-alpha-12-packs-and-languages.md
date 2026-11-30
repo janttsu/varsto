@@ -1,15 +1,15 @@
 ---
 title: Alpha.12: små filer i paket, och Varsto på finska och svenska
 date: 2026-10-12
-summary: Små krypterade block skrivs nu i paket, så en mapp med 20 000 små filer blir 79 objekt i en bucket i stället för 20 000. Gränssnittet, aktivitetsfältet, menyraden, mobilskalen och den här webbplatsen finns på finska och svenska likaväl som på engelska.
+summary: Små krypterade block skrivs nu i paket, så en mapp med 20 000 små filer blir 79 objekt i en bucket i stället för 20 000. Gränssnittet, systemfältet, menyraden, mobilskalen och den här webbplatsen finns på finska och svenska likaväl som på engelska.
 ---
-Alpha.12 har två teman: färre objekt på din lagring, och gränssnittet på fler språk.
+Alpha.12 har två teman: färre objekt på dina lagringsplatser, och gränssnittet på fler språk.
 
 ## Små block i paket
 
 Hittills var varje krypterat block ett eget objekt på lagringsplatsen. Det är enkelt och robust, men en mapp med många små filer, som anteckningar, källkod eller ett fotobiblioteks sidofiler, blir tiotusentals pyttesmå objekt. Många leverantörer tar betalt per anrop, en del per objekt, och att lista och kontrollera dem alla är långsamt.
 
-Från den här versionen samlas block upp till 128 KiB i paket på ungefär 4 MiB eller 256 medlemmar. Ett paket skrivs med ett index som namnger medlemmarna och var var och en börjar, och en medlem läses med en intervalläsning, så att läsa en liten fil fortfarande bara laddar ner dess egna bytes. Stora block skrivs fortfarande ett och ett. Paket används på S3-buckets, rclone-fjärrlagringar och kataloger; kall lagring, diskpooler och överföringsdiskar behåller enstaka objekt.
+Från den här versionen samlas block upp till 128 KiB i paket på ungefär 4 MiB eller 256 medlemmar. Ett paket skrivs med ett index som namnger medlemmarna och var var och en börjar, och en medlem läses med en intervalläsning, så att läsa en liten fil fortfarande bara laddar ned dess egna byte. Stora block skrivs fortfarande ett och ett. Paket används på S3-buckets, rclone-fjärrlagringar och kataloger; kall lagring, diskpooler och överföringsdiskar behåller enstaka objekt.
 
 I labbet gick en mapp med 20 000 små filer till bucketen som 79 paket i stället för 20 000 objekt. Varje medlem kontrollerades mot sitt namn efter körningen.
 
@@ -29,7 +29,7 @@ Labbkörningarna hittade problem som enhetstesterna hade missat:
 
 ## Finska och svenska
 
-Skrivbordsgränssnittet, aktivitetsfältet och menyraden på macOS, skalen för Android och iOS och den här webbplatsen finns nu på finska och svenska. Engelska förblir standard. Språket väljs i gränssnittets inställningar eller längst ned i sidofältet, och aktivitetsfältet och apparna följer samma val. Kommandoraden, dokumentationen och allt i kodförrådet förblir på engelska.
+Skrivbordsgränssnittet, systemfältet och menyraden på macOS, skalen för Android och iOS och den här webbplatsen finns nu på finska och svenska. Engelska förblir standard. Språket väljs i gränssnittets inställningar eller längst ned i sidofältet, och systemfältet och apparna följer samma val. Kommandoraden, dokumentationen och allt i kodförrådet förblir på engelska.
 
 Översättningar av de säkerhetskritiska texterna, till exempel de om att radera, återkalla enheter och återställningsord, är markerade för granskning av modersmålstalare. Rättelser tas gärna emot.
 

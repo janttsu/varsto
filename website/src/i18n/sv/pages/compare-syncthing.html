@@ -2,19 +2,19 @@
 title: Alternativ till Syncthing: Varsto och Syncthing jämförda
 nav: Compare
 output: compare/syncthing/index.html
-description: Söker du ett alternativ till Syncthing med totalsträckskryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Syncthing är till för, hur det fungerar och hur det står sig mot Varsto.
+description: Söker du ett alternativ till Syncthing med end-to-end-kryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Syncthing är till för, hur det fungerar och hur det står sig mot Varsto.
 ---
     <p class="back-link"><a href="{{L}}compare/">Alla jämförelser</a></p>
     <h1>Varsto och Syncthing</h1>
     <p class="lead">Syncthing håller mappar identiska mellan dina egna enheter, kontinuerligt och helt utan moln. Det är gratis, moget och populärt bland tekniska användare och i hemmalabb: installera det på en bärbar dator, en stationär dator och en NAS, så håller mapparna jämna steg.</p>
 
-    <h2>Där Varsto skiljer sig</h2>
+    <h2>Så skiljer sig Varsto</h2>
     <ul>
       <li>Två enheter behöver inte vara online samtidigt: dina lagringsplatser bär ändringarna, så en bärbar dator som synkroniserar på natten och en telefon som synkroniserar på morgonen blir ändå samstämmiga.</li>
       <li>Filnamn och innehåll är krypterade i vila på varje lagringsplats, inte bara på utpekade ”opålitliga enheter”: en bucket, en NAS, en disk eller en väns dator har aldrig annat än chiffertext.</li>
       <li>Kopiorna räknas: en signerad liggare säger var varje kopia finns och när en annan enhet verifierade den, och en regel som ”en kopia utanför huset” varnar innan den bryts.</li>
       <li>Pooler av flyttbara diskar som kommer och går fylls, verifieras och räknas som kopior.</li>
-      <li>Säkerhetskopior: skrivskyddade, krypterade versioner av valfri mapp på dina lagringsplatser, sparade i det antal dagar du väljer.</li>
+      <li>Säkerhetskopior: skrivskyddade, krypterade ögonblicksbilder av valfri mapp på dina lagringsplatser, sparade i det antal dagar du väljer.</li>
     </ul>
 
     <h2>Så fungerar Syncthing</h2>
@@ -28,9 +28,9 @@ description: Söker du ett alternativ till Syncthing med totalsträckskryptering
       <tr><th scope="row">Konto eller central server</th><td>Inget; upptäckts- och reläservrar som projektet driver (kan drivas själv).</td><td>Inget. Det finns ingen Varsto-server; enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket.</td></tr>
       <tr><th scope="row">Kryptering</th><td>TLS under överföring; ingen egen kryptering av lagrade data. ”Opålitliga (krypterade) enheter” finns men är fortfarande märkta som beta.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid postkvantkryptografi (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
       <tr><th scope="row">Enheterna online samtidigt</th><td>Ja: två enheter måste vara online samtidigt för att utbyta ändringar, om inte en enhet hålls ständigt påslagen.</td><td>Behövs inte: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
-      <tr><th scope="row">Vet var varje kopia finns</th><td>Ingen uppföljning av kopior eller antal kopior.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna enheter eller diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
+      <tr><th scope="row">Vet var varje kopia finns</th><td>Ingen uppföljning av kopior eller antal kopior.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td>Inget arbetsflöde för flyttbara diskar.</td><td>Ja: diskpooler fylls, kontrolleras och känns igen när de kommer tillbaka; filer på en disk som är borta ber om just den disken.</td></tr>
-      <tr><th scope="row">Säkerhetskopior</th><td>Enligt sin egen FAQ inget säkerhetskopieringsverktyg: ändringar och raderingar når alla enheter. Versionshantering sparar ersatta filer på de mottagande enheterna.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade versioner av den bara i din externa lagring, aldrig på dina enheter. Versionerna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken version som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
+      <tr><th scope="row">Säkerhetskopior</th><td>Enligt sin egen FAQ inget säkerhetskopieringsverktyg: ändringar och raderingar når alla enheter. Versionshantering sparar ersatta filer på de mottagande enheterna.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara på dina externa lagringsplatser, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
             <tr><th scope="row">Licens</th><td>Öppen källkod (MPL-2.0).</td><td>Källkoden tillgänglig (PolyForm Shield 1.0.0)</td></tr>
       <tr><th scope="row">Pris</th><td>Gratis.</td><td>Gratis; du betalar bara din lagringsleverantör</td></tr>
       <tr><th scope="row">Mognad</th><td>Moget, långlivat projekt (2.x).</td><td>Alfa: inte för produktionsdata, formaten kan fortfarande ändras.</td></tr>
@@ -54,7 +54,7 @@ description: Söker du ett alternativ till Syncthing med totalsträckskryptering
     </table>
     <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Grönt är den snabbare tiden. Om den långsammare tiden är högst 10 % längre är båda kolumnerna gröna. Namnbytet har ingen slutklocka, så ingen kolumn är grön.</p>
     <ul>
-      <li><strong>Varsto var snabbare</strong> på 10 000 små filer, 25 s mot 61 s, med ungefär samma byte, och på den brutna länken, 432 s mot 489 s.</li>
+      <li><strong>Varsto var snabbare</strong> på 10 000 små filer, 25 s mot 61 s, med ungefär samma byte, och på den avbrutna länken, 432 s mot 489 s.</li>
       <li><strong>Syncthing var snabbare</strong> på loggtext (7 s mot 17 s), på kopior (8 s mot 13 s), med två läsare (Warszawa 59 s mot 118 s) och på den lilla ändringen (7 s mot 12 s).</li>
       <li><strong>Loggtexten är udda i byte.</strong> Syncthing skickade 547 MB och blev klar på 7 s. Varsto skickade 169 MB och tog 17 s, eftersom blocket komprimeras före krypteringen. Syncthing skickar texten som den är lagrad.</li>
       <li><strong>Kopior:</strong> Syncthing blev klar först och skickade 615 MB. Varsto skickade 419 MB, eftersom block som redan finns på läsarens disk återanvänds.</li>
@@ -137,7 +137,7 @@ description: Söker du ett alternativ till Syncthing med totalsträckskryptering
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Syncthing blev klar på 6 s och skickade 12 MB. Varstos enda räknade körning skickade 26 MB på 12 s. Båda flyttar bara det som ändrats. Varstos skrivare synkar också varje mapp den har, och läsaren hashar om block den redan har.</p>
+      <p class="pace-why">Syncthing blev klar på 6 s och skickade 12 MB. Varstos enda räknade körning skickade 26 MB på 12 s. Båda flyttar bara det som ändrats. Varstos skrivare synkroniserar också varje mapp den har, och läsaren hashar om block den redan har.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Spela" data-pace data-scene="rename" data-nofinish="1" data-resilio="— · 0,1 MB" data-varsto="10 s · 0 MB fildata">

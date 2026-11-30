@@ -3,7 +3,7 @@ title: Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilve
 date: 2026-10-09
 summary: Tietovarasto on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.
 ---
-Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnitelma kutsuu ytimeksi: S3- ja rclone-tallennuspaikat, jakaminen toiselle ihmiselle sinetöidyllä avaimella, jälkikvanttiset hybridiallekirjoitukset ja avaimenvaihto, säilytyssäännöt jotka varoittavat ajoissa, vertaissiirto omien laitteidesi välillä, pakkaus ennen salausta, Strongroom-kansiot FIDO2-suojausavaimen takana, tulostettava palautuspaketti ja MCP-palvelin, jotta avustaja voi lukea ja järjestellä täsmälleen ne kansiot, joihin annat sille oikeuden. Alpha.6 koskee projektia tuon koodin ympärillä.
+Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnitelma kutsuu ytimeksi: S3- ja rclone-tallennuspaikat, jakaminen toiselle ihmiselle sinetöidyllä avaimella, jälkikvanttiset hybridiallekirjoitukset ja avaimenvaihto, säilytyssäännöt, jotka varoittavat ajoissa, vertaissiirto omien laitteidesi välillä, pakkaus ennen salausta, Strongroom-kansiot FIDO2-turva-avaimen takana, tulostettava palautuspaketti ja MCP-palvelin, jotta avustaja voi lukea ja järjestellä täsmälleen ne kansiot, joihin annat sille oikeuden. Alpha.6 koskee projektia tuon koodin ympärillä.
 
 ## Lähdekoodi on julkinen
 

@@ -19,7 +19,7 @@ Varje releases kontrollsummelista signeras nu med projektets releasenyckel, som 
 
 ## Snabbare peer-to-peer
 
-Nedladdningar håller upp till åtta block i gång (då), hämtar små filer i förväg genom en mapp och delar en anslutning per peer; en enhet som serverar block startar inte längre en full synk av sig själv med några sekunders mellanrum. [Prestandamätningarna](../benchmarks/) jämför Paris, Amsterdam och Warszawa, peer-to-peer mot en S3-bucket.
+Nedladdningar håller upp till åtta block i gång (då), hämtar små filer i förväg genom en mapp och delar en anslutning per peer; en enhet som serverar block startar inte längre en full synkronisering av sig själv med några sekunders mellanrum. [Prestandamätningarna](../benchmarks/) jämför Paris, Amsterdam och Warszawa, peer-to-peer mot en S3-bucket.
 
 ## Byggt öppet
 
@@ -27,11 +27,11 @@ Varje plattform byggs och testas nu på GitHubs runners vid varje ändring: Linu
 
 ## Och mer
 
-Delning registrerar vem som bad om åtkomst via fingeravtryck, att ta bort en medlem flyttar delningen till nya nycklar, och ett Strongroom kan nycklas om; filer kan laddas ner eller frigöras från filhanteraren på Linux (Nautilus, Dolphin, Nemo) och Windows (Utforskaren); mapprader behåller sina två huvudknappar och lägger resten i en meny; macOS-appen och telefonapparna säger när en nyare version väntar på nedladdningssidan i stället för att kalla sig själva uppdaterade; och stora liggarbatcher misslyckas inte längre på S3.
+Delning registrerar vem som bad om åtkomst via fingeravtryck, att ta bort en medlem flyttar delningen till nya nycklar, och ett Strongroom kan nycklas om; filer kan laddas ned eller frigöras från filhanteraren på Linux (Nautilus, Dolphin, Nemo) och Windows (Utforskaren); mapprader behåller sina två huvudknappar och lägger resten i en meny; macOS-appen och telefonapparna säger när en nyare version väntar på nedladdningssidan i stället för att kalla sig själva uppdaterade; och stora liggarbatcher misslyckas inte längre på S3.
 
 ## Uppdatera varje enhet innan du flyttar data
 
-Att flytta data skriver en ny sorts liggarpost som alpha.8 och tidigare inte kan läsa: deras synkar skulle misslyckas från den första flytten. Uppdatera alla dina enheter först. Från den här versionen hoppas okända poster över, så senare tillägg slår inte sönder den. Klienter till och med alpha.8 kontrollerar bara kontrollsumman när de uppdaterar; den här versionen är den första vars uppdaterare kräver signaturen.
+Att flytta data skriver en ny sorts liggarpost som alpha.8 och tidigare inte kan läsa: deras synkroniseringar skulle misslyckas från den första flytten. Uppdatera alla dina enheter först. Från den här versionen hoppas okända poster över, så senare tillägg slår inte sönder den. Klienter till och med alpha.8 kontrollerar bara kontrollsumman när de uppdaterar; den här versionen är den första vars uppdaterare kräver signaturen.
 
 ## Fortfarande alfa
 
