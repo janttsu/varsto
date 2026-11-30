@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Helper that runs on every benchmark machine (see p2p-bench.py). The varsto
 # binary is /bench/varsto; every device directory lives under /bench.
 #

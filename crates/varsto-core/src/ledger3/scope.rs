@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Who may make which event (`docs/spec/format-3-design.md` sections 4
 //! and 9; the scopes of `alpha-0-format.md` section 58 with the format-3
 //! events). Events outside the signer's scope are left out when the batch

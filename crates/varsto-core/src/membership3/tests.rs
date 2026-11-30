@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of work package 8a (format 3 design, section 12, tests 2, 10, 11
 //! as far as they concern the data model).
 

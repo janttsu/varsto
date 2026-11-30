@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! In-app viewer: `GET /api/view?folder=<name>&path=<relative path>&token=<t>`
 //! answers with a file's plaintext straight from memory, so that a folder kept
 //! encrypted on a phone can show pictures, video, audio and text without a

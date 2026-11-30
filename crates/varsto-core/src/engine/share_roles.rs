@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Read-only participants of folders (`docs/spec/format-3-design.md`
 //! section 6, "Roles"; `alpha-0-format.md` section 77.6).
 //!

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Build the static website into website/public.
 
 Sources:
@@ -43,7 +43,7 @@ RELEASE_KEY = ROOT / "release-key.pub"
 # The daily channel has its own key; it signs only daily/latest/SHA256SUMS.
 DAILY_KEY = ROOT / "daily-key.pub"
 FOOTER = [
-    f'{BRAND} is a working name. Source: <a href="{REPO}">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).',
+    f'{BRAND} is a working name. Source: <a href="{REPO}">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.',
     "No cookies, no tracking. The web server keeps a standard access log for at most seven days.",
     '<a href="{p}docs/security-policy.html">Security policy</a> · <a href="{p}docs/licence.html">Licence</a> · <a href="{p}docs/trademark.html">Trademark</a>',
 ]
@@ -86,6 +86,8 @@ DOCS = [
     ("SECURITY.md", "security-policy", "Security policy", "Project"),
     ("TESTING.md", "testing", "Testing", "Project"),
     ("CONTRIBUTING.md", "contributing", "Contributing", "Project"),
+    ("LICENSE-ADDITIONAL-TERMS.md", "licence-additional-terms", "Additional licence terms", "Project"),
+    ("CLA.md", "cla", "Contributor licence agreement", "Project"),
     ("TRADEMARK.md", "trademark", "Trademark policy (draft)", "Project"),
     ("data/providers/README.md", "provider-price-data", "Provider price data", "Project"),
     ("docs/testing/mobile.md", "mobile-testing", "Mobile testing guide", "Project"),
@@ -119,7 +121,9 @@ DOC_DESCRIPTIONS = {
     "trademark": "Draft rules for using the Varsto name and mark.",
     "provider-price-data": "How the published storage-provider prices used by Varsto are collected and checked.",
     "mobile-testing": "How the Varsto Android and iOS shells are exercised on emulators and devices. Internal testing notes.",
-    "licence": "Varsto is source-available under the PolyForm Shield License 1.0.0. It is not an OSI open-source licence.",
+    "licence": "Varsto is open source under the GNU Affero General Public License, version 3 only, with additional terms (credit line, App Store permission, no trademark grant).",
+    "licence-additional-terms": "The additional terms Varsto adds to the AGPL-3.0 under its section 7: the Based on Varsto notice, marking modified versions, an App Store permission and no trademark rights.",
+    "cla": "The Varsto contributor licence agreement: you keep your copyright and give the project a licence to use your contribution.",
     "index": "Guides, the storage-format specification and the security notes for Varsto, rendered from the GitHub repository. The contributing guide says how to send a change.",
 }
 NOINDEX_DOCS = {"mobile-testing"}
@@ -211,32 +215,32 @@ ALPHA_I18N = {
 }
 FOOTER_I18N = {
     "fi": [
-        f'{BRAND} on työnimi. Lähdekoodi: <a href="{REPO}">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).',
+        f'{BRAND} on työnimi. Lähdekoodi: <a href="{REPO}">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.',
         "Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.",
         '<a href="{p}docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="{p}docs/licence.html">Lisenssi</a> · <a href="{p}docs/trademark.html">Tavaramerkki</a> (englanniksi)',
     ],
     "sv": [
-        f'{BRAND} är ett arbetsnamn. Källkod: <a href="{REPO}">github.com/janttsu/varsto</a>, under PolyForm Shield License 1.0.0 (källkoden tillgänglig).',
+        f'{BRAND} är ett arbetsnamn. Källkod: <a href="{REPO}">github.com/janttsu/varsto</a>, öppen källkod under GNU AGPL-3.0 med tilläggsvillkor.',
         "Inga kakor, ingen spårning. Webbservern sparar en vanlig åtkomstlogg i högst sju dagar.",
         '<a href="{p}docs/security-policy.html">Säkerhetspolicy</a> · <a href="{p}docs/licence.html">Licens</a> · <a href="{p}docs/trademark.html">Varumärke</a> (på engelska)',
     ],
     "fr": [
-        f'{BRAND} est un nom de travail. Code source : <a href="{REPO}">github.com/janttsu/varsto</a>, sous licence PolyForm Shield License 1.0.0 (code source disponible).',
+        f'{BRAND} est un nom de travail. Code source : <a href="{REPO}">github.com/janttsu/varsto</a>, open source sous licence GNU AGPL-3.0 avec des conditions supplémentaires.',
         "Pas de cookies, pas de suivi. Le serveur web conserve un journal d'accès ordinaire pendant sept jours au plus.",
         '<a href="{p}docs/security-policy.html">Politique de sécurité</a> · <a href="{p}docs/licence.html">Licence</a> · <a href="{p}docs/trademark.html">Marque</a> (en anglais)',
     ],
     "de": [
-        f'{BRAND} ist ein Arbeitsname. Quellcode: <a href="{REPO}">github.com/janttsu/varsto</a>, unter der PolyForm Shield License 1.0.0 (Quellcode verfügbar).',
+        f'{BRAND} ist ein Arbeitsname. Quellcode: <a href="{REPO}">github.com/janttsu/varsto</a>, Open Source unter der GNU AGPL-3.0 mit zusätzlichen Bedingungen.',
         "Keine Cookies, kein Tracking. Der Webserver behält ein gewöhnliches Zugriffsprotokoll höchstens sieben Tage.",
         '<a href="{p}docs/security-policy.html">Sicherheitsrichtlinie</a> · <a href="{p}docs/licence.html">Lizenz</a> · <a href="{p}docs/trademark.html">Marke</a> (auf Englisch)',
     ],
     "es": [
-        f'{BRAND} es un nombre provisional. Código fuente: <a href="{REPO}">github.com/janttsu/varsto</a>, bajo la PolyForm Shield License 1.0.0 (código fuente disponible).',
+        f'{BRAND} es un nombre provisional. Código fuente: <a href="{REPO}">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.',
         "Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.",
         '<a href="{p}docs/security-policy.html">Política de seguridad</a> · <a href="{p}docs/licence.html">Licencia</a> · <a href="{p}docs/trademark.html">Marca</a> (en inglés)',
     ],
     "ru": [
-        f'{BRAND} — рабочее название. Исходный код: <a href="{REPO}">github.com/janttsu/varsto</a>, по лицензии PolyForm Shield License 1.0.0 (исходный код доступен).',
+        f'{BRAND} — рабочее название. Исходный код: <a href="{REPO}">github.com/janttsu/varsto</a>, открытый исходный код по лицензии GNU AGPL-3.0 с дополнительными условиями.',
         "Без cookie и без слежения. Веб-сервер хранит обычный журнал доступа не дольше семи дней.",
         '<a href="{p}docs/security-policy.html">Политика безопасности</a> · <a href="{p}docs/licence.html">Лицензия</a> · <a href="{p}docs/trademark.html">Товарный знак</a> (на английском)',
     ],
@@ -282,7 +286,7 @@ def home_structured_data(lang: str, url: str, description: str) -> str:
              "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "isAccessibleForFree": True},
             {"@type": "SoftwareSourceCode", "name": f"{BRAND} source code", "codeRepository": REPO,
              "programmingLanguage": ["Rust", "Swift", "Kotlin", "JavaScript"], "runtimePlatform": "Rust",
-             "license": "https://polyformproject.org/licenses/shield/1.0.0/", "version": version,
+             "license": "https://www.gnu.org/licenses/agpl-3.0.html", "version": version,
              "targetProduct": {"@type": "SoftwareApplication", "name": BRAND}},
         ],
     })
@@ -972,9 +976,9 @@ def build_docs() -> dict[str, str]:
         groups.setdefault(group, []).append((slug, title))
     # Licence page from the plain-text LICENSE.
     licence = (ROOT / "LICENSE").read_text()
-    body = f"<article class=\"prose\"><h1>Licence</h1><p class=\"note\">PolyForm Shield License 1.0.0, verbatim from <code>LICENSE</code>.</p><pre class=\"licence\">{html.escape(licence)}</pre></article>"
+    body = f"<article class=\"prose\"><h1>Licence</h1><p class=\"note\">GNU Affero General Public License, version 3 (AGPL-3.0-only), verbatim from <code>LICENSE</code>. Varsto adds <a href=\"licence-additional-terms.html\">additional terms</a> under its section 7. Releases before 30 November 2026 (up to 0.0.1-alpha.17) remain under the PolyForm Shield License 1.0.0 they were released under.</p><pre class=\"licence\">{html.escape(licence)}</pre></article>"
     (OUT / "docs" / "licence.html").write_text(page("Licence", DOC_DESCRIPTIONS["licence"], body, "Docs", 1, rel="docs/licence.html"))
-    groups.setdefault("Project", []).append(("licence", "Licence (PolyForm Shield 1.0.0)"))
+    groups.setdefault("Project", []).append(("licence", "Licence (AGPL-3.0-only)"))
     # Index.
     sections = []
     for group in ["Start here", "Specifications", "Security", "Project"]:

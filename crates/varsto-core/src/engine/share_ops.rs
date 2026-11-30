@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Sharing folders with other people on storage format 3
 //! (`docs/spec/format-3-design.md` section 6; `alpha-0-format.md` section
 //! 77.6, "Members of other vaults", "As built").

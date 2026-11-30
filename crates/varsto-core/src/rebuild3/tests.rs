@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of the ledger rebuild on the pack-level format: a device whose
 //! ledger directory is gone, with and without its batches on the storages.
 

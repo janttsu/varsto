@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storage backends. A backend is a dumb object store: it never sees keys or
 //! plaintext. Alpha-0 ships the local-folder backend (which also covers
 //! removable disks and network mounts); S3 and rclone remotes follow, and a

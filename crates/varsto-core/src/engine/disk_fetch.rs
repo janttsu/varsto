@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Fetching large files from pool disks instead of the network.
 //!
 //! When the blocks of the files asked for are on pool disks that are away

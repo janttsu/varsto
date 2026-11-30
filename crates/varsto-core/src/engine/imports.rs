@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Importing git-annex repositories, cloud drives (rclone) and local
 //! directories into Varsto folders (`crate::import`, and
 //! `docs/spec/alpha-0-format.md` section "Importing git-annex repositories,

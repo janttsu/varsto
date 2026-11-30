@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Runs on a fresh Windows Server build instance over SSH: smoke-tests the
 # cross-compiled Windows programs on real Windows (command line, vault, sync,
 # background service and its local API, self-update check).

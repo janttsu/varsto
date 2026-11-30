@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storage aliases (design section 5, "Storage names"): ledger events name
 //! storages by their writer's local name, and `storage-names` records
 //! (kind 19) map each writer's names to storage identities. A reader maps

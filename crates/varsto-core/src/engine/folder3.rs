@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The records of a folder in a format-3 vault (`docs/spec/format-3-design.md`
 //! sections 3 and 7): the block map table kept per folder
 //! (`state/maps/<folder>.tbl`, handed to the pack layer as the place of

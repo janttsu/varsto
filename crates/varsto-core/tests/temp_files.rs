@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Temporary files next to a folder's files (spec section 60): created
 //! exclusively under unguessable names and with mode 0600, so a symbolic link
 //! or file planted under the old predictable name (`.varsto-tmp-<pid>`) is

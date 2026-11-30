@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Every writer's newest manifest view of one folder: which streams a pull
 //! reads (only those announced past what was applied, section 25 adapted),
 //! applying their records, and the queries other parts need from them:

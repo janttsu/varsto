@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Taking snapshots of a backup (section 7): each snapshot is a base (a
 //! full listing) or a differential against the current base, never a
 //! chain of increments. A new base is taken when the differential would

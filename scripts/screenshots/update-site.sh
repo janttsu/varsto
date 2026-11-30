@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Put the screenshots of a CI run (or a local test run) on the website:
 #   scripts/screenshots/update-site.sh                 # newest successful CI run on main
 #   scripts/screenshots/update-site.sh <run id>        # that run (e.g. a release tag's run)

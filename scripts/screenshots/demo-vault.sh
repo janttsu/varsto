@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Seed the screenshot demo: an invented user "aino" with a laptop and a phone
 # in one vault (a local storage, Documents and Photos, the phone selective),
 # and start both background services. Everything is made up; nothing comes

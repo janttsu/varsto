@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Organizations on the engine (`docs/spec/alpha-0-format.md` section 27):
 //! creating one, approving and adding devices, removing a user with every
 //! device at once, the policy, the log, and what every device checks on

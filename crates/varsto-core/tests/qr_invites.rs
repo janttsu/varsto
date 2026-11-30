@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! QR invitations (`docs/spec/alpha-0-format.md` section 51): a share driven
 //! end to end through `varsto://` links that went through QR codes (encoded,
 //! rendered, decoded again), with the sizes the spec records.

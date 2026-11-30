@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The recovery package guide of this vault (`crate::recovery_guide`): the
 //! inputs come from this device's configuration and keyring only. Nothing
 //! is opened, downloaded or decrypted beyond what is already in memory, and

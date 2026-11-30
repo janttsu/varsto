@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Which pool disk to dock next (`varsto disk suggest`, the Storages page).
 //!
 //! Works on the per-disk bookkeeping of `pool::DiskStatus` alone: no disk is

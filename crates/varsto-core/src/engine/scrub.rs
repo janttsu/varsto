@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Bit-rot checks (see `crate::scrub`): re-hash, on a rolling schedule,
 //!
 //! - the objects the ledger places on every storage this device reads

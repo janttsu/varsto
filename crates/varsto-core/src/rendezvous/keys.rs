@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Derivations and sealing of the rendezvous service (spec 83.3): the
 //! vault tag, the device slots, the owner keys, the sealed peer blob and the
 //! pairing tags and offers. Client side only: the server never derives

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """The illustration compositions, one function per output file.
 
 Coordinates are the design grid of the old SVGs (640 x 320, hero 1200 x 600), so

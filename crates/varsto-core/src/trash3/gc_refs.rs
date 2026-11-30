@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What garbage collection must not collect (design section 3, "Dead
 //! marks"): an object is live while it is referenced by a current file in
 //! any accepted writer's newest manifest, an unexpired trash or history

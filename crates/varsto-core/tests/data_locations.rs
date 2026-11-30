@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! "Where your data is": two devices, two storages (one at home, one in the
 //! cloud place), two folders of which only one is on both devices. The bytes
 //! per storage, device and folder and the copy counts must add up.

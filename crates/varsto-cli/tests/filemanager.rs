@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The commands behind the file-manager actions: `varsto paths fetch|free`
 //! and `varsto open-placeholder`, first on the vault directly, then through
 //! a running background service. Everything runs in a temporary directory

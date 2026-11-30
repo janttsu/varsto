@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! File-manager integration on Linux and Windows, the counterpart of the
 //! Finder actions of the macOS app: "Download with Varsto" and "Free up space
 //! with Varsto" on any file, and a double-click on a `.varsto-placeholder`

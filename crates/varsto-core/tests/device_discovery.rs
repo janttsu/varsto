@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A device that has just joined shows in the other devices' device list
 //! after one cheap look at the storage, not only after their next sync
 //! (spec section 73).

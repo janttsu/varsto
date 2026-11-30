@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The `settings` record (kind 18, `vault/settings/<device>/`, `registry@`,
 //! not announced: the newest seq of a stream wins): the vault's trash and
 //! history days, the days per folder, and the trash storage (sections 43

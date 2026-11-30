@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Render the social sharing card (1200x630) from the hero picture and logo:
     python3 website/tools/og/make-card.py
 writes website/public/assets/img/og-card.png. Needs Pillow and rsvg-convert."""

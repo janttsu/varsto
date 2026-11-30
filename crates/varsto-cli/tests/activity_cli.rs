@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto activity` and the service's `/api/activity`: a command run in a
 //! terminal (`fsck --verify`, slowed down by the test hook) reports its task
 //! to the running service, which lists it as this device's activity. In a

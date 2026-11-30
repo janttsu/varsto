@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Automatic verification by another device (see `crate::autoverify`): pick
 //! copies that other devices wrote, download them within the budget, check
 //! the content hash and record `pack_verified` in the ledger, the same event

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Importing a cloud drive through rclone, tested with rclone's `local`
 //! backend and a temporary rclone configuration (never the user's own).
 //! Skipped when rclone is not installed.

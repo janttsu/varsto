@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! One device's trash record of a folder, reconstructed from its newest
 //! announced base and the deltas after it, in order (section 7), and the
 //! difference of two such records (what a delta carries).

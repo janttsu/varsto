@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Pruning a device's trash records (design section 7: "pruning as
 //! manifests"): records below the writer's newest base go from the hot
 //! metadata storages once every reader of the folder has acknowledged the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Names of files: what a vault path may be, and how a device writes a
 //! vault path to a local filesystem that forbids some of its characters.
 //!

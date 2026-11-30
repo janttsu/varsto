@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Size classes of record bodies (format 3 design, amendment 3).
 //!
 //! A part's body (nonce || ciphertext || tag, or the plaintext itself for

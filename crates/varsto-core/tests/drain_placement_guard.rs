@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A storage a folder is still written to cannot be drained, and a storage
 //! being drained cannot become a folder's placement: both orders are refused.
 

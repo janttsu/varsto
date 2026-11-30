@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Reading and writing membership records on every metadata storage.
 
 use crate::crypto::{SigningKey, VerifyingKey};

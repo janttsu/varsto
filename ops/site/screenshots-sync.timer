@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 [Unit]
 Description=Varsto website: check for new CI screenshots every 15 minutes
 

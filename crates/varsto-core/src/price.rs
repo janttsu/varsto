@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Per-storage price model: what a GB costs per month on a storage, what
 //! reading it back costs (egress and, for cold classes, retrieval), and the
 //! minimum storage duration a cold class bills for. The user sets the figures

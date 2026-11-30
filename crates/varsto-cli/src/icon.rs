@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Procedurally drawn tray icon (no image decoder needed): the brand mark, a
 //! blue tile with a broken ring around a keyhole. Returned as RGBA (Windows)
 //! or ARGB big-endian (StatusNotifier).

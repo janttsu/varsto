@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The inputs of the Help page (`crate::help`): from this device's
 //! configuration, the ledger view, the folder states and the cached trash,
 //! plus what the background service already measured. No storage is listed

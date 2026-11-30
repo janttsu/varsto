@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! S3 and rclone backends, exercised through a real `rclone` binary: the S3
 //! backend against `rclone serve s3` (a local S3 server), the rclone backend
 //! against a local-path remote. Both tests skip when rclone is not installed.

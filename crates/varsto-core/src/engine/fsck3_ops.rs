@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `fsck` and repair on the pack-level format (`docs/spec/format-3-design.md`
 //! section 3, "Verification and repair"; `fsck3`, `gc3::verify`): every
 //! pack the view claims is checked on the storages that hold it (with

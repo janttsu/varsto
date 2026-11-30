@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Collect screenshots from CI or test runs into the website's names and sizes.
 
     python3 scripts/screenshots/finalize.py <in dir> <out dir> [--version V --commit C --source TEXT --run N] [--pack]

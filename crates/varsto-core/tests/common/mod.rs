@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Block objects in a local-directory storage. Every block is in a pack
 //! (`packs/<xx>/<id>`, see `varsto_core::packs`); which blocks a pack holds
 //! is in the ledger and in encrypted pack indexes, so these helpers ask the

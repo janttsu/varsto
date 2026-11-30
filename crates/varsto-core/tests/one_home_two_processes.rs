@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Two engines on one device directory: the background service keeps its
 //! engine open while a command-line `varsto sync` opens another. Their syncs
 //! must not undo each other's local state (block map tables, ledger).

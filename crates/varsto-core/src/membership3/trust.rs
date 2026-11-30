@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `record::RecordTrust` from the registries: step (2) (signer keys from
 //! accepted device records, or for a member of a shared folder from what
 //! this vault knows of it in that folder) and step (3) (section 9's matrix

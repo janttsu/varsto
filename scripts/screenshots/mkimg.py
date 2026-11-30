@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Invented demo photos (landscapes drawn with Pillow) for the screenshot vault.
 import sys, math
 from PIL import Image, ImageDraw, ImageFilter

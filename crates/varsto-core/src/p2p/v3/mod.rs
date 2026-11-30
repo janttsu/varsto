@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Peers and transport of storage format 3 (`docs/spec/format-3-design.md`
 //! section 8, work package 9; `alpha-0-format.md` sections 75 and 77.8):
 //! the only transport there is. The TCP server (`Server::bind`), the QUIC

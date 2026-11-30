@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The spool directory of a YouTube job as an import source
 //! (`engine::youtube`). It holds downloaded videos under the names they get
 //! in the folder (`<channel>/<date> <title> [<id>].<ext>`); a file's

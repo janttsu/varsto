@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Replica rounds on packs (design sections 4, 9 and 10). A replica holds
 //! no key: it copies packs whole between storages, checks each against its
 //! id (the BLAKE3 of all its bytes), and claims it with `pack_stored` (zero

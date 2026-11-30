@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The local debug log of every Varsto program (see
 //! `docs/architecture/logging.md`).
 //!

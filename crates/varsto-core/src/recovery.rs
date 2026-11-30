@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Recovery kit (F-042): the vault key on paper or metal. The 32-byte vault
 //! key becomes 24 BIP-39 English words (with the standard checksum, so a
 //! copying mistake is caught), and optionally three Shamir shares of which

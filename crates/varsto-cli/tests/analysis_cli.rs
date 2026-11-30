@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto analysis` and `varsto search`, first with the vault opened by the
 //! command itself, then through a running service's local API
 //! (`/api/analysis`, `/api/analyses`, `/api/analysis/clear`,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Pool disks as a source for large fetches, and fills that keep files
 //! whole: plans compare the disks with the network, run disk by disk
 //! through a driver (here: directories moved in and out of a scan root),

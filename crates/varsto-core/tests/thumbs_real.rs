@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The thumbnails a sync stores are real pictures: decodable JPEGs of the
 //! expected size with picture content, not empty or blank images.
 

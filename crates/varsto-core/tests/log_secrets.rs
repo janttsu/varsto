@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Canary test of the local debug log: every kind of secret is logged
 //! through every macro form (Debug, Display, fields, message text) at every
 //! level, and none may appear in the log files or in a diagnostics bundle.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A minimal STUN client (RFC 5389 Binding Request) used to learn the
 //! address a NAT shows to the internet for our UDP socket. Only the Binding
 //! method and the two mapped-address attributes are implemented: that is all

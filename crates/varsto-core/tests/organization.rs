@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Organizations (`docs/spec/alpha-0-format.md` section 27): creating one,
 //! approving a device, removing a user with every device at once, what a
 //! member may not do, a device that joined without approval, and rosters

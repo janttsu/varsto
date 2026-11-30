@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Pairing through the binary (storage format 3, `pair::v3`): `pair offer
 //! --folders` shows the joining device's name and six words and asks, the
 //! joining side shows the same six words, the ticked folder is granted and

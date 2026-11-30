@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The trash (`docs/spec/alpha-0-format.md` section 43).
 //!
 //! A file deleted on a device keeps its last version, with its block list,

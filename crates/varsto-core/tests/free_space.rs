@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Minimum free disk space (`freespace`): downloads into a folder whose
 //! disk would drop below its limit wait and resume once there is room;
 //! a local-directory storage on a full disk is left out of a push while the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Which local address to show for the pairing offer (spec section 68).
 //!
 //! The old code asked the OS which address it would use towards a public

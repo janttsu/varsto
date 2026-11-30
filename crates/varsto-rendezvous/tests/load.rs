@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Load tests in process: many tags and slots, many control connections and
 //! relay sessions at once, with a bound on the memory the server (and this
 //! process) may grow by. `load_in_process` runs with the normal tests

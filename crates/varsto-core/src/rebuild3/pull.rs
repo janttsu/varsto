@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Step 1 of a rebuild: take every device's checkpoint and batches back
 //! from the metadata storages into the local store.
 

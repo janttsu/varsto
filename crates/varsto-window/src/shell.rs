@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What the page may ask the window for. The visualization page posts
 //! `varsto:fullscreen:1` / `varsto:fullscreen:0` through `window.ipc` to put
 //! the whole window (not just the page inside it) into full screen and back.

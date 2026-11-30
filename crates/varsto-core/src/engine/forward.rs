@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Forwarding (`docs/spec/alpha-0-format.md` section 70): a device attached
 //! to a folder carries blocks that other devices wrote to the storages the
 //! folder's policy wants them on, without keeping the files.

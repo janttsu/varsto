@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Tests of daily-sync.py with a fake GitHub release in a temp directory.
 
     python3 -I -m unittest discover -s ops/site -p 'test_*.py'

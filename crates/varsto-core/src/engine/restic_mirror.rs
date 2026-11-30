@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The restic device's mirror (see `crate::restic`): every folder of the
 //! vault (or the ones chosen) attached as a full, plaintext, non-selective
 //! folder at `<root>/<folder name>`, the hold that keeps Varsto from

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Cross-platform integration test, Windows side: join the vault through the S3
 # bucket, pull the Linux file, push one back, enable p2p and run the service.
 param([string]$Phase = "all", [string]$VaultKey, [string]$S3Endpoint, [string]$S3Region, [string]$S3Bucket, [string]$S3Key, [string]$S3Secret, [string]$PublicIp)

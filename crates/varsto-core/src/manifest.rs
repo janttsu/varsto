@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder manifests: the per-device view of a folder's files, encrypted under
 //! the folder metadata key and published to storage. Devices merge each
 //! other's manifests with version vectors; concurrent edits produce a

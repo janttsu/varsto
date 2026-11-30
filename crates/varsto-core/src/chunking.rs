@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Content-defined chunking (Gear rolling hash with FastCDC-style
 //! normalisation). A chunk boundary depends only on content, so inserting
 //! bytes in the middle of a file shifts only nearby chunks.

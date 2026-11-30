@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Automatic port mapping on the home router, tried before the NAT traversal
 //! of `stun` and `quic` (punching, relays): ask the router to forward the
 //! peer-to-peer port, TCP and UDP, to this device. Three protocols are tried

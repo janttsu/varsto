@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Install the APK in a running emulator (or a test phone), check that the app
 # and its service start, set up an invented vault through the service API and
 # capture the first-run screen, the overview and the files view, light and

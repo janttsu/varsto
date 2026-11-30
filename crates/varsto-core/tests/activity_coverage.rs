@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Long operations started from the interface show up as activity tasks
 //! (and so in the progress bar at the top): fetching one large file, and
 //! deleting a removed folder's data. Each is slowed down by the test hook

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Send and read letters (`crate::messages`).
 //!
 //! Sending writes one sealed record onto the metadata storages this device

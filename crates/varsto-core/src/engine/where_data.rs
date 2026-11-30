@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Where the vault's data is: how many bytes of the current files each
 //! storage and each device holds, per folder, and how many kept copies the
 //! blocks have. Read-only; computed in one pass over the ledger view and the

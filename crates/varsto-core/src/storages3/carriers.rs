@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Transferrers (spec section F-048) on the pack-level ledger. A transferrer
 //! is a storage that carries data between devices that are never online
 //! together: it takes what no other device has yet (or, with destinations,

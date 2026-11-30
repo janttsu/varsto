@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Keeping the ledger cheap as it grows. The mailbox reads only what is new:
 //! a pull lists each known device's batches after the head this device
 //! already holds, and a push lists its own batches from the newest one a

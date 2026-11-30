@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The local copy of every device's format-3 batches and checkpoints, with
 //! heads. The rules are those of the format-2 store (`crate::ledger`):
 //! a device's head is the end of the unbroken chain held here; a batch

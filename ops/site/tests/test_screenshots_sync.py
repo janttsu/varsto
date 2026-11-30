@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Dry run of ops/site/screenshots-sync.py against a generated fixture tarball
 and a fixture site in a temp directory (no network, no server):
 

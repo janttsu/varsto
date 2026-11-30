@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto ledger status` and `varsto ledger rebuild` through the binary,
 //! and what the other commands say when the local ledger was lost.
 

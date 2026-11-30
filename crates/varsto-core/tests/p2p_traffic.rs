@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Traffic counters on localhost: a laptop serves its blocks over TLS on TCP
 //! to one device and over QUIC to another, and a device behind "NAT" serves through
 //! a relay. Both ends (and the relay) must agree on bytes, objects,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The trash record of format 3 (`docs/spec/format-3-design.md` section 7,
 //! `trash3`) as the engine's trash keeps it: the engine's entries,
 //! removals and versions (`trash::TrashEntry`, `TrashRemoval`) converted to

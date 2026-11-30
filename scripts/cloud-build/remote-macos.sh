@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Runs on a Scaleway Mac mini (Apple Silicon): installs the toolchain,
 # builds the native Varsto.app, runs the tests, and captures a screenshot of
 # the app window from the logged-in session.

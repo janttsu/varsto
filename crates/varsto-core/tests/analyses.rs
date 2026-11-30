@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! File analyses (`docs/spec/alpha-0-format.md`, section "File analyses"):
 //! set and read back, shown in listings, merged across two devices newest
 //! first, following a rename by content hash and a move directly, stale after

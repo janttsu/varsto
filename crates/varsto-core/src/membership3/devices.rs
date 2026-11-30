@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `device` records (format 3 design, section 5): a device's name, its K6
 //! signing key and its K8 KEM key, both public. The record is signed by the
 //! K6 it carries, and the device id is the first 16 bytes of BLAKE3 of that

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The estimates of `docs/spec/format-3-design.md` section 4, measured:
 //! the pack-level view of a 1 M-file vault (187 000 packs, three storages,
 //! four devices) in memory and stored, and the replay of the ~337 000

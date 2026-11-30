@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Varsto core library, alpha-0.
 //!
 //! This is the first vertical slice of the design described in the project

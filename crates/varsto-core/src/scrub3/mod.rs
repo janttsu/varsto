@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The bit-rot check on packs (`docs/spec/alpha-0-format.md` section 33
 //! adapted to `docs/spec/format-3-design.md` section 3, "Verification and
 //! repair"; work package 10b).

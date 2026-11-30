@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build the Android app: Rust binary for arm64 and x86_64 via the NDK, then Gradle.
 # Needs ANDROID_HOME with platforms;android-35, build-tools;35.0.0, ndk;27.*, and a JDK 17+.
 set -euo pipefail

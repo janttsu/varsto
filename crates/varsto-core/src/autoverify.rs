@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Automatic verification (F-032): the background service re-reads, within
 //! a budget, blocks that *other* devices wrote, checks their content hash and
 //! records the check in the ledger exactly as `fsck --verify` does. A

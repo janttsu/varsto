@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto import jobs`: the torrent and YouTube imports of this device on
 //! the command line. The list and the Import page's API are in
 //! `import_jobs` (shared with the mobile apps).

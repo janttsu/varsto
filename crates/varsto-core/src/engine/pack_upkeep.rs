@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Garbage collection of storage format 3 in the engine
 //! (`docs/spec/format-3-design.md` section 3, "Dead marks, settling and
 //! collection", "Garbage collection", "Pruning"; `gc3`).

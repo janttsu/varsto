@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Recovery escrow (format 3 design, sections 1 and 6).
 //!
 //! K1, the recovery key, is 256 random bits shown as 24 BIP-39 words (or

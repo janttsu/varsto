@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The format-3 ledger (`docs/spec/format-3-design.md` section 4): binary
 //! batch bodies of tagged events, pack-level claims instead of per-block
 //! claims, record announcements, and a location view whose size grows with

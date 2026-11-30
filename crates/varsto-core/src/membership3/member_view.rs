@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A shared folder as a member device of another vault sees it (format 3
 //! design, sections 6 and 9; `alpha-0-format.md` section 77.6 "As built").
 //!

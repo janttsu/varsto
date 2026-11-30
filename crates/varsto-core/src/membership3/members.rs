@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Member devices of shared folders (format 3 design, sections 6 and 9):
 //! devices of other people's vaults that take part in one folder. They
 //! have no device record in this vault's registry (they cannot read the

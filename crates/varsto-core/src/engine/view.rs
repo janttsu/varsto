@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Reading a file for the in-app viewer without writing its plaintext to the
 //! device. A file whose plaintext is already on this device (a plain folder)
 //! is read from there; otherwise only the chunks that cover the requested

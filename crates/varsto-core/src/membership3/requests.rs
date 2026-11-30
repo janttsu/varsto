@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `request` records (format 3 design, section 6): a device that holds K3
 //! but not a folder asks for it at `vault/requests/<folder>/<device>/`
 //! under the registry key, with `{device, name, kem_pub, role_wanted}`.

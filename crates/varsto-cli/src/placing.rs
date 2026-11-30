@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto folder placement`, `varsto move` and the disk group commands:
 //! where a folder's blocks are written, moving them between storages, and
 //! keeping copies on disks in different places.

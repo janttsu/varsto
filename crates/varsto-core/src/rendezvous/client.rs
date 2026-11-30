@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The client side of the rendezvous service (spec 83): HTTP calls, the
 //! control WebSocket and the relay stream, all blocking.
 //!

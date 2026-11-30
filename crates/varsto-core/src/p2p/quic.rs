@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! QUIC transport for peer-to-peer transfer, the part that crosses NATs.
 //!
 //! One UDP socket per device carries everything: QUIC connections, STUN

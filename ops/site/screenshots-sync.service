@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # systemd user unit on the web server: see screenshots-sync.py.
 [Unit]
 Description=Varsto website: screenshots of the newest CI build

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Backups (`docs/spec/alpha-0-format.md` section 31): snapshots restore
 //! byte for byte, the contents never reach the vault's devices or its
 //! transferrers, snapshots cannot be altered unnoticed, and expiry deletes

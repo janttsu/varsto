@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Peers without a storage (`alpha-0-format.md` section 77.8, "Offline"): the
 //! directory of accepted peer records is saved on the device, checked
 //! again when it is loaded, and used when the vault opens, so LAN

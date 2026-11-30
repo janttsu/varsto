@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Automatic repair: a missing or corrupt copy on one of this device's
 //! storages is written again from another storage, from this device's plain
 //! file, or from a peer; a cold storage is read only when asked; a loss that

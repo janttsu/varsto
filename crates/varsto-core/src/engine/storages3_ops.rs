@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storages on the pack-level ledger in the engine
 //! (`docs/spec/format-3-design.md` sections 3 and 4, spec section 77.9):
 //! the helpers the data moves, drains, quotas, pools, policies, replicas,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Live counters of peer-to-peer traffic, for the traffic view: what this
 //! device received from each peer and sent to it, over which path, and what
 //! it forwarded between two other devices as their relay.

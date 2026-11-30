@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The Windows window: single instance, WebView2 view, saved geometry.
 
 use crate::{geometry, service, shell};

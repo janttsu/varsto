@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What happens in the service, as a stream of events for the local
 //! interface (`GET /api/events`, Server-Sent Events): syncs, tasks and their
 //! progress, transfers, peers, storage and disk-space problems,

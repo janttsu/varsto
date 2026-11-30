@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Removing a storage: blocks keep enough copies elsewhere (copied first when
 //! needed), the retirement is in the ledger, and the last storage stays.
 

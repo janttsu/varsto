@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The checks of a format-3 `fsck`.
 
 use super::records::{RecordRef, RecordState};

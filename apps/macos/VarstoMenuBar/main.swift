@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Varsto for macOS: a native app with its own window (the interface rendered
 // by WebKit inside the app, no browser involved), a menu-bar item, and the
 // `varsto` binary in Contents/Helpers, which this app starts and supervises as the

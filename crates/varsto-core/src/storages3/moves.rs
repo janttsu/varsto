@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Data moves and staged moves at pack granularity (design sections 3, 4
 //! and 13; spec sections 23 and 59). A move takes the blocks of a folder
 //! (or of some of its paths) off one storage and puts them on another.

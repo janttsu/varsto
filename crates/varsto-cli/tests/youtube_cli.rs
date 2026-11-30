@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto import youtube`, `import jobs` and `import youtube-scan` through the binary, with a fake yt-dlp (a shell script;
 //! nothing goes to the network): add runs the job until it waits, status,
 //! scan, pause, resume and remove.

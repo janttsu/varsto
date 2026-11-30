@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storage prices and placement: what each storage and folder costs per
 //! month under the price model (`crate::price`), and the one placement
 //! change Varsto can carry out today: keep a folder's idle files only on

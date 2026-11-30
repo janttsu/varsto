@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Push notifications to a phone: ntfy, Pushover and Telegram.
 //!
 //! The service already shows desktop notifications. This module sends the

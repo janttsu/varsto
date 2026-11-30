@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build release archives for the website downloads directory.
 #
 # Usage: website/build-release.sh [target ...]
@@ -86,14 +86,14 @@ for t in "${targets[@]}"; do
       winapp="$root/dist/windows/app"
       rm -rf "$winapp"; mkdir -p "$winapp"
       cp "$root/target/$t/release/varsto.exe" "$root/target/$t/release/varsto-window.exe" "$winapp/"
-      cp "$root/README.md" "$root/LICENSE" "$root/NOTICE" "$root/TRADEMARK.md" "$winapp/"
+      cp "$root/README.md" "$root/LICENSE" "$root/LICENSE-ADDITIONAL-TERMS.md" "$root/NOTICE" "$root/TRADEMARK.md" "$winapp/"
       continue
       ;;
   esac
   stage="$(mktemp -d)"
   name="varsto-$version-$t"
   mkdir -p "$stage/$name"
-  cp "$root/README.md" "$root/LICENSE" "$root/NOTICE" "$root/TRADEMARK.md" "$stage/$name/"
+  cp "$root/README.md" "$root/LICENSE" "$root/LICENSE-ADDITIONAL-TERMS.md" "$root/NOTICE" "$root/TRADEMARK.md" "$stage/$name/"
   case "$t" in
     *apple-darwin*)
       mac_bins+=("$root/target/$t/release/varsto")
@@ -145,7 +145,7 @@ for bin in "${mac_bins[@]}"; do
 </dict>
 </plist>
 PLIST
-  cp "$root/README.md" "$root/LICENSE" "$root/NOTICE" "$root/TRADEMARK.md" "$app/Resources/"
+  cp "$root/README.md" "$root/LICENSE" "$root/LICENSE-ADDITIONAL-TERMS.md" "$root/NOTICE" "$root/TRADEMARK.md" "$app/Resources/"
   [ -f "$root/brand/Varsto.icns" ] && cp "$root/brand/Varsto.icns" "$app/Resources/Varsto.icns"
   cat > "$stage/README-macOS.txt" <<TXT
 Varsto $version for macOS ($arch_text; alpha; unsigned; cross-compiled, no menu-bar icon).

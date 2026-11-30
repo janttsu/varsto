@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # On an Ubuntu machine: run the Linux tray app on a virtual desktop with a
 # panel that hosts StatusNotifier icons, and capture screenshots of the panel
 # icon and its menu. Expects the release tarball at /it/varsto.tar.gz.

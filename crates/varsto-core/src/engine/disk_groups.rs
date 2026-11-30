@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Disk groups: a placement rule for disk pools. Every disk of a pool has a
 //! place (its own, or the pool's), and a pool can ask for `copies` copies of
 //! every object on disks in different places ("two copies on disks kept in

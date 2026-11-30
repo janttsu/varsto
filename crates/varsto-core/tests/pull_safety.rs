@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A pull must not destroy a local edit that landed after the scan, and one
 //! bad file must not stop the rest of the folder (ENGINE-1, ENGINE-2, ENGINE-3).
 //! A conflict whose winner cannot be fetched keeps the local file, and a file

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto-window`: Varsto's own window on Windows. It shows the local web
 //! interface that the background service serves on 127.0.0.1 in a WebView2
 //! view (the same page the browser gets, the way the macOS app shows it in a
@@ -34,6 +34,7 @@ fn main() {
         #[cfg(windows)]
         app::attach_console();
         println!("varsto-window {}", env!("CARGO_PKG_VERSION"));
+        println!("Based on Varsto, https://github.com/janttsu/varsto (AGPL-3.0-only)");
         return;
     }
     #[cfg(windows)]

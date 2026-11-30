@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The reader side of the block map (section 3, "Reader", "Finding a
 //! block"): lookups on the table, the ledger view's `BlockMapView`, the
 //! pull of new map records into the table, and the ranged read of a block

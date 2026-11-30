@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Peer-to-peer between engines of one test, on loopback, as the service
 //! runs it (storage format 3): each device has its TLS certificate and a
 //! signed peer record on the storage; a serving device answers TLS over

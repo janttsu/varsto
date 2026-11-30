@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The live visualization snapshot (`/api/viz`, spec section 63) from a
 //! fixture vault: two storages (one at home, one in the cloud place with a
 //! price), a disk pool with one docked disk, a folder with data on all of

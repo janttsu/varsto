@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto service remember` and `forget` without a desktop session (spec
 //! section 72). In a temporary directory; the session looks like an SSH
 //! login, so the desktop keyring is skipped and the next store is used.

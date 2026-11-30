@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Encrypted thumbnails (F-046): generated once on a device that holds the
 //! plaintext, encrypted under the folder metadata key and stored next to the
 //! data, so every device of the folder can show previews without downloading

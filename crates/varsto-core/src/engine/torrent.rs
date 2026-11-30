@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Torrent jobs: a torrent far larger than the local disk is downloaded by
 //! a local transmission-daemon in batches that fit the disk, and every
 //! batch goes into a Varsto folder before the next one starts

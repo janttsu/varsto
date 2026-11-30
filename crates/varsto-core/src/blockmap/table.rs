@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The local map table of one folder (section 3, "Reader"):
 //! `state/maps/<folder hex>.tbl`.
 //!

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """End-to-end scenarios in the lab of lab.py (run `lab.py up`, `lab.py
 services`, `lab.py build` and `lab.py install-bin` first).
 
@@ -2371,7 +2371,7 @@ PY""")
     check(meta.get("format_version") == 2, f"alpha.15 wrote vault/meta.json {meta}")
 
     # --- this build refuses it, with the message that says what to do
-    seen["new_version"] = run("vl-laptop", "varsto --version").stdout.strip()
+    seen["new_version"] = run("vl-laptop", "varsto --version").stdout.strip().partition("\n")[0]
     must = ("storage format 2", "does not read", "0.0.1-alpha.15 wrote format 2", "Recreate the vault", "varsto reset --yes", "varsto init")
     for what, r in (("status", v("vl-laptop", "status", check_rc=False)), ("fsck --verify", v("vl-laptop", "fsck --verify", check_rc=False))):
         rc, msg = outcome(r)

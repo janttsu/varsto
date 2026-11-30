@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Draining or removing a storage, and quota usage, in packs (design
 //! sections 4 and 13; spec section 44). A drain works through the packs the
 //! ledger shows held on the storage. For each pack it asks what the blocks

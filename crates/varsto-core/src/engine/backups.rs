@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Backups (`docs/spec/alpha-0-format.md` section 31 and section 77 for
 //! format 3): read-only snapshots of a directory on one device, kept on
 //! storages only.

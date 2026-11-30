@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Summarise p2p-bench.py results (results.jsonl) into the small JSON the
 website's benchmark page is written from: medians per configuration.
 

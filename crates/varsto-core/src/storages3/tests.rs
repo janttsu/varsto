@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 use super::*;
 use crate::blockmap::{
     find_block, table_path, BlockMap, MapEntry, MapTable, MapUpdate, Mark, PackRef, WrittenMember,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto tray`: the desktop app shell for Linux and Windows. It starts and
 //! supervises the background service as a child process, shows a status icon
 //! in the system tray with a menu (open, sync now, pause, update, quit), and

@@ -4,6 +4,34 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `license/agpl-3.0` (2026-11-30)
+
+Relicensing from PolyForm Shield 1.0.0 to `AGPL-3.0-only` with additional
+terms; the owner is the sole copyright holder and approved it. Releases up
+to 0.0.1-alpha.17 stay under PolyForm Shield.
+
+- `LICENSE` is the verbatim AGPL-3.0 text from gnu.org. Additional terms
+  under section 7 are in `LICENSE-ADDITIONAL-TERMS.md` (App Store
+  permission modelled on Signal's 2016 GPLv3 one, 7(b) "Based on Varsto"
+  notice, 7(c) marking of modified versions, 7(e) no trademark rights).
+  `CLA.md` is the contributor licence grant (not an assignment); a pull
+  request says "I agree to CLA.md". Neither has been reviewed by a lawyer.
+- Every source file carries `SPDX-License-Identifier: AGPL-3.0-only`;
+  `license = "AGPL-3.0-only"` in the workspace `Cargo.toml`.
+- The notice "Based on Varsto, https://github.com/janttsu/varsto
+  (AGPL-3.0-only)" is the second line of `varsto --version`
+  (`ORIGIN_NOTICE` in `crates/varsto-cli/src/main.rs`, test
+  `version_shows_the_licence_notice` in `tests/cli_smoke.rs`), of
+  `varsto-window --version` and `varsto-rendezvous --version`, and the UI's
+  Help page has an About card with it. Keep it there in every build.
+- Website: footer, licence page, compare tables and contribute pages in all
+  languages; two new docs pages (`licence-additional-terms`, `cla`) and the
+  blog post `2026-11-30-varsto-is-now-agpl` in all seven languages.
+  `website/public` is not regenerated on this branch.
+- `deny.toml`: dependencies stay permissive-only (a copyleft dependency
+  would limit the other licences the CLA allows); workspace crates are
+  skipped (`[licenses.private] ignore = true`).
+
 ## Branch `p2p-direct-upgrade` (2026-11-30)
 
 Three changes to the peer transfer engine (`crates/varsto-core/src/p2p.rs`,

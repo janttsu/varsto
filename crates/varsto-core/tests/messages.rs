@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Letters stay on a storage the sender and the recipient already share,
 //! and open only on the recipient's device.
 

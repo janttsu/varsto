@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Fetching chunk objects for downloads. Requests run side by side in a
 //! window that adapts to the link (deeper while that raises the throughput,
 //! shallower when it lowers it), and each object goes to the

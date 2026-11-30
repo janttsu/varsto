@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Strongroom folders (S-012): a folder whose key exists only while a FIDO2
 //! security key is touched. The folder key is wrapped with a secret that the
 //! authenticator derives with the `hmac-secret` extension from a per-folder

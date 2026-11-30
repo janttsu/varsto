@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto import youtube`: archive a YouTube
 //! channel, playlist or video into a folder with the local yt-dlp, one
 //! video at a time and politely; see `docs/youtube.md`. Only for content

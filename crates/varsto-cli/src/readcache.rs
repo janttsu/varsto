@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The last answers of the read-only GET routes the interface polls (spec
 //! section 71). A sync, a verification or a ledger merge holds the state for
 //! seconds to minutes; a poll that finds it busy for longer than

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! File names are kept as they are (spec: "Paths" and "Local names"):
 //! names with `:`, `\`, `?`, control characters, trailing dots, Windows
 //! device names, emoji and combining characters travel between devices

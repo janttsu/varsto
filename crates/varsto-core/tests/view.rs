@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The in-app viewer reads a file of a folder kept encrypted on a phone
 //! without writing its plaintext anywhere on that device.
 
