@@ -4962,8 +4962,12 @@ impl Engine {
         }
         let fk = self.folder_keys(&rec)?;
         let storages = self.open_storages(false)?;
-        // Counted by the files' downloads (`progress`); the total is not known.
+        // Counted by the files' downloads (`progress`). The files to
+        // download are planned batch by batch below (`plan_downloads`): the
+        // task shows the files and bytes of the whole pull, which grow when
+        // the records read later announce more.
         let _task = activity::start(activity::DOWNLOAD, &rec.name, 0, activity::Unit::Bytes);
+        activity::plan_files(0, 0);
         let encrypted_here = self.mount_is_encrypted(&rec.folder_id);
         // Send-only: other devices' changes are noted, never applied here.
         // A read-only shared folder takes every change (`share_roles`).
@@ -4978,6 +4982,11 @@ impl Engine {
             .then(|| IgnoreMatcher::new(Some(&root), &self.ignore_local(&rec.folder_id)));
         let mut pending: Vec<FileState> = state.pending_remote.values().cloned().collect();
         pending.sort_by(|a, b| b.mtime.cmp(&a.mtime).then(a.path.cmp(&b.path)));
+        let mut plan = if send_only {
+            HashMap::new()
+        } else {
+            self.plan_downloads(&rec, &state, &pending)
+        };
         for remote in pending {
             if send_only {
                 state.pending_remote.remove(&remote.path);
@@ -5005,6 +5014,7 @@ impl Engine {
                     .files
                     .get(&path)
                     .is_some_and(|l| !l.deleted && l.version == remote.version);
+            let before = activity::current_done();
             if restore {
                 if let Err(e) = self.apply_remote(
                     &rec,
@@ -5017,8 +5027,9 @@ impl Engine {
                 ) {
                     log::warn!("{path} was not restored: {e}");
                     report.files_unavailable.push(format!("{path}: {e}"));
-                    state.pending_remote.entry(path).or_insert(remote);
+                    state.pending_remote.entry(path.clone()).or_insert(remote);
                 }
+                Self::settle_download(&mut plan, &path, before);
                 continue;
             }
             self.merge_or_defer(
@@ -5031,7 +5042,9 @@ impl Engine {
                 &storages,
                 &mut report,
             );
+            Self::settle_download(&mut plan, &path, before);
         }
+        Self::settle_rest(plan);
         if send_only {
             // Caught up by this device's own changes (or an override).
             let files = &state.files;
@@ -5044,11 +5057,13 @@ impl Engine {
                 .into_values()
                 .collect();
             waiting.sort_by(|a, b| b.mtime.cmp(&a.mtime).then(a.path.cmp(&b.path)));
+            let mut plan = self.plan_downloads(&rec, &state, &waiting);
             for remote in waiting {
                 if Self::skip_ignored(&mut ignore, &mut state, &remote, &mut report) {
                     continue;
                 }
                 let path = remote.path.clone();
+                let before = activity::current_done();
                 self.merge_or_defer(
                     &rec,
                     &fk,
@@ -5059,7 +5074,9 @@ impl Engine {
                     &storages,
                     &mut report,
                 );
+                Self::settle_download(&mut plan, &path, before);
             }
+            Self::settle_rest(plan);
         }
         // Versions held back by a rule or setting that no longer applies.
         let links_on = self.meta_settings(&rec.folder_id).symlinks && self.meta_caps.symlinks;
@@ -5076,6 +5093,7 @@ impl Engine {
             })
             .cloned()
             .collect();
+        let mut plan = self.plan_downloads(&rec, &state, &released);
         for remote in released {
             state.ignored_remote.remove(&remote.path);
             // Only a version newer than this device's is applied; a local
@@ -5086,6 +5104,7 @@ impl Engine {
                 Merge::TakeRemote
             ) {
                 let path = remote.path.clone();
+                let before = activity::current_done();
                 if let Err(e) = self.apply_remote(
                     &rec,
                     &fk,
@@ -5096,10 +5115,12 @@ impl Engine {
                     &mut report,
                 ) {
                     report.files_unavailable.push(format!("{path}: {e}"));
-                    state.pending_remote.entry(path).or_insert(remote);
+                    state.pending_remote.entry(path.clone()).or_insert(remote);
                 }
+                Self::settle_download(&mut plan, &path, before);
             }
         }
+        Self::settle_rest(plan);
 
         // Format 3: the map and manifest records the ledger announced past
         // what was applied, accepted by the record rule (a viewer's or an
@@ -5181,6 +5202,7 @@ impl Engine {
                 return Err(pause.into());
             }
             report.manifests_applied += 1;
+            let mut plan = self.plan_downloads(&rec, &state, entries.iter().map(|(_, f)| *f));
             let fetch_ahead = !encrypted_here && !self.mount_is_selective(&rec.folder_id);
             let mut ahead_from = 0;
             for (i, (path, remote)) in entries.iter().enumerate() {
@@ -5190,6 +5212,7 @@ impl Engine {
                 if Self::skip_ignored(&mut ignore, &mut state, remote, &mut report) {
                     continue;
                 }
+                let before = activity::current_done();
                 self.merge_or_defer(
                     &rec,
                     &fk,
@@ -5200,9 +5223,11 @@ impl Engine {
                     &storages,
                     &mut report,
                 );
+                Self::settle_download(&mut plan, path, before);
                 // Served to other devices pulling the same files from now on.
                 self.note_fresh(&rec, &root, &state, path, remote);
             }
+            Self::settle_rest(plan);
             state.last_seen.insert(dev, v.seq);
             self.prefetched.clear();
         }
@@ -5326,18 +5351,81 @@ impl Engine {
         }
         self.trash_record_deletions(rec, state, trashed)?;
         let mut still = false;
+        let mut plan = self.plan_downloads(rec, state, restore.iter().map(|(_, f)| f));
         for (path, remote) in restore {
+            let before = activity::current_done();
             if let Err(e) =
                 self.apply_remote(rec, fk, root, state, remote.clone(), storages, report)
             {
                 log::warn!("{path} was not fetched after the failed pull: {e}");
                 report.files_unavailable.push(format!("{path}: {e}"));
-                state.pending_remote.entry(path).or_insert(remote);
+                state.pending_remote.entry(path.clone()).or_insert(remote);
                 still = true;
             }
+            Self::settle_download(&mut plan, &path, before);
         }
+        Self::settle_rest(plan);
         state.deletions_deferred = still;
         Ok(())
+    }
+
+    /// The bytes a pull downloads here for `remote`: none for a deletion,
+    /// a link, a version this device keeps, a placeholder of a selective
+    /// folder, or a folder kept encrypted here (`cache_wanted` plans those).
+    /// A file missing here at the version recorded is fetched again.
+    fn incoming_size(
+        &self,
+        rec: &FolderRecord,
+        state: &FolderState,
+        remote: &FileState,
+    ) -> Option<u64> {
+        if remote.deleted || remote.is_symlink() || self.mount_is_encrypted(&rec.folder_id) {
+            return None;
+        }
+        if self.mount_is_selective(&rec.folder_id) && !state.pinned.contains(&remote.path) {
+            return None;
+        }
+        let local = state.files.get(&remote.path);
+        let takes = matches!(
+            manifest::merge(local, remote),
+            Merge::TakeRemote | Merge::Conflict { .. }
+        );
+        let missing = !state.local_index.contains_key(&remote.path)
+            && local.is_some_and(|l| !l.deleted && l.version == remote.version);
+        (takes || missing).then_some(remote.size)
+    }
+
+    /// Count a batch of incoming files on the pull's task
+    /// (`activity::plan_files`); returns the planned size by path, for
+    /// `settle_download`.
+    fn plan_downloads<'a>(
+        &self,
+        rec: &FolderRecord,
+        state: &FolderState,
+        files: impl IntoIterator<Item = &'a FileState>,
+    ) -> HashMap<String, u64> {
+        let plan: HashMap<String, u64> = files
+            .into_iter()
+            .filter_map(|f| {
+                self.incoming_size(rec, state, f)
+                    .map(|n| (f.path.clone(), n))
+            })
+            .collect();
+        activity::plan_files(plan.len() as u64, plan.values().sum());
+        plan
+    }
+
+    /// One incoming file was handled: what it really moved corrects the plan.
+    fn settle_download(plan: &mut HashMap<String, u64>, path: &str, before: u64) {
+        let moved = activity::current_done().saturating_sub(before);
+        activity::file_settled(plan.remove(path), moved);
+    }
+
+    /// Planned files the batch skipped (ignored, held) leave the plan.
+    fn settle_rest(plan: HashMap<String, u64>) {
+        for (_, n) in plan {
+            activity::file_settled(Some(n), 0);
+        }
     }
 
     /// `merge_one`, but a failure of this one file is recorded and the pull

@@ -898,6 +898,8 @@ body[data-mobile="1"] .sel-count { font-size: 14px; }
 .act-bar { height: 6px; margin-top: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
 .act-bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.4s; }
 .act-bar.indeterminate > i { width: 30%; animation: act-slide 1.6s ease-in-out infinite; }
+.act-bar.stalled > i { background: var(--risk-text); animation: none; }
+.act-stalled { color: var(--risk-text); }
 @keyframes act-slide { from { margin-left: -30%; } to { margin-left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .act-bar.indeterminate > i { animation: none; width: 100%; opacity: 0.4; } }
 .modal-text .strong { font-weight: 600; }
@@ -919,6 +921,7 @@ body[data-mobile="1"] .connnote { padding: 6px 16px; font-size: 12px; }
 .tb-bar.indeterminate > i { width: 100%; background-image: repeating-linear-gradient(-45deg, var(--accent) 0 8px, var(--accent-soft) 8px 16px); background-size: 22.63px 22.63px; animation: tb-stripes 1s linear infinite; }
 @keyframes tb-stripes { from { background-position: 0 0; } to { background-position: 22.63px 0; } }
 @media (prefers-reduced-motion: reduce) { .tb-bar.indeterminate > i { animation: none; } .tb-bar > i { transition: none; } }
+.tb-bar.stalled > i { background: var(--risk-text); background-image: none; animation: none; }
 @media (max-width: 900px) and (min-width: 601px) { .taskbar { padding: 6px 16px 0; } .tb-bar { margin: 6px -16px 0; } }
 body[data-mobile="1"] .taskbar { top: 56px; padding: 6px 16px 0; font-size: 12px; }
 body[data-mobile="1"] .tb-bar { margin: 6px -16px 0; }

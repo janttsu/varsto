@@ -4352,6 +4352,26 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     try { return new Date(t * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }); } catch (e) { return new Date(t * 1000).toLocaleTimeString(); }
   }
   function actCount(t, n) { return t.unit === "bytes" ? fmtBytes(n) : String(n); }
+  // Time left until `eta` (UTC seconds): "about 12 min left".
+  function actLeft(eta) {
+    var s = Math.max(0, eta - Date.now() / 1000);
+    if (s < 60) { return actTr("less than a minute left"); }
+    if (s < 5400) { return actTr("about {n} min left").replace("{n}", String(Math.round(s / 60))); }
+    return actTr("about {n} h left").replace("{n}", (s / 3600).toFixed(1));
+  }
+  // What a transfer adds to its numbers: "file 3 of 14", the bytes of the
+  // whole pull, a size nobody knows, and a stall with what it waits for.
+  function actPull(t) {
+    var out = { files: null, bytes: null, unknown: null, stall: null };
+    if (t.files_total) { out.files = actTr("file {n} of {m}").replace("{n}", String(Math.min((t.files_done || 0) + 1, t.files_total))).replace("{m}", String(t.files_total)); }
+    if (t.files_total && t.total) { out.bytes = actTr("{a} of {b}").replace("{a}", fmtBytes(t.done)).replace("{b}", fmtBytes(t.total)); }
+    if (t.size_unknown) { out.unknown = actTr("size unknown"); }
+    if (t.stalled_since_utc) {
+      var why = t.stall_reason === "storage_unreachable" ? actTr("waiting for storage «{s}»") : t.stall_reason === "disk_away" ? actTr("waiting for disk «{s}»") : null;
+      out.stall = actTr("stalled since {t}").replace("{t}", actTime(t.stalled_since_utc)) + (why ? " · " + why.replace("{s}", t.stall_on || "") : "");
+    }
+    return out;
+  }
   // One task: the sentence, its numbers, and a bar (moving when the total is unknown).
   function actTask(t, who) {
     var box = el("div", "act");
@@ -4359,13 +4379,17 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (who) { head.appendChild(actRaw(who, "act-who")); }
     head.appendChild(actSentence(t));
     var meta = [];
-    if (t.percent !== null && t.percent !== undefined) { meta.push(t.percent + " %"); meta.push(actCount(t, t.done) + " / " + actCount(t, t.total)); }
+    var pull = actPull(t);
+    if (t.percent !== null && t.percent !== undefined) { meta.push(t.percent + " %"); if (pull.files) { meta.push(pull.files); } meta.push(pull.bytes || (actCount(t, t.done) + " / " + actCount(t, t.total))); }
+    else if (pull.unknown) { meta.push(pull.unknown + (t.done > 0 ? " · " + actCount(t, t.done) : "")); }
     else if (t.done > 0) { meta.push(actCount(t, t.done)); }
     if (t.rate > 0) { meta.push(t.unit === "bytes" ? fmtRate(t.rate) : t.rate + "/s"); }
     var m = actRaw(meta.join(" · "), "act-meta"); head.appendChild(m);
-    if (t.eta_utc) { var e = el("span", "act-meta"); e.setAttribute("data-no-i18n", ""); e.textContent = actTr("ready about {t}").replace("{t}", actTime(t.eta_utc)); head.appendChild(e); }
+    if (t.eta_utc) { var e = el("span", "act-meta"); e.setAttribute("data-no-i18n", ""); e.textContent = pull.files ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc)); head.appendChild(e); }
+    if (pull.stall) { var st = el("span", "act-meta act-stalled"); st.setAttribute("data-no-i18n", ""); st.textContent = pull.stall; head.appendChild(st); }
     box.appendChild(head);
-    var bar = el("div", "act-bar" + (t.percent === null || t.percent === undefined ? " indeterminate" : "")); var fill = el("i"); if (t.percent !== null && t.percent !== undefined) { fill.style.width = t.percent + "%"; } bar.appendChild(fill);
+    var known = t.percent !== null && t.percent !== undefined;
+    var bar = el("div", "act-bar" + (known ? "" : " indeterminate") + (pull.stall ? " stalled" : "")); var fill = el("i"); if (known) { fill.style.width = t.percent + "%"; } bar.appendChild(fill);
     box.appendChild(bar);
     return box;
   }
@@ -4471,11 +4495,14 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     tbLastWhat = what.cloneNode(true);
     var known = t.percent !== null && t.percent !== undefined;
     var meta = [];
-    if (known) { meta.push(t.percent + " %"); }
+    var pull = actPull(t);
+    if (known) { meta.push(t.percent + " %"); if (pull.files) { meta.push(pull.files); } if (pull.bytes) { meta.push(pull.bytes); } }
+    else if (pull.unknown) { meta.push(pull.unknown); if (t.done > 0) { meta.push(actCount(t, t.done)); } }
     else if (t.done > 0) { meta.push(actCount(t, t.done)); }
-    if (t.eta_utc) { meta.push(actTr("ready about {t}").replace("{t}", actTime(t.eta_utc))); }
+    if (pull.stall) { meta.push(pull.stall); }
+    else if (t.eta_utc) { meta.push(pull.files ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc))); }
     $("tb-meta").textContent = meta.join(" · ");
-    var b = $("tb-bar"); b.classList.toggle("indeterminate", !known); b.firstChild.style.width = known ? t.percent + "%" : "";
+    var b = $("tb-bar"); b.classList.toggle("indeterminate", !known); b.classList.toggle("stalled", !!pull.stall); b.firstChild.style.width = known ? t.percent + "%" : "";
     bar.classList.toggle("unknown", !known); bar.classList.remove("done", "hidden");
     if (known) { bar.setAttribute("aria-valuenow", String(t.percent)); } else { bar.removeAttribute("aria-valuenow"); }
     bar.setAttribute("aria-valuetext", text.textContent + (meta.length ? " (" + meta.join(", ") + ")" : ""));
