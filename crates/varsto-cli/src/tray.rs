@@ -24,7 +24,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
             ("sv", "Inte konfigurerat ännu: öppna Varsto"),
             ("de", "Noch nicht eingerichtet: Varsto öffnen"),
             ("es", "Aún no está configurado: abre Varsto"),
-            ("ru", "Ещё не настроено: открой Varsto"),
+            ("ru", "Ещё не настроено: откройте Varsto"),
         ],
     ),
     (
@@ -34,7 +34,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
             ("sv", "Låst: öppna Varsto för att låsa upp"),
             ("de", "Gesperrt: Varsto öffnen und entsperren"),
             ("es", "Bloqueado: abre Varsto para desbloquear"),
-            ("ru", "Заблокировано: открой Varsto и сними блокировку"),
+            ("ru", "Заблокировано: откройте Varsto, чтобы разблокировать"),
         ],
     ),
     (
@@ -132,7 +132,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Käynnistyy…"),
             ("sv", "Startar…"),
-            ("de", "Startet…"),
+            ("de", "Wird gestartet…"),
             ("es", "Iniciando…"),
             ("ru", "Запуск…"),
         ],
@@ -142,7 +142,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Päivitetään versioon {}…"),
             ("sv", "Uppdaterar till {}…"),
-            ("de", "Aktualisierung auf {}…"),
+            ("de", "Wird auf {} aktualisiert…"),
             ("es", "Actualizando a {}…"),
             ("ru", "Обновление до {}…"),
         ],
@@ -164,7 +164,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
             ("sv", "Ladda ned {} från {}"),
             ("de", "{} von {} herunterladen"),
             ("es", "Descarga {} desde {}"),
-            ("ru", "Скачай {} с {}"),
+            ("ru", "Скачайте {} с {}"),
         ],
     ),
     (

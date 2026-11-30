@@ -40,7 +40,7 @@ meta = json.loads((src / "shots.json").read_text())
 # The caption per language; the English page and its Finnish, Swedish and French copies.
 CAPTION = {
     "en": ("Captured automatically from version {v}{c} on {d}{s}.", "GitHub Actions run"),
-    "fi": ("Kuvattu automaattisesti versiosta {v}{c} {d}{s}.", "GitHub Actions -ajo"),
+    "fi": ("Kuvattu automaattisesti versiosta {v}{c}, {d}{s}.", "GitHub Actions -ajo"),
     "sv": ("Tagna automatiskt från version {v}{c} den {d}{s}.", "GitHub Actions-körning"),
     "fr": ("Capturées automatiquement depuis la version {v}{c} le {d}{s}.", "exécution GitHub Actions"),
     "de": ("Automatisch aufgenommen von Version {v}{c} am {d}{s}.", "GitHub-Actions-Lauf"),
