@@ -12,7 +12,7 @@ Alpha.15 ändert das Speicherformat. Das ist die Hauptsache vor dem Aktualisiere
 Die Sicherheitsprüfung hinter alpha.14 fand zwei Probleme darin, wie Blöcke gespeichert wurden, die sich ohne Formatwechsel nicht beheben ließen. Format 2 behebt sie:
 
 - Die Nonce eines verschlüsselten Blocks wird jetzt aus genau den Bytes abgeleitet, die verschlüsselt werden (nach der Kompression), nicht aus dem Klartext. Vorher hing die Nonce von einem Kompressionsergebnis ab, das über zstd-Versionen hinweg nicht garantiert gleich war.
-- Das Schneiden ist je Ordner schlüsselgebunden. Die Schnittpunkte waren früher eine öffentliche Funktion des Dateiinhalts, sodass ein Speicher, der eine Datei kannte, sie an den Größen ihrer Blöcke wiedererkennen konnte. Jetzt wird dieselbe Datei in zwei Ordnern an anderen Stellen geschnitten.
+- Die Zerlegung in Stücke ist je Ordner schlüsselgebunden. Die Schnittpunkte waren früher eine öffentliche Funktion des Dateiinhalts, sodass ein Speicher, der eine Datei kannte, sie an den Größen ihrer Blöcke wiedererkennen konnte. Jetzt wird dieselbe Datei in zwei Ordnern an anderen Stellen geschnitten.
 - Jeder Block liegt in einem Paket (64 MiB, 256 MiB auf Kaltspeichern), und kein Block ist ein eigenes Objekt, sodass ein Speicher Paketgrößen sieht und nicht die Größen oder die Zahl der Blöcke darin. Pakete haben verschlüsselte Indexe, und gelöschte Blöcke werden je Ordner geführt und beim Umschreiben entfernt.
 - Die Kompression ist zstd-Stufe 3 nach einer kurzen Probe: Text komprimiert fast so gut wie vorher und wird um ein Mehrfaches schneller geschrieben.
 
@@ -38,7 +38,7 @@ Das portable Zip ist weg. Windows hat jetzt einen Download, `Varsto-<version>-se
 - Das Koppeln bietet jede nutzbare lokale Adresse an, die beste zuerst, und das Beitreten geht sie der Reihe nach durch und sucht im lokalen Netz, mit sichtbarem Fortschritt und einem Fehler, der nennt, was versucht wurde.
 - Neue Daten bekommen eine Schonfrist, bevor die Prüfung eine Verletzung meldet: Blöcke, die innerhalb des größeren Werts aus Prüfungsfenster und 24 Stunden gespeichert wurden, erscheinen als „Prüfung ausstehend“.
 - Die Oberfläche bleibt bei langen Synchronisierungen benutzbar: Lesevorgänge werden aus der letzten gemerkten Antwort beantwortet, wenn der Dienst beschäftigt ist, Listen werden schrittweise gezeichnet, und die Seite wird nie neu geladen.
-- Korrekturen: Entleeren und Platzierung lehnen widersprüchliche Wahlen jetzt ab, Vorschaubilder für später hinzugefügte Speicher, Telefone nehmen nur S3- und rclone-Speicher an, Fotos und Videos, die schon auf einem Telefon sind, werden neueste zuerst gesichert, das Drucken des Wiederherstellungssatzes, das Dock-Symbol unter macOS, Zurück und die Tastatur unter Android, `reset` und Neustarts des Dienstes, und das Einrichten von Laufwerken mit einem modernen GPT-Layout.
+- Korrekturen: Entleeren und Platzierung lehnen widersprüchliche Wahlen jetzt ab, Vorschaubilder für später hinzugefügte Speicher, Telefone nehmen nur S3- und rclone-Speicher an, Fotos und Videos, die schon auf einem Telefon sind, werden neueste zuerst gesichert, das Drucken des Wiederherstellungspakets, das Dock-Symbol unter macOS, Zurück und die Tastatur unter Android, `reset` und Neustarts des Dienstes, und das Einrichten von Laufwerken mit einem modernen GPT-Layout.
 - Ein unsigniertes iOS-`.ipa` für AltStore, SideStore und Sideloadly.
 - Die Website hat eine französische Übersetzung, und die finnischen und schwedischen Seiten zeigen Bildschirmfotos der Oberfläche in ihrer eigenen Sprache.
 
@@ -50,4 +50,4 @@ Tägliche Builds sind Entwicklungs-Builds. Sie sind nichts für Produktionsdaten
 
 ## Kompatibilität
 
-Jedes Gerät eines Tresors muss alpha.15 ausführen. Alpha.14 kann einen Tresor von alpha.15 nicht lesen, und alpha.15 kann einen Tresor von alpha.14 nicht lesen, und keines liest die Pakete oder die Tot-Marken-Listen des anderen. Aktualisiere alle Geräte zusammen und lege den Tresor neu an, wie oben beschrieben.
+Jedes Gerät eines Tresors muss alpha.15 ausführen. Alpha.14 kann einen Tresor von alpha.15 nicht lesen, und alpha.15 kann einen Tresor von alpha.14 nicht lesen, und keines liest die Pakete oder die Löschmarkierungslisten des anderen. Aktualisiere alle Geräte zusammen und lege den Tresor neu an, wie oben beschrieben.

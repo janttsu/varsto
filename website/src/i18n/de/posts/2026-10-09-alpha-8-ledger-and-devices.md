@@ -1,9 +1,9 @@
 ---
 title: Alpha.8: ein Hauptbuch, das klein bleibt, Geräte, die sich entfernen lassen, und Telefone, die nichts im Klartext behalten
 date: 2026-10-09
-summary: Das Hauptbuch listet jetzt nur, was neu ist, hält eine zwischengespeicherte Sicht und stutzt sich hinter signierten Prüfpunkten; Geräte lassen sich entfernen, mit neuen Schlüsseln für alles, was danach geschrieben wird; Telefone halten verschlüsselte Ordner als verschlüsselte Blöcke; und die Oberfläche zeigt, wo deine Daten sind und wie der Verkehr zwischen Gegenstellen fließt.
+summary: Das Hauptbuch listet jetzt nur, was neu ist, hält eine zwischengespeicherte Sicht und stutzt sich hinter signierten Prüfpunkten; Geräte lassen sich entfernen, mit neuen Schlüsseln für alles, was danach geschrieben wird; Telefone halten verschlüsselte Ordner als verschlüsselte Blöcke; und die Oberfläche zeigt, wo deine Daten sind und wie der Peer-to-Peer-Verkehr fließt.
 ---
-Alpha.8 kam aus einem langen Tag, alpha.7 auf einem Mac, einem Linux-Desktop und einem Samsung-Telefon zu benutzen, und aus der Frage, was mit dem Entwurf nach ein paar Jahren Nutzung geschieht.
+Alpha.8 entstand aus einem langen Tag mit alpha.7 auf einem Mac, einem Linux-Desktop und einem Samsung-Telefon und aus der Frage, was mit dem Entwurf nach ein paar Jahren Nutzung geschieht.
 
 ## Ein Hauptbuch, das klein bleibt
 
@@ -15,14 +15,14 @@ Ein verlorenes Telefon oder ein Laptop, den du nicht mehr benutzt, lässt sich v
 
 ## Telefone halten verschlüsselte Ordner verschlüsselt
 
-Ein Ordner, der „verschlüsselt auf diesem Telefon“ gehalten wird, hält jetzt nur verschlüsselte Blöcke, dieselben Bytes, die deine Speicher halten. Die selektive Synchronisierung funktioniert wie überall sonst; Dateien werden im eigenen Betrachter der App gezeigt, im Arbeitsspeicher entschlüsselt, und einer anderen App nur auf deine Bitte hin gegeben, als vorübergehende Kopie, die entfernt wird, wenn der Tresor sperrt. Android kann neue Fotos und Videos in einen Ordner deiner Wahl hochladen.
+Ein Ordner, der „verschlüsselt auf diesem Telefon“ gehalten wird, enthält jetzt nur verschlüsselte Blöcke, dieselben Bytes, die deine Speicher halten. Die selektive Synchronisierung funktioniert wie überall sonst; Dateien werden im eigenen Betrachter der App gezeigt, im Arbeitsspeicher entschlüsselt, und einer anderen App nur auf deine Bitte hin übergeben, als vorübergehende Kopie, die entfernt wird, wenn der Tresor sperrt. Android kann neue Fotos und Videos in einen Ordner deiner Wahl hochladen.
 
 ## Sehen, was geschieht
 
 - **Wo deine Daten sind**: eine Grafik von Ordnern zu Speichern und Geräten, dazu wie viele Kopien alles hat.
-- **Verkehr zwischen Gegenstellen**: welches Gerät was an welches schickt, über welchen Weg, mit welcher Geschwindigkeit.
+- **Peer-to-Peer-Verkehr**: welches Gerät was an welches schickt, über welchen Weg, mit welcher Geschwindigkeit.
 - **Automatische Prüfung**: ein anderes Gerät liest deine Blöcke nach einem Zeitplan erneut, sodass eine Regel wie „innerhalb von 30 Tagen geprüft“ von selbst gilt.
-- Knöpfe zeigen sofort, dass etwas angefangen hat, und Downloads zeigen ihren Fortschritt.
+- Schaltflächen zeigen sofort, dass etwas angefangen hat, und Downloads zeigen ihren Fortschritt.
 
 ## Und mehr
 
