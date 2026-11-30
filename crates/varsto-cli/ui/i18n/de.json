@@ -195,6 +195,42 @@
     [
       "FORKED device",
       "Gerät ist verzweigt (FORKED)"
+    ],
+    [
+      "Listening on (\\S+)\\. ",
+      "Lauscht auf $1. "
+    ],
+    [
+      "Not listening \\(enable and restart the service\\)\\. ",
+      "Lauscht nicht (einschalten und den Dienst neu starten). "
+    ],
+    [
+      "(\\d+) peers known \\((\\d+) on the LAN\\), (\\d+) blocks received from peers since start\\.",
+      "$1 Gegenstellen bekannt ($2 im LAN), $3 Blöcke seit dem Start von Gegenstellen empfangen."
+    ],
+    [
+      "No public address observed\\. ",
+      "Keine öffentliche Adresse beobachtet. "
+    ],
+    [
+      "Public address (\\S+(?:, \\S+)*)\\. ",
+      "Öffentliche Adresse $1. "
+    ],
+    [
+      "Reachable from the internet; this device relays for the others\\.",
+      "Vom Internet aus erreichbar; dieses Gerät leitet für die anderen weiter."
+    ],
+    [
+      "Not reachable directly; registered with relay (.+?)\\.(?= Certificate|$)",
+      "Nicht direkt erreichbar; bei Relais $1 registriert."
+    ],
+    [
+      "Not reachable directly; no relay yet\\.",
+      "Nicht direkt erreichbar; noch kein Relais."
+    ],
+    [
+      "Certificate ([0-9a-f]+)\\.",
+      "Zertifikat $1."
     ]
   ],
   "patterns": [
@@ -1025,6 +1061,10 @@
     [
       "^(\\d+) kinds of messages$",
       "$1 Nachrichtenarten"
+    ],
+    [
+      "^Use this for a lost or stolen device\\. (.+) is cut off at once: its ledger entries from now on are ignored, your other devices refuse its peer connections, and the vault gets new keys that only your remaining devices receive\\. What is written from now on is unreadable to it, except in folders shared with other people and Strongroom folders, which keep their keys\\. Everything it could read until now it can still read: keys cannot be recalled, and its storage credentials work until you change them at your storage provider\\. Remove and wipe also orders it to delete its keys, sync state and the contents of its folders, unsynced changes included, the next time it reaches one of your storages\\. Afterwards print a new recovery kit: the old one does not open new data\\. This cannot be undone\\.$",
+      "Nutze das für ein verlorenes oder gestohlenes Gerät. $1 wird sofort abgeschnitten: Seine Einträge im Hauptbuch werden ab jetzt ignoriert, deine anderen Geräte lehnen seine Verbindungen ab, und der Tresor erhält neue Schlüssel, die nur deine verbleibenden Geräte bekommen. Was ab jetzt geschrieben wird, kann es nicht lesen, außer in Ordnern, die für andere Personen freigegeben sind, und in Strongroom-Ordnern, die ihre Schlüssel behalten. Alles, was es bis jetzt lesen konnte, kann es weiterhin lesen: Schlüssel lassen sich nicht zurückrufen, und seine Zugangsdaten für die Speicher gelten, bis du sie bei deinem Speicheranbieter änderst. „Entfernen und löschen“ weist es außerdem an, seine Schlüssel, den Synchronisierungsstand und den Inhalt seiner Ordner zu löschen, auch nicht synchronisierte Änderungen, sobald es das nächste Mal einen deiner Speicher erreicht. Drucke danach einen neuen Wiederherstellungssatz: Der alte öffnet keine neuen Daten. Das lässt sich nicht rückgängig machen."
     ]
   ],
   "strings": {
@@ -1208,7 +1248,7 @@
     "Download the selected file to this device": "Die ausgewählte Datei auf dieses Gerät herunterladen",
     "Duplicate files": "Doppelte Dateien",
     "Durability policies": "Aufbewahrungsregeln",
-    "Edit policy": "Aufbewahrungsregel bearbeiten",
+    "Edit policy": "Regel bearbeiten",
     "Egress per GB": "Ausgehend pro GB",
     "Eject": "Auswerfen",
     "Empty folder": "Leerer Ordner",
@@ -1405,7 +1445,7 @@
     "S3-compatible bucket": "S3-kompatibler Bucket",
     "STUN servers (host:port, comma-separated; empty disables)": "STUN-Server (host:port, kommagetrennt; leer deaktiviert)",
     "Save": "Speichern",
-    "Save policies": "Aufbewahrungsregeln speichern",
+    "Save policies": "Regeln speichern",
     "Schedule": "Zeitplan",
     "Secret access key": "Geheimer Zugriffsschlüssel",
     "Sections": "Bereiche",
@@ -1416,7 +1456,7 @@
     "Sent": "Gesendet",
     "Service": "Dienst",
     "Set policies and placement": "Aufbewahrungsregeln und Platzierung setzen",
-    "Set policy": "Aufbewahrungsregel setzen",
+    "Set policy": "Regel setzen",
     "Set up an organization": "Organisation einrichten",
     "Set up an organization…": "Organisation einrichten…",
     "Settings": "Einstellungen",
@@ -1621,7 +1661,7 @@
     "Stop…": "Stoppen…",
     "Restore…": "Wiederherstellen…",
     "No snapshots yet": "Noch keine Schnappschüsse",
-    "Restore a snapshot": "Einen Schnappschuss wiederherstellen",
+    "Restore a snapshot": "Schnappschuss wiederherstellen",
     "The files are written into the directory you name, which must be empty. Nothing is changed in the backed-up directory or in the snapshot.": "Die Dateien werden in das Verzeichnis geschrieben, das du benennst; es muss leer sein. Am gesicherten Verzeichnis und am Schnappschuss ändert sich nichts.",
     "Restore into directory": "In Verzeichnis wiederherstellen",
     "Only these files or directories (optional)": "Nur diese Dateien oder Verzeichnisse (optional)",
@@ -1701,7 +1741,7 @@
     "Runs an older version that does not tell": "Läuft mit einer älteren Version, die nichts mitteilt",
     "Does not share its activity with this device": "Teilt seine Aktivität diesem Gerät nicht mit",
     "Asking…": "Wird angefragt…",
-    "Bit-rot check": "Bitrot-Prüfung",
+    "Bit-rot check": "Bitfäule-Prüfung",
     "Stored data can decay without anyone noticing. The background service re-reads, within a budget, every block on your storages and attached disks, whoever wrote it, and every synced file on this device, so that everything is checked at least once in the period. A damaged block is repaired from another copy. A file on this device that changed without being edited is never overwritten: it is moved aside as name.damaged-date and the synced version is put back. Cold storages are read only when you include them.": "Gespeicherte Daten können unbemerkt verfallen. Der Hintergrunddienst liest im Rahmen eines Budgets jeden Block auf deinen Speichern und angeschlossenen Platten erneut, egal wer ihn geschrieben hat, und jede synchronisierte Datei auf diesem Gerät, sodass im Zeitraum alles mindestens einmal geprüft wird. Ein beschädigter Block wird aus einer anderen Kopie repariert. Eine Datei auf diesem Gerät, die sich geändert hat, ohne bearbeitet worden zu sein, wird nie überschrieben: Sie wird als name.damaged-date zur Seite gelegt, und die synchronisierte Fassung kommt an ihre Stelle. Kaltspeicher werden nur gelesen, wenn du sie einbeziehst.",
     "Check now": "Jetzt prüfen",
     "Everything is re-read at least once in this period. A run reads at most this much; remote storages may bill the downloads.": "Alles wird in diesem Zeitraum mindestens einmal neu gelesen. Ein Durchlauf liest höchstens so viel; entfernte Speicher können die Downloads berechnen.",
@@ -1709,11 +1749,11 @@
     "Most MiB per run from this device's disks": "Höchstens MiB je Durchlauf von den Platten dieses Geräts",
     "Most MiB per run from remote storages": "Höchstens MiB je Durchlauf von entfernten Speichern",
     "next run at the next sync": "nächster Durchlauf bei der nächsten Synchronisierung",
-    "bit-rot check started": "Bitrot-Prüfung gestartet",
-    "Checking storage «{s}» for bit rot": "Speicher «{s}» wird auf Bitrot geprüft",
-    "Checking disk «{s}» for bit rot": "Platte «{s}» wird auf Bitrot geprüft",
-    "Checking the files of folder «{s}» for bit rot": "Die Dateien des Ordners «{s}» werden auf Bitrot geprüft",
-    "Checking the block cache for bit rot": "Der Blockcache wird auf Bitrot geprüft",
+    "bit-rot check started": "Bitfäule-Prüfung gestartet",
+    "Checking storage «{s}» for bit rot": "Speicher «{s}» wird auf Bitfäule geprüft",
+    "Checking disk «{s}» for bit rot": "Platte «{s}» wird auf Bitfäule geprüft",
+    "Checking the files of folder «{s}» for bit rot": "Die Dateien des Ordners «{s}» werden auf Bitfäule geprüft",
+    "Checking the block cache for bit rot": "Der Blockcache wird auf Bitfäule geprüft",
     "Tick storages or places to write this folder only there; a place means every storage in it, now and later. A place with a ticked storage is always on. Blocks already stored stay where they are until you move them; policies still count every copy.": "Hake Speicher oder Orte an, um diesen Ordner nur dorthin zu schreiben; ein Ort meint jeden Speicher darin, jetzt und später. Ein Ort mit einem angehakten Speicher ist immer aktiv. Schon gespeicherte Blöcke bleiben, wo sie sind, bis du sie verschiebst; Aufbewahrungsregeln zählen weiterhin jede Kopie.",
     "Tick the device (or devices) this transferrer is taken to. It then carries the blocks they still lack and is emptied as they receive them. Tick none to carry what any device lacks.": "Hake das Gerät (oder die Geräte) an, wohin dieser Überträger gebracht wird. Er trägt dann die Blöcke, die ihnen noch fehlen, und wird geleert, sobald sie sie erhalten. Hake keines an, um mitzunehmen, was irgendeinem Gerät fehlt.",
     "No other device yet": "Noch kein anderes Gerät",
@@ -2604,10 +2644,10 @@
     "Disks": "Platten",
     "None": "Keine",
     "Cloud": "Cloud",
-    "Policy met": "Aufbewahrungsregel erfüllt",
-    "Policy at risk": "Aufbewahrungsregel gefährdet",
-    "Policy not met": "Aufbewahrungsregel nicht erfüllt",
-    "Policy not checked": "Aufbewahrungsregel nicht geprüft",
+    "Policy met": "Regel erfüllt",
+    "Policy at risk": "Regel gefährdet",
+    "Policy not met": "Regel nicht erfüllt",
+    "Policy not checked": "Regel nicht geprüft",
     "External storage (S3, rclone)": "Externer Speicher (S3, rclone)",
     "Own disks (directories, disk pools)": "Eigene Platten (Verzeichnisse, Plattenpools)",
     "Devices (this device, others, replicas)": "Geräte (dieses Gerät, andere, Repliken)",
@@ -2690,7 +2730,7 @@
     "Wanted": "Gebraucht",
     "Is it safe?": "Ist es sicher?",
     "No folders yet.": "Noch keine Ordner.",
-    "policy met": "Aufbewahrungsregel erfüllt",
+    "policy met": "Regel erfüllt",
     "at risk": "gefährdet",
     "violated": "verletzt",
     "no own disk": "keine eigene Platte",
