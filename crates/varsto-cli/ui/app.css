@@ -1295,6 +1295,9 @@ button.mail-del { height: 26px; padding: 0 8px; font-size: 12px; font-weight: 60
 .mail-compose button { flex: none; }
 #letternote { margin: 0; padding: 0 16px 12px; min-height: 0; }
 #letternote:empty { display: none; }
+#lettercount { margin: 0; padding: 0 16px 8px; text-align: right; }
+#lettercount:empty { display: none; }
+#lettercount.bad { color: var(--bad-text); font-weight: 600; }
 .mail-new { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .mail .empty-state { margin: auto; }
 body[data-mobile="1"] .mail { grid-template-columns: 1fr; min-height: 0; }

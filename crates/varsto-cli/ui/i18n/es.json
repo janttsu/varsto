@@ -198,6 +198,14 @@
     ]
   ],
   "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "Quedan $1 bytes"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "$1 bytes por encima del límite"
+  ],
     [
       "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
       "No se puede contactar con el almacenamiento $1; se reintenta a las $2."
@@ -1020,6 +1028,7 @@
     ]
   ],
   "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "La carta supera los 60 KiB. Acórtala primero.",
   "Only the recipient can read a letter.": "Solo quien recibe la carta puede leerla.",
   "New letter": "Carta nueva",
   "Unread": "No leídas",

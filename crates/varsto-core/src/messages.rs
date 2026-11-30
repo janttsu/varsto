@@ -14,14 +14,34 @@
 //! do not receive the text, because the stored letter opens only for the
 //! recipient.
 //!
-//! Every record is one letter. A later record does not replace an earlier
-//! one. Letters are not announced in the ledger and are not deleted yet.
+//! Every record is one letter, in one part. A later record does not
+//! replace an earlier one. Letters are not announced in the ledger. A
+//! letter is deleted at once when either device deletes it (no trash), and
+//! the device that deleted it remembers its id so that a later read does
+//! not bring it back.
+//!
+//! The recipient remembers, per storage, the letter objects it has already
+//! read (`seen`), so a sync fetches only new ones. The sender never reuses
+//! a seq of a stream (`sent_seq`), so a name that was read once never
+//! stands for another letter.
 
 use crate::record::{Id16, KeyId, Kind, RecordBody, RecordMeta};
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 
-/// Longest letter, in bytes of UTF-8.
-pub const TEXT_MAX_BYTES: usize = 16 * 1024;
+/// Longest letter: 60 KiB of UTF-8, counted in bytes, not characters.
+/// With the record's fields, zstd framing and the KEM ciphertext it still
+/// fits one 64 KiB size class even when the text does not compress.
+pub const TEXT_MAX_BYTES: usize = 60 * 1024;
+
+/// The most a letter body decompresses to. A record that inflates past it
+/// (a zstd bomb, or a letter longer than any Varsto writes) is refused
+/// while decoding.
+pub const BODY_MAX_DECODED: u64 = 64 * 1024;
+
+/// The most bytes one letter object is read up to: one 64 KiB class of
+/// body with the envelope and its signature, with room to spare.
+pub const OBJECT_MAX_READ: u64 = 128 * 1024;
 
 /// `state/letters.json`: letters this device could open, and letters it sent.
 pub const STATE_FILE: &str = "state/letters.json";
@@ -49,6 +69,15 @@ impl RecordBody for LetterBody {
         }
         check_text(&self.text)
     }
+    fn max_decoded() -> u64 {
+        BODY_MAX_DECODED
+    }
+    fn max_parts() -> u16 {
+        1
+    }
+    fn max_part_read() -> u64 {
+        OBJECT_MAX_READ
+    }
 }
 
 /// Reject an empty letter, a NUL, or more than [`TEXT_MAX_BYTES`].
@@ -57,7 +86,10 @@ pub fn check_text(text: &str) -> Result<(), String> {
         return Err("a letter needs text".into());
     }
     if text.len() > TEXT_MAX_BYTES {
-        return Err(format!("a letter is at most {TEXT_MAX_BYTES} bytes"));
+        return Err(format!(
+            "a letter is at most {TEXT_MAX_BYTES} bytes of UTF-8 (60 KiB); this one is {} bytes",
+            text.len()
+        ));
     }
     if text.bytes().any(|b| b == 0) {
         return Err("a letter cannot contain a NUL".into());
@@ -103,6 +135,16 @@ pub(crate) struct LetterState {
     /// and their storage objects are removed again if they are still there.
     #[serde(default)]
     pub gone: Vec<GoneLetter>,
+    /// By storage name: the letter objects addressed to this device that
+    /// were already read there (accepted, or refused for good). Kept to
+    /// what the storage still lists.
+    #[serde(default)]
+    pub seen: BTreeMap<String, BTreeSet<String>>,
+    /// By recipient (32 hex digits): the highest seq this device wrote to
+    /// that recipient. The next letter takes a higher one even after the
+    /// earlier objects were deleted.
+    #[serde(default)]
+    pub sent_seq: BTreeMap<String, u64>,
 }
 
 /// A deleted letter: its id, and the storage names of its sealed record.

@@ -13,9 +13,11 @@ use crate::messages::{
     check_text, GoneLetter, Letter, LetterBody, LetterState, MessageContact, StoredLetter,
     STATE_FILE,
 };
-use crate::record::{Id16, Kind, RecordName, RecordStore, RecordsRefused, StreamRef};
+use crate::record::{
+    Id16, Junk, Kind, Listed, Outcome, RecordName, RecordStore, RecordsRefused, Refusal, StreamRef,
+};
 use rand::RngCore;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone)]
 struct Contact {
@@ -75,10 +77,16 @@ impl Engine {
             sent_utc,
             text: text.clone(),
         };
-        let published = self.write_record3(
+        // Never a seq this device already wrote to the recipient: a deleted
+        // letter's name must not stand for a new one (the recipient skips
+        // names it has read).
+        let to = hex::encode(recipient);
+        let floor = self.load_letters()?.sent_seq.get(&to).copied().unwrap_or(0);
+        let published = self.write_record3_after(
             &storages,
             &StreamRef::letter(recipient, me),
             &crate::record::KeyId::Kem(recipient),
+            floor,
             |_| body.clone(),
         )?;
         let stored = StoredLetter {
@@ -94,7 +102,13 @@ impl Engine {
             text,
         };
         let view = stored.view();
-        self.remember_letter(stored)?;
+        let mut state = self.load_letters()?;
+        let last = state.sent_seq.entry(to).or_insert(0);
+        *last = (*last).max(published.seq);
+        if !state.letters.iter().any(|l| l.id == stored.id) {
+            state.letters.push(stored);
+        }
+        self.save_letters(&state)?;
         Ok(view)
     }
 
@@ -137,6 +151,11 @@ impl Engine {
 
     /// Read letters sealed to this device. Called from a sync as well as
     /// from [`Self::message_list`]. An error only when no storage answers.
+    ///
+    /// Only objects not read before on that storage are fetched (`seen`).
+    /// A record listed in more than one part is refused unread, and a
+    /// listed object of a letter this device deleted is deleted again
+    /// without reading it.
     pub(crate) fn pull_messages(&mut self) -> Result<()> {
         let open = self.metadata_storages(false)?;
         if open.is_empty() {
@@ -148,9 +167,17 @@ impl Engine {
         let keys = self.keys3(&vault_keys);
         let trust = self.f3.members.trust();
         let prefix = format!("vault/letters/{}/", hex::encode(me));
+        let mut state = self.load_letters()?;
+        let gone_names: BTreeSet<String> = state
+            .gone
+            .iter()
+            .flat_map(|g| g.objects.iter().cloned())
+            .collect();
+        let mut changed = false;
         let mut refused = RecordsRefused::default();
         let mut found: Vec<Incoming> = Vec::new();
         let mut seen_ids: BTreeSet<[u8; 16]> = BTreeSet::new();
+        let mut drop_again: BTreeSet<String> = BTreeSet::new();
         let mut answered = 0usize;
         for (spec, backend) in &open {
             let names = match backend.list(&prefix) {
@@ -161,17 +188,23 @@ impl Engine {
                 Err(e) if self.health.failed(spec.name(), &e) => continue,
                 Err(e) => return Err(e),
             };
-            let mut streams: BTreeSet<(Id16, Id16)> = BTreeSet::new();
-            for name in &names {
-                let Some(n) = RecordName::parse_as(Kind::Letter, name) else {
+            // (sender, seq) -> part names, as listed.
+            let mut records: BTreeMap<(Id16, u64), Vec<String>> = BTreeMap::new();
+            for name in names {
+                let Some(n) = RecordName::parse_as(Kind::Letter, &name) else {
                     continue;
                 };
                 if let (Some(recipient), Some(device)) = (n.recipient, n.device) {
                     if recipient == me {
-                        streams.insert((recipient, device));
+                        records.entry((device, n.seq)).or_default().push(name);
                     }
                 }
             }
+            let listed: BTreeSet<&String> = records.values().flatten().collect();
+            let seen = state.seen.entry(spec.name().to_string()).or_default();
+            let before = seen.len();
+            seen.retain(|n| listed.contains(n));
+            changed |= seen.len() != before;
             let store = RecordStore {
                 storage: backend.as_ref(),
                 acceptor: crate::record::Acceptor {
@@ -180,24 +213,49 @@ impl Engine {
                     trust: &trust,
                 },
             };
-            for (recipient, device) in streams {
-                let read = store.read_after::<LetterBody>(
-                    &StreamRef::letter(recipient, device),
-                    0,
-                    &mut refused,
-                )?;
-                for rec in read.accepted {
-                    if seen_ids.insert(rec.body.id) {
-                        found.push(Incoming {
-                            objects: letter_objects(
-                                &rec.body.recipient,
-                                &rec.body.sender,
-                                rec.meta.seq,
-                                rec.meta.parts,
-                            ),
-                            body: rec.body,
-                        });
+            for ((_, seq), names) in records {
+                if names.iter().any(|n| gone_names.contains(n)) {
+                    drop_again.extend(names.into_iter().filter(|n| gone_names.contains(n)));
+                    continue;
+                }
+                if names.iter().all(|n| seen.contains(n)) {
+                    continue;
+                }
+                let listed = Listed {
+                    seq,
+                    names: names.clone(),
+                };
+                let outcome = match store.read::<LetterBody>(&listed) {
+                    Ok(o) => o,
+                    Err(e) if self.health.failed(spec.name(), &e) => break,
+                    Err(e) => return Err(e),
+                };
+                let settled = match outcome {
+                    Outcome::Accepted(rec) => {
+                        if seen_ids.insert(rec.body.id) {
+                            found.push(Incoming {
+                                objects: letter_objects(
+                                    &rec.body.recipient,
+                                    &rec.body.sender,
+                                    rec.meta.seq,
+                                    rec.meta.parts,
+                                ),
+                                body: rec.body,
+                            });
+                        }
+                        true
                     }
+                    Outcome::Waiting(_) => false,
+                    Outcome::Refused(r) => {
+                        if refused.note(&r) {
+                            log::warn!("letter not read: {r}");
+                        }
+                        refused_for_good(&r.reason)
+                    }
+                };
+                if settled {
+                    seen.extend(names);
+                    changed = true;
                 }
             }
         }
@@ -207,11 +265,8 @@ impl Engine {
         if refused.total() > 0 {
             log::warn!("{} letter records were refused", refused.total());
         }
-        let mut state = self.load_letters()?;
         let known: BTreeSet<String> = state.letters.iter().map(|l| l.id.clone()).collect();
-        let mut added = false;
         let mut fresh = 0u64;
-        let mut drop_again: Vec<String> = Vec::new();
         for incoming in found {
             let id = hex::encode(incoming.body.id);
             if let Some(g) = state.gone.iter_mut().find(|g| g.id == id) {
@@ -220,8 +275,8 @@ impl Engine {
                         g.objects.push(name.clone());
                     }
                 }
-                drop_again.extend(g.objects.clone());
-                added = true;
+                drop_again.extend(g.objects.iter().cloned());
+                changed = true;
                 continue;
             }
             if known.contains(&id) {
@@ -240,17 +295,18 @@ impl Engine {
                 objects: incoming.objects,
                 text: body.text,
             });
-            added = true;
+            changed = true;
             fresh += 1;
         }
-        if added {
+        if changed {
             self.save_letters(&state)?;
         }
         if fresh > 0 {
             crate::events::publish("letters.arrived", serde_json::json!({ "count": fresh }));
         }
         if !drop_again.is_empty() {
-            self.delete_letter_objects(&drop_again)?;
+            let names: Vec<String> = drop_again.into_iter().collect();
+            self.delete_letter_objects(&names)?;
         }
         Ok(())
     }
@@ -409,15 +465,6 @@ impl Engine {
     fn save_letters(&self, state: &LetterState) -> Result<()> {
         util::write_json(&self.letters_path(), state)
     }
-
-    fn remember_letter(&self, letter: StoredLetter) -> Result<()> {
-        let mut state = self.load_letters()?;
-        if state.letters.iter().any(|l| l.id == letter.id) {
-            return Ok(());
-        }
-        state.letters.push(letter);
-        self.save_letters(&state)
-    }
 }
 
 struct Incoming {
@@ -431,6 +478,18 @@ fn letter_objects(recipient: &Id16, sender: &Id16, seq: u64, parts: u16) -> Vec<
     (0..parts.max(1))
         .filter_map(|part| stream.part_name(seq, part))
         .collect()
+}
+
+/// Whether a refused letter object is refused for good, so it is not
+/// fetched again. A writer this device does not trust yet, or a key it does
+/// not hold yet, may change with the next membership refresh: such an
+/// object is read again on a later sync.
+fn refused_for_good(reason: &Refusal) -> bool {
+    match reason {
+        Refusal::Junk(Junk::UnknownSigner | Junk::NotAllowed | Junk::KeyNotHeld) => false,
+        Refusal::Junk(_) | Refusal::Forked => true,
+        Refusal::Incomplete { .. } | Refusal::Waiting => false,
+    }
 }
 
 fn find_letter(letters: &[StoredLetter], id: &str) -> Result<usize> {
@@ -466,4 +525,74 @@ fn remember_gone(state: &mut LetterState, id: &str, objects: &[String]) {
         id: id.to_string(),
         objects: objects.to_vec(),
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::messages::LetterBody;
+    use crate::record::KeyId;
+    use crate::storage::{StorageCalls, StorageSpec};
+    use std::sync::Arc;
+
+    const PASS: &str = "correct horse battery staple";
+
+    #[test]
+    fn a_zstd_bomb_letter_is_refused_once_and_the_other_letters_still_arrive() {
+        let tmp = tempfile::tempdir().unwrap();
+        let storage = StorageSpec::LocalDir {
+            name: "box".into(),
+            path: tmp.path().join("storage"),
+            cold: false,
+            carrier: false,
+            place: String::new(),
+            min_free: None,
+        };
+        let (mut a, key) = Engine::init(&tmp.path().join("a"), "laptop", PASS).unwrap();
+        a.add_storage(storage.clone()).unwrap();
+        let mut phone = Engine::join(&tmp.path().join("b"), "phone", PASS, &key, storage).unwrap();
+        a.refresh_members().unwrap();
+        let (me, to) = (a.me3(), phone.me3());
+        // A trusted sender writes what no Varsto writes: 4 MiB of text that
+        // zstd packs into a few hundred bytes.
+        let storages = a.metadata_storages(false).unwrap();
+        let bomb = a
+            .write_record3(
+                &storages,
+                &StreamRef::letter(to, me),
+                &KeyId::Kem(to),
+                |_| LetterBody {
+                    id: [9; 16],
+                    sender: me,
+                    recipient: to,
+                    sent_utc: 0,
+                    text: "a".repeat(4 << 20),
+                },
+            )
+            .unwrap();
+        assert_eq!(bomb.parts, 1);
+        drop(storages);
+        a.message_send("phone", "after the bomb").unwrap();
+
+        let calls = Arc::new(StorageCalls::default());
+        phone.count_storage_calls(calls.clone());
+        let texts: Vec<String> = phone
+            .message_list()
+            .unwrap()
+            .into_iter()
+            .map(|l| l.text)
+            .collect();
+        assert_eq!(texts, vec!["after the bomb".to_string()]);
+        assert_eq!(calls.snapshot().letter_gets, 2);
+        let seen = phone.load_letters().unwrap().seen;
+        assert_eq!(
+            seen.get("box").map(|s| s.len()),
+            Some(2),
+            "the bomb is remembered as refused, not read again"
+        );
+        let again = Arc::new(StorageCalls::default());
+        phone.count_storage_calls(again.clone());
+        assert_eq!(phone.message_list().unwrap().len(), 1);
+        assert_eq!(again.snapshot().letter_gets, 0);
+    }
 }

@@ -1,5 +1,6 @@
 {
  "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "Kirje on yli 60 KiB. Lyhennä sitä ensin.",
   "Only the recipient can read a letter.": "Vain vastaanottaja voi lukea kirjeen.",
   "New letter": "Uusi kirje",
   "Unread": "Lukemattomat",
@@ -2069,6 +2070,14 @@
   "Anything else Varsto reports.": "Kaikki muu, mistä Varsto ilmoittaa."
  },
  "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "$1 tavua jäljellä"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "$1 tavua yli rajan"
+  ],
   [
    "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
    "Tallennustilaan $1 ei saada yhteyttä; sitä yritetään uudelleen klo $2."

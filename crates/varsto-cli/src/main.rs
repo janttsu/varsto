@@ -1000,14 +1000,25 @@ enum AnalysisCmd {
 enum MessageCmd {
     /// Devices that can receive a letter from this one.
     Contacts,
-    /// Seal a letter to one of them and leave it on the shared storage.
+    /// Seal a letter to one of them and leave it on the shared storage:
+    /// --text, or --from-file (`-` reads standard input). At most 60 KiB
+    /// (61 440 bytes of UTF-8, counted in bytes, not characters).
     Send {
         /// Device name, or the 32-digit device id from `message contacts`.
         #[arg(long)]
         to: String,
-        /// The letter, at most 16 KiB. It is not taken from a file.
+        /// The letter itself.
+        #[arg(
+            long,
+            conflicts_with = "from_file",
+            required_unless_present = "from_file"
+        )]
+        text: Option<String>,
+        /// A UTF-8 file with the letter, or `-` for standard input (a long
+        /// letter does not fit a command line on Windows). One line ending
+        /// at the very end is dropped.
         #[arg(long)]
-        text: String,
+        from_file: Option<PathBuf>,
     },
     /// Letters this device sent, and letters it could open.
     List,
@@ -2571,6 +2582,31 @@ fn contacts_text(contacts: &[varsto_core::messages::MessageContact]) -> String {
         .join("\n")
 }
 
+/// The text of `message send`: `--text` as given, or a file (`-`: standard
+/// input) without the one line ending at its very end.
+fn letter_input(text: Option<&str>, from_file: Option<&Path>) -> Result<String> {
+    let mut t = match (text, from_file) {
+        (Some(t), _) => return Ok(t.to_string()),
+        (None, Some(f)) if f.as_os_str() == "-" => {
+            let mut t = String::new();
+            std::io::Read::read_to_string(&mut std::io::stdin(), &mut t)
+                .context("read the letter from standard input")?;
+            t
+        }
+        (None, Some(f)) => {
+            std::fs::read_to_string(f).with_context(|| format!("read {}", f.display()))?
+        }
+        (None, None) => bail_usage("give --text or --from-file")?,
+    };
+    if t.ends_with('\n') {
+        t.pop();
+        if t.ends_with('\r') {
+            t.pop();
+        }
+    }
+    Ok(t)
+}
+
 /// `varsto message`: through the service when it runs this version, else
 /// the engine directly. A service from an older binary answers 404.
 fn run_message(cli: &Cli, home: &Path, cmd: &MessageCmd) -> Result<()> {
@@ -2591,7 +2627,12 @@ fn run_message(cli: &Cli, home: &Path, cmd: &MessageCmd) -> Result<()> {
             };
             print(cli, &contacts, |c| contacts_text(c))?;
         }
-        MessageCmd::Send { to, text } => {
+        MessageCmd::Send {
+            to,
+            text,
+            from_file,
+        } => {
+            let text = &letter_input(text.as_deref(), from_file.as_deref())?;
             let sent: Letter = match &call {
                 Some(call) => {
                     match call(

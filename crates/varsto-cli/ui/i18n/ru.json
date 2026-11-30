@@ -198,6 +198,14 @@
     ]
   ],
   "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "Осталось байт: $1"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "Сверх предела, байт: $1"
+  ],
     [
       "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
       "Хранилище данных $1 недоступно; следующая попытка в $2."
@@ -1020,6 +1028,7 @@
     ]
   ],
   "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "Письмо длиннее 60 KiB. Сначала сократите его.",
   "Only the recipient can read a letter.": "Только получатель может прочитать письмо.",
   "New letter": "Новое письмо",
   "Unread": "Непрочитанные",

@@ -1208,10 +1208,14 @@ pub(crate) fn json_response(status: u16, value: &Value) -> Response<std::io::Cur
     json_text(status, &value.to_string())
 }
 
-/// A JSON answer already serialized.
+/// A JSON answer already serialized. Always with a Content-Length, never
+/// chunked: the command line's client (`service::http_call`) reads the
+/// body as it is, and a letter or a list passes tiny_http's 32 KiB
+/// threshold for chunking.
 fn json_text(status: u16, body: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     STATUS.with(|s| s.set(status));
     Response::from_string(body)
+        .with_chunked_threshold(usize::MAX)
         .with_status_code(status)
         .with_header(header("Content-Type", "application/json"))
         .with_header(header("Cache-Control", "no-store"))

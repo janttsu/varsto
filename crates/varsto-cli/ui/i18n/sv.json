@@ -1,5 +1,6 @@
 {
  "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "Brevet är längre än 60 KiB. Korta det först.",
   "Only the recipient can read a letter.": "Bara mottagaren kan läsa ett brev.",
   "New letter": "Nytt brev",
   "Unread": "Olästa",
@@ -2069,6 +2070,14 @@
   "Anything else Varsto reports.": "Allt annat som Varsto rapporterar."
  },
  "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "$1 byte kvar"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "$1 byte över gränsen"
+  ],
   [
    "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
    "Lagringen $1 kan inte nås; den provas igen kl. $2."

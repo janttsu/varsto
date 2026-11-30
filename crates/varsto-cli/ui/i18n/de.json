@@ -198,6 +198,14 @@
     ]
   ],
   "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "Noch $1 Bytes"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "$1 Bytes über der Grenze"
+  ],
     [
       "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
       "Speicher $1 ist nicht erreichbar; es wird um $2 erneut versucht."
@@ -1020,6 +1028,7 @@
     ]
   ],
   "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "Der Brief ist länger als 60 KiB. Kürze ihn zuerst.",
   "Only the recipient can read a letter.": "Nur der Empfänger kann einen Brief lesen.",
   "New letter": "Neuer Brief",
   "Unread": "Ungelesen",

@@ -41,6 +41,8 @@ pub enum Junk {
     KeyNotForKind,
     PartOutOfRange,
     TooManyParts,
+    /// More parts than its kind is ever written in (a letter is one part).
+    MorePartsThanKind(u16),
     OversizePart,
     BadBodyLength(usize),
     /// The parts of one record disagree on a signed field, or repeat.
@@ -75,7 +77,10 @@ impl fmt::Display for Junk {
             Junk::KeyNotForKind => f.write_str("its key_id does not belong to its kind"),
             Junk::PartOutOfRange => f.write_str("its part number is out of range"),
             Junk::TooManyParts => f.write_str("it claims more than 1024 parts"),
-            Junk::OversizePart => f.write_str("a part is larger than 32 MiB"),
+            Junk::MorePartsThanKind(n) => {
+                write!(f, "it has more parts than its kind allows ({n})")
+            }
+            Junk::OversizePart => f.write_str("a part is larger than its kind is ever written"),
             Junk::BadBodyLength(n) => write!(f, "its body length {n} is not a size class"),
             Junk::PartsDisagree => f.write_str("its parts do not belong together"),
             Junk::BadSignature => f.write_str("its signature does not verify"),
@@ -228,6 +233,16 @@ pub trait RecordBody: Serialize + DeserializeOwned {
     fn max_decoded() -> u64 {
         super::envelope::MAX_DECODED_BODY
     }
+    /// The most parts a record of this kind has. A record that lists or
+    /// claims more is junk, refused before the rest of its parts are
+    /// fetched.
+    fn max_parts() -> u16 {
+        super::envelope::MAX_PARTS
+    }
+    /// The most bytes one part object of this kind is read up to.
+    fn max_part_read() -> u64 {
+        MAX_PART_READ
+    }
     /// Bytes left after the fields this build always understood. Empty for
     /// every kind but a revocation, which grew a sequence cut-off a reader
     /// of an older record does not find (`None` then).
@@ -343,6 +358,16 @@ impl Acceptor<'_> {
     /// writer, without opening the body. Used alone where no key is held
     /// (a batch kept for later, a proof) and by `open`.
     pub fn check_parts(&self, parts: &[(String, Vec<u8>)]) -> Result<Checked, Refused> {
+        self.check_parts_up_to(parts, super::envelope::MAX_PARTS)
+    }
+
+    /// `check_parts` for a kind of at most `max_parts` parts: a record that
+    /// claims more is junk, not incomplete.
+    fn check_parts_up_to(
+        &self,
+        parts: &[(String, Vec<u8>)],
+        max_parts: u16,
+    ) -> Result<Checked, Refused> {
         if parts.is_empty() {
             return Err(refused(
                 "",
@@ -398,6 +423,9 @@ impl Acceptor<'_> {
         if repeats || differ {
             return Err(junk0(Junk::PartsDisagree));
         }
+        if e0.parts > max_parts {
+            return Err(junk0(Junk::MorePartsThanKind(max_parts)));
+        }
         if envs.len() != usize::from(e0.parts) {
             return Err(refused(
                 name0,
@@ -445,7 +473,7 @@ impl Acceptor<'_> {
     /// Steps (1) to (4) over the parts of one record (storage name and
     /// bytes, in any order).
     pub fn open<T: RecordBody>(&self, parts: &[(String, Vec<u8>)]) -> Result<Record<T>, Refused> {
-        let c = self.check_parts(parts)?;
+        let c = self.check_parts_up_to(parts, T::max_parts())?;
         let (name0, e0) = (&c.names[0], &c.envelopes[0]);
         let junk0 = |j| refused(name0, Some(e0), None, Refusal::Junk(j));
         // (4)
@@ -607,9 +635,18 @@ impl RecordStore<'_> {
     /// bytes. A part that is gone is left out (the record is then
     /// incomplete); an oversize part is junk.
     pub fn fetch(&self, listed: &Listed) -> Result<std::result::Result<Parts, Refused>> {
+        self.fetch_up_to(listed, MAX_PART_READ)
+    }
+
+    /// `fetch` with each part read up to `max` bytes.
+    fn fetch_up_to(
+        &self,
+        listed: &Listed,
+        max: u64,
+    ) -> Result<std::result::Result<Parts, Refused>> {
         let mut out = Vec::with_capacity(listed.names.len());
         for name in &listed.names {
-            match self.storage.get_bounded(name, MAX_PART_READ) {
+            match self.storage.get_bounded(name, max) {
                 Ok(Some(b)) => out.push((name.clone(), b)),
                 Ok(None) => {}
                 Err(e) if e.downcast_ref::<TooLarge>().is_some() => {
@@ -627,8 +664,20 @@ impl RecordStore<'_> {
     }
 
     /// Fetch and accept one listed record. `Err` only for storage errors.
+    /// A record listed with more parts than its kind has is refused
+    /// without fetching any of them.
     pub fn read<T: RecordBody>(&self, listed: &Listed) -> Result<Outcome<T>> {
-        Ok(match self.fetch(listed)? {
+        if listed.names.len() > usize::from(T::max_parts()) {
+            let name = listed.names.first().cloned().unwrap_or_default();
+            let parsed = RecordName::parse(&name);
+            return Ok(Outcome::Refused(refused(
+                &name,
+                None,
+                parsed.as_ref(),
+                Refusal::Junk(Junk::MorePartsThanKind(T::max_parts())),
+            )));
+        }
+        Ok(match self.fetch_up_to(listed, T::max_part_read())? {
             Ok(parts) if parts.is_empty() => Outcome::Refused(Refused {
                 name: listed.names.first().cloned().unwrap_or_default(),
                 kind: None,

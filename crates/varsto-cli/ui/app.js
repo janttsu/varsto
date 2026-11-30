@@ -6303,13 +6303,28 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("letternew").onclick = startLetter;
   $("letterback").onclick = function () { letterThread = null; showLetterPane("pick"); renderPeople(); };
   $("letterbacknew").onclick = function () { showLetterPane("pick"); };
+  // A letter is at most 61 440 bytes of UTF-8 (60 KiB), as the service
+  // counts it: bytes, not characters ("ä" is two, most emoji four).
+  var LETTER_MAX_BYTES = 61440;
+  function letterBytes(s) { return new TextEncoder().encode(s).length; }
+  function letterCount() {
+    var text = $("lettertext").value, c = $("lettercount");
+    var left = LETTER_MAX_BYTES - letterBytes(text);
+    c.textContent = !text ? "" : left >= 0 ? left + " bytes left" : -left + " bytes over the limit";
+    c.classList.toggle("bad", left < 0);
+    $("letterform").querySelector("button[type=submit]").disabled = left < 0;
+    return left;
+  }
+  $("lettertext").oninput = letterCount;
   $("letterform").onsubmit = function (ev) {
     ev.preventDefault();
     var text = $("lettertext").value;
     if (!letterThread) { alertBox("Choose who receives it"); return; }
     if (!text.trim()) { alertBox("Write the letter first"); return; }
+    if (letterCount() < 0) { alertBox("The letter is longer than 60 KiB. Shorten it first."); return; }
     api("POST", "/api/messages", { to: letterThread, text: text }).then(function () {
       $("lettertext").value = "";
+      letterCount();
       $("letternote").textContent = "Letter sent";
       return loadLetters(true);
     }).catch(function (e) { alertBox(e.message); });
