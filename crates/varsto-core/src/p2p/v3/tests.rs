@@ -831,6 +831,7 @@ fn the_own_certificate_is_refused_both_ways() {
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(quic::PinnedServer {
             expected: a.tls.sha256.clone(),
+            own: a.tls.sha256.clone(),
             algs: prov.signature_verification_algorithms,
         }))
         .with_client_auth_cert(
@@ -1017,6 +1018,220 @@ fn a_relay_checks_the_askers_token_and_asks_with_its_own() {
     );
     let (s, _) = peers_b.ask(&a.device(), "/p2p/info").unwrap();
     assert_eq!(s, 200);
+}
+
+/// The status of `dev` in `peers`.
+fn status_for(peers: &Peers, dev: &Dev) -> p2p::PeerStatus {
+    peers
+        .status()
+        .into_iter()
+        .find(|s| s.device == dev.device())
+        .unwrap()
+}
+
+#[test]
+fn a_relayed_peer_goes_direct_once_its_address_answers_without_a_restart() {
+    let (a, b, r) = (Dev::new(1), Dev::new(2), Dev::new(3));
+    let (ra, rb, rr) = (
+        Responder::new(a.device(), &a.tls.sha256),
+        Responder::new(b.device(), &b.tls.sha256),
+        Responder::new(r.device(), &r.tls.sha256),
+    );
+    let (na, nb, nr) = (
+        quic_node(&a, ra.clone()),
+        quic_node(&b, rb.clone()),
+        quic_node(&r, rr.clone()),
+    );
+    let (ba, bb, br) = (quic_body(&a, &na), quic_body(&b, &nb), quic_body(&r, &nr));
+    ra.set_directory(dir_with(&a, vec![bb.clone(), br.clone()]));
+    rb.set_directory(dir_with(&b, vec![ba.clone(), br.clone()]));
+    rr.set_directory(dir_with(&r, vec![ba.clone(), bb.clone()]));
+    for (n, resp) in [(&na, &ra), (&nb, &rb), (&nr, &rr)] {
+        n.set_known(resp.directory().infos());
+    }
+    na.register_with(&r.device(), &[nr.local_addr], &r.tls.sha256)
+        .unwrap();
+    // A's record names a TCP address that does not answer yet (its
+    // listener is not up: a closed port) and R as its relay.
+    let closed = || {
+        std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+    };
+    let direct = closed();
+    let a_body = |port: u16, seq: u64| {
+        let mut body = ba.clone();
+        body.udp_local.clear();
+        // Then a TEST-NET address that never answers: its timeout ends
+        // after the relay won, while the relay is in use already.
+        body.lan_addrs = vec!["127.0.0.1".parse().unwrap(), "192.0.2.1".parse().unwrap()];
+        body.port = port;
+        body.relay_via = vec![r.id];
+        body.seq = seq;
+        body
+    };
+    let client_b = Client::new(b.device(), b.tls.clone());
+    let table = |port: u16, seq: u64| {
+        Peers::build_v3(
+            client_b.clone(),
+            &dir_with(&b, vec![a_body(port, seq), br.clone()]),
+            &[],
+            Some(nb.clone()),
+        )
+        .with_upgrade_every(Duration::from_millis(200))
+    };
+    let first = table(direct.port(), 1);
+    assert_eq!(first.ask(&a.device(), "/p2p/info").unwrap().0, 200);
+    assert!(status_for(&first, &a).path.starts_with("relayed via"));
+    // Why the direct routes lost is kept beside the relay, in the status
+    // and in its JSON (`/api/p2p`, `varsto p2p status`): the refused one
+    // and the one that ran out of time after the relay had won.
+    let (tcp, dead) = (
+        format!("tcp {direct}: "),
+        format!("tcp 192.0.2.1:{}: ", direct.port()),
+    );
+    let t = std::time::Instant::now();
+    let mut st = status_for(&first, &a);
+    while !(st.tried.iter().any(|x| x.starts_with(&tcp))
+        && st.tried.iter().any(|x| x.starts_with(&dead)))
+        && t.elapsed() < Duration::from_secs(15)
+    {
+        std::thread::sleep(Duration::from_millis(50));
+        st = status_for(&first, &a);
+    }
+    assert!(st.path.starts_with("relayed via"), "{st:?}");
+    let text = st.path_text();
+    assert!(
+        text.starts_with(&format!("{} (direct: ", st.path))
+            && text.contains(&tcp)
+            && text.contains(&dead),
+        "{text}"
+    );
+    let json = serde_json::to_value(&st).unwrap();
+    for want in [&tcp, &dead] {
+        assert!(
+            json["tried"]
+                .as_array()
+                .is_some_and(|t| t.iter().any(|x| x.as_str().unwrap().starts_with(want))),
+            "{json}"
+        );
+    }
+    // A newer record with the same addresses (it republished its heads)
+    // keeps the relay; one with other addresses drops it, so the next
+    // request races the new addresses first.
+    let moved = table(closed().port(), 2);
+    moved.inherit(&first);
+    assert_eq!(status_for(&moved, &a).path, "untried");
+    let later = table(direct.port(), 2);
+    later.inherit(&first);
+    assert!(status_for(&later, &a).path.starts_with("relayed via"));
+    // A's listener comes up. Requests keep going over the relay meanwhile;
+    // the direct route is tried again in the background and taken over.
+    let tmp = tempfile::tempdir().unwrap();
+    let _srv = object_server(&a, ra.clone(), direct, tmp.path());
+    let t = std::time::Instant::now();
+    let mut st = status_for(&later, &a);
+    while st.path != "direct-lan" && t.elapsed() < Duration::from_secs(20) {
+        assert_eq!(later.ask(&a.device(), "/p2p/info").unwrap().0, 200);
+        std::thread::sleep(Duration::from_millis(50));
+        st = status_for(&later, &a);
+    }
+    assert_eq!(st.path, "direct-lan", "{st:?}");
+    assert_eq!(st.addr, Some(direct));
+    assert!(st.tried.is_empty(), "{st:?}");
+    assert_eq!(st.path_text(), "direct-lan");
+    assert!(later.upgrade_attempts() >= 1);
+    // A working direct route is not raced again.
+    let n = later.upgrade_attempts();
+    for _ in 0..8 {
+        assert_eq!(later.ask(&a.device(), "/p2p/info").unwrap().0, 200);
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    assert_eq!(later.upgrade_attempts(), n);
+    assert_eq!(status_for(&later, &a).addr, Some(direct));
+}
+
+#[test]
+fn a_working_direct_route_is_never_raced_again() {
+    let (a, b) = (Dev::new(1), Dev::new(2));
+    let srv = tls_server(&a, responder_for(&a, &[&b]));
+    let peers = Peers::build_v3(
+        Client::new(b.device(), b.tls.clone()),
+        &dir_with(&b, vec![record_at(&a, srv.addr.port(), 1)]),
+        &[],
+        None,
+    )
+    .with_upgrade_every(Duration::from_millis(1));
+    for _ in 0..10 {
+        assert_eq!(peers.ask(&a.device(), "/p2p/info").unwrap().0, 200);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(peers.upgrade_attempts(), 0);
+    let st = status_for(&peers, &a);
+    assert_eq!((st.path.as_str(), st.addr), ("direct-lan", Some(srv.addr)));
+    assert!(st.tried.is_empty());
+}
+
+#[test]
+fn an_address_that_leads_back_to_this_device_is_itself_not_a_refusal() {
+    let (a, b, c) = (Dev::new(1), Dev::new(2), Dev::new(3));
+    // The verifier: our own certificate where B's is pinned is
+    // `SelfAddress`; a stranger's is the usual rejection, which counts as
+    // a refusal as before; the self-probe pins our own on purpose.
+    let prov = quic::provider();
+    let pinned = |expected: &Dev| quic::PinnedServer {
+        expected: expected.tls.sha256.clone(),
+        own: a.tls.sha256.clone(),
+        algs: prov.signature_verification_algorithms,
+    };
+    let own = pinned(&b).check(&a.tls.sha256).unwrap_err().to_string();
+    assert!(quic::is_self_address(&own), "{own}");
+    assert!(!p2p::refused_us(&own), "{own}");
+    let stranger = pinned(&b).check(&c.tls.sha256).unwrap_err().to_string();
+    assert!(
+        stranger.contains("ApplicationVerificationFailure") && !quic::is_self_address(&stranger),
+        "{stranger}"
+    );
+    assert!(p2p::refused_us(&stranger));
+    assert!(pinned(&b).check(&b.tls.sha256).is_ok());
+    assert!(pinned(&a).check(&a.tls.sha256).is_ok());
+    // Over the wire: B's record names addresses where A itself listens (a
+    // router that sends its public port back in), over TCP and QUIC.
+    let ra = responder_for(&a, &[&b]);
+    let srv_a = tls_server(&a, ra.clone());
+    let na = quic_node(&a, ra);
+    let mut body = record_at(&b, srv_a.addr.port(), 1);
+    body.udp_local = vec![na.local_addr];
+    let peers = Peers::build_v3(
+        Client::new(a.device(), a.tls.clone()),
+        &dir_with(&a, vec![body]),
+        &[],
+        Some(na.clone()),
+    );
+    assert!(peers.ask(&b.device(), "/p2p/info").is_none());
+    assert!(peers.is_self_addr(srv_a.addr));
+    assert!(peers.is_self_addr(na.local_addr));
+    let st = status_for(&peers, &b);
+    assert_eq!(st.path, "unreachable", "not a refusal: {st:?}");
+    assert!(
+        st.tried
+            .iter()
+            .any(|t| t.contains("that address is this device itself")),
+        "{st:?}"
+    );
+    // A stranger's certificate at B's address fails as before: a refusal
+    // ("connecting" while B never answered), and the address is kept.
+    let srv_c = tls_server(&c, responder_for(&c, &[&a]));
+    let peers = Peers::build_v3(
+        Client::new(a.device(), a.tls.clone()),
+        &dir_with(&a, vec![record_at(&b, srv_c.addr.port(), 1)]),
+        &[],
+        None,
+    );
+    assert!(peers.ask(&b.device(), "/p2p/info").is_none());
+    assert!(!peers.is_self_addr(srv_c.addr));
+    assert_eq!(status_for(&peers, &b).path, "connecting");
 }
 
 #[test]

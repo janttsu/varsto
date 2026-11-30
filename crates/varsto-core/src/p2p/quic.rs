@@ -307,12 +307,60 @@ pub(super) fn rejected() -> rustls::Error {
     rustls::Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure)
 }
 
+/// The word an error carries when the address dialled answered with this
+/// device's own certificate (`SelfAddress`): a router that sends our public
+/// port back to us, or an old address of a peer that is ours now.
+pub const SELF_ADDRESS: &str = "SelfAddress";
+
+/// The handshake met this device's own certificate where a peer's was
+/// pinned. Not a refusal by a peer and not a stranger: the address leads
+/// back to this device (`Peers` stops dialling it).
+#[derive(Debug)]
+pub struct SelfAddress;
+
+impl std::fmt::Display for SelfAddress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{SELF_ADDRESS}: the address answered with this device's own certificate"
+        )
+    }
+}
+
+impl std::error::Error for SelfAddress {}
+
+/// Whether an error (its `{:#}` text) says the address was this device.
+pub fn is_self_address(e: &str) -> bool {
+    e.contains(SELF_ADDRESS)
+}
+
 /// Client side: the server must present the certificate whose hash the peer
-/// record announced. Names, validity dates and chains are irrelevant.
+/// record announced. Names, validity dates and chains are irrelevant. A
+/// server presenting `own` (this device's certificate) fails with
+/// `SelfAddress` instead of the usual rejection.
 #[derive(Debug)]
 pub(super) struct PinnedServer {
     pub(super) expected: String,
+    /// This device's own certificate hash.
+    pub(super) own: String,
     pub(super) algs: rustls::crypto::WebPkiSupportedAlgorithms,
+}
+
+impl PinnedServer {
+    /// The outcome for a presented certificate hash: the pinned one passes
+    /// (the reachability self-probe pins `own` on purpose), our own one
+    /// otherwise is `SelfAddress`, anything else the usual rejection.
+    pub(super) fn check(&self, presented: &str) -> Result<(), rustls::Error> {
+        if presented == self.expected {
+            Ok(())
+        } else if !self.own.is_empty() && presented == self.own {
+            Err(rustls::Error::InvalidCertificate(
+                rustls::CertificateError::Other(rustls::OtherError(Arc::new(SelfAddress))),
+            ))
+        } else {
+            Err(rejected())
+        }
+    }
 }
 
 impl client_danger::ServerCertVerifier for PinnedServer {
@@ -324,11 +372,8 @@ impl client_danger::ServerCertVerifier for PinnedServer {
         _ocsp_response: &[u8],
         _now: UnixTime,
     ) -> Result<client_danger::ServerCertVerified, rustls::Error> {
-        if Identity::fingerprint(end_entity) == self.expected {
-            Ok(client_danger::ServerCertVerified::assertion())
-        } else {
-            Err(rejected())
-        }
+        self.check(&Identity::fingerprint(end_entity))
+            .map(|()| client_danger::ServerCertVerified::assertion())
     }
     fn verify_tls12_signature(
         &self,
@@ -1009,6 +1054,7 @@ impl Node {
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(PinnedServer {
                 expected: expected.to_string(),
+                own: self.identity.sha256.clone(),
                 algs: prov.signature_verification_algorithms,
             }))
             .with_client_auth_cert(

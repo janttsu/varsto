@@ -7707,6 +7707,61 @@ fn rendezvous_cmd(
     Ok(())
 }
 
+/// One peer of `/api/p2p`'s `paths` for `p2p status`: name, short id, the
+/// path with the reasons its direct routes failed while relayed, address.
+fn peer_line(p: &serde_json::Value) -> String {
+    let tried: Vec<String> = p["tried"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    format!(
+        "  {} {}: {}{}",
+        p["name"].as_str().unwrap_or(""),
+        p["device"]
+            .as_str()
+            .map(|d| &d[..d.len().min(8)])
+            .unwrap_or(""),
+        varsto_core::p2p::path_text(p["path"].as_str().unwrap_or("untried"), &tried),
+        p["addr"]
+            .as_str()
+            .map(|a| format!(" ({a})"))
+            .unwrap_or_default()
+    )
+}
+
+#[cfg(test)]
+mod peer_line_tests {
+    #[test]
+    fn a_relayed_peer_line_says_why_direct_failed() {
+        let p = serde_json::json!({
+            "device": "0123456789abcdef0123456789abcdef",
+            "name": "phone",
+            "path": "relayed via rendezvous",
+            "addr": null,
+            "ok": true,
+            "checked_utc": 1,
+            "tried": ["quic after a rendezvous punch: not_observed", "tcp 192.168.1.5:17893: not on our network"],
+        });
+        assert_eq!(
+            super::peer_line(&p),
+            "  phone 01234567: relayed via rendezvous (direct: quic after a rendezvous punch: \
+             not_observed; tcp 192.168.1.5:17893: not on our network)"
+        );
+        let mut direct = p.clone();
+        direct["path"] = "direct".into();
+        direct["addr"] = "198.51.100.7:17893".into();
+        direct.as_object_mut().unwrap().remove("tried");
+        assert_eq!(
+            super::peer_line(&direct),
+            "  phone 01234567: direct (198.51.100.7:17893)"
+        );
+    }
+}
+
 /// `p2p status`: the running service's view when there is one (its socket
 /// is the one the NAT maps), otherwise the records plus a probe over TCP and
 /// a STUN query from a temporary socket.
@@ -7776,19 +7831,7 @@ fn p2p_status(engine: &Engine, home: &std::path::Path, json: bool) -> Result<()>
             println!("no peers known yet (other devices publish a record when their service runs with p2p enabled)");
         }
         for p in paths {
-            println!(
-                "  {} {}: {}{}",
-                p["name"].as_str().unwrap_or(""),
-                p["device"]
-                    .as_str()
-                    .map(|d| &d[..d.len().min(8)])
-                    .unwrap_or(""),
-                p["path"].as_str().unwrap_or("untried"),
-                p["addr"]
-                    .as_str()
-                    .map(|a| format!(" ({a})"))
-                    .unwrap_or_default()
-            );
+            println!("{}", peer_line(&p));
         }
         return Ok(());
     }
@@ -7893,7 +7936,7 @@ fn p2p_status(engine: &Engine, home: &std::path::Path, json: bool) -> Result<()>
             "  {} {}: {}{}{}",
             p.name,
             p.device.short(),
-            p.path,
+            p.path_text(),
             p.addr.map(|a| format!(" ({a})")).unwrap_or_default(),
             rec.map(|r| format!(
                 "; record: nat {}, {}{}",
