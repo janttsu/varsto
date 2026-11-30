@@ -4,6 +4,49 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `p2p-direct-upgrade` (2026-11-30)
+
+Three changes to the peer transfer engine (`crates/varsto-core/src/p2p.rs`,
+`p2p/quic.rs`), for a peer behind a NAT that, once relayed, stayed
+"relayed via rendezvous" for good. Each is in `## Unreleased` of CHANGELOG.md.
+
+- Upgrade off the relay: `Peers` keeps an `Upgrade` entry per relayed or
+  unreachable device in a map shared with the tables that `inherit` from it
+  (a background attempt reaches the table in use). When a relay wins the
+  race, the direct routes still running finish on a thread
+  (`drain_direct`); after that, a request over the relay starts a
+  background race of the direct routes when due (`maybe_upgrade`:
+  `UPGRADE_BASE` 60 s doubling to `UPGRADE_MAX` 5 min; `heard_from` and a
+  new seq bring it forward, no closer than `UPGRADE_NUDGE_GAP` 20 s to the
+  last one). A route that answered 200 is taken by the next request
+  (`adopt_upgrade`). Failures never touch the relay route or the peer's
+  health. `inherit` drops a relayed route only when the addresses or
+  `relay_via` changed, not on a seq change alone: records are republished
+  as heads change, and dropping the relay then would race on every sync.
+  Network changes on our side are not detected for this. Known limits:
+  every newer record resets the backoff, so a peer that republishes often
+  is tried directly about every 20 s while relayed; a peer whose addresses
+  change on every record loses its relayed route at each rebuild (one more
+  staggered race); attempts only start from a request over the relay.
+- Self detection: `PinnedServer` carries this device's own hash; our own
+  certificate where a peer's is pinned fails with `quic::SelfAddress` (the
+  text carries `SelfAddress`). `refused_us` ignores it, the address goes to
+  `selfs` (TCP and QUIC routes, in `over` and `race`), and the note is
+  "that address is this device itself", which `attempt_not_made` skips.
+  The self-probe still pins our own hash and passes. `probe_self` itself is
+  unchanged: behind a router that loops the port back it still passes.
+- Reasons: `PeerStatus::tried` (JSON `tried`, left out when empty) holds the
+  direct routes' reasons while relayed and every route's while unreachable,
+  plus the addresses not dialled (off our subnets, our own).
+  `p2p::path_text` formats it for `varsto p2p status`; the P2P page shows
+  it too.
+- Tests: `p2p::v3::tests::a_relayed_peer_goes_direct_once_its_address_answers_without_a_restart`,
+  `a_working_direct_route_is_never_raced_again`,
+  `an_address_that_leads_back_to_this_device_is_itself_not_a_refusal`,
+  `p2p::tests::the_status_text_says_why_a_relayed_peer_is_not_direct` and
+  the CLI's `peer_line_tests`. Not tried with a real mobile device, a captive network
+  or a router that loops the port back.
+
 ## State on 2026-11-08
 
 - `main` is the merge of PR #129. Since the 2026-11-07 state: PR #124

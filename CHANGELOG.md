@@ -16,6 +16,15 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Changed
+
+- A peer reached through a relay (another device or the rendezvous service) does not stay relayed: its direct routes are tried again in the background a minute after the relay won, then at growing intervals up to five minutes, and at once (at most every 20 seconds) on a sign of life or a newer peer record. A direct route that answers replaces the relay for the next request. A relayed route is dropped when the peer's addresses change. A working direct route is never raced again.
+- `varsto p2p status`, `GET /api/p2p` (`paths[].tried`) and the P2P page say why a relayed peer is not reached directly, for example `relayed via rendezvous (direct: quic after a rendezvous punch: ...; tcp 192.168.1.5:17893: not on our network)`, and why an unreachable one failed. A failed rendezvous punch is logged at info level.
+
+### Fixed
+
+- An address that leads back to this device (a router that sends its own public port back in) is recognised in the handshake: the pinned check fails with `SelfAddress` when the other end presents this device's own certificate, the address is not dialled again, and the peer is no longer shown as "connecting" (a certificate refusal) because of it. A stranger's certificate still counts as a refusal as before.
+
 ## [0.0.1-alpha.17] - 2026-11-22
 
 The storage format is unchanged from alpha.16. Vaults open as they are and do not have to be recreated. This is still an alpha: not for production data.
