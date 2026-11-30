@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A pull of several files reports real progress: the task of the pull
 //! carries the bytes and the number of files the pull fetches (from the
 //! manifest), the current file with its size, a percentage and a finish
