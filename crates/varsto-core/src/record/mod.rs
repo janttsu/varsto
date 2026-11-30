@@ -14,7 +14,7 @@
 //! is split into up to 1024 parts; a batch announces BLAKE3 over the
 //! parts' `body_hash` ([`record_hash`]).
 //!
-//! - [`kinds`]: the kind table (codes 1-22), stream names, `key_id`.
+//! - [`kinds`]: the kind table (codes 1-29), stream names, `key_id`.
 //! - [`envelope`]: encoding, signing, sealing and opening, [`RecordWriter`].
 //! - [`accept`]: the acceptance rule, refusals, [`RecordStore`].
 //!
@@ -118,14 +118,15 @@ pub fn section9_allows(class: WriterClass, kind: Kind) -> bool {
                 | OrgRoster
                 | OrgLog
                 | Mailbox
+                | Letter
         ),
         WriterClass::FullEditor => {
             matches!(
                 kind,
-                Manifest | BlockMap | Trash | Access | Notes | Thumbs | Batch
+                Manifest | BlockMap | Trash | Access | Notes | Thumbs | Batch | Letter
             )
         }
-        WriterClass::FullViewer => matches!(kind, Access | Batch),
+        WriterClass::FullViewer => matches!(kind, Access | Batch | Letter),
         WriterClass::FullNoGrant => matches!(
             kind,
             Request
@@ -137,9 +138,11 @@ pub fn section9_allows(class: WriterClass, kind: Kind) -> bool {
                 | StorageNames
                 | Mailbox
                 | Batch
+                | Letter
         ),
-        WriterClass::MemberEditor => matches!(kind, Manifest | BlockMap | Trash | Batch),
-        WriterClass::MemberViewer | WriterClass::Replica => kind == Batch,
+        WriterClass::MemberEditor => matches!(kind, Manifest | BlockMap | Trash | Batch | Letter),
+        WriterClass::MemberViewer => matches!(kind, Batch | Letter),
+        WriterClass::Replica => kind == Batch,
         WriterClass::Untrusted => false,
     }
 }

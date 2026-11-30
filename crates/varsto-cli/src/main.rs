@@ -515,6 +515,13 @@ enum Cmd {
         #[command(subcommand)]
         cmd: AnalysisCmd,
     },
+    /// Letters to another device of this vault, or to someone you share a
+    /// folder with. The letter is sealed to their device key and left on a
+    /// storage you already both use. Only that device can open it.
+    Message {
+        #[command(subcommand)]
+        cmd: MessageCmd,
+    },
     /// Find files by their analysis, tags and path (every word must match).
     Search {
         /// Words to look for (case-insensitive).
@@ -987,6 +994,40 @@ enum AnalysisCmd {
     Clear { folder: String, path: String },
     /// Every analysis of a folder.
     List { folder: String },
+}
+
+#[derive(Subcommand)]
+enum MessageCmd {
+    /// Devices that can receive a letter from this one.
+    Contacts,
+    /// Seal a letter to one of them and leave it on the shared storage:
+    /// --text, or --from-file (`-` reads standard input). At most 60 KiB
+    /// (61 440 bytes of UTF-8, counted in bytes, not characters).
+    Send {
+        /// Device name, or the 32-digit device id from `message contacts`.
+        #[arg(long)]
+        to: String,
+        /// The letter itself.
+        #[arg(
+            long,
+            conflicts_with = "from_file",
+            required_unless_present = "from_file"
+        )]
+        text: Option<String>,
+        /// A UTF-8 file with the letter, or `-` for standard input (a long
+        /// letter does not fit a command line on Windows). One line ending
+        /// at the very end is dropped.
+        #[arg(long)]
+        from_file: Option<PathBuf>,
+    },
+    /// Letters this device sent, and letters it could open.
+    List,
+    /// One letter, by its id or a unique prefix of at least 4 digits.
+    /// Opening an inbox letter marks it read.
+    Show { id: String },
+    /// Remove a letter from this device and delete its sealed record from
+    /// the storages. The other device keeps a copy it already opened.
+    Delete { id: String },
 }
 
 #[derive(Subcommand)]
@@ -2487,6 +2528,174 @@ fn analysis_text(a: &varsto_core::engine::FileAnalysis) -> String {
         head.push_str(&format!("\n  tags: {}", a.tags.join(", ")));
     }
     format!("{head}\n\n{}", a.analysis)
+}
+
+fn letter_text(m: &varsto_core::messages::Letter) -> String {
+    let who = if m.place == "sent" {
+        format!("to {}", m.recipient_name)
+    } else {
+        format!("from {}", m.sender_name)
+    };
+    format!(
+        "{}  {}  {}  {}\n\n{}",
+        m.place,
+        backup::fmt_utc(m.sent_utc),
+        who,
+        m.id,
+        m.text
+    )
+}
+
+fn letters_text(letters: &[varsto_core::messages::Letter]) -> String {
+    if letters.is_empty() {
+        return "no letters".into();
+    }
+    letters
+        .iter()
+        .map(|m| {
+            let who = if m.place == "sent" {
+                m.recipient_name.as_str()
+            } else {
+                m.sender_name.as_str()
+            };
+            format!(
+                "{}  {}{}  {}  {}",
+                m.place,
+                if m.unread { "new  " } else { "" },
+                backup::fmt_utc(m.sent_utc),
+                who,
+                &m.id[..8.min(m.id.len())]
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn contacts_text(contacts: &[varsto_core::messages::MessageContact]) -> String {
+    if contacts.is_empty() {
+        return "nobody to write to yet".into();
+    }
+    contacts
+        .iter()
+        .map(|c| format!("{:<24} {:<24} {}", c.name, c.via, c.device))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The text of `message send`: `--text` as given, or a file (`-`: standard
+/// input) without the one line ending at its very end.
+fn letter_input(text: Option<&str>, from_file: Option<&Path>) -> Result<String> {
+    let mut t = match (text, from_file) {
+        (Some(t), _) => return Ok(t.to_string()),
+        (None, Some(f)) if f.as_os_str() == "-" => {
+            let mut t = String::new();
+            std::io::Read::read_to_string(&mut std::io::stdin(), &mut t)
+                .context("read the letter from standard input")?;
+            t
+        }
+        (None, Some(f)) => {
+            std::fs::read_to_string(f).with_context(|| format!("read {}", f.display()))?
+        }
+        (None, None) => bail_usage("give --text or --from-file")?,
+    };
+    if t.ends_with('\n') {
+        t.pop();
+        if t.ends_with('\r') {
+            t.pop();
+        }
+    }
+    Ok(t)
+}
+
+/// `varsto message`: through the service when it runs this version, else
+/// the engine directly. A service from an older binary answers 404.
+fn run_message(cli: &Cli, home: &Path, cmd: &MessageCmd) -> Result<()> {
+    use varsto_core::messages::{Letter, MessageContact};
+    let call = service_call(home);
+    let older = |e: &anyhow::Error| e.to_string().contains("answered 404");
+    match cmd {
+        MessageCmd::Contacts => {
+            let contacts: Vec<MessageContact> = match &call {
+                Some(call) => {
+                    match call("GET", "/api/messages/contacts", serde_json::Value::Null) {
+                        Ok(v) => serde_json::from_value(v)?,
+                        Err(e) if older(&e) => open_engine(home)?.message_contacts()?,
+                        Err(e) => return Err(e),
+                    }
+                }
+                None => open_engine(home)?.message_contacts()?,
+            };
+            print(cli, &contacts, |c| contacts_text(c))?;
+        }
+        MessageCmd::Send {
+            to,
+            text,
+            from_file,
+        } => {
+            let text = &letter_input(text.as_deref(), from_file.as_deref())?;
+            let sent: Letter = match &call {
+                Some(call) => {
+                    match call(
+                        "POST",
+                        "/api/messages",
+                        serde_json::json!({"to": to, "text": text}),
+                    ) {
+                        Ok(v) => serde_json::from_value(v)?,
+                        Err(e) if older(&e) => open_engine(home)?.message_send(to, text)?,
+                        Err(e) => return Err(e),
+                    }
+                }
+                None => open_engine(home)?.message_send(to, text)?,
+            };
+            print(cli, &sent, letter_text)?;
+        }
+        MessageCmd::List => {
+            let letters: Vec<Letter> = match &call {
+                Some(call) => match call("GET", "/api/messages", serde_json::Value::Null) {
+                    Ok(v) => serde_json::from_value(v)?,
+                    Err(e) if older(&e) => open_engine(home)?.message_list()?,
+                    Err(e) => return Err(e),
+                },
+                None => open_engine(home)?.message_list()?,
+            };
+            print(cli, &letters, |l| letters_text(l))?;
+        }
+        MessageCmd::Show { id } => {
+            let letter: Letter = match &call {
+                Some(call) => {
+                    match call(
+                        "GET",
+                        &format!("/api/messages?id={}", urlencode(id)),
+                        serde_json::Value::Null,
+                    ) {
+                        Ok(v) => serde_json::from_value(v)?,
+                        Err(e) if older(&e) => open_engine(home)?.message_show(id)?,
+                        Err(e) => return Err(e),
+                    }
+                }
+                None => open_engine(home)?.message_show(id)?,
+            };
+            print(cli, &letter, letter_text)?;
+        }
+        MessageCmd::Delete { id } => {
+            let letter: Letter = match &call {
+                Some(call) => {
+                    match call(
+                        "POST",
+                        "/api/messages/delete",
+                        serde_json::json!({"id": id}),
+                    ) {
+                        Ok(v) => serde_json::from_value(v)?,
+                        Err(e) if older(&e) => open_engine(home)?.message_delete(id)?,
+                        Err(e) => return Err(e),
+                    }
+                }
+                None => open_engine(home)?.message_delete(id)?,
+            };
+            print(cli, &letter, |m| format!("deleted {}", m.id))?;
+        }
+    }
+    Ok(())
 }
 
 /// `varsto analysis`: through the service when it runs, else the engine.
@@ -5321,6 +5530,7 @@ fn run(cli: &Cli) -> Result<()> {
         },
         Cmd::Org { cmd } => run_org(cli, &home, cmd)?,
         Cmd::Analysis { cmd } => run_analysis(cli, &home, cmd)?,
+        Cmd::Message { cmd } => run_message(cli, &home, cmd)?,
         Cmd::Search {
             query,
             folder,

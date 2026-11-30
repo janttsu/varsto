@@ -45,6 +45,9 @@ pub enum Kind {
     OrgLog = 27,
     /// A device's mailbox board: what it holds staged for pool disks.
     Mailbox = 28,
+    /// A message sealed to one device. Every record is one message; a
+    /// later one does not replace an earlier one.
+    Letter = 29,
 }
 
 /// One segment of a stream's storage path.
@@ -66,7 +69,7 @@ enum Seg {
 use Seg::*;
 
 impl Kind {
-    pub const ALL: [Kind; 28] = [
+    pub const ALL: [Kind; 29] = [
         Kind::Manifest,
         Kind::BlockMap,
         Kind::Trash,
@@ -95,6 +98,7 @@ impl Kind {
         Kind::OrgRoster,
         Kind::OrgLog,
         Kind::Mailbox,
+        Kind::Letter,
     ];
 
     pub fn code(self) -> u8 {
@@ -136,6 +140,7 @@ impl Kind {
             Kind::OrgRoster => "org-roster",
             Kind::OrgLog => "org-log",
             Kind::Mailbox => "mailbox",
+            Kind::Letter => "letter",
         }
     }
 
@@ -198,6 +203,7 @@ impl Kind {
             Kind::OrgRoster => &[Lit("vault"), Lit("org"), Lit("roster"), Device],
             Kind::OrgLog => &[Lit("vault"), Lit("org"), Lit("log"), Device],
             Kind::Mailbox => &[Lit("vault"), Lit("mailbox"), Device],
+            Kind::Letter => &[Lit("vault"), Lit("letters"), Recipient, Device],
         }
     }
 
@@ -248,7 +254,7 @@ impl Kind {
             (Kind::Request, KeyId::None) => true,
             (Kind::Revocation, KeyId::Registry(0)) => true,
             (Kind::Epoch, KeyId::Epoch(_)) => zero,
-            (Kind::Grant, KeyId::Kem(_)) => true,
+            (Kind::Grant | Kind::Letter, KeyId::Kem(_)) => true,
             (Kind::Checkpoint, KeyId::Ledger(_)) => zero,
             (Kind::Batch, KeyId::Ledger(_) | KeyId::Replica) => zero,
             (Kind::Batch, KeyId::ShareLedger { folder, .. }) => folder == scope,
@@ -392,6 +398,18 @@ impl StreamRef {
             scope,
             device: issuer,
             epoch: Some(epoch),
+            recipient: Some(recipient),
+        }
+    }
+
+    /// A letter stream: `vault/letters/<recipient>/<sender>/`.
+    /// One record per message; readers keep every seq.
+    pub fn letter(recipient: Id16, sender: Id16) -> StreamRef {
+        StreamRef {
+            kind: Kind::Letter,
+            scope: [0u8; 16],
+            device: sender,
+            epoch: None,
             recipient: Some(recipient),
         }
     }

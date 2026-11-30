@@ -1,5 +1,6 @@
 # Every platform is built and tested on GitHub-hosted runners (free for a
 # public repository): Linux and the cross-compiled Windows programs on Ubuntu,
+# the Linux arm64 package and rendezvous server on an arm64 Ubuntu runner,
 # the Windows programs tested and photographed on Windows Server 2025 and
 # packaged as the one Windows download, the installer (Inno Setup), the
 # Android app in the emulator, the native macOS app and the iOS shell on
@@ -220,6 +221,60 @@ jobs:
           name: shots-linux-viz
           path: dist/shots-viz
           if-no-files-found: warn
+
+  linux-arm:
+    name: Linux arm64 (package, rendezvous)
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+      - name: musl C compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null
+      - name: Linux arm64 package
+        run: website/build-release.sh aarch64-unknown-linux-musl 2>&1 | tee build.log
+      - name: Smoke test the arm64 package
+        run: |
+          mkdir -p smoke && tar -C smoke -xzf website/public/downloads/varsto-*-aarch64-unknown-linux-musl.tar.gz
+          bin="$(ls -d "$PWD"/smoke/varsto-*/)varsto"
+          file "$bin"
+          "$bin" --version
+      # Same static musl binary as the x86_64 rendezvous job, built and run
+      # on arm64. daily-assemble.py names it varsto-daily-rendezvous-linux-aarch64.
+      - name: Rendezvous server (static arm64 binary)
+        run: |
+          export CC_aarch64_unknown_linux_musl=musl-gcc
+          export CFLAGS_aarch64_unknown_linux_musl="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+          cargo build --release --target aarch64-unknown-linux-musl -p varsto-rendezvous
+          mkdir -p dist/rendezvous
+          cp target/aarch64-unknown-linux-musl/release/varsto-rendezvous dist/rendezvous/varsto-rendezvous-linux-aarch64
+          file dist/rendezvous/varsto-rendezvous-linux-aarch64
+          dist/rendezvous/varsto-rendezvous-linux-aarch64 --version
+          dist/rendezvous/varsto-rendezvous-linux-aarch64 --self-test
+      - name: Output to the job summary
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            { echo "## build.log (last 150 lines)"; echo '```'; tail -n 150 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-linux-arm64
+          path: website/public/downloads/varsto-*-aarch64-unknown-linux-musl.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendezvous-linux-arm64
+          path: dist/rendezvous/varsto-rendezvous-linux-aarch64
+          if-no-files-found: error
 
   windows:
     name: Windows (smoke test, Explorer, screenshots)
@@ -545,7 +600,7 @@ jobs:
 
   downloads:
     name: Download set (and draft release on tags)
-    needs: [linux, windows-installer, android, macos]
+    needs: [linux, linux-arm, windows-installer, android, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -561,7 +616,7 @@ jobs:
       - name: Assemble
         run: |
           mkdir -p dist/downloads
-          find art/packages-linux-windows art/installer-windows art/packages-android art/rendezvous-linux -type f -exec cp {} dist/downloads/ \;
+          find art/packages-linux-windows art/packages-linux-arm64 art/installer-windows art/packages-android art/rendezvous-linux art/rendezvous-linux-arm64 -type f -exec cp {} dist/downloads/ \;
           cp art/Varsto-macos/dist/Varsto-*-macos.dmg dist/downloads/ 2>/dev/null || find art/Varsto-macos -name 'Varsto-*-macos.dmg' -exec cp {} dist/downloads/ \;
           website/assemble-release.sh dist/downloads
           ls -la dist/downloads

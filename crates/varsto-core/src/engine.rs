@@ -82,6 +82,7 @@ mod manifest_upkeep;
 mod members3;
 mod membership;
 mod membership3_ops;
+mod messages;
 mod notes;
 mod org_ops;
 mod p2p3;
@@ -7716,6 +7717,11 @@ impl Engine {
         let _ = self.access_upkeep(false);
         // File analyses: follow renames, publish and read (`notes`).
         let _ = self.notes_upkeep(false);
+        // Letters sealed to this device (`messages`). A storage that does
+        // not answer is tried again on the next sync.
+        if let Err(e) = self.pull_messages() {
+            log::warn!("letters not read: {e:#}");
+        }
         let _ = self.manifest_upkeep();
         // No claims at all while manifests name blocks: the ledger is gone
         // everywhere (checked at most hourly, and only without claims).

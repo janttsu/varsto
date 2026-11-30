@@ -985,6 +985,8 @@ pub struct StorageCalls {
     pub manifest_gets: AtomicU64,
     /// Reads of chunk objects (`chunks/`).
     pub chunk_gets: AtomicU64,
+    /// Reads of letter objects (`vault/letters/`).
+    pub letter_gets: AtomicU64,
 }
 
 /// A plain copy of `StorageCalls` at one moment.
@@ -1003,6 +1005,7 @@ pub struct CallCounts {
     pub manifest_listed_keys: u64,
     pub manifest_gets: u64,
     pub chunk_gets: u64,
+    pub letter_gets: u64,
 }
 
 impl StorageCalls {
@@ -1021,6 +1024,7 @@ impl StorageCalls {
             manifest_listed_keys: self.manifest_listed_keys.load(Ordering::Relaxed),
             manifest_gets: self.manifest_gets.load(Ordering::Relaxed),
             chunk_gets: self.chunk_gets.load(Ordering::Relaxed),
+            letter_gets: self.letter_gets.load(Ordering::Relaxed),
         }
     }
 }
@@ -1042,6 +1046,7 @@ impl std::ops::Sub for CallCounts {
             manifest_listed_keys: self.manifest_listed_keys - o.manifest_listed_keys,
             manifest_gets: self.manifest_gets - o.manifest_gets,
             chunk_gets: self.chunk_gets - o.chunk_gets,
+            letter_gets: self.letter_gets - o.letter_gets,
         }
     }
 }
@@ -1126,6 +1131,9 @@ impl Storage for CountingStorage {
         if key.starts_with("chunks/") {
             self.calls.chunk_gets.fetch_add(1, Ordering::Relaxed);
         }
+        if key.starts_with("vault/letters/") {
+            self.calls.letter_gets.fetch_add(1, Ordering::Relaxed);
+        }
         self.inner.get(key)
     }
     fn get_bounded(&self, key: &str, max: u64) -> Result<Option<Vec<u8>>> {
@@ -1138,6 +1146,9 @@ impl Storage for CountingStorage {
         }
         if key.starts_with("chunks/") {
             self.calls.chunk_gets.fetch_add(1, Ordering::Relaxed);
+        }
+        if key.starts_with("vault/letters/") {
+            self.calls.letter_gets.fetch_add(1, Ordering::Relaxed);
         }
         self.inner.get_bounded(key, max)
     }

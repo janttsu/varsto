@@ -461,7 +461,7 @@ impl RecordWriter<'_> {
         }
         if let (KeyId::Kem(r), Some(name_r)) = (key_id, stream.recipient) {
             if *r != name_r {
-                bail!("a grant is sealed to the device its name gives");
+                bail!("the record is sealed to the device its name gives");
             }
         }
         let key_text = key_id.to_string();

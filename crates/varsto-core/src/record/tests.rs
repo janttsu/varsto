@@ -322,6 +322,7 @@ fn stream_for(kind: Kind, a: Id16, b: Id16) -> (StreamRef, KeyId, u64) {
             3,
         ),
         Kind::Grant => (StreamRef::grant(FOLDER, 2, b, a), KeyId::Kem(b), 1),
+        Kind::Letter => (StreamRef::letter(b, a), KeyId::Kem(b), seq),
         Kind::Revocation => (StreamRef::new(kind, b, a), KeyId::Registry(0), 1),
         Kind::Checkpoint => (StreamRef::new(kind, [0; 16], a), KeyId::Ledger(0), seq),
         Kind::Batch => (StreamRef::new(kind, [0; 16], a), KeyId::Ledger(0), seq),
@@ -399,7 +400,7 @@ fn every_kind_code_has_a_name_and_round_trips() {
         assert_eq!(Kind::from_code(k.code()), Some(*k));
     }
     assert_eq!(Kind::from_code(0), None);
-    assert_eq!(Kind::from_code(29), None);
+    assert_eq!(Kind::from_code(30), None);
     let (a, b) = ([0xa1; 16], [0xb2; 16]);
     for k in Kind::ALL {
         let (stream, _, seq) = stream_for(k, a, b);
@@ -1359,4 +1360,220 @@ fn bench_sign_verify_seal() {
         sb.parts.len(),
         data.len() >> 20
     );
+}
+
+/// Letters: one part, at most 60 KiB of text, at most 64 KiB decoded.
+mod letter_limits {
+    use super::*;
+    use crate::messages::{LetterBody, BODY_MAX_DECODED, TEXT_MAX_BYTES};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// `Mem` that counts reads.
+    #[derive(Default)]
+    struct CountingMem {
+        inner: Mem,
+        gets: AtomicUsize,
+    }
+
+    impl Storage for CountingMem {
+        fn name(&self) -> &str {
+            "mem"
+        }
+        fn put_if_absent(&self, key: &str, data: &[u8]) -> Result<bool> {
+            self.inner.put_if_absent(key, data)
+        }
+        fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+            self.gets.fetch_add(1, Ordering::Relaxed);
+            self.inner.get(key)
+        }
+        fn exists(&self, key: &str) -> Result<bool> {
+            self.inner.exists(key)
+        }
+        fn list(&self, prefix: &str) -> Result<Vec<String>> {
+            self.inner.list(prefix)
+        }
+        fn delete(&self, key: &str) -> Result<()> {
+            self.inner.delete(key)
+        }
+    }
+
+    fn letter(w: &World, text: String) -> LetterBody {
+        LetterBody {
+            id: [7; 16],
+            sender: w.a.id,
+            recipient: w.b.id,
+            sent_utc: 1_800_000_000,
+            text,
+        }
+    }
+
+    fn stream(w: &World) -> StreamRef {
+        StreamRef::letter(w.b.id, w.a.id)
+    }
+
+    fn writer(w: &World, f: impl FnOnce(&RecordWriter) -> SealedRecord) -> SealedRecord {
+        let signer = w.a.signer();
+        f(&RecordWriter {
+            vault: VAULT,
+            signer: &signer,
+            keys: &w.keys_a,
+        })
+    }
+
+    fn seal_letter(w: &World, seq: u64, body: &LetterBody) -> SealedRecord {
+        writer(w, |rw| {
+            rw.seal(&stream(w), seq, seq, &KeyId::Kem(w.b.id), body)
+                .unwrap()
+        })
+    }
+
+    fn noisy(bytes: usize) -> String {
+        let mut rng = rand::rngs::StdRng::seed_from_u64(60);
+        (0..bytes)
+            .map(|_| char::from(rng.gen_range(b'!'..=b'~')))
+            .collect()
+    }
+
+    // `LetterBody` has no `Debug` (its text stays out of logs).
+    fn accepted(o: Outcome<LetterBody>) -> Record<LetterBody> {
+        match o {
+            Outcome::Accepted(r) => r,
+            Outcome::Waiting(_) => panic!("waiting"),
+            Outcome::Refused(r) => panic!("refused: {r}"),
+        }
+    }
+
+    fn junk_of(o: Outcome<LetterBody>) -> Junk {
+        match o {
+            Outcome::Refused(Refused {
+                reason: Refusal::Junk(j),
+                ..
+            }) => j,
+            Outcome::Refused(r) => panic!("refused, not junk: {r}"),
+            Outcome::Accepted(_) | Outcome::Waiting(_) => panic!("not refused"),
+        }
+    }
+
+    fn body_len(part: &[u8]) -> usize {
+        SignedRecord::decode(part).unwrap().body.len()
+    }
+
+    #[test]
+    fn a_full_letter_fits_one_64_kib_class_even_when_nothing_compresses() {
+        let w = World::new();
+        // The text as it is sealed: one part, one class.
+        let body = letter(&w, noisy(TEXT_MAX_BYTES));
+        let s = seal_letter(&w, 1, &body);
+        assert_eq!(s.parts.len(), 1);
+        assert_eq!(body_len(&s.parts[0].1), pad::SMALL_STEP);
+        let r = accepted(w.acceptor().accept::<LetterBody>(&s.parts));
+        assert_eq!(r.body.text.len(), TEXT_MAX_BYTES);
+        // The worst case: zstd's bound for the encoded body, sealed as it
+        // is. Text never compresses worse than that.
+        let encoded = postcard::to_stdvec(&body).unwrap().len();
+        assert!(encoded as u64 <= BODY_MAX_DECODED);
+        let worst = zstd::zstd_safe::compress_bound(encoded);
+        let mut junk = vec![0u8; worst];
+        rand::rngs::StdRng::seed_from_u64(61).fill_bytes(&mut junk);
+        let s = writer(&w, |rw| {
+            rw.seal_compressed(&stream(&w), 2, 2, &KeyId::Kem(w.b.id), &junk)
+                .unwrap()
+        });
+        assert_eq!(s.parts.len(), 1);
+        assert_eq!(body_len(&s.parts[0].1), pad::SMALL_STEP);
+        assert!(
+            s.parts[0].1.len() as u64 <= crate::messages::OBJECT_MAX_READ,
+            "a full letter object is within what a recipient reads"
+        );
+    }
+
+    #[test]
+    fn a_letter_that_inflates_past_64_kib_is_refused_at_the_decode_limit() {
+        let w = World::new();
+        let bomb = letter(&w, "a".repeat(4 << 20));
+        let s = seal_letter(&w, 1, &bomb);
+        assert_eq!(s.parts.len(), 1);
+        assert!(
+            body_len(&s.parts[0].1) <= pad::SMALL_STEP,
+            "it is small on the storage"
+        );
+        assert_eq!(
+            junk_of(w.acceptor().accept::<LetterBody>(&s.parts)),
+            Junk::BadBody("body larger than a record may be".into()),
+            "refused while decompressing, not after"
+        );
+    }
+
+    #[test]
+    fn a_letter_in_two_parts_is_refused_before_its_parts_are_fetched() {
+        let w = World::new();
+        // A record of more than 32 MiB is written in two parts.
+        let mut big = vec![0u8; MAX_PART_BODY + 1024];
+        rand::rngs::StdRng::seed_from_u64(62).fill_bytes(&mut big);
+        let s = writer(&w, |rw| {
+            rw.seal_compressed(&stream(&w), 5, 5, &KeyId::Kem(w.b.id), &big)
+                .unwrap()
+        });
+        assert_eq!(s.parts.len(), 2);
+        let mem = CountingMem::default();
+        for (name, bytes) in &s.parts {
+            mem.put_if_absent(name, bytes).unwrap();
+        }
+        let keys = &w.keys_b;
+        let store = RecordStore {
+            storage: &mem,
+            acceptor: Acceptor {
+                vault: VAULT,
+                keys,
+                trust: &w.trust,
+            },
+        };
+        let listed = store.list_after(&stream(&w), 0).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].names.len(), 2);
+        // Both parts listed: refused from the listing alone.
+        assert_eq!(
+            junk_of(store.read::<LetterBody>(&listed[0]).unwrap()),
+            Junk::MorePartsThanKind(1)
+        );
+        assert_eq!(mem.gets.load(Ordering::Relaxed), 0, "no part was fetched");
+        // Only its first part listed: one read, bounded to what a letter
+        // object can be, so the 32 MiB part is refused as oversize.
+        let first = Listed {
+            seq: 5,
+            names: vec![s.parts[0].0.clone()],
+        };
+        assert_eq!(
+            junk_of(store.read::<LetterBody>(&first).unwrap()),
+            Junk::OversizePart
+        );
+        assert_eq!(mem.gets.load(Ordering::Relaxed), 1);
+        // A part whose envelope claims two parts is junk, not an
+        // incomplete record to fetch again on every sync.
+        let opened = w.acceptor().open::<LetterBody>(&s.parts[..1]);
+        assert!(
+            matches!(
+                &opened,
+                Err(Refused {
+                    reason: Refusal::Junk(Junk::MorePartsThanKind(1)),
+                    ..
+                })
+            ),
+            "{:?}",
+            opened.err()
+        );
+        // The same record read as a kind that may have parts is only
+        // incomplete: the rule is the letter's.
+        let generic = w.acceptor().open::<Body>(&s.parts[..1]);
+        assert!(
+            matches!(
+                generic,
+                Err(Refused {
+                    reason: Refusal::Incomplete { have: 1, parts: 2 },
+                    ..
+                })
+            ),
+            "{generic:?}"
+        );
+    }
 }

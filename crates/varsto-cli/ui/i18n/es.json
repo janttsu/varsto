@@ -198,6 +198,14 @@
     ]
   ],
   "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "Quedan $1 bytes"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "$1 bytes por encima del límite"
+  ],
     [
       "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
       "No se puede contactar con el almacenamiento $1; se reintenta a las $2."
@@ -1020,6 +1028,34 @@
     ]
   ],
   "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "La carta supera los 60 KiB. Acórtala primero.",
+  "Only the recipient can read a letter.": "Solo quien recibe la carta puede leerla.",
+  "New letter": "Carta nueva",
+  "Unread": "No leídas",
+  "Start a letter, or open one from the list.": "Empieza una carta o abre una de la lista.",
+  "No unread letters": "No hay cartas sin leer",
+  "Choose a person": "Elige a una persona",
+  "No one to write to yet": "Todavía no hay nadie a quien escribir",
+  "Another device of this vault, or someone you share a folder with, can receive a letter.": "Otro dispositivo de este almacén, o alguien con quien compartes una carpeta, puede recibir una carta.",
+  "This vault": "Este almacén",
+  "A new letter arrived": "Ha llegado una carta nueva",
+  "You sent": "Tú enviaste",
+  "Letters": "Cartas",
+  "A letter is sealed to one device. Only that device can read it. It is left on a storage you already share, and nobody else carries it.": "Una carta se sella para un dispositivo. Solo ese dispositivo puede leerla. Se deja en un almacenamiento que ya compartís, y nadie más la transporta.",
+  "To": "Para",
+  "Write a letter": "Escribe una carta",
+  "Send letter": "Enviar carta",
+  "No letters yet": "Aún no hay cartas",
+  "Letters you send and letters you can open appear here.": "Las cartas que envías y las que puedes abrir aparecen aquí.",
+  "Inbox": "Entrada",
+  "Reply": "Responder",
+  "Delete letter": "Eliminar carta",
+  "From": "De",
+  "Delete this letter from this device and from the storage?": "¿Eliminar esta carta de este dispositivo y del almacenamiento?",
+  "Letter sent": "Carta enviada",
+  "Letter deleted": "Carta eliminada",
+  "Choose who receives it": "Elige quién la recibe",
+  "Write the letter first": "Escribe primero la carta",
     "Give the passphrase for this device first (at least 12 characters): the request's keys are kept sealed under it, and joining needs the same one.": "Introduce primero la frase de contraseña de este dispositivo (al menos 12 caracteres): las claves de la solicitud se guardan selladas bajo ella, y para unirte hace falta la misma.",
     "Give the passphrase for this device first (at least 12 characters): the request's keys are kept sealed under it, and accepting needs the same one.": "Introduce primero la frase de contraseña de este dispositivo (al menos 12 caracteres): las claves de la solicitud se guardan selladas bajo ella, y para aceptar hace falta la misma.",
     "You can give another person one folder, and nothing else of your vault. They send you a request code from their device, you compare a six-word fingerprint with them over a call or in person, and you share the folder with that device. They accept it through a storage you both reach, after comparing the six words of your device.": "Puedes dar a otra persona una carpeta, y nada más de tu bóveda. Te envía un código de solicitud desde su dispositivo, comparas con esa persona una huella de seis palabras en una llamada o en persona, y compartes la carpeta con ese dispositivo. La acepta a través de un almacenamiento al que llegáis los dos, después de comparar las seis palabras de tu dispositivo.",

@@ -165,6 +165,26 @@ two branches added functions at the same place (both kept).
 
 ## Open
 
+- **Branch `feat/mailbox`** (pushed, no pull request): letters between
+  devices (kind 29, `docs/messages.md`). On 2026-11-30 the limit went from
+  16 KiB to 60 KiB (61 440 bytes of UTF-8, counted in bytes at send, at
+  accept and in the app's byte counter), and three fixes followed: a
+  letter body decodes to at most 64 KiB and a letter object is read up to
+  128 KiB (`RecordBody::max_decoded`, `max_part_read`); a letter listed or
+  sealed in more than one part is junk, refused before its parts are
+  fetched (`RecordBody::max_parts`, `Junk::MorePartsThanKind`); the
+  recipient keeps, per storage, the letter objects it has read (`seen` in
+  `state/letters.json`, pruned to what the storage lists) and fetches only
+  new ones, and the sender keeps the highest seq it wrote per recipient
+  (`sent_seq`, `write_record3_after`) so a deleted letter's name is never
+  reused. A listed object of a letter this device deleted is deleted again
+  by name, unread. Deletion stays immediate (no trash). `varsto message
+  send` takes `--from-file <path>` (`-`: standard input). The service's
+  JSON answers now always carry a Content-Length: the command line's
+  client could not read a chunked answer, which tiny_http sends from
+  32 KiB on (a full letter, or a long list). Tested with the core and CLI
+  test suites on one machine; no sync between two real devices was run.
+
 - **Branch `integrate/review-20261107`** (pushed, no pull request, not
   compiled or tested; builds are on hold and the `Daily builds` workflow is
   disabled with `gh workflow disable daily.yml`, re-enable it with `gh

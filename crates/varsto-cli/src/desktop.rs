@@ -1208,10 +1208,14 @@ pub(crate) fn json_response(status: u16, value: &Value) -> Response<std::io::Cur
     json_text(status, &value.to_string())
 }
 
-/// A JSON answer already serialized.
+/// A JSON answer already serialized. Always with a Content-Length, never
+/// chunked: the command line's client (`service::http_call`) reads the
+/// body as it is, and a letter or a list passes tiny_http's 32 KiB
+/// threshold for chunking.
 fn json_text(status: u16, body: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     STATUS.with(|s| s.set(status));
     Response::from_string(body)
+        .with_chunked_threshold(usize::MAX)
         .with_status_code(status)
         .with_header(header("Content-Type", "application/json"))
         .with_header(header("Cache-Control", "no-store"))
@@ -4057,6 +4061,24 @@ fn api_unlocked(
             let r = engine.forward(&varsto_core::engine::ForwardOptions::manual())?;
             service.forward = Some(engine.forward_status());
             Ok(serde_json::to_value(r)?)
+        }
+        // Letters sealed to this device, or sent from it (messages).
+        (Method::Get, "/api/messages/contacts") => {
+            Ok(serde_json::to_value(engine.message_contacts()?)?)
+        }
+        (Method::Get, "/api/messages") => {
+            if let Some(id) = query_param(query, "id") {
+                Ok(serde_json::to_value(engine.message_show(&id)?)?)
+            } else {
+                Ok(serde_json::to_value(engine.message_list()?)?)
+            }
+        }
+        (Method::Post, "/api/messages") => Ok(serde_json::to_value(engine.message_send(
+            &s(input, "to")?,
+            &s(input, "text")?,
+        )?)?),
+        (Method::Post, "/api/messages/delete") => {
+            Ok(serde_json::to_value(engine.message_delete(&s(input, "id")?)?)?)
         }
         // The mailbox for offline pool disks (section 78).
         (Method::Get, "/api/mailbox") => Ok(serde_json::to_value(engine.mailbox_status())?),

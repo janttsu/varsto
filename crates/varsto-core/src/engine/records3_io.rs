@@ -245,10 +245,25 @@ impl Engine {
         key: &KeyId,
         body: impl Fn(u64) -> T,
     ) -> Result<RecordPublished> {
+        self.write_record3_after(storages, stream, key, 0, body)
+    }
+
+    /// [`Self::write_record3`] with a seq after `floor` as well as after
+    /// every seq the storages list. A stream whose records are deleted
+    /// (letters) passes the highest seq it ever wrote, so a deleted
+    /// record's name is never written again.
+    pub(super) fn write_record3_after<T: Serialize>(
+        &self,
+        storages: &OpenStorages,
+        stream: &StreamRef,
+        key: &KeyId,
+        floor: u64,
+        body: impl Fn(u64) -> T,
+    ) -> Result<RecordPublished> {
         if storages.is_empty() {
             bail!("no storage to write the record to");
         }
-        let highest = self.highest_seq3(storages, stream)?;
+        let highest = self.highest_seq3(storages, stream)?.max(floor);
         for highest in (highest + 1..).take(8) {
             let sealed =
                 self.with_writer3(|rw| rw.seal(stream, highest, highest, key, &body(highest)))?;

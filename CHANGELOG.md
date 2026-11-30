@@ -16,6 +16,11 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Added
+
+- Linux arm64 daily builds, static musl, beside the x86_64 ones: the app package `varsto-daily-linux-aarch64.tar.gz` and the rendezvous server `varsto-daily-rendezvous-linux-aarch64`. On arm64 Linux, `varsto update --daily` installs the arm64 package.
+- Letters between your own devices, and between people who already share a folder. `varsto message send --to <device> --text <text>` (or `--from-file <path>`, `-` for standard input) seals the text to the recipient's device key (X25519 + ML-KEM-768) and leaves it on a storage those devices already use. Only that device can open it. A storage, the sender's other devices, and anyone else who can list the bucket cannot. Other people's Varsto installations are not asked to carry the letter. `varsto message contacts`, `list`, `show` and `delete`, the Letters page, and `GET/POST /api/messages` ([docs/messages.md](docs/messages.md)). An inbox letter stays unread until it is opened. Deleting one removes it from this device and from the storages, and a later sync does not bring it back. A letter is at most 60 KiB (61 440 bytes of UTF-8, counted in bytes); a sync fetches only letter objects it has not read before.
+
 ### Changed
 
 - A peer reached through a relay (another device or the rendezvous service) does not stay relayed: its direct routes are tried again in the background a minute after the relay won, then at growing intervals up to five minutes, and at once (at most every 20 seconds) on a sign of life or a newer peer record. A direct route that answers replaces the relay for the next request. A relayed route is dropped when the peer's addresses change. A working direct route is never raced again.

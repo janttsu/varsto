@@ -1,5 +1,33 @@
 {
  "strings": {
+  "The letter is longer than 60 KiB. Shorten it first.": "Kirje on yli 60 KiB. Lyhennä sitä ensin.",
+  "Only the recipient can read a letter.": "Vain vastaanottaja voi lukea kirjeen.",
+  "New letter": "Uusi kirje",
+  "Unread": "Lukemattomat",
+  "Start a letter, or open one from the list.": "Aloita kirje tai avaa yksi listasta.",
+  "No unread letters": "Ei lukemattomia kirjeitä",
+  "Choose a person": "Valitse henkilö",
+  "No one to write to yet": "Ei vielä ketään, jolle kirjoittaa",
+  "Another device of this vault, or someone you share a folder with, can receive a letter.": "Kirjeen voi vastaanottaa toinen tämän holvin laite tai henkilö, jonka kanssa jaat kansion.",
+  "This vault": "Tämä holvi",
+  "A new letter arrived": "Uusi kirje saapui",
+  "You sent": "Sinä lähetit",
+  "Letters": "Kirjeet",
+  "A letter is sealed to one device. Only that device can read it. It is left on a storage you already share, and nobody else carries it.": "Kirje sinetöidään yhdelle laitteelle. Vain se laite voi lukea sen. Se jätetään tallennuspaikkaan, joka teillä jo on yhteinen, eikä kukaan muu kuljeta sitä.",
+  "To": "Vastaanottaja",
+  "Write a letter": "Kirjoita kirje",
+  "Send letter": "Lähetä kirje",
+  "No letters yet": "Ei kirjeitä vielä",
+  "Letters you send and letters you can open appear here.": "Lähettämäsi kirjeet ja kirjeet, jotka voit avata, näkyvät tässä.",
+  "Inbox": "Saapuneet",
+  "Reply": "Vastaa",
+  "Delete letter": "Poista kirje",
+  "From": "Lähettäjä",
+  "Delete this letter from this device and from the storage?": "Poistetaanko tämä kirje tältä laitteelta ja tallennuspaikasta?",
+  "Letter sent": "Kirje lähetetty",
+  "Letter deleted": "Kirje poistettu",
+  "Choose who receives it": "Valitse vastaanottaja",
+  "Write the letter first": "Kirjoita ensin kirje",
   "Give the passphrase for this device first (at least 12 characters): the request's keys are kept sealed under it, and joining needs the same one.": "Anna ensin tämän laitteen salasana (vähintään 12 merkkiä): pyynnön avaimet säilytetään sinetöityinä sen alla, ja liittyminen vaatii saman salasanan.",
   "Give the passphrase for this device first (at least 12 characters): the request's keys are kept sealed under it, and accepting needs the same one.": "Anna ensin tämän laitteen salasana (vähintään 12 merkkiä): pyynnön avaimet säilytetään sinetöityinä sen alla, ja hyväksyminen vaatii saman salasanan.",
   "You can give another person one folder, and nothing else of your vault. They send you a request code from their device, you compare a six-word fingerprint with them over a call or in person, and you share the folder with that device. They accept it through a storage you both reach, after comparing the six words of your device.": "Voit antaa toiselle henkilölle yhden kansion etkä mitään muuta holvistasi. Hän lähettää sinulle pyyntökoodin laitteeltaan, vertaatte kuuden sanan sormenjälkeä puhelussa tai kasvokkain, ja jaat kansion sille laitteelle. Hän hyväksyy sen tallennuspaikan kautta, jonka molemmat tavoitatte, verrattuaan laitteesi kuusi sanaa.",
@@ -2042,6 +2070,14 @@
   "Anything else Varsto reports.": "Kaikki muu, mistä Varsto ilmoittaa."
  },
  "patterns": [
+  [
+   "^(\\d+) bytes left$",
+   "$1 tavua jäljellä"
+  ],
+  [
+   "^(\\d+) bytes over the limit$",
+   "$1 tavua yli rajan"
+  ],
   [
    "^Storage (.+) cannot be reached; it is tried again at (.+)\\.$",
    "Tallennustilaan $1 ei saada yhteyttä; sitä yritetään uudelleen klo $2."

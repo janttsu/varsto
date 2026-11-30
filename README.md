@@ -92,6 +92,11 @@ varsto --home ~/.varsto-laptop policy check
 # find files by their analysis, tags and path (record an analysis in the interface or with `varsto analysis`)
 varsto --home ~/.varsto-laptop search receipt 2026
 
+# a letter to another of your devices, or to someone you share a folder with.
+# sealed to their device key and left on a storage you both already use (docs/messages.md)
+varsto --home ~/.varsto-laptop message send --to phone --text "the disk is at home"
+varsto --home ~/.varsto-phone message list
+
 # a lost or stolen device: remove it from another device (new vault keys for everything written
 # afterwards) and order it to wipe itself when it next reaches a storage; then print a new recovery kit
 varsto --home ~/.varsto-laptop device list
