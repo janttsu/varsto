@@ -28,6 +28,6 @@ Palautus menee aina hakemistoon, jonka nimeät, ja sen hakemiston on oltava tyhj
 
 ## Yksityiskohdat ja rajat
 
-Muoto on [määrittelyn](../docs/alpha-0-format.html) kohdassa 31. Tässä ensimmäisessä versiossa vanheneminen seuraa kunkin laitteen omaa kelloa, säilytyssäännöt eivät vielä kata varmuuskopioita, eikä näkymä siitä missä data on näytä niitä.
+Muoto on [määrittelyn](../../docs/alpha-0-format.html) kohdassa 31. Tässä ensimmäisessä versiossa vanheneminen seuraa kunkin laitteen omaa kelloa, säilytyssäännöt eivät vielä kata varmuuskopioita, eikä näkymä siitä missä data on näytä niitä.
 
 Vanhemmat versiot eivät ymmärrä varmuuskopioita: päivitä holvin jokainen laite versioon alpha.13 ennen kuin lisäät sellaisen.

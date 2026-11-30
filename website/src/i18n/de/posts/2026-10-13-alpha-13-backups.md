@@ -28,6 +28,6 @@ Eine Wiederherstellung geht immer in ein Verzeichnis, das du nennst, und dieses 
 
 ## Einzelheiten und Grenzen
 
-Das Format steht in Abschnitt 31 der [Spezifikation](../docs/alpha-0-format.html). In dieser ersten Version folgt das Ablaufen der eigenen Uhr jedes Geräts, Aufbewahrungsregeln decken Sicherungen noch nicht ab, und die Ansicht der Datenorte zeigt sie nicht.
+Das Format steht in Abschnitt 31 der [Spezifikation](../../docs/alpha-0-format.html). In dieser ersten Version folgt das Ablaufen der eigenen Uhr jedes Geräts, Aufbewahrungsregeln decken Sicherungen noch nicht ab, und die Ansicht der Datenorte zeigt sie nicht.
 
 Ältere Versionen verstehen Sicherungen nicht: aktualisiere jedes Gerät eines Tresors auf alpha.13, bevor du eine hinzufügst.

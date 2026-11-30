@@ -7,7 +7,7 @@ Sedan alpha-0 har alforna lagt till det mesta av det planen kallar kärnan: lagr
 
 ## Källkoden är offentlig
 
-Kodförrådet finns på [github.com/janttsu/varsto](https://github.com/janttsu/varsto) under [PolyForm Shield License 1.0.0](../docs/licence.html): källkoden är tillgänglig, det är inte öppen källkod. Läs den, bygg den, rapportera det som går sönder i ärendehanteraren. Historiken skrevs om före publiceringen så att den inte bär några personliga sökvägar eller adresser; om du klonade en tidigare privat kopia, klona igen.
+Kodförrådet finns på [github.com/janttsu/varsto](https://github.com/janttsu/varsto) under [PolyForm Shield License 1.0.0](../../docs/licence.html): källkoden är tillgänglig, det är inte öppen källkod. Läs den, bygg den, rapportera det som går sönder i ärendehanteraren. Historiken skrevs om före publiceringen så att den inte bär några personliga sökvägar eller adresser; om du klonade en tidigare privat kopia, klona igen.
 
 ## Varje plattform byggs av en maskin som inte fanns en timme tidigare
 
@@ -22,4 +22,4 @@ Gränssnittet gjordes om: ett sidofält med ett mappträd, vyn Filer med sökvä
 
 ## Fortfarande alfa
 
-Inget här ändrar varningen på varje sida: kryptografin har inte granskats, formatet kan fortfarande ändras, och en bugg kan förstöra data. Använd testdata, behåll egna säkerhetskopior och läs [felmodellen](../docs/failure-model.html) innan du anförtror den något annat.
+Inget här ändrar varningen på varje sida: kryptografin har inte granskats, formatet kan fortfarande ändras, och en bugg kan förstöra data. Använd testdata, behåll egna säkerhetskopior och läs [felmodellen](../../docs/failure-model.html) innan du anförtror den något annat.

@@ -28,6 +28,6 @@ En återställning går alltid till en katalog du namnger, och den katalogen må
 
 ## Detaljer och gränser
 
-Formatet finns i avsnitt 31 i [specifikationen](../docs/alpha-0-format.html). I den här första versionen följer utgången varje enhets egen klocka, lagringsregler täcker inte säkerhetskopior ännu, och vyn Var dina data finns visar dem inte.
+Formatet finns i avsnitt 31 i [specifikationen](../../docs/alpha-0-format.html). I den här första versionen följer utgången varje enhets egen klocka, lagringsregler täcker inte säkerhetskopior ännu, och vyn Var dina data finns visar dem inte.
 
 Äldre versioner förstår inte säkerhetskopior: uppdatera varje enhet i ett valv till alpha.13 innan du lägger till en.

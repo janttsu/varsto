@@ -13,7 +13,7 @@ Ab dieser Version werden Blöcke bis 128 KiB in Pakete von etwa 4 MiB oder 256 E
 
 Im Labor ging ein Ordner mit 20.000 kleinen Dateien als 79 Pakete auf den Bucket statt als 20.000 Objekte. Jeder Eintrag wurde nach dem Lauf gegen seinen Namen geprüft.
 
-Einen Block zu löschen, der in einem Paket liegt, schreibt eine kleine Tot-Marke, und das Paket selbst geht weg, sobald jeder Eintrag weg ist. Reparatur, Prüfung, Repliken, Datenverschiebungen und das Entfernen eines Speichers verstehen alle Pakete. Das Speicherformat ist in Abschnitt 30 der [Formatspezifikation](../docs/alpha-0-format.html) beschrieben.
+Einen Block zu löschen, der in einem Paket liegt, schreibt eine kleine Tot-Marke, und das Paket selbst geht weg, sobald jeder Eintrag weg ist. Reparatur, Prüfung, Repliken, Datenverschiebungen und das Entfernen eines Speichers verstehen alle Pakete. Das Speicherformat ist in Abschnitt 30 der [Formatspezifikation](../../docs/alpha-0-format.html) beschrieben.
 
 Mit älteren Versionen gibt es keine Kompatibilität: ein Gerät auf alpha.11 oder früher sieht Blöcke in Paketen nicht. Aktualisiere jedes Gerät.
 

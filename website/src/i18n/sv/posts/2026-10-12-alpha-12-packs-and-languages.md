@@ -13,7 +13,7 @@ Från den här versionen samlas block upp till 128 KiB i paket på ungefär 4 Mi
 
 I labbet gick en mapp med 20 000 små filer till bucketen som 79 paket i stället för 20 000 objekt. Varje medlem kontrollerades mot sitt namn efter körningen.
 
-Att radera ett block som ligger i ett paket skriver en liten raderingsmarkör, och själva paketet försvinner när varje medlem är borta. Reparation, verifiering, repliker, dataflyttar och borttagning av lagringsplatser förstår alla paket. Lagringsformatet beskrivs i avsnitt 30 i [formatspecifikationen](../docs/alpha-0-format.html).
+Att radera ett block som ligger i ett paket skriver en liten raderingsmarkör, och själva paketet försvinner när varje medlem är borta. Reparation, verifiering, repliker, dataflyttar och borttagning av lagringsplatser förstår alla paket. Lagringsformatet beskrivs i avsnitt 30 i [formatspecifikationen](../../docs/alpha-0-format.html).
 
 Det finns ingen kompatibilitet med äldre versioner: en enhet på alpha.11 eller tidigare ser inte block i paket. Uppdatera varje enhet.
 
