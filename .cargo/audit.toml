@@ -2,4 +2,6 @@
 # reasons are in deny.toml next to the same advisory id; keep the two in step.
 [advisories]
 ignore = [
+    # RUSTSEC-2026-0620 curve25519-dalek: temporary owner-accepted exception, see deny.toml
+    "RUSTSEC-2026-0620",
 ]
