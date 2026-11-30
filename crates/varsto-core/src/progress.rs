@@ -56,6 +56,8 @@ impl Transfer {
             total,
             started: Instant::now(),
         });
+        // A file starting is progress too (`activity` stall detection).
+        crate::activity::touch_current();
         Transfer { id }
     }
 

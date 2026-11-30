@@ -308,9 +308,20 @@ impl Sampler {
 
 /// Worth an `activity.progress`: more done, another step, total or file.
 fn task_moved(a: &Value, b: &Value) -> bool {
-    ["done", "total", "phase", "detail", "percent"]
-        .iter()
-        .any(|k| a[*k] != b[*k])
+    [
+        "done",
+        "total",
+        "phase",
+        "detail",
+        "percent",
+        "files_done",
+        "files_total",
+        "size_unknown",
+        "stalled_since_utc",
+        "stall_reason",
+    ]
+    .iter()
+    .any(|k| a[*k] != b[*k])
 }
 
 /// Look every second until `stop` (the service runs one).

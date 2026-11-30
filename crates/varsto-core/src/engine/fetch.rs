@@ -307,7 +307,8 @@ fn from_storages(
             // The copy is on a pool disk that is away: remember which one,
             // in case no other storage has the chunk.
             Err(e) => match pool::pool_error(&e) {
-                Some(nd @ PoolError::NeedsDisk { .. }) => {
+                Some(nd @ PoolError::NeedsDisk { label, .. }) => {
+                    crate::activity::note_trouble(crate::activity::WAIT_DISK, label);
                     needs_disk.get_or_insert(nd.clone());
                 }
                 _ => {

@@ -131,6 +131,14 @@ fn snapshot_joins_storages_disks_costs_and_a_running_upload() {
         updated_utc: now,
         rate: 2_000_000,
         eta_utc: None,
+        files_done: None,
+        files_total: None,
+        file_done: None,
+        file_total: None,
+        size_unknown: false,
+        stalled_since_utc: None,
+        stall_reason: None,
+        stall_on: None,
     };
     let fill = TaskView {
         id: 2,

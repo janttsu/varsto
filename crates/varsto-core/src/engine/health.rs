@@ -183,6 +183,8 @@ impl Health {
         }
         let why = format!("{e:#}");
         log::warn!(storage = storage; "storage unreachable, skipped for the rest of this run: {why}");
+        // A transfer that stalls now shows what it waits for (`activity`).
+        crate::activity::note_trouble(crate::activity::WAIT_STORAGE, storage);
         inner.dead.insert(storage.to_string(), why.clone());
         let now = util::now_utc();
         let f = self.file(&mut inner);
@@ -202,6 +204,7 @@ impl Health {
     pub(super) fn succeeded(&self, storage: &str) {
         let mut inner = self.lock();
         if self.file(&mut inner).down.remove(storage).is_some() {
+            crate::activity::trouble_over(storage);
             log::info!(storage = storage; "storage answers again");
             self.save(&mut inner);
         }
@@ -403,6 +406,7 @@ impl HealthStorage {
 
     fn call<T>(&self, f: impl FnOnce(&dyn Storage) -> Result<T>) -> Result<T> {
         if let Some(reason) = self.health.dead(&self.name) {
+            crate::activity::note_trouble(crate::activity::WAIT_STORAGE, &self.name);
             return Err(anyhow::Error::new(StorageDown {
                 storage: self.name.clone(),
                 reason,
