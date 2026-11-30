@@ -4,6 +4,38 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `fix/download-progress` (2026-11-30)
+
+A phone downloading a 6.9 GB folder reported `total` 0, so no bar and no
+time left, and looked stuck. Fixed in `crates/varsto-core/src/activity.rs`
+and the pull (`Engine::pull` in `engine.rs`, `cache_wanted` in
+`engine/block_cache.rs`); spec section 32 describes the fields.
+
+- Plan per batch: `plan_downloads` (via `incoming_size`) counts what a batch
+  will download and calls `activity::plan_files`; `settle_download` after each
+  file compares the bytes the task really counted (`activity::current_done`)
+  with the plan (`activity::file_settled`); `settle_rest` drops what a batch
+  skipped. `incoming_size` mirrors `merge_one` and the "restore a missing
+  file" case only roughly: a misjudged file costs a moment of a wrong total,
+  corrected when it settles.
+- `TaskView` gained optional `files_done`, `files_total`, `file_done`,
+  `file_total`, `size_unknown`, `stalled_since_utc`, `stall_reason`,
+  `stall_on` (all `serde(default)`, left out when unset).
+- Stalls: computed when a task is viewed (`STALL_AFTER` 60 s since the last
+  counted byte, file start or file end). Reasons come from
+  `activity::note_trouble`, called by the storage health layer
+  (`engine/health.rs`: a storage marked down, and every call it then
+  refuses) and by `fetch.rs` for a pool disk that is away. Noted on the
+  calling thread's task, else process-wide (fetch worker threads). No new
+  network probing; peer unreachability is not used as a reason (the
+  activity poller's own asks would blame the wrong device).
+- UI: `actPull`/`actLeft` in `ui/app.js` feed the Now card and the top bar;
+  `.stalled` bar style in `app.css`; nine new strings in all five
+  dictionaries. The events sampler (`sse.rs`) also publishes on changes of
+  the new fields, so a stall reaches an SSE-fed page.
+- Not verified on a real phone or a real slow storage; the stall test makes
+  a task look idle with a hidden hook (`Guard::idle_for_test`).
+
 ## Branch `p2p-direct-upgrade` (2026-11-30)
 
 Three changes to the peer transfer engine (`crates/varsto-core/src/p2p.rs`,

@@ -626,7 +626,10 @@ impl Engine {
             .collect();
         // Newest first.
         wanted.sort_by(|a, b| b.mtime.cmp(&a.mtime).then(a.path.cmp(&b.path)));
+        // The pull's task shows these files and their bytes (`activity`).
+        crate::activity::plan_files(wanted.len() as u64, wanted.iter().map(|f| f.size).sum());
         for f in wanted {
+            let before = crate::activity::current_done();
             match self.cache_file(rec, fk, &f, storages, report) {
                 Ok(()) => {
                     state.local_index.insert(f.path.clone(), cached_entry(&f));
@@ -636,6 +639,8 @@ impl Engine {
                     None => report.files_unavailable.push(format!("{}: {e}", f.path)),
                 },
             }
+            let moved = crate::activity::current_done().saturating_sub(before);
+            crate::activity::file_settled(Some(f.size), moved);
         }
         Ok(())
     }

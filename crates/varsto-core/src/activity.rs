@@ -109,6 +109,9 @@ pub const QUIET: Duration = Duration::from_secs(2);
 const SAMPLE_MS: u64 = 500;
 /// The rate is measured over this much of the recent past.
 const WINDOW_MS: u64 = 20_000;
+/// A transfer that moved no byte for this long while it still has bytes to
+/// move is shown as stalled, not as busy (`TaskView::stalled_since_utc`).
+pub const STALL_AFTER: Duration = Duration::from_secs(60);
 
 fn base() -> Instant {
     static B: OnceLock<Instant> = OnceLock::new();
@@ -138,7 +141,22 @@ struct Task {
     sampled_ms: AtomicU64,
     /// (milliseconds since `base()`, done) pairs within `WINDOW_MS`.
     samples: Mutex<VecDeque<(u64, u64)>>,
+    /// Whether `total` says what the task will move: false for a transfer
+    /// started with 0 and never given a total or a plan.
+    total_known: AtomicBool,
+    /// Files of a pull (`plan_files`, `file_settled`); `files_planned`
+    /// false: the task does not count files.
+    files_planned: AtomicBool,
+    files_done: AtomicU64,
+    files_total: AtomicU64,
+    /// Tests: milliseconds added to the time since the last change.
+    idle_bias_ms: AtomicU64,
+    /// Trouble noted on this task's own thread (`note_trouble`).
+    trouble: Mutex<Option<Trouble>>,
 }
+
+/// (milliseconds since `base()`, a `WAIT_*` code, the storage or disk name).
+type Trouble = (u64, &'static str, String);
 
 impl Task {
     fn add(&self, n: u64) {
@@ -174,6 +192,26 @@ impl Task {
             rate_from(s.front().copied(), now, done)
         };
         let updated = self.updated_ms.load(Ordering::Relaxed);
+        let idle_ms = now.saturating_sub(updated) + self.idle_bias_ms.load(Ordering::Relaxed);
+        let updated_utc = now_utc - (idle_ms / 1000) as i64;
+        let transfer = meta.unit == Unit::Bytes && matches!(meta.kind, UPLOAD | DOWNLOAD | RESTORE);
+        let size_unknown = transfer && total == 0 && !self.total_known.load(Ordering::Relaxed);
+        // Bytes still to move (or an amount nobody knows) and none moved
+        // for `STALL_AFTER`: stalled, with no rate and no finish to promise.
+        let stalled =
+            transfer && (total > done || size_unknown) && idle_ms >= STALL_AFTER.as_millis() as u64;
+        let rate = if stalled { 0 } else { rate };
+        let why = stalled
+            .then(|| {
+                let own = self
+                    .trouble
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                trouble_since(own, now.saturating_sub(idle_ms))
+            })
+            .flatten();
+        let planned = self.files_planned.load(Ordering::Relaxed);
         TaskView {
             id: self.id,
             kind: meta.kind.to_string(),
@@ -185,11 +223,68 @@ impl Task {
             unit: meta.unit,
             percent: percent(done, total),
             started_utc: self.started_utc,
-            updated_utc: now_utc - (now.saturating_sub(updated) / 1000) as i64,
+            updated_utc,
             rate,
             eta_utc: eta(now_utc, done, total, rate),
+            files_done: planned.then(|| self.files_done.load(Ordering::Relaxed)),
+            files_total: planned.then(|| self.files_total.load(Ordering::Relaxed)),
+            file_done: None,
+            file_total: None,
+            size_unknown,
+            stalled_since_utc: stalled.then_some(updated_utc),
+            stall_reason: why.as_ref().map(|w| w.0.to_string()),
+            stall_on: why.map(|w| w.1),
         }
     }
+}
+
+/// Why transfers may be waiting: the last trouble noted (`note_trouble`)
+/// on a thread without a task (the fetch workers of a transfer).
+static TROUBLE: Mutex<Option<Trouble>> = Mutex::new(None);
+
+/// A storage could not be reached.
+pub const WAIT_STORAGE: &str = "storage_unreachable";
+/// A block is on a pool disk that is not attached.
+pub const WAIT_DISK: &str = "disk_away";
+
+/// Note why transfers may not move now: `reason` is one of the `WAIT_*`
+/// codes, `on` the display name of the storage or disk (never a path or an
+/// error text: it goes to the other devices). A stalled transfer shows the
+/// trouble noted since shortly before it stopped moving.
+///
+/// Noted on the task of the calling thread when it has one (the transfer
+/// itself), else for the whole process (a fetch worker thread).
+pub fn note_trouble(reason: &'static str, on: &str) {
+    let t = Some((now_ms(), reason, on.to_string()));
+    match current() {
+        Some(task) => *task.trouble.lock().unwrap_or_else(|e| e.into_inner()) = t,
+        None => *TROUBLE.lock().unwrap_or_else(|e| e.into_inner()) = t,
+    }
+}
+
+/// The storage or disk `on` works again: trouble noted about it is over.
+pub fn trouble_over(on: &str) {
+    let clear = |t: &mut Option<Trouble>| {
+        if t.as_ref().is_some_and(|(_, _, o)| o == on) {
+            *t = None;
+        }
+    };
+    clear(&mut TROUBLE.lock().unwrap_or_else(|e| e.into_inner()));
+    if let Some(task) = current() {
+        clear(&mut task.trouble.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+/// The trouble noted at most `STALL_AFTER` before `since_ms`, or later:
+/// the task's own first, else the process's.
+fn trouble_since(own: Option<Trouble>, since_ms: u64) -> Option<(&'static str, String)> {
+    let from = since_ms.saturating_sub(STALL_AFTER.as_millis() as u64);
+    let recent = |t: &Option<Trouble>| {
+        t.as_ref()
+            .filter(|(at, _, _)| *at >= from)
+            .map(|(_, r, o)| (*r, o.clone()))
+    };
+    recent(&own).or_else(|| recent(&TROUBLE.lock().unwrap_or_else(|e| e.into_inner())))
 }
 
 /// Units per second over the sampling window (from its oldest sample to
@@ -248,6 +343,12 @@ pub fn start(kind: &'static str, subject: &str, total: u64, unit: Unit) -> Guard
         updated_ms: AtomicU64::new(at),
         sampled_ms: AtomicU64::new(at),
         samples: Mutex::new(VecDeque::from([(at, 0)])),
+        total_known: AtomicBool::new(total > 0),
+        files_planned: AtomicBool::new(false),
+        files_done: AtomicU64::new(0),
+        files_total: AtomicU64::new(0),
+        idle_bias_ms: AtomicU64::new(0),
+        trouble: Mutex::new(None),
     });
     TASKS
         .lock()
@@ -266,6 +367,14 @@ impl Guard {
     }
     pub fn set_total(&self, total: u64) {
         self.task.total.store(total, Ordering::Relaxed);
+        self.task.total_known.store(true, Ordering::Relaxed);
+    }
+    /// Tests: make the task look as if nothing moved for `idle` more.
+    #[doc(hidden)]
+    pub fn idle_for_test(&self, idle: Duration) {
+        self.task
+            .idle_bias_ms
+            .store(idle.as_millis() as u64, Ordering::Relaxed);
     }
     /// Name the step running now (`verify`, `fill`, `scan`, `upload`, ...).
     pub fn set_phase(&self, phase: &'static str) {
@@ -284,6 +393,7 @@ impl Guard {
         }
         self.task.done.store(0, Ordering::Relaxed);
         self.task.total.store(total, Ordering::Relaxed);
+        self.task.total_known.store(total > 0, Ordering::Relaxed);
         let now = now_ms();
         self.task.sampled_ms.store(now, Ordering::Relaxed);
         *self.task.samples.lock().unwrap_or_else(|e| e.into_inner()) = VecDeque::from([(now, 0)]);
@@ -348,6 +458,76 @@ pub fn advance_bytes(n: u64) {
 pub fn set_current_total(total: u64) {
     if let Some(t) = current() {
         t.total.store(total, Ordering::Relaxed);
+        t.total_known.store(true, Ordering::Relaxed);
+    }
+}
+
+/// A pull learned of `files` more files of `bytes` in all that it will
+/// download: they count on this thread's innermost task, which from now on
+/// reports its files (`files_done` of `files_total`) and a known total,
+/// also when nothing is to be downloaded (0, 0).
+pub fn plan_files(files: u64, bytes: u64) {
+    if let Some(t) = current() {
+        t.files_total.fetch_add(files, Ordering::Relaxed);
+        t.total.fetch_add(bytes, Ordering::Relaxed);
+        t.total_known.store(true, Ordering::Relaxed);
+        t.files_planned.store(true, Ordering::Relaxed);
+    }
+}
+
+/// What this thread's innermost task has counted so far (0 without one).
+pub fn current_done() -> u64 {
+    current().map_or(0, |t| t.done.load(Ordering::Relaxed))
+}
+
+/// One file of a pull was handled: `planned` the size `plan_files` counted
+/// for it (none when it was not counted), `moved` the bytes it really took.
+/// A file that moved nothing leaves the plan (kept locally, deleted, or
+/// failed; a failed one is planned again by the next pull); one that moved
+/// more or less than planned corrects the total, so the bar ends full.
+pub fn file_settled(planned: Option<u64>, moved: u64) {
+    let Some(t) = current() else { return };
+    if !t.files_planned.load(Ordering::Relaxed) {
+        return;
+    }
+    let p = planned.unwrap_or(0);
+    if moved == 0 {
+        if planned.is_some() {
+            sub_saturating(&t.files_total, 1);
+            sub_saturating(&t.total, p);
+        }
+    } else {
+        if planned.is_none() {
+            t.files_total.fetch_add(1, Ordering::Relaxed);
+        }
+        t.files_done.fetch_add(1, Ordering::Relaxed);
+        if moved > p {
+            t.total.fetch_add(moved - p, Ordering::Relaxed);
+        } else {
+            sub_saturating(&t.total, p - moved);
+        }
+    }
+    touch(&t);
+}
+
+fn sub_saturating(a: &AtomicU64, n: u64) {
+    let mut v = a.load(Ordering::Relaxed);
+    while let Err(now) =
+        a.compare_exchange_weak(v, v.saturating_sub(n), Ordering::Relaxed, Ordering::Relaxed)
+    {
+        v = now;
+    }
+}
+
+fn touch(t: &Task) {
+    t.updated_ms.store(now_ms(), Ordering::Relaxed);
+}
+
+/// A new file starts on this thread's innermost task: work between files
+/// (checking, placing) is not mistaken for a stall.
+pub fn touch_current() {
+    if let Some(t) = current() {
+        touch(&t);
     }
 }
 
@@ -402,6 +582,31 @@ pub struct TaskView {
     pub rate: u64,
     #[serde(default)]
     pub eta_utc: Option<i64>,
+    /// A pull: files downloaded so far and in all (`total` is then the
+    /// bytes of all of them). Absent for tasks that do not count files
+    /// and from older versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_done: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_total: Option<u64>,
+    /// The file being transferred now: bytes so far and its size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_done: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_total: Option<u64>,
+    /// A transfer whose amount is not known: `total` 0 means "unknown",
+    /// not "nothing".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub size_unknown: bool,
+    /// No byte moved since then (UTC seconds) for at least `STALL_AFTER`
+    /// while bytes are left: the transfer is stalled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stalled_since_utc: Option<i64>,
+    /// Why, when known: a `WAIT_*` code, with the storage or disk it waits for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall_on: Option<String>,
 }
 
 /// Every task running now that is older than `quiet`, oldest first.
@@ -419,12 +624,17 @@ fn tasks_older_than(quiet: Duration) -> Vec<TaskView> {
                 } else {
                     "download"
                 };
-                v.detail = transfers
+                let now_file = transfers
                     .iter()
                     .rev()
-                    .find(|p| p.kind == want && p.folder == v.subject)
+                    .find(|p| p.kind == want && p.folder == v.subject);
+                v.detail = now_file
                     .and_then(|p| p.path.rsplit('/').next().map(str::to_string))
                     .filter(|n| !n.is_empty());
+                if let Some(p) = now_file {
+                    v.file_done = Some(p.done);
+                    v.file_total = Some(p.total);
+                }
             }
             v
         })
@@ -887,6 +1097,14 @@ mod tests {
             updated_utc: 0,
             rate: 0,
             eta_utc: None,
+            files_done: None,
+            files_total: None,
+            file_done: None,
+            file_total: None,
+            size_unknown: false,
+            stalled_since_utc: None,
+            stall_reason: None,
+            stall_on: None,
         };
         merge_external(4242, vec![t.clone()]);
         let got: Vec<TaskView> = tasks()
@@ -927,6 +1145,155 @@ mod tests {
         let n = g.task.samples.lock().unwrap().len();
         assert!(n <= 2, "{n} samples");
         assert_eq!(g.task.done.load(Ordering::Relaxed), 10_000);
+    }
+
+    #[test]
+    fn a_transfer_without_a_known_size_says_unknown_not_zero() {
+        let g = start(DOWNLOAD, "unknown-size", 0, Unit::Bytes);
+        advance_bytes(4096);
+        let v = mine(g.id()).unwrap();
+        assert!(v.size_unknown, "{v:?}");
+        assert_eq!((v.total, v.percent, v.eta_utc), (0, None, None));
+        let j = serde_json::to_value(&v).unwrap();
+        assert_eq!(j["size_unknown"], true);
+        // Planned, even with nothing to fetch: known, and 0 means nothing.
+        plan_files(0, 0);
+        let v = mine(g.id()).unwrap();
+        assert!(!v.size_unknown);
+        assert_eq!((v.files_done, v.files_total), (Some(0), Some(0)));
+        // Other kinds start at 0 while they count: not flagged.
+        let c = start(DISK_CHECK, "unknown-size-disk", 0, Unit::Bytes);
+        assert!(!mine(c.id()).unwrap().size_unknown);
+        drop(c);
+        // A transfer given its total later is known too.
+        let u = start(UPLOAD, "unknown-size-up", 0, Unit::Bytes);
+        u.set_total(10);
+        assert!(!mine(u.id()).unwrap().size_unknown);
+    }
+
+    #[test]
+    fn a_pull_reports_its_files_and_bytes_and_corrects_the_plan() {
+        let g = start(DOWNLOAD, "plan", 0, Unit::Bytes);
+        plan_files(3, 600);
+        // File 1 of 3: 100 bytes, as planned.
+        let before = current_done();
+        advance_bytes(100);
+        file_settled(Some(100), current_done() - before);
+        let v = mine(g.id()).unwrap();
+        assert_eq!((v.files_done, v.files_total), (Some(1), Some(3)));
+        assert_eq!((v.done, v.total, v.percent), (100, 600, Some(16)));
+        // File 2 (200 planned) was kept locally: it leaves the plan.
+        file_settled(Some(200), 0);
+        let v = mine(g.id()).unwrap();
+        assert_eq!(
+            (v.files_done, v.files_total, v.total),
+            (Some(1), Some(2), 400)
+        );
+        // File 3 (300 planned) took 250; a file nobody planned took 50.
+        advance_bytes(250);
+        file_settled(Some(300), 250);
+        advance_bytes(50);
+        file_settled(None, 50);
+        let v = mine(g.id()).unwrap();
+        assert_eq!((v.files_done, v.files_total), (Some(3), Some(3)));
+        assert_eq!((v.done, v.total, v.percent), (400, 400, Some(100)));
+        assert!(!v.size_unknown);
+    }
+
+    #[test]
+    fn a_transfer_without_progress_past_the_threshold_is_stalled_with_a_reason() {
+        let g = start(DOWNLOAD, "stall", 0, Unit::Bytes);
+        plan_files(1, 1000);
+        advance_bytes(10);
+        // Moving: not stalled.
+        let v = mine(g.id()).unwrap();
+        assert_eq!(
+            (v.stalled_since_utc, v.stall_reason.as_deref()),
+            (None, None)
+        );
+        // Just under the threshold: still not stalled.
+        g.idle_for_test(STALL_AFTER - Duration::from_secs(2));
+        assert!(mine(g.id()).unwrap().stalled_since_utc.is_none());
+        // No byte for longer than the threshold: stalled, no rate, no finish.
+        g.idle_for_test(STALL_AFTER + Duration::from_secs(5));
+        let v = mine(g.id()).unwrap();
+        let since = v.stalled_since_utc.expect("stalled");
+        let now = crate::util::now_utc();
+        assert!((now - since) >= STALL_AFTER.as_secs() as i64, "{v:?}");
+        assert_eq!((v.rate, v.eta_utc), (0, None));
+        // The storage it waits for, as a code and a name (never an error text).
+        note_trouble(WAIT_STORAGE, "stall-box");
+        let v = mine(g.id()).unwrap();
+        assert_eq!(v.stall_reason.as_deref(), Some(WAIT_STORAGE));
+        assert_eq!(v.stall_on.as_deref(), Some("stall-box"));
+        let j = serde_json::to_value(&v).unwrap();
+        assert_eq!(j["stall_reason"], "storage_unreachable");
+        assert!(j["stalled_since_utc"].is_i64());
+        // The storage answers again: still stalled, no longer waiting for it.
+        trouble_over("stall-box");
+        let v = mine(g.id()).unwrap();
+        assert!(v.stalled_since_utc.is_some());
+        assert_ne!(v.stall_on.as_deref(), Some("stall-box"));
+        // A transfer with nothing left is not stalled however long it idles.
+        let d = start(DOWNLOAD, "stall-done", 5, Unit::Bytes);
+        advance_bytes(5);
+        d.idle_for_test(STALL_AFTER * 3);
+        assert!(mine(d.id()).unwrap().stalled_since_utc.is_none());
+    }
+
+    #[test]
+    fn new_task_fields_are_optional_both_ways() {
+        // What an older device sends: no new fields.
+        let old = r#"{"id":2,"kind":"download","phase":"","subject":"youtube","detail":"a.mp4","done":611496697,"total":0,"unit":"bytes","percent":null,"started_utc":1,"updated_utc":2,"rate":6577732,"eta_utc":null}"#;
+        let t: TaskView = serde_json::from_str(old).unwrap();
+        assert_eq!((t.files_total, t.stalled_since_utc), (None, None));
+        assert!(!t.size_unknown);
+        // An idle task serializes without them (the wire stays as it was).
+        let j = serde_json::to_value(&t).unwrap();
+        for k in [
+            "files_done",
+            "files_total",
+            "file_done",
+            "file_total",
+            "size_unknown",
+            "stalled_since_utc",
+            "stall_reason",
+            "stall_on",
+        ] {
+            assert!(j.get(k).is_none(), "{k} in {j}");
+        }
+        // What this version sends, read by an older version's struct.
+        #[derive(Deserialize)]
+        #[allow(dead_code)]
+        struct OldTaskView {
+            id: u64,
+            kind: String,
+            #[serde(default)]
+            phase: String,
+            done: u64,
+            total: u64,
+            unit: Unit,
+            #[serde(default)]
+            percent: Option<u32>,
+            started_utc: i64,
+            updated_utc: i64,
+            #[serde(default)]
+            eta_utc: Option<i64>,
+        }
+        let mut t = t;
+        t.total = 6_900_000_000;
+        t.files_done = Some(2);
+        t.files_total = Some(14);
+        t.file_done = Some(5);
+        t.file_total = Some(500_000_000);
+        t.stalled_since_utc = Some(3);
+        t.stall_reason = Some(WAIT_DISK.into());
+        t.stall_on = Some("Blue".into());
+        let new = serde_json::to_string(&t).unwrap();
+        let o: OldTaskView = serde_json::from_str(&new).unwrap();
+        assert_eq!((o.done, o.total), (611_496_697, 6_900_000_000));
+        let back: TaskView = serde_json::from_str(&new).unwrap();
+        assert_eq!(back, t);
     }
 
     #[test]

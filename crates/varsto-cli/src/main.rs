@@ -7519,14 +7519,59 @@ fn activity_line(t: &varsto_core::activity::TaskView, now: i64) -> String {
         Unit::Bytes => String::new(),
         Unit::Items => format!(" {}", varsto_core::activity::item_noun(&t.kind)),
     };
+    // A pull: which file of how many ("file 3 of 14"), then the bytes of
+    // the whole pull.
+    if let (Some(d), Some(m)) = (t.files_done, t.files_total) {
+        if m > 0 {
+            out.push_str(&format!(
+                ": file {} of {m}{}",
+                (d + 1).min(m),
+                if t.percent.is_some() { "," } else { "" }
+            ));
+        }
+    }
     match t.percent {
         Some(p) => out.push_str(&format!(
             " {p}% ({} of {}{noun})",
             count(t.done),
             count(t.total)
         )),
+        None if t.size_unknown => {
+            out.push_str(&format!(" (size unknown, {}{noun} so far)", count(t.done)))
+        }
         None if t.done > 0 => out.push_str(&format!(" ({}{noun} so far)", count(t.done))),
         None => {}
+    }
+    if let (Some(fd), Some(ft), Some(_)) = (t.file_done, t.file_total, t.files_total) {
+        if ft > 0 {
+            out.push_str(&format!(
+                ", this file {} of {}",
+                fmt_bytes(fd),
+                fmt_bytes(ft)
+            ));
+        }
+    }
+    if let Some(since) = t.stalled_since_utc {
+        let mins = (now - since).max(0) / 60;
+        out.push_str(&format!(
+            ", STALLED: no data for {}",
+            if mins < 1 {
+                "a minute".to_string()
+            } else {
+                format!("{mins} min")
+            }
+        ));
+        let on = t.stall_on.as_deref().unwrap_or("");
+        match t.stall_reason.as_deref() {
+            Some(varsto_core::activity::WAIT_STORAGE) => {
+                out.push_str(&format!(" (waiting for storage «{on}»)"))
+            }
+            Some(varsto_core::activity::WAIT_DISK) => {
+                out.push_str(&format!(" (waiting for disk «{on}» to be attached)"))
+            }
+            Some(other) => out.push_str(&format!(" ({other})")),
+            None => {}
+        }
     }
     if t.rate > 0 {
         out.push_str(&match t.unit {
@@ -8555,5 +8600,118 @@ mod rendezvous_text_tests {
             "{t}"
         );
         assert!(t.contains("last problem: timed out"), "{t}");
+    }
+}
+
+#[cfg(test)]
+mod activity_text_tests {
+    use super::activity_line;
+    use varsto_core::activity::{self, TaskView, Unit};
+
+    fn pull(now: i64) -> TaskView {
+        TaskView {
+            id: 2,
+            kind: "download".into(),
+            phase: String::new(),
+            subject: "youtube".into(),
+            detail: Some("talk.mp4".into()),
+            done: 2_100_000_000,
+            total: 6_900_000_000,
+            unit: Unit::Bytes,
+            percent: Some(30),
+            started_utc: now - 600,
+            updated_utc: now,
+            rate: 6_577_732,
+            eta_utc: Some(now + 720),
+            files_done: Some(2),
+            files_total: Some(14),
+            file_done: Some(100_000_000),
+            file_total: Some(500_000_000),
+            size_unknown: false,
+            stalled_since_utc: None,
+            stall_reason: None,
+            stall_on: None,
+        }
+    }
+
+    #[test]
+    fn activity_text_shows_the_file_of_how_many_the_pull_bytes_and_time_left() {
+        let now = 1_800_000_000;
+        let line = activity_line(&pull(now), now);
+        assert!(line.contains("«youtube» (talk.mp4)"), "{line}");
+        assert!(line.contains("file 3 of 14, 30%"), "{line}");
+        assert!(line.contains(" of 6.9"), "{line}");
+        assert!(line.contains("this file"), "{line}");
+        assert!(line.contains("ready in about 12 min"), "{line}");
+        assert!(!line.contains("STALLED"), "{line}");
+    }
+
+    #[test]
+    fn activity_text_says_stalled_with_the_reason_and_unknown_sizes() {
+        let now = 1_800_000_000;
+        let mut t = pull(now);
+        t.rate = 0;
+        t.eta_utc = None;
+        t.stalled_since_utc = Some(now - 180);
+        t.stall_reason = Some(activity::WAIT_STORAGE.into());
+        t.stall_on = Some("box".into());
+        let line = activity_line(&t, now);
+        assert!(
+            line.contains("STALLED: no data for 3 min (waiting for storage «box»)"),
+            "{line}"
+        );
+        assert!(!line.contains("ready in"), "{line}");
+        // Unknown amount: said so, not "0 bytes".
+        let mut u = pull(now);
+        u.total = 0;
+        u.percent = None;
+        u.eta_utc = None;
+        u.files_done = None;
+        u.files_total = None;
+        u.size_unknown = true;
+        let line = activity_line(&u, now);
+        assert!(line.contains("(size unknown, "), "{line}");
+        assert!(line.contains("so far)"), "{line}");
+    }
+
+    /// What `/api/activity` answers (`{"me": local_here(), ...}`) carries
+    /// the new fields, and readers of the old shape still parse it.
+    #[test]
+    fn api_activity_json_has_the_pull_fields_and_old_readers_parse_it() {
+        let task = activity::start(activity::DOWNLOAD, "api-pull", 0, Unit::Bytes);
+        activity::plan_files(14, 6_900);
+        activity::advance_current(2_100);
+        // Listed after the quiet period.
+        std::thread::sleep(activity::QUIET + std::time::Duration::from_millis(200));
+        let v = serde_json::json!({ "me": activity::local_here() });
+        let t = v["me"]["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["subject"] == "api-pull")
+            .cloned()
+            .expect("the pull is listed");
+        assert_eq!(t["files_total"], 14);
+        assert_eq!(t["files_done"], 0);
+        assert_eq!(t["total"], 6_900);
+        assert_eq!(t["percent"], 30);
+        assert!(t.get("size_unknown").is_none(), "{t}");
+        // This version's reader.
+        let me: activity::DeviceActivity = serde_json::from_value(v["me"].clone()).unwrap();
+        assert!(me.tasks.iter().any(|t| t.files_total == Some(14)));
+        // A reader that knows only the fields before this change.
+        #[derive(serde::Deserialize)]
+        #[allow(dead_code)]
+        struct OldTask {
+            id: u64,
+            kind: String,
+            done: u64,
+            total: u64,
+            percent: Option<u32>,
+            eta_utc: Option<i64>,
+        }
+        let old: OldTask = serde_json::from_value(t).unwrap();
+        assert_eq!((old.done, old.total, old.percent), (2_100, 6_900, Some(30)));
+        drop(task);
     }
 }
