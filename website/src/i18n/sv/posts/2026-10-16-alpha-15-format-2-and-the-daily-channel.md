@@ -38,7 +38,7 @@ Den portabla zipen är borta. Windows har nu en nedladdning, `Varsto-<version>-s
 - Parkoppling erbjuder varje användbar lokal adress, den bästa först, och anslutningen provar dem i tur och ordning och söker därefter i det lokala nätverket, med synligt förlopp och ett felmeddelande som anger vad som prövades.
 - Ny data får en frist innan verifieringen rapporterar ett brott: block som lagrats inom det större av verifieringsfönstret och 24 timmar visas som ”verifiering väntar”.
 - Gränssnittet förblir användbart under långa synkroniseringar: läsningar besvaras från det senaste sparade svaret när tjänsten är upptagen, listor ritas stegvis, och sidan laddas aldrig om.
-- Fixar: tömning och placering vägrar nu motsägelsefulla val, miniatyrer för lagringsplatser som lagts till senare, telefoner godtar bara S3- och rclone-lagringsplatser, foton och videor som redan finns på en telefon säkerhetskopieras de nyaste först, utskrift av återställningspaketet, Dock-ikonen på macOS, Tillbaka och tangentbordet på Android, `reset` och omstarter av tjänsten, och initiering av diskar med en modern GPT-layout.
+- Fixar: tömning och placering vägrar nu motsägelsefulla val, miniatyrer för lagringsplatser som lagts till senare, telefoner godtar bara S3- och rclone-lagringsplatser, foton och videor som redan finns på en telefon säkerhetskopieras de nyaste först, utskrift av återställningsmaterialet, Dock-ikonen på macOS, Tillbaka och tangentbordet på Android, `reset` och omstarter av tjänsten, och initiering av diskar med en modern GPT-layout.
 - En osignerad iOS-`.ipa` för AltStore, SideStore och Sideloadly.
 - Webbplatsen har en fransk översättning, och de finska och svenska sidorna visar skärmbilder av gränssnittet på sitt eget språk.
 
