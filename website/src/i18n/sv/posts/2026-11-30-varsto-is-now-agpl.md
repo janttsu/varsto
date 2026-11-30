@@ -24,7 +24,7 @@ AGPL håller också förbättringar öppna. Den som bygger vidare på Varsto och
 
 AGPL låter ett projekt lägga till några slags egna villkor (avsnitt 7). Varsto lägger till fyra, i [LICENSE-ADDITIONAL-TERMS.md](../../docs/licence-additional-terms.html):
 
-- **En raden med erkännande.** En ändrad version behåller raden "Based on Varsto, https://github.com/janttsu/varsto" bland sina juridiska notiser, till exempel i `--version` eller på en Om-sida. En rad text, ingen logotyp.
+- **En rad med erkännande.** En ändrad version behåller raden "Based on Varsto, https://github.com/janttsu/varsto" bland sina juridiska meddelanden, till exempel i `--version` eller på en Om-sida. En rad text, ingen logotyp.
 - **Markerad som ändrad.** En ändrad version måste markeras som annorlunda än originalet, så att ingen tar den för Varsto.
 - **App Store.** Apples villkor för App Store går dåligt ihop med GPL-familjen. Efter Signals exempel från 2016 ger Varsto ett uttryckligt tillstånd att distribuera det via App Store, så länge allt annat i AGPL följs, källkoden inräknad. Det gör att iOS-appen kan finnas där, och forkar också.
 - **Inga varumärkesrättigheter.** Licensen gäller koden, inte namnet eller logotypen. [Varumärkespolicyn](../../docs/trademark.html) säger hur namnet får användas.

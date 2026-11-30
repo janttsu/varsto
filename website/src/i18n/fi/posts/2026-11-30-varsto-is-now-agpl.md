@@ -3,7 +3,7 @@ title: Varsto on nyt avointa lähdekoodia, AGPL-lisenssillä
 date: 2026-11-30
 summary: Tästä päivästä alkaen Varston koodi on GNU AGPL-3.0 -lisenssillä, muutamalla lisäehdolla. Vanhemmat julkaisut pysyvät PolyForm Shield -lisenssillä, jolla ne julkaistiin.
 ---
-Tähän asti Varsto oli lähdekoodiltaan nähtävillä. Koodin sai lukea, rakentaa ja käyttää, mutta käytetty PolyForm Shield -lisenssi ei ole avoimen lähdekoodin lisenssi: sen mukaan et saanut tehdä Varstolle kilpailevaa tuotetta. Tästä päivästä alkaen koodi on lisensoitu [GNU Affero General Public License, version 3](../../docs/licence.html) -lisenssillä (`AGPL-3.0-only`) ja alla kuvatuilla lisäehdoilla.
+Tähän asti Varsto oli lähdekoodiltaan nähtävillä. Koodin sai lukea, kääntää ja käyttää, mutta käytetty PolyForm Shield -lisenssi ei ole avoimen lähdekoodin lisenssi: sen mukaan et saanut tehdä Varstolle kilpailevaa tuotetta. Tästä päivästä alkaen koodi on lisensoitu [GNU Affero General Public License, version 3](../../docs/licence.html) -lisenssillä (`AGPL-3.0-only`) ja alla kuvatuilla lisäehdoilla.
 
 Tämä koskee koodia tästä muutoksesta alkaen. Sitä ennen julkaistut versiot, alpha.17 ja aiemmat, pysyvät PolyForm Shield License 1.0.0 -lisenssillä, jolla ne julkaistiin.
 
@@ -24,7 +24,7 @@ AGPL pitää myös parannukset avoimina. Jos rakennat Varston päälle ja annat 
 
 AGPL sallii hankkeen lisätä muutamanlaisia omia ehtoja (kohta 7). Varsto lisää neljä, tiedostossa [LICENSE-ADDITIONAL-TERMS.md](../../docs/licence-additional-terms.html):
 
-- **Maininta alkuperästä.** Muokattu versio säilyttää rivin "Based on Varsto, https://github.com/janttsu/varsto" lakitekstiensä joukossa, esimerkiksi `--version`-tulosteessa tai tietoja-sivulla. Yksi tekstirivi, ei logoa.
+- **Maininta alkuperästä.** Muokattu versio säilyttää rivin "Based on Varsto, https://github.com/janttsu/varsto" oikeudellisten ilmoitustensa joukossa, esimerkiksi `--version`-tulosteessa tai tietoja-sivulla. Yksi tekstirivi, ei logoa.
 - **Merkitty muutetuksi.** Muokattu versio on merkittävä erilaiseksi kuin alkuperäinen, jottei sitä sekoiteta Varstoon.
 - **App Store.** Applen App Storen ehdot sopivat huonosti GPL-perheen lisensseihin. Signalin vuonna 2016 antaman esimerkin mukaan Varsto antaa nimenomaisen luvan jakaa sitä App Storen kautta, kunhan kaikkia muita AGPL:n ehtoja noudatetaan, lähdekoodi mukaan lukien. Näin iOS-sovellus voidaan julkaista siellä, samoin haarat.
 - **Ei tavaramerkkioikeuksia.** Lisenssi kattaa koodin, ei nimeä eikä logoa. [Tavaramerkkikäytäntö](../../docs/trademark.html) kertoo, miten nimeä saa käyttää.
@@ -33,7 +33,7 @@ Nämä ehdot on kirjoittanut hanke itse, ei lakimies. Lakimies ei ole vielä tar
 
 ## Osallistuminen
 
-Osallistumiset ovat tervetulleita AGPL:n ja lisäehtojen mukaisesti. Pull requestin yhteydessä hyväksyt myös lyhyen [osallistujan lisenssisopimuksen](../../docs/cla.html): tekijänoikeus kirjoittamaasi pysyy sinulla, ja annat hankkeelle luvan käyttää sitä, myös muilla ehdoilla, jotta se voi esimerkiksi julkaista sovellukset App Storessa. Riittää, että kirjoitat pull requestiin "I agree to CLA.md".
+Kontribuutiot ovat tervetulleita AGPL:n ja lisäehtojen mukaisesti. Pull requestin yhteydessä hyväksyt myös lyhyen [osallistujan lisenssisopimuksen](../../docs/cla.html): tekijänoikeus kirjoittamaasi pysyy sinulla, ja annat hankkeelle lisenssin käyttää sitä, myös muilla ehdoilla, jotta se voi esimerkiksi julkaista sovellukset App Storessa. Riittää, että kirjoitat pull requestiin "I agree to CLA.md".
 
 ## Lähetä se takaisin
 

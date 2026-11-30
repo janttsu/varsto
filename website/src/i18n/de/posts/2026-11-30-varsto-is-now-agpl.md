@@ -24,7 +24,7 @@ Die AGPL hält außerdem Verbesserungen offen. Wer auf Varsto aufbaut und das Er
 
 Die AGPL erlaubt einem Projekt, einige Arten eigener Bedingungen hinzuzufügen (Abschnitt 7). Varsto fügt vier hinzu, in [LICENSE-ADDITIONAL-TERMS.md](../../docs/licence-additional-terms.html):
 
-- **Eine Namenszeile.** Eine geänderte Version behält die Zeile "Based on Varsto, https://github.com/janttsu/varsto" unter ihren rechtlichen Hinweisen, zum Beispiel in `--version` oder auf einer Info-Seite. Eine Zeile Text, kein Logo.
+- **Ein Herkunftshinweis.** Eine geänderte Version behält die Zeile "Based on Varsto, https://github.com/janttsu/varsto" unter ihren rechtlichen Hinweisen, zum Beispiel in `--version` oder auf einer Info-Seite. Eine Zeile Text, kein Logo.
 - **Als geändert gekennzeichnet.** Eine geänderte Version muss als vom Original abweichend gekennzeichnet sein, damit sie niemand für Varsto hält.
 - **Der App Store.** Die Bedingungen von Apples App Store lassen sich schwer mit der GPL-Familie vereinbaren. Nach dem Vorbild von Signal aus dem Jahr 2016 erteilt Varsto die ausdrückliche Erlaubnis, es über den App Store zu vertreiben, solange alles andere in der AGPL eingehalten wird, einschließlich des Quellcodes. So kann die iOS-App dort erscheinen, und Forks auch.
 - **Keine Markenrechte.** Die Lizenz deckt den Code ab, nicht den Namen oder das Logo. Die [Markenrichtlinie](../../docs/trademark.html) sagt, wie der Name verwendet werden darf.

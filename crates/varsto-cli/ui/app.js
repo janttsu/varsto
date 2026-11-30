@@ -4359,7 +4359,10 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     var s = Math.max(0, eta - Date.now() / 1000);
     if (s < 60) { return actTr("less than a minute left"); }
     if (s < 5400) { return actTr("about {n} min left").replace("{n}", String(Math.round(s / 60))); }
-    return actTr("about {n} h left").replace("{n}", (s / 3600).toFixed(1));
+    var lang = window.varstoLang ? window.varstoLang.get() : undefined;
+    var h;
+    try { h = (s / 3600).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); } catch (e) { h = (s / 3600).toFixed(1); }
+    return actTr("about {n} h left").replace("{n}", h);
   }
   // What a transfer adds to its numbers: "file 3 of 14", the bytes of the
   // whole pull, a size nobody knows, and a stall with what it waits for.
