@@ -4230,7 +4230,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       $("p2ppaths").classList.toggle("hidden", !paths.length);
       paths.forEach(function (x) {
         var tr = document.createElement("tr");
-        [x.name || x.device.slice(0, 8), x.path + (x.ok || x.path === "untried" || x.path === "unreachable" || x.path === "connecting" ? "" : " (refused)"), x.addr || ""].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+        [x.name || x.device.slice(0, 8), x.path + (x.ok || x.path === "untried" || x.path === "unreachable" || x.path === "connecting" ? "" : " (refused)") + ((x.tried || []).length ? (/^relayed/.test(x.path) ? " (direct: " : " (") + x.tried.join("; ") + ")" : ""), x.addr || ""].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
         tb.appendChild(tr);
       });
     }).catch(function () {});

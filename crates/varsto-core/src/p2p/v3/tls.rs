@@ -288,6 +288,7 @@ pub fn client_config(identity: &Identity, expected: &str) -> Result<Arc<rustls::
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(PinnedServer {
             expected: expected.to_string(),
+            own: identity.sha256.clone(),
             algs: prov.signature_verification_algorithms,
         }))
         .with_client_auth_cert(

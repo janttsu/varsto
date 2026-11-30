@@ -991,6 +991,33 @@ pub struct PeerStatus {
     /// The peer answered as a device of the vault (200, or 404 for an object).
     pub ok: bool,
     pub checked_utc: i64,
+    /// Why the routes not taken failed at the last attempt: the direct
+    /// routes while the peer is relayed, every route while it is
+    /// unreachable. Empty otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tried: Vec<String>,
+}
+
+impl PeerStatus {
+    /// The path with the reasons the direct routes failed, for `varsto p2p
+    /// status`: "relayed via rendezvous (direct: quic after a rendezvous
+    /// punch: ...; tcp 192.168.1.5:17893: not on our network)".
+    pub fn path_text(&self) -> String {
+        path_text(&self.path, &self.tried)
+    }
+}
+
+/// `PeerStatus::path_text` from its two fields (the JSON of `/api/p2p`).
+pub fn path_text(path: &str, tried: &[String]) -> String {
+    if tried.is_empty() {
+        path.to_string()
+    } else if path.starts_with("relayed") {
+        format!("{path} (direct: {})", tried.join("; "))
+    } else if path == "unreachable" || path == "connecting" {
+        format!("{path} ({})", tried.join("; "))
+    } else {
+        path.to_string()
+    }
 }
 
 /// The outcome of the last request to one peer: route (none when every
@@ -1013,6 +1040,10 @@ enum Route {
 }
 
 impl Route {
+    /// Through another device or the rendezvous service.
+    fn is_relayed(&self) -> bool {
+        matches!(self, Route::Relay(..) | Route::Rendezvous)
+    }
     fn label(&self) -> String {
         match self {
             Route::Tcp(a) | Route::Quic(a) | Route::Registered(a) if is_lan(a.ip()) => {
@@ -1204,6 +1235,13 @@ pub struct Peers {
     /// The rendezvous service, when it is on (section 83): a coordinated
     /// punch and its relay are the last routes to a peer.
     rv: Option<Arc<rendezvous::Rendezvous>>,
+    /// Per relayed (or unreachable) device: why its direct routes failed
+    /// and the background attempts to reach it directly (`Upgrade`).
+    upgrades: Mutex<UpgradeMap>,
+    /// `UPGRADE_BASE`, shorter in tests.
+    upgrade_base: Duration,
+    /// Background attempts started, for the tests.
+    upgrade_attempts: std::sync::atomic::AtomicUsize,
 }
 
 crate::redacted_opaque!(Peers);
@@ -1282,6 +1320,158 @@ impl ObjectStats {
     /// The wait before the next probe after `miss_streak` misses in a row.
     fn probe_wait(&self) -> Duration {
         (PROBE_BASE * (1u32 << self.miss_streak.clamp(1, 8).saturating_sub(1))).min(PROBE_MAX)
+    }
+}
+
+/// While a peer is reached through a relay (another device or the
+/// rendezvous service), its direct routes are tried again in the
+/// background this long after the relay won, doubling per miss up to
+/// `UPGRADE_MAX`; one that answers replaces the relay. A working direct
+/// route is never raced again.
+const UPGRADE_BASE: Duration = Duration::from_secs(60);
+const UPGRADE_MAX: Duration = Duration::from_secs(5 * 60);
+/// A sign of life or a new record of a relayed peer brings its next
+/// direct attempt forward, to no less than this after the last one.
+const UPGRADE_NUDGE_GAP: Duration = Duration::from_secs(20);
+/// The longest reason kept per route for the status displays.
+const NOTE_MAX: usize = 200;
+
+/// The direct routes of one relayed (or unreachable) peer: why they failed,
+/// and the background attempts to get off the relay (`UPGRADE_BASE`).
+#[derive(Clone, Debug)]
+struct Upgrade {
+    /// The next background attempt is not started before this.
+    next: Instant,
+    /// The wait after the next attempt (doubles up to `UPGRADE_MAX`).
+    wait: Duration,
+    /// An attempt runs now.
+    running: bool,
+    /// When the last attempt started.
+    started: Option<Instant>,
+    /// Why the routes failed last time (`PeerStatus::tried`).
+    notes: Vec<String>,
+    /// A direct route that answered in the background, with its status:
+    /// the next request takes it (`Peers::adopt_upgrade`).
+    found: Option<(Route, u16)>,
+    /// Addresses that proved to be this device in the background.
+    selfs: Vec<SocketAddr>,
+}
+
+impl Upgrade {
+    fn new(now: Instant, wait: Duration) -> Upgrade {
+        Upgrade {
+            next: now + wait,
+            wait,
+            running: false,
+            started: None,
+            notes: Vec::new(),
+            found: None,
+            selfs: Vec::new(),
+        }
+    }
+
+    /// Bring the next attempt forward (a sign of life, a new record).
+    fn nudge(&mut self, now: Instant, base: Duration) {
+        self.wait = base;
+        let earliest = self
+            .started
+            .map(|t| t + UPGRADE_NUDGE_GAP)
+            .unwrap_or(now)
+            .max(now);
+        if earliest < self.next {
+            self.next = earliest;
+        }
+    }
+}
+
+/// Shared by a table and the tables that inherit from it, so that an
+/// attempt running in the background reaches the table in use.
+type UpgradeMap = Arc<Mutex<BTreeMap<DeviceId, Upgrade>>>;
+
+/// What one raced route sent back: its index in the race, its answer.
+type RouteAnswer = (usize, Result<(u16, Vec<u8>)>);
+
+/// `"<route>: <why>"`, without the route repeated in the error, cut to
+/// `NOTE_MAX` characters.
+fn note(route: &Route, why: &str) -> String {
+    let d = route.describe();
+    let why = why.strip_prefix(&format!("{d}: ")).unwrap_or(why);
+    clip(&format!("{d}: {why}"))
+}
+
+fn clip(s: &str) -> String {
+    if s.chars().count() <= NOTE_MAX {
+        s.to_string()
+    } else {
+        let mut out: String = s.chars().take(NOTE_MAX - 3).collect();
+        out.push_str("...");
+        out
+    }
+}
+
+/// Sort the answers of direct routes tried in the background (index in
+/// the candidate order, route, outcome): the first route in that order that
+/// answered 200, the reasons of the others, and the addresses that proved
+/// to be this device.
+#[allow(clippy::type_complexity)]
+fn direct_outcomes(
+    who: &str,
+    mut results: Vec<(usize, Route, Result<(u16, Vec<u8>)>)>,
+) -> (Option<(Route, u16)>, Vec<String>, Vec<SocketAddr>) {
+    results.sort_by_key(|r| r.0);
+    let (mut found, mut notes, mut selfs) = (None, Vec::new(), Vec::new());
+    for (_, r, got) in results {
+        match got {
+            Ok((403, body)) if body == SELF_ANSWER => {
+                selfs.extend(r.addr());
+                notes.push(note(&r, "that address is this device itself"));
+            }
+            Ok((200, _)) => {
+                if found.is_none() {
+                    found = Some((r, 200));
+                }
+            }
+            Ok((s, _)) => notes.push(note(&r, &format!("answered {s}"))),
+            Err(e) => {
+                let msg = format!("{e:#}");
+                if quic::is_self_address(&msg) && matches!(r, Route::Tcp(_) | Route::Quic(_)) {
+                    selfs.extend(r.addr());
+                    notes.push(note(&r, "that address is this device itself"));
+                } else {
+                    if r == Route::RvPunch {
+                        log(&format!("{who}: rendezvous punch failed: {msg}"));
+                    }
+                    notes.push(note(&r, &msg));
+                }
+            }
+        }
+    }
+    (found, notes, selfs)
+}
+
+/// Post the outcome of a background attempt to `device`'s `Upgrade`:
+/// `replace` the notes (a new attempt) or add to them (the rest of a race).
+/// Nothing when the entry is gone (the peer went direct meanwhile).
+fn post_upgrade(
+    map: &UpgradeMap,
+    device: &DeviceId,
+    found: Option<(Route, u16)>,
+    notes: Vec<String>,
+    selfs: Vec<SocketAddr>,
+    replace: bool,
+) {
+    let mut m = map.lock().unwrap();
+    let Some(u) = m.get_mut(device) else {
+        return;
+    };
+    u.running = false;
+    u.selfs.extend(selfs);
+    if found.is_some() {
+        u.found = found;
+    } else if replace {
+        u.notes = notes;
+    } else {
+        u.notes.extend(notes);
     }
 }
 
@@ -1475,6 +1665,11 @@ const REFUSED_REST: Duration = Duration::from_secs(3);
 /// An error of a peer that answered but refused this device's certificate
 /// in the TLS handshake (TCP or QUIC).
 fn refused_us(e: &str) -> bool {
+    // Our own certificate presented back to us is no refusal by a peer: the
+    // address leads to this device (`quic::SelfAddress`).
+    if quic::is_self_address(e) {
+        return false;
+    }
     [
         "AccessDenied",
         "ApplicationVerificationFailure",
@@ -1565,7 +1760,26 @@ impl Peers {
             saved_only: false,
             subnets: own_subnets(),
             rv: None,
+            upgrades: Mutex::default(),
+            upgrade_base: UPGRADE_BASE,
+            upgrade_attempts: Default::default(),
         }
+    }
+
+    /// Try the direct routes of a relayed peer every `every` (doubling up
+    /// to `UPGRADE_MAX`) instead of every `UPGRADE_BASE`.
+    #[cfg(test)]
+    pub(crate) fn with_upgrade_every(mut self, every: Duration) -> Peers {
+        self.upgrade_base = every;
+        self
+    }
+
+    /// How many background attempts to reach a relayed peer directly
+    /// started (including the direct routes a relay overtook in a race).
+    #[cfg(test)]
+    pub(crate) fn upgrade_attempts(&self) -> usize {
+        self.upgrade_attempts
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Reach peers through the rendezvous service too (a coordinated
@@ -1606,20 +1820,43 @@ impl Peers {
     /// A peer found unreachable whose record has changed since (new
     /// addresses, a relay it registered with, or a newer record: it
     /// started again and published) is tried again at once instead of
-    /// resting: the new route may be the one that works.
+    /// resting: the new route may be the one that works. A peer reached
+    /// through a relay whose addresses changed is raced again on its next
+    /// request (the relay is not kept by itself); a newer record with the
+    /// same addresses (it republishes as its heads change) only brings its
+    /// next background attempt forward (`Upgrade::nudge`).
     pub fn inherit(&self, previous: &Peers) {
-        let changed = |dev: &DeviceId| {
-            let old = previous.peers.iter().find(|p| &p.device == dev);
-            let new = self.peers.iter().find(|p| &p.device == dev);
-            match (old, new) {
-                (Some(o), Some(n)) => {
-                    o.tcp != n.tcp || o.udp != n.udp || o.relay_via != n.relay_via || o.seq != n.seq
-                }
-                _ => false,
-            }
+        let find = |dev: &DeviceId| {
+            (
+                previous.peers.iter().find(|p| &p.device == dev),
+                self.peers.iter().find(|p| &p.device == dev),
+            )
+        };
+        let moved = |dev: &DeviceId| match find(dev) {
+            (Some(o), Some(n)) => o.tcp != n.tcp || o.udp != n.udp || o.relay_via != n.relay_via,
+            _ => false,
+        };
+        let changed = |dev: &DeviceId| match find(dev) {
+            (Some(o), Some(n)) => moved(dev) || o.seq != n.seq,
+            _ => false,
         };
         let mut routes = previous.routes.lock().unwrap().clone();
-        routes.retain(|dev, (route, _, _)| route.is_some() || !changed(dev));
+        routes.retain(|dev, (route, _, _)| match route {
+            None => !changed(dev),
+            Some(r) if r.is_relayed() => !moved(dev),
+            Some(_) => true,
+        });
+        let upgrades = previous.upgrades();
+        {
+            let now = Instant::now();
+            let mut m = upgrades.lock().unwrap();
+            for (dev, u) in m.iter_mut() {
+                if changed(dev) {
+                    u.nudge(now, self.upgrade_base);
+                }
+            }
+        }
+        *self.upgrades.lock().unwrap() = upgrades;
         let mut health = previous.health.lock().unwrap().clone();
         let mut state = previous.state.lock().unwrap().clone();
         for (dev, h) in health.iter_mut() {
@@ -1717,6 +1954,10 @@ impl Peers {
     /// dialled every few seconds. True when a rest ended.
     pub fn heard_from(&self, device: &DeviceId) -> bool {
         let now = Instant::now();
+        // A relayed peer heard from is tried directly again soon.
+        if let Some(u) = self.upgrades().lock().unwrap().get_mut(device) {
+            u.nudge(now, self.upgrade_base);
+        }
         {
             let mut health = self.health.lock().unwrap();
             let Some(h) = health.get_mut(device) else {
@@ -1742,6 +1983,9 @@ impl Peers {
     /// certificate). An answer ends any rest; a failure starts one.
     fn remember(&self, device: &DeviceId, route: Option<Route>, status: u16, refused: bool) {
         let ok = route.is_some();
+        if route.as_ref().is_some_and(|r| !r.is_relayed()) {
+            self.upgrades().lock().unwrap().remove(device);
+        }
         // Only the first refusal, while the peer has never answered, is
         // still "connecting". A later one is a real miss.
         let first_refusal = !ok && refused && {
@@ -1886,7 +2130,11 @@ impl Peers {
                 if self.is_self_addr(*a) {
                     bail!("that address is this device itself");
                 }
-                let (status, body) = self.try_tcp(*a, path, p)?;
+                let got = self.try_tcp(*a, path, p);
+                if let Err(e) = &got {
+                    self.self_error(*a, &format!("{e:#}"))?;
+                }
+                let (status, body) = got?;
                 if status == 403 && body == SELF_ANSWER {
                     log(&format!("{a} answered as this very device; not used again"));
                     self.selfs.lock().unwrap().insert(*a);
@@ -1898,7 +2146,11 @@ impl Peers {
                 if self.is_self_addr(*a) {
                     bail!("that address is this device itself");
                 }
-                let (status, body) = self.try_quic(*a, &p.cert_sha256, path, &p.device)?;
+                let got = self.try_quic(*a, &p.cert_sha256, path, &p.device);
+                if let Err(e) = &got {
+                    self.self_error(*a, &format!("{e:#}"))?;
+                }
+                let (status, body) = got?;
                 if status == 403 && body == SELF_ANSWER {
                     log(&format!("{a} answered as this very device; not used again"));
                     self.selfs.lock().unwrap().insert(*a);
@@ -1927,6 +2179,287 @@ impl Peers {
                 let via = format!("/p2p/via/{}{}", p.device, path);
                 self.try_quic(*a, &cert, &via, relay)
             }
+        }
+    }
+
+    /// When `e` says `addr` answered with this device's own certificate
+    /// (`quic::SelfAddress`): note the address as this device, never
+    /// dialled again, and fail with the reason `attempt_not_made` knows.
+    fn self_error(&self, addr: SocketAddr, e: &str) -> Result<()> {
+        if quic::is_self_address(e) {
+            log(&format!(
+                "{addr} presented this device's own certificate; not used again"
+            ));
+            self.selfs.lock().unwrap().insert(addr);
+            bail!("that address is this device itself");
+        }
+        Ok(())
+    }
+
+    /// The table of relayed peers' direct attempts (`Upgrade`).
+    fn upgrades(&self) -> UpgradeMap {
+        self.upgrades.lock().unwrap().clone()
+    }
+
+    /// The addresses in `p`'s record that are not dialled, and why: ones
+    /// that proved to be this device, private ones on none of our subnets.
+    fn skipped_notes(&self, p: &PeerInfo) -> Vec<String> {
+        let selfs = self.selfs.lock().unwrap().clone();
+        let nets = self.subnets.as_deref();
+        let why = |a: &SocketAddr| {
+            if selfs.contains(a) {
+                Some("that address is this device itself")
+            } else if !on_our_side(a, nets) {
+                Some("not on our network")
+            } else {
+                None
+            }
+        };
+        let mut out = Vec::new();
+        for a in &p.tcp {
+            if let Some(w) = why(a) {
+                out.push(note(&Route::Tcp(*a), w));
+            }
+        }
+        if self.quic.is_some() && !p.cert_sha256.is_empty() {
+            for a in &p.udp {
+                if let Some(w) = why(a) {
+                    out.push(note(&Route::Quic(*a), w));
+                }
+            }
+        }
+        out
+    }
+
+    /// A relay answered for `p` after its direct routes failed (`tried`,
+    /// the notes of this attempt): keep their reasons for the status, and
+    /// try them again in the background `upgrade_base` from now
+    /// (`maybe_upgrade`). `draining`: the direct routes of the race still
+    /// run and report when they end (`drain_direct`).
+    fn relayed_won(&self, p: &PeerInfo, tried: &[String], draining: bool) {
+        let direct: Vec<String> = self
+            .candidate_routes(p)
+            .iter()
+            .filter(|r| !r.is_relayed())
+            .map(|r| format!("{}: ", r.describe()))
+            .collect();
+        let mut notes: Vec<String> = tried
+            .iter()
+            .filter(|t| direct.iter().any(|d| t.starts_with(d.as_str())))
+            .map(|t| clip(t))
+            .collect();
+        notes.extend(self.skipped_notes(p));
+        let now = Instant::now();
+        let map = self.upgrades();
+        let mut m = map.lock().unwrap();
+        let u = m
+            .entry(p.device.clone())
+            .or_insert_with(|| Upgrade::new(now, self.upgrade_base));
+        u.notes = notes;
+        u.found = None;
+        u.running = draining;
+        u.started = Some(now);
+        u.wait = self.upgrade_base;
+        u.next = now + self.upgrade_base;
+        if draining {
+            self.upgrade_attempts
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// After a relay won the race to `p`: collect the outcomes of the
+    /// direct routes still running (`rx`) on a thread of its own, and post
+    /// them to the `Upgrade` of `p` (their reasons, or the route that
+    /// answered for the next request to take).
+    fn drain_direct(
+        &self,
+        p: &PeerInfo,
+        routes: &[Route],
+        rx: std::sync::mpsc::Receiver<RouteAnswer>,
+    ) {
+        let (map, device, who, routes) = (
+            self.upgrades(),
+            p.device.clone(),
+            self.who(p),
+            routes.to_vec(),
+        );
+        let spawned = std::thread::Builder::new()
+            .name("p2p-direct".into())
+            .spawn(move || {
+                let mut results = Vec::new();
+                while let Ok((i, got)) = rx.recv() {
+                    if !routes[i].is_relayed() {
+                        results.push((i, routes[i].clone(), got));
+                    }
+                }
+                let (found, notes, selfs) = direct_outcomes(&who, results);
+                post_upgrade(&map, &device, found, notes, selfs, false);
+            });
+        if spawned.is_err() {
+            if let Some(u) = self.upgrades().lock().unwrap().get_mut(&p.device) {
+                u.running = false;
+            }
+        }
+    }
+
+    /// `p` answered over a relay: when its next direct attempt is due,
+    /// race its direct routes in the background (`UPGRADE_BASE`). Nothing
+    /// waits for it; a route that answers is taken by the next request
+    /// (`adopt_upgrade`).
+    fn maybe_upgrade(&self, p: &PeerInfo) {
+        let now = Instant::now();
+        let map = self.upgrades();
+        {
+            let mut m = map.lock().unwrap();
+            let u = m
+                .entry(p.device.clone())
+                .or_insert_with(|| Upgrade::new(now, self.upgrade_base));
+            if u.running || u.found.is_some() || now < u.next {
+                return;
+            }
+            u.running = true;
+            u.started = Some(now);
+            u.next = now + u.wait;
+            u.wait = (u.wait * 2).min(UPGRADE_MAX.max(self.upgrade_base));
+        }
+        let routes: Vec<Route> = self
+            .candidate_routes(p)
+            .into_iter()
+            .filter(|r| !r.is_relayed())
+            .collect();
+        let skipped = self.skipped_notes(p);
+        if routes.is_empty() {
+            let mut notes = skipped;
+            if notes.is_empty() {
+                notes.push("no direct address known".into());
+            }
+            post_upgrade(&map, &p.device, None, notes, Vec::new(), true);
+            return;
+        }
+        self.upgrade_attempts
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (client, quic, rv, peer, timeout, who) = (
+            self.client.clone(),
+            self.quic.clone(),
+            self.rv.clone(),
+            p.clone(),
+            self.timeout,
+            self.who(p),
+        );
+        let device = p.device.clone();
+        let map2 = map.clone();
+        let spawned = std::thread::Builder::new()
+            .name("p2p-upgrade".into())
+            .spawn(move || {
+                let results: Vec<_> = std::thread::scope(|s| {
+                    let running: Vec<_> = routes
+                        .iter()
+                        .enumerate()
+                        .map(|(i, r)| {
+                            let (client, quic, rv, peer) = (&client, &quic, &rv, &peer);
+                            s.spawn(move || {
+                                let got = attempt_route(
+                                    client,
+                                    quic.as_deref(),
+                                    rv.as_deref(),
+                                    r,
+                                    None,
+                                    peer,
+                                    RACE_PATH,
+                                    timeout,
+                                );
+                                (i, r.clone(), got)
+                            })
+                        })
+                        .collect();
+                    running.into_iter().filter_map(|h| h.join().ok()).collect()
+                });
+                let (found, mut notes, selfs) = direct_outcomes(&who, results);
+                if let Some((r, _)) = &found {
+                    log(&format!("{who}: {} answers again", r.describe()));
+                } else {
+                    log::debug!("{who}: still relayed: {}", notes.join("; "));
+                }
+                notes.extend(skipped);
+                post_upgrade(&map2, &device, found, notes, selfs, true);
+            });
+        if spawned.is_err() {
+            if let Some(u) = map.lock().unwrap().get_mut(&p.device) {
+                u.running = false;
+            }
+        }
+    }
+
+    /// Take what the background attempts found for `p`: addresses that
+    /// are this device, and a direct route that answered, which replaces a
+    /// relayed route (or none) from now on.
+    fn adopt_upgrade(&self, p: &PeerInfo) {
+        let map = self.upgrades();
+        let (found, selfs) = {
+            let mut m = map.lock().unwrap();
+            let Some(u) = m.get_mut(&p.device) else {
+                return;
+            };
+            if u.found.is_none() && u.selfs.is_empty() {
+                return;
+            }
+            (u.found.take(), std::mem::take(&mut u.selfs))
+        };
+        for a in selfs {
+            if self.selfs.lock().unwrap().insert(a) {
+                log(&format!("{a} answered as this very device; not used again"));
+            }
+        }
+        let Some((route, status)) = found else {
+            return;
+        };
+        let replace = {
+            let mut routes = self.routes.lock().unwrap();
+            let relayed = match routes.get(&p.device) {
+                Some((Some(r), _, _)) => r.is_relayed(),
+                _ => true,
+            };
+            if relayed {
+                routes.insert(
+                    p.device.clone(),
+                    (Some(route.clone()), status, Instant::now()),
+                );
+            }
+            relayed
+        };
+        map.lock().unwrap().remove(&p.device);
+        if replace {
+            if let Route::Tcp(a) = &route {
+                self.note_addr(*a, true, false);
+            }
+            self.answered(&p.device);
+            log(&format!(
+                "{}: {} answers directly; leaving the relay",
+                self.who(p),
+                route.describe()
+            ));
+        }
+    }
+
+    /// No route reached `p`: keep why for the status.
+    fn note_unreachable(&self, p: &PeerInfo, tried: &[String]) {
+        let mut notes: Vec<String> = tried.iter().map(|t| clip(t)).collect();
+        notes.extend(self.skipped_notes(p));
+        let now = Instant::now();
+        let map = self.upgrades();
+        let mut m = map.lock().unwrap();
+        let u = m
+            .entry(p.device.clone())
+            .or_insert_with(|| Upgrade::new(now, self.upgrade_base));
+        u.notes = notes;
+    }
+
+    /// The peer's name for the log, or its short id.
+    fn who(&self, p: &PeerInfo) -> String {
+        if p.name.is_empty() {
+            p.device.short().to_string()
+        } else {
+            p.name.clone()
         }
     }
 
@@ -1961,7 +2494,7 @@ impl Peers {
         routes: &[Route],
         tried: &mut Vec<String>,
     ) -> Option<(Route, u16, Vec<u8>)> {
-        let (tx, rx) = std::sync::mpsc::channel::<(usize, Result<(u16, Vec<u8>)>)>();
+        let (tx, rx) = std::sync::mpsc::channel::<RouteAnswer>();
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
         for (i, route) in routes.iter().enumerate() {
             let relay_cert = match route {
@@ -2032,12 +2565,40 @@ impl Peers {
                     if let Route::Tcp(a) = r {
                         self.note_addr(*a, true, false);
                     }
+                    if r.is_relayed() {
+                        // The direct routes still running finish in the
+                        // background: their reasons are kept for the
+                        // status, and one that answers replaces the relay.
+                        self.relayed_won(p, tried, true);
+                        self.drain_direct(p, routes, rx);
+                    }
                     return Some((r.clone(), s, b));
                 }
                 Err(e) => {
                     let msg = format!("{e:#}");
+                    if matches!(r, Route::Tcp(_) | Route::Quic(_)) && quic::is_self_address(&msg) {
+                        if let Some(a) = r.addr() {
+                            let _ = self.self_error(a, &msg);
+                        }
+                        if let Route::Tcp(a) = r {
+                            self.note_addr(*a, false, false);
+                        }
+                        tried.push(format!(
+                            "{}: that address is this device itself",
+                            r.describe()
+                        ));
+                        continue;
+                    }
                     if let Route::Tcp(a) = r {
                         self.note_addr(*a, false, refused_us(&msg));
+                    }
+                    if *r == Route::RvPunch {
+                        let who = if p.name.is_empty() {
+                            p.device.short().to_string()
+                        } else {
+                            p.name.clone()
+                        };
+                        log(&format!("{who}: rendezvous punch failed: {msg}"));
                     }
                     tried.push(format!("{}: {msg}", r.describe()));
                 }
@@ -2157,6 +2718,8 @@ impl Peers {
         } else {
             p.name.clone()
         };
+        // A direct route found in the background replaces the relay.
+        self.adopt_upgrade(p);
         // The route that worked last time goes first, however long ago:
         // falling back to the candidate list costs a timeout per dead
         // address before the working one is reached again.
@@ -2178,6 +2741,10 @@ impl Peers {
                     }
                     drop(routes);
                     self.answered(&p.device);
+                    if r.is_relayed() {
+                        // Relayed: are the direct routes back?
+                        self.maybe_upgrade(p);
+                    }
                     return Some((s, b, r));
                 }
                 Err(e) => log(&format!("{who}: {} lost: {e:#}", r.describe())),
@@ -2226,6 +2793,9 @@ impl Peers {
                     Ok((s, b)) => {
                         log(&format!("{who}: {} answered {s}", r.describe()));
                         self.remember(&p.device, Some(r.clone()), s, false);
+                        if r.is_relayed() {
+                            self.relayed_won(p, &tried, false);
+                        }
                         return Some((s, b, r));
                     }
                     Err(e) => tried.push(format!("{}: {e:#}", r.describe())),
@@ -2266,6 +2836,7 @@ impl Peers {
         if !reached {
             // It answered and refused us: it reads our record soon.
             self.remember(&p.device, None, 0, refused);
+            self.note_unreachable(p, &tried);
         }
         None
     }
@@ -2494,15 +3065,33 @@ impl Peers {
             ),
             None => ("untried".to_string(), None, false, None),
         };
+        let shown = match routes.get(&p.device) {
+            Some((Some(r), _, _)) => r.is_relayed(),
+            Some((None, _, _)) => true,
+            None => false,
+        };
+        let checked_utc = when
+            .map(|w| now() - w.elapsed().as_secs() as i64)
+            .unwrap_or(0);
+        drop(routes);
+        let tried = if shown {
+            self.upgrades()
+                .lock()
+                .unwrap()
+                .get(&p.device)
+                .map(|u| u.notes.clone())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         PeerStatus {
             device: p.device.clone(),
             name: p.name.clone(),
             path,
             addr,
             ok,
-            checked_utc: when
-                .map(|w| now() - w.elapsed().as_secs() as i64)
-                .unwrap_or(0),
+            checked_utc,
+            tried,
         }
     }
 
@@ -2856,6 +3445,49 @@ mod tests {
         assert!(later.same_as(&rec));
         later.reachable = true;
         assert!(!later.same_as(&rec));
+    }
+
+    #[test]
+    fn the_status_text_says_why_a_relayed_peer_is_not_direct() {
+        let tried = vec![
+            "quic after a rendezvous punch: not_observed".to_string(),
+            "tcp 192.168.1.5:17893: not on our network".to_string(),
+        ];
+        assert_eq!(
+            path_text(RV_LABEL, &tried),
+            "relayed via rendezvous (direct: quic after a rendezvous punch: not_observed; \
+             tcp 192.168.1.5:17893: not on our network)"
+        );
+        assert_eq!(
+            path_text("unreachable", &tried[..1]),
+            "unreachable (quic after a rendezvous punch: not_observed)"
+        );
+        assert_eq!(path_text("direct", &tried), "direct");
+        assert_eq!(path_text(RV_LABEL, &[]), RV_LABEL);
+        // The same in the JSON: the reasons ride beside the path, and an
+        // older reader without the field still parses.
+        let st = PeerStatus {
+            device: DeviceId::from_bytes(&[7; 16]),
+            name: "phone".into(),
+            path: RV_LABEL.into(),
+            addr: None,
+            ok: true,
+            checked_utc: 1,
+            tried: tried.clone(),
+        };
+        let v = serde_json::to_value(&st).unwrap();
+        assert_eq!(v["tried"][0], "quic after a rendezvous punch: not_observed");
+        let mut old = v.clone();
+        old.as_object_mut().unwrap().remove("tried");
+        let back: PeerStatus = serde_json::from_value(old).unwrap();
+        assert!(back.tried.is_empty());
+        // Long reasons are cut.
+        assert!(clip(&"x".repeat(500)).chars().count() <= NOTE_MAX);
+        let r = Route::Quic("192.0.2.1:9".parse().unwrap());
+        assert_eq!(
+            note(&r, "quic 192.0.2.1:9: no answer in 3000 ms"),
+            "quic 192.0.2.1:9: no answer in 3000 ms"
+        );
     }
 
     #[test]
