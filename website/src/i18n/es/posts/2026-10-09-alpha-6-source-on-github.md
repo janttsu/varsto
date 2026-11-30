@@ -14,11 +14,11 @@ El repositorio está en [github.com/janttsu/varsto](https://github.com/janttsu/v
 - **macOS e iOS** se compilan en GitHub Actions, en runners Apple Silicon: la batería de pruebas, la aplicación nativa Varsto.app con su propia ventana, su elemento en la barra de menús y la línea de comandos incluida, y la envoltura de iOS para el Simulator, que se lanza allí y se fotografía. Una publicación etiquetada recibe el zip de macOS adjunto automáticamente.
 - **Linux, Windows y Android** se compilan y se prueban en máquinas de nube de corta vida que crea un script, se usan una vez y se borran: la batería de pruebas completa en un Ubuntu real, el zip de Windows instalado y ejercitado en un Windows Server real, el APK de Android compilado con el SDK y el NDK y luego ejecutado en un emulador.
 
-Ninguna compilación depende ya del portátil de un desarrollador, y eso también significa que cada paquete de la página de descargas sale de un camino documentado y repetible.
+Ninguna compilación depende ya del portátil de un desarrollador, y eso también significa que cada paquete de la página de descargas sale de una vía documentada y repetible.
 
 ## Primero, una vista de archivos
 
-La interfaz se rehízo: una barra lateral con el árbol de carpetas, una vista Archivos con la ruta, cuadrados de estado y un panel de detalles, y un modo de teléfono en el que las tablas se vuelven tarjetas y la navegación pasa abajo. En un teléfono una carpeta se añade solo con el nombre; el dispositivo elige dónde vive, así que nunca escribes un directorio. También hay, en Ajustes, un «Empezar de nuevo en este dispositivo» con protección, para la alfa, y el resumen sugiere dónde saldría más barato guardar los archivos inactivos, a partir del propio registro de último uso de Varsto y de datos de precios abiertos.
+La interfaz se rehízo: una barra lateral con el árbol de carpetas, una vista Archivos con ruta de navegación, cuadrados de estado y un panel de detalles, y un modo de teléfono en el que las tablas se vuelven tarjetas y la navegación pasa abajo. En un teléfono una carpeta se añade solo con el nombre; el dispositivo elige dónde vive, así que nunca escribes un directorio. También hay, en Ajustes, un «Empezar de nuevo en este dispositivo» con protección, para la alfa, y el resumen sugiere dónde saldría más barato guardar los archivos inactivos, a partir del propio registro de último uso de Varsto y de datos de precios abiertos.
 
 ## Sigue siendo una alfa
 
