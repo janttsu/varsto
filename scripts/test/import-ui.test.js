@@ -56,17 +56,48 @@ for (const u of ["", "   ", "https://example.com/watch?v=dQw4w9WgXcQ", "https://
 
 // The page wiring the rules feed.
 const html = fs.readFileSync(path.join(__dirname, "..", "..", "crates", "varsto-cli", "ui", "index.html"), "utf8");
-for (const k of ["dir", "git-annex", "cloud", "torrent", "youtube"]) {
+for (const k of ["dir", "git-annex", "cloud", "torrent", "youtube", "gopro"]) {
   assert(html.includes(`class="ij-source" data-kind="${k}"`), "a card for " + k);
 }
-for (const id of ["importjobs", "importjobs-empty", "importdone", "import-unavailable", "import-yt-url", "import-yt-detected", "import-storage", "import-torrent-file"]) {
+for (const id of ["importjobs", "importjobs-empty", "importdone", "import-unavailable", "import-yt-url", "import-yt-detected", "import-storage", "import-torrent-file",
+  "import-runon", "import-run-on", "import-runon-phone", "import-runon-note", "import-preflight"]) {
   assert(html.includes(`id="${id}"`), "page has " + id);
   assert(src.includes(`$("${id}")`), "script uses " + id);
 }
 for (const v of ['name="sleep" value="25-65"', 'name="sleep_requests" type="number" min="0" step="1" value="2"', 'name="rate" value="600K"', 'name="concurrent_fragments" type="number" min="1" max="16" step="1" value="1"']) {
   assert(html.includes(v), "YouTube default " + v);
 }
-for (const k of ["/api/import/jobs", "/api/import/start", "\"import.jobs\""]) {
+for (const k of ["/api/import/jobs", "/api/import/start", "/api/import/preflight", "run_on", "\"import.jobs\"", "/api/gopro/settings"]) {
   assert(src.includes(k), "script uses " + k);
+}
+
+// Run on another device: the select offers only computers that can run the
+// chosen kind, a phone has no "This device", and what only a local download
+// needs is hidden while another device runs it.
+const mk = (mobile, torrents, youtube, runners) => new Function("importInfo", "importKindNow",
+  ["ijRunners", "importUnavailable"].map(take).join("\n") + "\nreturn { ijRunners, importUnavailable };")(
+  { platform: { mobile, torrents, youtube }, runners }, "youtube");
+const laptop = { name: "laptop", torrents: false, youtube: true };
+const tower = { name: "tower", torrents: true, youtube: true };
+let f = mk(true, false, false, [laptop, tower]);
+assert.deepStrictEqual(f.ijRunners("youtube").map((r) => r.name), ["laptop", "tower"]);
+assert.deepStrictEqual(f.ijRunners("torrent").map((r) => r.name), ["tower"]);
+assert.strictEqual(f.importUnavailable("youtube"), "", "a phone with a computer can queue YouTube");
+assert.strictEqual(f.importUnavailable("torrent"), "", "and torrents");
+f = mk(true, false, false, [laptop]);
+assert(/yt-dlp|computer/.test(f.importUnavailable("youtube")) === false, "YouTube is possible");
+assert(/transmission-daemon/.test(f.importUnavailable("torrent")), "no computer runs torrents: it says what a computer needs");
+f = mk(true, false, false, []);
+assert(/yt-dlp installed/.test(f.importUnavailable("youtube")));
+assert(f.importUnavailable("git-annex").length > 0, "other sources stay on computers");
+assert.strictEqual(f.importUnavailable("dir"), "", "folders of the phone itself are imported on it");
+f = mk(false, true, true, []);
+assert.strictEqual(f.importUnavailable("torrent"), "");
+// GoPro: the fields the page sends and the shell calls it makes.
+for (const id of ["import-gopro-ssid", "import-gopro-password", "import-gopro-base", "import-gopro-connect"]) {
+  assert(html.includes(`id="${id}"`), "page has " + id);
+}
+for (const m of ["goproConnect", "goproDisconnect", "goproState", "goproSetPassword"]) {
+  assert(src.includes("droid." + m), "script calls the shell's " + m);
 }
 console.log("import-ui: ok");

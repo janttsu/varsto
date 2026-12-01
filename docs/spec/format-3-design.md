@@ -217,6 +217,7 @@ Storage name: `<stream prefix>/<seq 16 digits>-<part 4 digits>.rec`; MAX_PART_BO
 | 27 | `org-log` | `vault/org/log/<device>/` | `registry@` | no |
 | 28 | `mailbox` | `vault/mailbox/<device>/` | `registry@` | no |
 | 29 | `letter` | `vault/letters/<recipient>/<sender>/` | `kem:<recipient>` | no |
+| 30 | `import-remote` | `vault/import-remote/<device>/` | `registry@` | no |
 
 Records without announcement are "newest seq of the stream wins" (put-if-absent at seq; a writer keeps its own counter and starts after the highest it finds), except a `letter`: every record of that stream is one message. Forward leases (section 70) and the mailbox's staging leases (`vault/mailbox-leases/`) stay plain JSON leases: they decide nothing a reader trusts.
 
@@ -229,6 +230,7 @@ Records without announcement are "newest seq of the stream wins" (put-if-absent 
 - *Organizations* (kinds 25-27): the manifest, the roster and the log carry today's signed bodies (section 27: JSON with the administrators' signatures) as the record body; the envelope adds the writing device's signature and the registry key. Manifest and roster: newest seq per writer, then the body's own sequence decides; the log keeps every record. The organization rules are checked on the inner body as today.
 - *Mailbox board* (kind 28): `{device, updated_utc, held: [...]}` as section 78's board, newest seq per device wins; replaces `vault/mailbox/<device>/<utc>.enc`.
 - *Letter* (kind 29): one message, `{id, sender, recipient, sent_utc, text}`, sealed to the recipient device's K8. Every seq is kept. `text` is at most 61 440 bytes of UTF-8 (60 KiB); the record is one part of one 64 KiB class even when nothing compresses. A reader decodes the body to at most 64 KiB (more is junk, refused while decompressing), reads an object up to 128 KiB, and refuses a record that lists or claims more than one part (junk, not incomplete) before fetching its parts. Records are deleted, so a writer starts after the highest seq it ever wrote to that recipient as well as after the highest one listed. Older readers leave a letter they cannot read in place. The sender is a device of the vault or a member of a folder the recipient belongs to; the object is written to a storage those devices already use. No other installation carries it. See `docs/messages.md`.
+- *Import-remote* (kind 30): what a device asks another to import and what a computer answers, `{device, seq, updated_utc, requests, claims, runner, jobs}`, newest seq of a device wins, under the registry key, written by full devices only. See alpha-0-format.md section 86.
 
 Rules the switch keeps or states:
 

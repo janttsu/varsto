@@ -23,11 +23,13 @@ mod drive_mount;
 mod drives;
 mod f3cmd;
 mod filemanager;
+mod gopro;
 mod history;
 mod icon;
 mod import;
 mod import_jobs;
 mod import_jobs_cmd;
+mod import_remote;
 mod logcmd;
 mod notifications;
 mod notify_api;
@@ -4619,6 +4621,9 @@ fn run(cli: &Cli) -> Result<()> {
                     for l in youtube::status_lines(&home) {
                         println!("{l}");
                     }
+                    for l in gopro::status_lines(&home) {
+                        println!("{l}");
+                    }
                 }
                 return Ok(());
             }
@@ -4630,6 +4635,7 @@ fn run(cli: &Cli) -> Result<()> {
             } else {
                 let mut l = placing::status_lines(&home);
                 l.extend(youtube::status_lines(&home));
+                l.extend(gopro::status_lines(&home));
                 l
             };
             print(cli, &s, |s| {

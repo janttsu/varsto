@@ -43,6 +43,13 @@ pub const KIND_ANNEX: &str = "git-annex";
 pub const KIND_RCLONE: &str = "rclone";
 pub const KIND_DIR: &str = "dir";
 pub const KIND_YOUTUBE: &str = "youtube";
+pub const KIND_GOPRO: &str = "gopro";
+
+/// Kinds whose source is a job's spool directory: the book keeps every file
+/// the job ever imported, and the files leave the spool once stored.
+pub fn is_spool_kind(kind: &str) -> bool {
+    kind == KIND_YOUTUBE || kind == KIND_GOPRO
+}
 
 /// How a source describes itself before anything is read.
 #[derive(Clone, Debug, Serialize)]
@@ -319,7 +326,7 @@ impl ImportBook {
                 }
             }
         }
-        if self.kind == KIND_YOUTUBE {
+        if is_spool_kind(&self.kind) {
             // Every device's videos: the lists add up.
             for (p, e) in &other.tree {
                 self.tree.entry(p.clone()).or_insert_with(|| e.clone());

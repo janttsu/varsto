@@ -2103,15 +2103,74 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // and a poll while the page is open; finished ones below.
   var importInfo = { platform: {}, tools: {}, defaults: {}, jobs: [] };
   var importKindNow = "dir", importTorrentB64 = "", importYtTouched = false;
-  var importJobsTimer = null, importJobsSoon = null, importJobsLast = null, importDoneKey = null;
-  var importKinds = ["dir", "git-annex", "cloud", "torrent", "youtube"];
+  var importRunnersKey = "", importJobsTimer = null, importJobsSoon = null, importJobsLast = null, importDoneKey = null;
+  var importKinds = ["dir", "git-annex", "cloud", "torrent", "youtube", "gopro"];
   var cloudCmds = { dropbox: "rclone config create mydropbox dropbox", onedrive: "rclone config create myonedrive onedrive", rclone: "rclone config" };
   var cloudPlaceholders = { dropbox: "mydropbox:", onedrive: "myonedrive:", rclone: "gdrive:Photos" };
+  // The computers of the vault that can run this kind of import for this device.
+  function ijRunners(kind) {
+    return (importInfo.runners || []).filter(function (r) { return kind === "torrent" ? r.torrents : r.youtube; });
+  }
+  // The device chosen under "Run on": "" is this device.
+  function importRunOn() {
+    var box = $("import-runon"), sel = $("import-run-on");
+    return box.classList.contains("hidden") || (importKindNow !== "torrent" && importKindNow !== "youtube") ? "" : sel.value;
+  }
+  function fillImportRunOn() {
+    var box = $("import-runon"), sel = $("import-run-on"), kind = importKindNow, p = importInfo.platform || {};
+    var runners = (kind === "torrent" || kind === "youtube") ? ijRunners(kind) : [];
+    var here = kind === "torrent" ? p.torrents !== false : p.youtube !== false;
+    var prev = sel.value;
+    sel.innerHTML = "";
+    function opt(v, text, raw) { var o = el("option", null, text); o.value = v; if (raw) { o.setAttribute("data-no-i18n", ""); } sel.appendChild(o); }
+    if (here && !p.mobile) { opt("", "This device"); }
+    runners.forEach(function (r) { opt(r.device_id, r.name, true); });
+    if (Array.prototype.some.call(sel.options, function (o) { return o.value === prev; })) { sel.value = prev; }
+    box.classList.toggle("hidden", !runners.length);
+    $("import-runon-phone").classList.toggle("hidden", !(runners.length && p.mobile));
+    importRemoteFields();
+  }
+  // What only this device's own downloads need is hidden when another device runs it.
+  function importRemoteFields() {
+    var remote = !!importRunOn();
+    document.querySelectorAll("#importform .ij-local-only").forEach(function (d) { d.classList.toggle("remote-off", remote); });
+    $("import-runon-note").classList.toggle("hidden", !remote);
+    importPreflight();
+  }
+  var importPreflightTimer = null, importPreflightSeq = 0;
+  // The whole job against the free space of the disk that downloads it, as a sentence.
+  function importPreflight() {
+    if (importPreflightTimer) { clearTimeout(importPreflightTimer); }
+    importPreflightTimer = setTimeout(function () {
+      importPreflightTimer = null;
+      var box = $("import-preflight"), kind = importKindNow;
+      if (kind !== "torrent" && kind !== "youtube") { box.classList.add("hidden"); return; }
+      var d = formData($("importform")), body = { kind: kind, free_min: d.free_min, download_dir: d.download_dir, run_on: importRunOn() };
+      if (kind === "torrent") {
+        var magnet = /^magnet:/i.test((d.magnet || "").trim());
+        if (!magnet && !importTorrentB64) { box.classList.add("hidden"); return; }
+        body.magnet = magnet ? d.magnet.trim() : ""; body.torrent_base64 = magnet ? "" : importTorrentB64;
+      } else {
+        if (!ytKind(d.url)) { box.classList.add("hidden"); return; }
+        body.url = ytAddress();
+      }
+      var mine = ++importPreflightSeq;
+      api("POST", "/api/import/preflight", body).then(function (r) {
+        if (mine !== importPreflightSeq) { return; }
+        box.textContent = r.text || ""; box.classList.toggle("hidden", !r.text);
+      }).catch(function () { if (mine === importPreflightSeq) { box.classList.add("hidden"); } });
+    }, 400);
+  }
   function importUnavailable(kind) {
     var p = importInfo.platform || {};
-    if (p.mobile && kind !== "dir") { return "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other."; }
+    // Another device of the vault can run torrents and YouTube for this one.
+    if ((kind === "torrent" || kind === "youtube") && ijRunners(kind).length) { return ""; }
+    if (p.mobile && kind === "youtube") { return "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here."; }
+    if (p.mobile && kind === "torrent") { return "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here."; }
+    if (p.mobile && kind !== "dir" && kind !== "gopro") { return "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other."; }
     if (kind === "torrent" && p.torrents === false) { return "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer."; }
     if (kind === "youtube" && p.youtube === false) { return "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp."; }
+    if (kind === "gopro" && p.gopro === false) { return "GoPro imports run on Linux computers and on Android phones for now."; }
     return "";
   }
   function importToolNote(kind) {
@@ -2125,13 +2184,15 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   function importSelect(kind) {
     if (importKinds.indexOf(kind) < 0) { kind = "dir"; }
     importKindNow = kind; $("import-kind").value = kind;
+    fillImportRunOn();
     document.querySelectorAll("#import-sources .ij-source").forEach(function (b) {
       b.setAttribute("aria-checked", b.dataset.kind === kind ? "true" : "false");
       b.tabIndex = b.dataset.kind === kind ? 0 : -1;
     });
     importAvailability();
     document.querySelectorAll("#import-fields [data-kinds]").forEach(function (d) { d.classList.toggle("hidden", d.dataset.kinds.split(" ").indexOf(kind) < 0); });
-    $("import-download-dir").placeholder = kind === "youtube" ? ((importInfo.defaults || {}).youtube_download_dir || "Downloads/varsto-youtube in your home directory") : "transmission's own download directory";
+    $("import-download-dir").placeholder = kind === "youtube" ? ((importInfo.defaults || {}).youtube_download_dir || "Downloads/varsto-youtube in your home directory") : kind === "gopro" ? ((importInfo.defaults || {}).gopro_spool_dir || "Downloads/varsto-gopro in your home directory") : "transmission's own download directory";
+    if (kind === "gopro") { importGoproFill(); }
     importCloudKind();
     if (kind === "youtube") { importYtDetect(); }
     try { sessionStorage.setItem("varsto-import-kind", kind); } catch (e) {}
@@ -2139,7 +2200,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // What this device cannot import says why, instead of the fields; a
   // missing program is named above the fields.
   function importAvailability() {
-    var why = importUnavailable(importKindNow), note = why || importToolNote(importKindNow);
+    var why = importUnavailable(importKindNow), note = why || (importRunOn() ? "" : importToolNote(importKindNow));
     $("import-unavailable").textContent = note;
     $("import-unavailable").classList.toggle("hidden", !note);
     $("import-fields").classList.toggle("hidden", !!why);
@@ -2203,7 +2264,9 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     else if (k.kind === "channel") { set("list"); note.textContent = "A channel: every video in it, one at a time; new videos are listed again later."; }
     else { if (!importYtTouched) { set("video"); } note.textContent = "A video in a playlist: choose the video alone or the whole playlist."; }
   }
-  $("import-yt-url").addEventListener("input", function () { importYtTouched = false; importYtDetect(); });
+  $("import-yt-url").addEventListener("input", function () { importYtTouched = false; importYtDetect(); importPreflight(); });
+  $("import-run-on").onchange = function () { importAvailability(); importRemoteFields(); };
+  ["magnet", "free_min", "download_dir"].forEach(function (n) { var f = document.querySelector("#importform [name=" + n + "]"); if (f) { f.addEventListener("input", importPreflight); } });
   document.querySelectorAll("#importform input[name=yt_scope]").forEach(function (r) { r.addEventListener("change", function () { importYtTouched = true; }); });
   // The address to send: a video in a playlist becomes the playlist or the
   // video alone, as chosen.
@@ -2220,17 +2283,71 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (!f) { return; }
     if (f.size > 5 * 1024 * 1024) { alertBox("This .torrent file is larger than the page can send (5 MB). Add it on the command line: varsto import torrent <file>."); ev.target.value = ""; return; }
     var r = new FileReader();
-    r.onload = function () { var s = String(r.result || ""); importTorrentB64 = s.slice(s.indexOf(",") + 1); };
+    r.onload = function () { var s = String(r.result || ""); importTorrentB64 = s.slice(s.indexOf(",") + 1); importPreflight(); };
     r.onerror = function () { alertBox("The .torrent file could not be read."); };
     r.readAsDataURL(f);
   };
+  // GoPro: on Android the shell joins the camera's Wi-Fi (VarstoAndroid.gopro*)
+  // and relays it to a loopback address the service reads the camera at; on a
+  // computer the user has joined the network (or lets nmcli do it).
+  function importGoproFill() {
+    var g = importInfo.gopro || {}, p = importInfo.platform || {}, t = importInfo.tools || {};
+    if (!$("import-gopro-ssid").value && g.ssid) { $("import-gopro-ssid").value = g.ssid; }
+    $("import-gopro-phone-note").classList.toggle("hidden", !droid || !droid.goproConnect);
+    $("import-gopro-desktop-note").classList.toggle("hidden", !!(droid && droid.goproConnect));
+    $("import-gopro-connect-label").classList.toggle("hidden", !(t.nmcli && !p.mobile));
+    if ($("import-gopro-connect") && g.connect_for_me) { $("import-gopro-connect").checked = true; }
+    $("import-gopro-password").placeholder = g.password_set ? "kept; type a new one to replace it" : "";
+  }
+  function goproState() { try { return JSON.parse(droid.goproState()); } catch (e) { return { state: "idle" }; } }
+  // Join the camera's network through the shell; resolves with the address
+  // the service should read the camera at.
+  function goproJoin(ssid, password) {
+    if (password) { droid.goproSetPassword(ssid, password); }
+    droid.goproConnect(ssid);
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      (function poll() {
+        var st = goproState();
+        if (st.state === "connected" && st.base_url) { resolve(st.base_url); return; }
+        if (st.state === "failed" || st.state === "idle" || ++tries > 60) { reject(new Error(st.error || "the camera's Wi-Fi did not answer")); return; }
+        setTimeout(poll, 1000);
+      })();
+    });
+  }
+  function goproSettingsWait(want) {
+    var tries = 0;
+    return new Promise(function (resolve) {
+      (function poll() {
+        api("GET", "/api/gopro/settings").then(function (g) {
+          if ((g.base_url || "") === want.base_url && (g.ssid || "") === want.ssid || ++tries > 10) { resolve(); } else { setTimeout(poll, 500); }
+        }).catch(function () { resolve(); });
+      })();
+    });
+  }
+  // The shell keeps the camera's network only while a job needs it.
+  var goproRejoinAt = 0;
+  function goproKeep(list) {
+    if (!droid || !droid.goproConnect) { return; }
+    var jobs = list.filter(function (j) { return j.kind === "gopro" && j.gopro; });
+    var active = jobs.filter(function (j) { return !j.finished && j.state !== "paused"; });
+    if (!active.length) { if (jobs.length && goproState().state !== "idle") { droid.goproDisconnect(); } return; }
+    var j = active[0];
+    // Away from the camera's network while files wait for an upload: leave it.
+    if (j.state === "waiting_network" || j.state === "waiting_policy") { if (goproState().state !== "idle") { droid.goproDisconnect(); } return; }
+    if (j.state === "connecting" && Date.now() > goproRejoinAt && goproState().state !== "connected") {
+      goproRejoinAt = Date.now() + 30000;
+      goproJoin(j.gopro.ssid, "").then(function (url) { return api("POST", "/api/gopro/settings", { ssid: j.gopro.ssid, base_url: url }); }).catch(function (e) { log("gopro: " + e.message); });
+    }
+  }
   function importShared(body, d) { body.storage = d.storage; body.free_min = d.free_min; body.download_dir = d.download_dir; body.min_copies = d.min_copies; }
   $("importform").onsubmit = function (ev) {
     ev.preventDefault();
     var d = formData(ev.target), kind = importKindNow;
     var why = importUnavailable(kind);
     if (why) { alertBox(why); return; }
-    var body = { kind: kind, folder: d.folder };
+    var body = { kind: kind, folder: d.folder }, runOn = importRunOn();
+    if (runOn) { body.run_on = runOn; }
     if (kind === "dir" || kind === "git-annex" || kind === "cloud") {
       if (d.where === "full" && !d.dest) { alertBox("Choose the directory for the copy."); return; }
       body.dest = d.where === "full" ? d.dest : ""; body.selective = d.where !== "full";
@@ -2249,6 +2366,30 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!magnet && !importTorrentB64) { alertBox("Give a magnet link or choose a .torrent file."); return; }
       body.magnet = magnet ? d.magnet.trim() : ""; body.torrent_base64 = magnet ? "" : importTorrentB64;
       importShared(body, d); body.verify_existing = !!d.verify_existing;
+    } else if (kind === "gopro") {
+      if (!d.gopro_ssid) { alertBox("Name the camera's Wi-Fi network (the GoPro name it shows)."); return; }
+      body.ssid = d.gopro_ssid.trim(); importShared(body, d);
+      body.include_lrv = !!d.include_lrv; body.delete_after = !!d.delete_after; body.mobile_data = !!d.mobile_data; body.base_url = (d.gopro_base_url || "").trim();
+      delete body.download_dir; if (d.download_dir) { body.download_dir = d.download_dir; }
+      busy(true);
+      var prep;
+      if (droid && droid.goproConnect) {
+        prep = goproJoin(body.ssid, d.gopro_password).then(function (url) {
+          var s = { ssid: body.ssid, base_url: url };
+          return api("POST", "/api/gopro/settings", s).then(function () { return goproSettingsWait(s); });
+        }).catch(function (e) { log("gopro: " + e.message); throw new Error("The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?"); });
+      } else if (d.gopro_password || d.gopro_connect) {
+        var s2 = { ssid: body.ssid, base_url: body.base_url, connect_for_me: !!d.gopro_connect };
+        if (d.gopro_password) { s2.password = d.gopro_password; }
+        prep = api("POST", "/api/gopro/settings", s2).then(function () { return goproSettingsWait({ ssid: body.ssid, base_url: body.base_url }); });
+      } else { prep = Promise.resolve(); }
+      prep.then(function () { return api("POST", "/api/import/start", body); }).then(function () {
+        log("Import started: " + (d.folder || body.ssid));
+        $("import-gopro-password").value = "";
+        importJobsLast = null;
+        return loadImportJobs().then(function () { $("importjobs-card").scrollIntoView({ block: "start", behavior: "smooth" }); });
+      }).catch(function (e) { alertBox(e.message); }).then(function () { busy(false); });
+      return;
     } else if (kind === "youtube") {
       if (!ytKind(d.url)) { alertBox("Give the address of a YouTube video, playlist or channel."); return; }
       body.url = ytAddress(); importShared(body, d);
@@ -2257,22 +2398,24 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }
     busy(true);
     api("POST", "/api/import/start", body).then(function () {
-      log("Import started: " + (d.folder || body.source || body.url || "torrent"));
+      log(runOn ? "Import queued on " + ($("import-run-on").selectedOptions[0] || {}).text : "Import started: " + (d.folder || body.source || body.url || "torrent"));
       importJobsLast = null;
       return loadImportJobs().then(function () { $("importjobs-card").scrollIntoView({ block: "start", behavior: "smooth" }); });
     }).catch(function (e) { alertBox(e.message); }).then(function () { busy(false); });
   };
 
-  var ijKinds = { dir: "Local folder", "git-annex": "git-annex", rclone: "Cloud drive", dropbox: "Dropbox", onedrive: "OneDrive", torrent: "Torrent", youtube: "YouTube", "import": "Command line" };
-  var ijIcons = { dir: "folders", "git-annex": "annex", rclone: "cloud", dropbox: "cloud", onedrive: "cloud", torrent: "torrent", youtube: "video", "import": "download" };
+  var ijKinds = { dir: "Local folder", "git-annex": "git-annex", rclone: "Cloud drive", dropbox: "Dropbox", onedrive: "OneDrive", torrent: "Torrent", youtube: "YouTube", gopro: "GoPro", "import": "Command line" };
+  var ijIcons = { dir: "folders", "git-annex": "annex", rclone: "cloud", dropbox: "cloud", onedrive: "cloud", torrent: "torrent", youtube: "video", gopro: "camera", "import": "download" };
   var ijStates = {
     waiting: ["Waiting for the service", "grey"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
     adding: ["Adding", "accent"], metadata: ["Fetching the file list", "accent"], downloading: ["Downloading", "accent"], checking: ["Checking", "accent"],
     waiting_space: ["Waiting for space", "risk"], waiting_policy: ["Waiting for the policy", "risk"], waiting_retry: ["Waiting to try again", "risk"],
-    paused: ["Paused", "grey"], complete: ["Complete", "ok"], listing: ["Listing the videos", "accent"], probing: ["Checking a video's size", "accent"], up_to_date: ["Up to date", "ok"]
+    paused: ["Paused", "grey"], complete: ["Complete", "ok"], listing: ["Listing the videos", "accent"], probing: ["Checking a video's size", "accent"], up_to_date: ["Up to date", "ok"],
+    connecting: ["Waiting for the camera", "risk"], waiting_network: ["Waiting for Wi-Fi", "risk"], importing: ["Importing", "accent"], confirmed: ["Safe to erase", "ok"],
+    waiting_runner: ["Waiting for the other device", "grey"], claimed: ["Started on the other device", "accent"], refused: ["Refused", "bad"], removed: ["Removed on the other device", "grey"]
   };
-  var ijActions = { pause: "Pause", resume: "Resume", retry: "Try failed videos again", remove: "Remove" };
-  var ijPending = { pause: "Pausing…", resume: "Resuming…", remove: "Removing…", retry: "Trying again…" };
+  var ijActions = { pause: "Pause", resume: "Resume", retry: "Try failed videos again", remove: "Remove", "delete-from-camera": "Delete from the camera" };
+  var ijPending = { pause: "Pausing…", resume: "Resuming…", remove: "Removing…", retry: "Trying again…", "delete-from-camera": "Deleting…" };
   var ijMoving = /^(running|adding|metadata|downloading|checking|listing|probing)$/;
   function ijRow(j, open) {
     var li = el("li", "ij-row"); li.dataset.id = j.id;
@@ -2287,6 +2430,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     body.appendChild(title);
     if (j.folder && j.folder !== j.title) { body.appendChild(el("div", "li-sub", "Into folder " + j.folder)); }
     if (j.source && j.source !== j.title) { body.appendChild(rawSpan(j.source, "li-sub ij-source-line")); }
+    if (j.device) { var dv = el("div", "li-sub"); dv.appendChild(el("span", null, "Runs on")); dv.appendChild(document.createTextNode(" ")); dv.appendChild(rawSpan(j.device)); body.appendChild(dv); }
+    if (j.space) { body.appendChild(el("div", "li-sub", j.space)); }
     if (!j.finished) {
       var bar = el("div", "act-bar ij-progress"), fill = el("i"); bar.appendChild(fill);
       var share = j.total > 0 ? j.done / j.total : j.bytes_total > 0 ? j.bytes_done / j.bytes_total : -1;
@@ -2305,6 +2450,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var cur = el("div", "li-sub"); cur.appendChild(el("span", null, "Now:")); cur.appendChild(document.createTextNode(" ")); cur.appendChild(rawSpan(j.current)); body.appendChild(cur);
     }
     if (j.text) { body.appendChild(el("div", "li-sub", j.text)); }
+    if (j.gopro) { ijGoproNotes(body, j); }
     if (j.last_error) {
       var er = el("div", "ij-error"); er.appendChild(el("span", null, "Error:")); er.appendChild(document.createTextNode(" ")); er.appendChild(rawSpan(j.last_error)); body.appendChild(er);
     }
@@ -2326,9 +2472,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }
     li.appendChild(body);
     var act = el("div", "li-actions");
-    var run = j.id.indexOf("run:") === 0;
+    var run = j.id.indexOf("run:") === 0 || j.id.indexOf("remote:") === 0;
     (j.actions || []).forEach(function (a) {
-      var b = el("button", a === "remove" && !run ? "secondary danger" : "secondary", run && a === "remove" ? "Dismiss" : (ijActions[a] || a));
+      var label = run && a === "remove" ? "Dismiss" : (ijActions[a] || a);
+      if (j.kind === "gopro" && a === "retry") { label = "Try the camera again"; }
+      if (j.kind === "gopro" && a === "delete-from-camera") { label = j.gopro && j.gopro.deletable === 1 ? "Delete 1 file from the camera" : "Delete " + (j.gopro ? j.gopro.deletable : 0) + " files from the camera"; }
+      var b = el("button", a === "remove" && !run || a === "delete-from-camera" ? "secondary danger" : "secondary", label);
       b.type = "button";
       if (j.pending) { b.disabled = true; b.dataset.keepDisabled = "1"; }
       b.onclick = function () { ijAction(j, a); };
@@ -2342,12 +2491,29 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (act.childNodes.length) { li.appendChild(act); }
     return li;
   }
+  // A GoPro row: what to do when the camera does not answer, and whether it
+  // is safe to erase it.
+  function ijGoproNotes(body, j) {
+    var g = j.gopro;
+    if (j.state === "connecting") { body.appendChild(el("div", "li-sub", "Turn on the camera's wireless connection first (Connections → Connect Device).")); }
+    if (g.erase === "deleted") { body.appendChild(el("div", "ij-counts", "The copied files were deleted from the camera.")); }
+    else if (g.erase === "safe") { var ok = el("div", "ij-counts", "Every file is stored and checked. It is safe to erase the camera."); ok.style.fontWeight = "600"; body.appendChild(ok); }
+    else if (g.blockers && g.blockers.length) {
+      var nb = el("div", "li-sub"); nb.appendChild(el("span", null, "Not safe to erase yet:")); nb.appendChild(document.createTextNode(" ")); nb.appendChild(rawSpan(g.blockers[0])); body.appendChild(nb);
+    }
+  }
   function ijAction(j, a) {
     function go() {
       return api("POST", "/api/import/jobs/" + encodeURIComponent(j.id) + "/" + a, {}).then(function () { importJobsLast = null; return loadImportJobs(); }).catch(function (e) { alertBox(e.message); });
     }
-    if (a !== "remove" || j.id.indexOf("run:") === 0) { go(); return; }
-    var msg = j.kind === "torrent"
+    if (a === "delete-from-camera") {
+      confirmBox("Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.", { title: "Delete from the camera?", ok: "Delete", danger: true }).then(function (yes) { if (yes) { go(); } });
+      return;
+    }
+    if (a !== "remove" || j.id.indexOf("run:") === 0 || j.id.indexOf("remote:") === 0) { go(); return; }
+    var msg = j.kind === "gopro"
+      ? "Remove the GoPro job " + j.title + "? Folder " + j.folder + " keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera."
+      : j.kind === "torrent"
       ? "Remove the torrent job " + j.title + "? Folder " + j.folder + " stays, and so do the files in the download directory that were not stored yet; transmission drops the torrent."
       : "Remove the YouTube job " + j.title + "? Folder " + j.folder + " keeps every video; files in the spool that were not stored yet stay there.";
     confirmBox(msg, { title: "Remove the job?", ok: "Remove", danger: true }).then(function (yes) { if (yes) { go(); } });
@@ -2356,7 +2522,11 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     return api("GET", "/api/import/jobs").then(function (r) {
       importInfo = r || importInfo;
       importInfo.platform = importInfo.platform || {}; importInfo.tools = importInfo.tools || {}; importInfo.defaults = importInfo.defaults || {};
+      importInfo.runners = importInfo.runners || [];
       renderImportJobs(importInfo.jobs || []);
+      var rk = JSON.stringify(importInfo.runners.map(function (r) { return [r.name, r.torrents, r.youtube]; }));
+      if (rk !== importRunnersKey) { importRunnersKey = rk; fillImportRunOn(); }
+      goproKeep(importInfo.jobs || []);
       importAvailability();
       ijSchedule();
     }).catch(function (e) { log("imports: " + e.message); ijSchedule(); });

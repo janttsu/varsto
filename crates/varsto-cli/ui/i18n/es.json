@@ -207,6 +207,50 @@
    "Archivos por descargar: $1"
   ],
   [
+   "^Waiting for (.+) to pick it up$",
+   "Esperando a que $1 recoja la solicitud"
+  ],
+  [
+   "^Started on (.+)$",
+   "Iniciado en $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Importación en cola en $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "$1 libres en el disco de descargas, de los que $2 se mantienen libres; el tamaño se conoce cuando el trabajo haya listado lo que descarga"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "$1 en total; $2 libres en el disco de descargas, de los que $3 se mantienen libres; cabe de una vez"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "$1 en total; $2 libres en el disco de descargas, de los que $3 se mantienen libres; se descarga en $4 tandas"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "$1 en total; $2 libres en el disco de descargas, de los que $3 se mantienen libres; el archivo más grande ($4) no cabe en los $5 que quedan: libera espacio antes de empezar"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "este dispositivo no puede ejecutar importaciones de YouTube (no se encontró yt-dlp)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "este dispositivo no puede ejecutar importaciones de torrents (no se encontró transmission-daemon)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "este dispositivo no puede ejecutar importaciones de YouTube"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "este dispositivo no puede ejecutar importaciones de torrents"
+  ],
+  [
    "^(\\d+) bytes left$",
    "Quedan $1 bytes"
   ],
@@ -1033,9 +1077,50 @@
     [
       "^(\\d+) kinds of messages$",
       "$1 tipos de mensajes"
+    ],
+    [
+      "^Downloading (\\d+) of (\\d+) · (.+)$",
+      "Descargando $1 de $2 · $3"
+    ],
+    [
+      "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+      "Esperando Wi-Fi para subir · $1 se conservan en este dispositivo"
+    ],
+    [
+      "^Waiting for room: (.+)$",
+      "Esperando espacio: $1"
+    ],
+    [
+      "^Waiting for the camera: (.+)$",
+      "Esperando la cámara: $1"
+    ],
+    [
+      "^Not safe to erase yet: (.+)$",
+      "Aún no es seguro borrar: $1"
+    ],
+    [
+      "^listing the camera on (.+)$",
+      "listando la cámara en $1"
+    ],
+    [
+      "^checking the camera on (.+)$",
+      "comprobando la cámara en $1"
+    ],
+    [
+      "^(\\d+) files deleted from the camera$",
+      "$1 archivos borrados de la cámara"
+    ],
+    [
+      "^Delete (\\d+) files from the camera$",
+      "Borrar $1 archivos de la cámara"
+    ],
+    [
+      "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+      "¿Quitar el trabajo de GoPro $1? La carpeta $2 conserva todos los archivos; los archivos del directorio de descarga que aún no se habían almacenado se quedan ahí; no se cambia nada en la cámara."
     ]
   ],
   "strings": {
+  "Upload over mobile data for this import": "Subir con datos móviles para esta importación",
   "Do it now": "Hacerlo ahora",
   "Waiting for more battery": "Esperando a tener más batería",
   "Waiting for the device to cool down": "Esperando a que el dispositivo se enfríe",
@@ -2973,6 +3058,17 @@
     "Start import": "Iniciar la importación",
     "Finished": "Terminado",
     "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Este dispositivo solo importa sus propias carpetas. Importa las demás fuentes en un ordenador de la bóveda: la carpeta llega entonces a este dispositivo como cualquier otra.",
+    "Run on": "Ejecutar en",
+    "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Este teléfono no puede descargar torrents ni YouTube por sí mismo; lo hace un ordenador de tu bóveda.",
+    "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Este teléfono no puede descargar vídeos de YouTube por sí mismo; lo hace un ordenador de tu bóveda. Todavía ninguno puede: abre Varsto en un ordenador que tenga yt-dlp instalado y aparecerá aquí.",
+    "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Este teléfono no puede descargar torrents por sí mismo; lo hace un ordenador de tu bóveda. Todavía ninguno puede: abre Varsto en un ordenador que tenga transmission-daemon instalado y aparecerá aquí.",
+    "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Ese ordenador descarga en su propio directorio de descargas y con sus propios ajustes, y recoge la solicitud en su próxima sincronización.",
+    "Waiting for the other device": "Esperando al otro dispositivo",
+    "Started on the other device": "Iniciado en el otro dispositivo",
+    "Refused": "Rechazado",
+    "Removed on the other device": "Eliminado en el otro dispositivo",
+    "Runs on": "Se ejecuta en",
+    "The job was removed on this device": "El trabajo se eliminó en este dispositivo",
     "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Los torrents solo se importan en Linux: Varsto controla un transmission-daemon en el mismo ordenador.",
     "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "Las importaciones de YouTube solo se ejecutan en ordenadores (Linux, macOS, Windows), con yt-dlp.",
     "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "No se ha encontrado yt-dlp en este ordenador. Instálalo (pacman -S yt-dlp, apt install yt-dlp o brew install yt-dlp), mantenlo al día y después inicia la importación.",
@@ -3128,6 +3224,39 @@
     "Daily summary": "Resumen diario",
     "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "Una vez al día: Varsto está en marcha, y cuántas alertas ha habido. Indica que el dispositivo sigue activo.",
     "Other messages": "Otros mensajes",
-    "Anything else Varsto reports.": "Cualquier otra cosa que comunique Varsto."
+    "Anything else Varsto reports.": "Cualquier otra cosa que comunique Varsto.",
+  "GoPro camera": "Cámara GoPro",
+  "Over the camera's own Wi-Fi": "Por la red Wi-Fi propia de la cámara",
+  "Camera's Wi-Fi network": "Red Wi-Fi de la cámara",
+  "Wi-Fi password": "Contraseña del Wi-Fi",
+  "kept on this device only": "se guarda solo en este dispositivo",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Activa primero la conexión inalámbrica de la cámara (Conexiones → Conectar dispositivo).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto se conecta por sí mismo al Wi-Fi de la cámara. Mientras el teléfono esté en esa red, no puede usar el Wi-Fi de tu casa; los archivos se suben cuando vuelva a tener red.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Conecta este ordenador al Wi-Fi de la cámara antes de empezar, o deja que Varsto lo haga por ti más abajo. Mientras el ordenador esté en la red de la cámara puede quedarse sin internet; los archivos se suben en cuanto vuelva.",
+  "Join the camera's Wi-Fi for me": "Conectar al Wi-Fi de la cámara por mí",
+  "Camera address": "Dirección de la cámara",
+  "only if the camera is not at its usual address": "solo si la cámara no está en su dirección habitual",
+  "Also copy the low-resolution videos (.LRV)": "Copiar también los vídeos de baja resolución (.LRV)",
+  "Delete the files from the camera once everything is stored and checked": "Borrar los archivos de la cámara cuando todo esté guardado y comprobado",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Desactivado salvo que lo elijas: la cámara nunca se vacía sola. También puedes borrar los archivos más tarde, con un botón, después de la comprobación.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "Las importaciones de GoPro funcionan por ahora solo en ordenadores Linux y teléfonos Android.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Indica la red Wi-Fi de la cámara (el nombre GoPro que muestra).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "No se pudo conectar al Wi-Fi de la cámara. ¿Está activada su conexión inalámbrica y es correcta la contraseña?",
+  "kept; type a new one to replace it": "guardada; escribe una nueva para sustituirla",
+  "Waiting for the camera": "Esperando la cámara",
+  "Safe to erase": "Seguro para borrar",
+  "Delete from the camera": "Borrar de la cámara",
+  "Deleting…": "Borrando…",
+  "Try the camera again": "Reintentar con la cámara",
+  "Delete 1 file from the camera": "Borrar 1 archivo de la cámara",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "¿Borrar de la cámara los archivos copiados? Solo se borran los archivos que siguen siendo lo que se copió, y la cámara no puede recuperarlos.",
+  "Delete from the camera?": "¿Borrar de la cámara?",
+  "Delete": "Borrar",
+  "The copied files were deleted from the camera.": "Los archivos copiados se borraron de la cámara.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Todos los archivos están guardados y comprobados. Se puede borrar la cámara sin riesgo.",
+  "Not safe to erase yet:": "Aún no es seguro borrar:",
+  "pausing": "pausando",
+  "deleting the copied files from the camera": "borrando de la cámara los archivos copiados",
+  "waiting for the first listing": "esperando el primer listado"
   }
 }

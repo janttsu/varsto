@@ -183,6 +183,46 @@ verify FOLDER` says whether every video file the job imported is in the
 folder with every block on a storage and the policy met. The folder's
 import book is what keeps a video from being downloaded twice.
 
+## Run on another device
+
+A phone cannot run yt-dlp, so on a phone (and on any device that would
+rather not) an import is *queued* for a computer of the same vault and the
+computer runs it. On the Import page, YouTube and Torrent show a **Run on**
+choice as soon as another device of the vault has published that it can run
+imports; on a phone it is the only way. On the command line:
+
+```sh
+varsto import youtube <address> --on NAME [--folder NAME] [--storage S]... [--free-min 15%] [--min-copies N | --keep-policy]
+varsto import jobs runners    # the computers that can run imports, what they run and their free space
+varsto import jobs pickup     # look for requests now (the service does it after every sync)
+```
+
+`NAME` is the other device's name or its 32-digit id. Only the address, the
+folder, the storage, the free-space reserve and the copies the folder's
+policy needs travel; the computer downloads with its own download directory,
+politeness settings and yt-dlp, and options that name those (`--download-dir`,
+`--rate`, `--format`, ...) are refused with `--on`. The request is kept on the
+asking device first, so it can be made offline, and is published to the
+vault's storages as a small sealed record (spec section 86). The computer
+reads it at its next sync round, makes the job once (a request that was
+answered is never made twice, and an address that already has a job is
+answered with that job), and publishes a row for it. The asking device lists
+the request under *In progress* with the computer's name, first "Waiting for
+{device} to pick it up", then the computer's own state and counts. Pause,
+resume and retry are done on the computer; **Dismiss** (`varsto import jobs
+remove remote:<id>`) takes the request off the asking device's list and
+leaves the job where it runs. The storage names are the asking device's: a computer that has no storage of that name refuses the request ("unknown storage"). A computer that cannot run the request (no
+yt-dlp, no transmission-daemon, or a job that cannot be made for an hour)
+answers with the reason, which the list shows as "Refused".
+
+The Import page also checks the space of the whole job before you start it
+(a line under the fields): the free space of the disk that
+downloads, the reserve it keeps, and for a `.torrent` file the size of the
+whole job and the number of batches it will need. The size of a YouTube
+channel is not known before the job has listed it, so for YouTube it shows
+the free space and the reserve only. It is display only: the job itself
+keeps deciding batch by batch (the free-space rules above).
+
 ## Limits
 
 - One video at a time per job; jobs run one after the other.

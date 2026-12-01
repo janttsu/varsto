@@ -120,6 +120,7 @@ class VarstoService : Service() {
         camera?.stop()
         conditions?.stop()
         videoThumbs.stop()
+        GoproLink.disconnect(this)
         process?.destroy()
         super.onDestroy()
     }

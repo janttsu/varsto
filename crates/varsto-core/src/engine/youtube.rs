@@ -1020,18 +1020,25 @@ impl Engine {
     /// less than Varsto's own minimum (section 53) of a folder or directory
     /// storage on the same disk.
     fn youtube_reserve(&self, job: &YoutubeJob, total: u64) -> u64 {
-        let mut r = MinFree::parse(&job.free_min)
+        self.spool_reserve(&job.spool_dir, &job.free_min, total)
+    }
+
+    /// The free space a spool's disk keeps: the job's reserve (`free_min`,
+    /// "15%" or "20GB"), and never less than Varsto's own minimum (section
+    /// 53) of a folder or directory storage on the same disk.
+    pub(super) fn spool_reserve(&self, spool_dir: &Path, free_min: &str, total: u64) -> u64 {
+        let mut r = MinFree::parse(free_min)
             .unwrap_or(DEFAULT_YT_FREE_MIN)
             .bytes(total)
             .max(crate::freespace::DEFAULT.bytes(total));
         for m in &self.config.folders {
-            if same_fs(&job.spool_dir, &m.path) {
+            if same_fs(spool_dir, &m.path) {
                 r = r.max(m.min_free.unwrap_or(crate::freespace::DEFAULT).bytes(total));
             }
         }
         for s in &self.config.storages {
             if let StorageSpec::LocalDir { path, min_free, .. } = s {
-                if same_fs(&job.spool_dir, path) {
+                if same_fs(spool_dir, path) {
                     r = r.max(min_free.unwrap_or(crate::freespace::DEFAULT).bytes(total));
                 }
             }
@@ -1041,7 +1048,7 @@ impl Engine {
 
     /// The storages `--storage` names; `cheapest`: the `copies` storages
     /// with the lowest known price per GB-month.
-    fn youtube_storages(&self, given: &[String], copies: u32) -> Result<Vec<String>> {
+    pub(super) fn youtube_storages(&self, given: &[String], copies: u32) -> Result<Vec<String>> {
         if !given.iter().any(|s| s.eq_ignore_ascii_case("cheapest")) {
             for s in given {
                 if !self.config.storages.iter().any(|x| x.name() == s) {

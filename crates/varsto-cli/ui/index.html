@@ -58,6 +58,7 @@
   <symbol id="i-cloud" viewBox="0 0 20 20"><path d="M6 15.5a3.5 3.5 0 0 1-.4-7A5 5 0 0 1 15 9.3a3.2 3.2 0 0 1-.4 6.2z"/></symbol>
   <symbol id="i-torrent" viewBox="0 0 20 20"><path d="M5 3.5v6a5 5 0 0 0 10 0v-6"/><path d="M5 3.5h3v6a2 2 0 0 0 4 0v-6h3"/><path d="M5 6.5h3M12 6.5h3"/></symbol>
   <symbol id="i-video" viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="15" height="11" rx="2.5"/><path d="m8.5 7.5 4 2.5-4 2.5z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 20 20"><path d="M3.5 6.5h2.2l1.2-2h6.2l1.2 2h2.2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/><circle cx="10" cy="10.5" r="2.8"/></symbol>
 </svg>
 
 <aside class="sidebar">
@@ -647,6 +648,7 @@
           <button type="button" class="ij-source" data-kind="cloud" role="radio" aria-checked="false"><svg class="icon"><use href="#i-cloud"/></svg><span class="ij-source-title">Cloud drive</span><span class="ij-source-sub">Dropbox, OneDrive, Google Drive or any rclone remote</span></button>
           <button type="button" class="ij-source" data-kind="torrent" role="radio" aria-checked="false"><svg class="icon"><use href="#i-torrent"/></svg><span class="ij-source-title">Torrent</span><span class="ij-source-sub">A magnet link or a .torrent file, even one larger than this disk</span></button>
           <button type="button" class="ij-source" data-kind="youtube" role="radio" aria-checked="false"><svg class="icon"><use href="#i-video"/></svg><span class="ij-source-title">YouTube</span><span class="ij-source-sub">A video, a playlist or a whole channel</span></button>
+          <button type="button" class="ij-source" data-kind="gopro" role="radio" aria-checked="false"><svg class="icon"><use href="#i-camera"/></svg><span class="ij-source-title">GoPro camera</span><span class="ij-source-sub">Over the camera's own Wi-Fi</span></button>
         </div>
         <input type="hidden" name="kind" id="import-kind" value="dir">
         <h3 class="ij-step" id="import-step2">2. Details</h3>
@@ -692,6 +694,14 @@
             </div>
             <p class="muted small">Only archive what you may keep a copy of: your own uploads, videos whose licence allows copies, or what the law where you live lets you keep. Videos are downloaded one at a time and slowly, as set under Advanced.</p>
           </div>
+          <div data-kinds="gopro">
+            <label>Camera's Wi-Fi network <input name="gopro_ssid" id="import-gopro-ssid" placeholder="GP12345678" autocomplete="off"></label>
+            <label>Wi-Fi password <input name="gopro_password" id="import-gopro-password" type="password" autocomplete="off"><span class="hint muted">kept on this device only</span></label>
+            <p class="muted small">Turn on the camera's wireless connection first (Connections → Connect Device).</p>
+            <p id="import-gopro-phone-note" class="muted small hidden">Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.</p>
+            <p id="import-gopro-desktop-note" class="muted small">Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.</p>
+            <label id="import-gopro-connect-label" class="inline hidden"><input type="checkbox" name="gopro_connect" id="import-gopro-connect"> Join the camera's Wi-Fi for me</label>
+          </div>
           <label>Name in Varsto <input name="folder" placeholder="named after the source" autocomplete="off"></label>
           <div data-kinds="dir git-annex cloud">
             <label>On this device <select name="where" id="import-where">
@@ -704,16 +714,30 @@
             <label class="inline"><input type="checkbox" name="remove_source" id="import-remove"> Remove source files once they are safely stored and the policy is met</label>
             <p class="muted small">A file is removed from the source only when it has not changed since it was imported, Varsto still has the same file, every block of it is on a storage that reads it back intact, and the folder's durability policy is met for it (for example, checked by another of your devices). Files that do not qualify yet stay; import again later, or use Remove safe files below. Varsto's own folders and git-annex repositories are never emptied, and nothing outside the source is touched.</p>
           </div>
-          <div data-kinds="torrent youtube">
+          <div data-kinds="torrent youtube gopro">
+            <div id="import-runon" class="hidden">
+              <label>Run on <select name="run_on" id="import-run-on"></select></label>
+              <p class="muted small hidden" id="import-runon-phone">This phone cannot download torrents or YouTube itself; a computer of your vault does it.</p>
+              <p class="muted small hidden" id="import-runon-note">That computer downloads with its own download directory and settings, and picks the request up at its next sync.</p>
+            </div>
+            <p class="muted small hidden" id="import-preflight"></p>
             <label>Storage <select name="storage" id="import-storage"></select><span class="hint muted">where the folder's files are kept</span></label>
             <label>Keep free on the download disk <input name="free_min" value="15%" autocomplete="off"><span class="hint muted">a share (15%) or an amount (20GB); never less than Varsto's own minimum</span></label>
-            <label>Download directory <input name="download_dir" id="import-download-dir" placeholder="transmission's own download directory" autocomplete="off"><span class="hint muted">not inside a Varsto folder</span></label>
+            <label class="ij-local-only">Download directory <input name="download_dir" id="import-download-dir" placeholder="transmission's own download directory" autocomplete="off"><span class="hint muted">not inside a Varsto folder</span></label>
             <label>Copies on storages before a file leaves the download disk <input name="min_copies" type="number" min="1" max="16" step="1" value="1" inputmode="numeric"></label>
           </div>
-          <div data-kinds="torrent">
+          <div data-kinds="torrent" class="ij-local-only">
             <label class="inline"><input type="checkbox" name="verify_existing"> Download files the folder has already and compare them</label>
           </div>
-          <details data-kinds="youtube" class="ij-advanced">
+          <details data-kinds="gopro" class="ij-advanced">
+            <summary>Advanced</summary>
+            <label>Camera address <input name="gopro_base_url" id="import-gopro-base" placeholder="http://10.5.5.9:8080" autocomplete="off"><span class="hint muted">only if the camera is not at its usual address</span></label>
+            <label class="inline"><input type="checkbox" name="include_lrv"> Also copy the low-resolution videos (.LRV)</label>
+            <label class="inline"><input type="checkbox" name="mobile_data"> Upload over mobile data for this import</label>
+            <label class="inline"><input type="checkbox" name="delete_after"> Delete the files from the camera once everything is stored and checked</label>
+            <p class="muted small">Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.</p>
+          </details>
+          <details data-kinds="youtube" class="ij-advanced ij-local-only">
             <summary>Advanced</summary>
             <label>Pause between videos (seconds) <input name="sleep" value="25-65" autocomplete="off"><span class="hint muted">chosen at random in this range</span></label>
             <label>Pause between requests (seconds) <input name="sleep_requests" type="number" min="0" step="1" value="2" inputmode="numeric"></label>

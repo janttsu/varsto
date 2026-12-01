@@ -2,9 +2,10 @@
 //! Every import of this device in one list, for `varsto import jobs` and the
 //! Import page (`GET /api/import/jobs`):
 //!
-//! - torrent jobs (`crate::torrent`, `state/torrents/`) and YouTube jobs
-//!   (`crate::youtube`, `state/youtube/`), named `torrent:<info hash>` and
-//!   `youtube:<job id>` (a bare name is looked up in both kinds);
+//! - torrent jobs (`crate::torrent`, `state/torrents/`), YouTube jobs
+//!   (`crate::youtube`, `state/youtube/`) and GoPro jobs (`state/gopro/`),
+//!   named `torrent:<info hash>`, `youtube:<job id>` and `gopro:<job id>`
+//!   (a bare name is looked up in every kind);
 //! - imports the page started (a local directory, a git-annex repository,
 //!   a cloud drive through rclone), `run:<n>`, kept in memory while the
 //!   service runs;
@@ -33,9 +34,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use tiny_http::{Method, Request};
 use varsto_core::engine::{
-    find_job, find_youtube_job, torrent_jobs_at, youtube_jobs_at, FileOutcome, JobState,
-    TorrentAddOptions, TorrentJob, VideoStatus, YoutubeAddOptions, YoutubeJob, YtState,
-    DEFAULT_REFRESH_HOURS,
+    find_gopro_job, find_job, find_youtube_job, gopro_jobs_at, gopro_settings_at, torrent_jobs_at,
+    youtube_jobs_at, FileOutcome, GoproAddOptions, GoproFileStatus, GoproJob, GoproSettings,
+    GoproState, JobState, TorrentAddOptions, TorrentJob, VideoStatus, YoutubeAddOptions,
+    YoutubeJob, YtState, DEFAULT_REFRESH_HOURS,
 };
 use varsto_core::freespace::MinFree;
 use varsto_core::transmission::{self, AddSource, Rpc, RpcSettings};
@@ -97,6 +99,36 @@ pub struct JobRow {
     pub updated_utc: i64,
     /// What `POST /api/import/jobs/<id>/<action>` accepts for this row.
     pub actions: Vec<&'static str>,
+    /// The other device that runs this import (a request of this device),
+    /// by name.
+    pub device: Option<String>,
+    /// The space check of the whole job, in a sentence, when it was made.
+    pub space: Option<String>,
+    /// GoPro jobs: what the page shows besides the common fields.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gopro: Option<GoproInfo>,
+}
+
+/// What a GoPro row says besides the common fields.
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct GoproInfo {
+    /// The camera's Wi-Fi network.
+    pub ssid: String,
+    /// The file in hand and its place in the list (1-based) and the list's length.
+    pub file_no: u64,
+    pub files: u64,
+    /// Bytes of copied files that wait in the download directory.
+    pub kept_bytes: u64,
+    /// `safe` (confirmed: every file stored and checked), `deleted` (the
+    /// camera was emptied of them) or `not_yet`.
+    pub erase: &'static str,
+    /// Why it is not safe to erase the camera yet.
+    pub blockers: Vec<String>,
+    /// Copied files the camera still holds (what `delete-from-camera` removes).
+    pub deletable: u64,
+    pub deleted: u64,
+    /// The camera does not answer: the page shows how to turn its Wi-Fi on.
+    pub waiting_for_camera: bool,
 }
 
 /// A video of a YouTube job that failed.
@@ -155,6 +187,7 @@ pub fn torrent_row(j: &TorrentJob) -> JobRow {
         started_utc: j.created_utc,
         updated_utc: j.updated_utc,
         actions,
+        ..Default::default()
     }
 }
 
@@ -223,6 +256,79 @@ pub fn youtube_row(j: &YoutubeJob) -> JobRow {
         started_utc: j.created_utc,
         updated_utc: j.updated_utc,
         actions,
+        ..Default::default()
+    }
+}
+
+pub fn gopro_row(j: &GoproJob) -> JobRow {
+    let c = j.counts();
+    let confirmed = j.state == GoproState::Confirmed;
+    let finished = (confirmed && !j.delete_requested) || j.state == GoproState::Failed;
+    let at = j
+        .files
+        .iter()
+        .position(|f| f.status == GoproFileStatus::Pending && f.got_bytes > 0)
+        .or_else(|| {
+            j.files
+                .iter()
+                .position(|f| f.status == GoproFileStatus::Pending)
+        });
+    let downloading = j.state == GoproState::Downloading;
+    let current = at.filter(|_| downloading).map(|i| j.files[i].name.clone());
+    let mut actions = Vec::new();
+    if !confirmed && j.state != GoproState::Failed {
+        actions.push(if j.user_paused { "resume" } else { "pause" });
+        actions.push("retry");
+    }
+    if confirmed && j.deletable() > 0 && !j.delete_requested {
+        actions.push("delete-from-camera");
+    }
+    actions.push("remove");
+    let erase = if confirmed && c.deleted_from_camera > 0 && j.deletable() == 0 {
+        "deleted"
+    } else if confirmed {
+        "safe"
+    } else {
+        "not_yet"
+    };
+    JobRow {
+        id: format!("gopro:{}", j.id),
+        kind: "gopro".into(),
+        folder: j.folder.clone(),
+        title: format!("GoPro {}", j.ssid),
+        source: String::new(),
+        state: j.state.as_str().to_string(),
+        text: j.text.clone(),
+        done: c.stored + c.already_stored,
+        total: c.listed,
+        unit: "files",
+        bytes_done: c.bytes_done,
+        bytes_total: c.bytes_total,
+        current,
+        last_error: j.last_error.clone(),
+        retry_utc: (j.state == GoproState::Connecting && j.next_try_utc > 0)
+            .then_some(j.next_try_utc),
+        already_stored: Some(c.already_stored),
+        finished,
+        started_utc: j.created_utc,
+        updated_utc: j.updated_utc,
+        actions,
+        gopro: Some(GoproInfo {
+            ssid: j.ssid.clone(),
+            file_no: at.map_or(0, |i| i as u64 + 1),
+            files: c.listed,
+            kept_bytes: c.kept_bytes,
+            erase,
+            blockers: if confirmed {
+                Vec::new()
+            } else {
+                j.blockers.clone()
+            },
+            deletable: j.deletable(),
+            deleted: c.deleted_from_camera,
+            waiting_for_camera: j.state == GoproState::Connecting,
+        }),
+        ..Default::default()
     }
 }
 
@@ -412,13 +518,13 @@ fn run_row(r: &Run, task: Option<&varsto_core::activity::TaskView>) -> JobRow {
 fn apply_task(row: &mut JobRow, t: &varsto_core::activity::TaskView) {
     match t.unit {
         varsto_core::activity::Unit::Bytes => {
-            if row.unit != "videos" {
+            if row.unit != "videos" && row.kind != "gopro" {
                 row.bytes_done = t.done;
                 row.bytes_total = t.total;
             }
         }
         varsto_core::activity::Unit::Items => {
-            if row.unit == "files" && row.kind != "torrent" {
+            if row.unit == "files" && row.kind != "torrent" && row.kind != "gopro" {
                 row.done = t.done;
                 row.total = t.total;
             }
@@ -439,6 +545,7 @@ fn apply_task(row: &mut JobRow, t: &varsto_core::activity::TaskView) {
 pub fn job_rows(home: &Path) -> Vec<JobRow> {
     let mut out: Vec<JobRow> = torrent_jobs_at(home).iter().map(torrent_row).collect();
     out.extend(youtube_jobs_at(home).iter().map(youtube_row));
+    out.extend(gopro_jobs_at(home).iter().map(gopro_row));
     out
 }
 
@@ -485,6 +592,8 @@ pub fn rows(home: &Path) -> Vec<JobRow> {
             .map(|i| &tasks[i]);
         out.push(run_row(r, task));
     }
+    // Imports another device runs for this one.
+    out.extend(crate::import_remote::remote_rows(home));
     for (i, t) in tasks.iter().enumerate() {
         if used[i] {
             continue;
@@ -513,7 +622,7 @@ pub fn rows(home: &Path) -> Vec<JobRow> {
 }
 
 /// Whether a program is on the `PATH` (or named by `env`).
-fn on_path(program: &str, env: &str) -> bool {
+pub(crate) fn on_path(program: &str, env: &str) -> bool {
     if std::env::var_os(env).is_some_and(|v| !v.is_empty()) {
         return true;
     }
@@ -529,17 +638,22 @@ pub fn jobs_json(home: &Path) -> Value {
     let mobile = crate::desktop::mobile();
     json!({
         "jobs": rows(home),
+        "runners": crate::import_remote::runners_json(home),
         "platform": {
             "mobile": mobile,
             "torrents": cfg!(target_os = "linux") && !mobile,
             "youtube": !mobile && !cfg!(any(target_os = "android", target_os = "ios")),
+            // A camera is reached by this device itself (a phone joins its network).
+            "gopro": cfg!(any(target_os = "linux", target_os = "android")),
         },
         "tools": {
             "yt_dlp": on_path("yt-dlp", "VARSTO_YTDLP"),
             "transmission": on_path("transmission-daemon", "VARSTO_TRANSMISSION_URL"),
             "rclone": on_path("rclone", "VARSTO_RCLONE"),
             "git": on_path("git", "VARSTO_GIT"),
+            "nmcli": cfg!(target_os = "linux") && !mobile && on_path("nmcli", "VARSTO_NMCLI"),
         },
+        "gopro": gopro_settings_json(home),
         "defaults": {
             "free_min": "15%",
             "youtube_download_dir": default_youtube_download_dir()
@@ -550,7 +664,23 @@ pub fn jobs_json(home: &Path) -> Value {
             "rate": "600K",
             "concurrent_fragments": 1,
             "refresh_hours": DEFAULT_REFRESH_HOURS,
+            "gopro_spool_dir": default_gopro_spool_dir(home)
+                .map(|d| d.display().to_string())
+                .unwrap_or_default(),
         },
+    })
+}
+
+/// This device's GoPro settings for the page (the Wi-Fi password is never
+/// in it, only whether one is kept).
+fn gopro_settings_json(home: &Path) -> Value {
+    let s = gopro_settings_at(home);
+    json!({
+        "ssid": s.ssid,
+        "base_url": s.base_url,
+        "connect_for_me": s.connect_for_me,
+        "password_set": s.password_set,
+        "camera_url": varsto_core::gopro::DEFAULT_BASE_URL,
     })
 }
 
@@ -564,6 +694,8 @@ pub fn serve(state: &Shared, home: &Path, mut request: Request) -> Result<()> {
     let method = request.method().clone();
     let (status, v) = if method == Method::Get && path == "/api/import/jobs" {
         (200, jobs_json(home))
+    } else if method == Method::Get && path == "/api/gopro/settings" {
+        (200, gopro_settings_json(home))
     } else if method == Method::Post {
         let mut body = String::new();
         // A .torrent file comes in the body (base64).
@@ -572,9 +704,19 @@ pub fn serve(state: &Shared, home: &Path, mut request: Request) -> Result<()> {
             .take(8 << 20)
             .read_to_string(&mut body)?;
         let input: Value = serde_json::from_str(&body).unwrap_or(json!({}));
-        if path == "/api/import/start" {
+        if path == "/api/import/preflight" {
+            match crate::import_remote::preflight(state, home, &input) {
+                Ok(v) => (200, v),
+                Err(e) => (400, json!({"error": format!("{e:#}")})),
+            }
+        } else if path == "/api/import/start" {
             match start(state, home, &input) {
                 Ok(id) => (202, json!({"ok": true, "id": id})),
+                Err(e) => (400, json!({"error": format!("{e:#}")})),
+            }
+        } else if path == "/api/gopro/settings" {
+            match gopro_settings_post(state, &input) {
+                Ok(id) => (202, json!({"ok": true, "queued": id})),
                 Err(e) => (400, json!({"error": format!("{e:#}")})),
             }
         } else if let Some(rest) = path.strip_prefix("/api/import/jobs/") {
@@ -657,8 +799,30 @@ fn import_options(home: &Path, v: &Value) -> varsto_core::engine::ImportOptions 
 fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
     let kind = text(input, "kind");
     let folder = text(input, "folder");
+    let run_on = text(input, "run_on");
+    if !run_on.is_empty() {
+        // Another device of the vault runs it: the request is queued here
+        // and picked up there (`crate::import_remote`).
+        let (spec, title) = crate::import_remote::spec_from_input(input, &run_on)?;
+        let ri = RunInfo {
+            kind: spec.kind.clone(),
+            title: title.clone(),
+            source: title,
+            folder: folder.clone(),
+            verb: None,
+            target: None,
+            keep: false,
+        };
+        return Ok(spawn(
+            state,
+            ri,
+            Box::new(move |e: &mut Engine| {
+                Ok(json!({"request": e.import_request_queue(spec)?.id}))
+            }),
+        ));
+    }
     let mobile = crate::desktop::mobile();
-    if mobile && kind != "dir" {
+    if mobile && kind != "dir" && kind != "gopro" {
         bail!("this device imports folders of its own only; other sources are imported on a computer of the vault");
     }
     let (home, input) = (home.to_path_buf(), input.clone());
@@ -876,6 +1040,46 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
                 }),
             )
         }
+        "gopro" => {
+            let ssid = text(&input, "ssid");
+            if ssid.is_empty() {
+                bail!("name the camera's Wi-Fi network (the GoPro name it shows)");
+            }
+            let opts = GoproAddOptions {
+                ssid: ssid.clone(),
+                base_url: Some(text(&input, "base_url")).filter(|u| !u.is_empty()),
+                folder: Some(folder.clone()).filter(|f| !f.is_empty()),
+                storages: storages_of(&input),
+                free_min: MinFree::parse(&or(text(&input, "free_min"), "15%"))?,
+                spool_parent: match text(&input, "download_dir") {
+                    d if d.is_empty() => default_gopro_spool_dir(&home)?,
+                    d => PathBuf::from(d),
+                },
+                folder_parent: crate::desktop::folder_root(&home),
+                min_copies: (!yes(&input, "keep_policy"))
+                    .then(|| num(&input, "min_copies", 1).clamp(1, 16) as u32),
+                include_lrv: yes(&input, "include_lrv"),
+                delete_after: yes(&input, "delete_after"),
+                mobile_data: yes(&input, "mobile_data"),
+            };
+            let ri = RunInfo {
+                kind: "gopro".into(),
+                title: format!("GoPro {ssid}"),
+                source: ssid,
+                folder: folder.clone(),
+                verb: None,
+                target: None,
+                keep: false,
+            };
+            spawn(
+                state,
+                ri,
+                Box::new(move |e: &mut Engine| {
+                    let job = e.gopro_add(&opts)?;
+                    Ok(serde_json::to_value(&job)?)
+                }),
+            )
+        }
         "" => bail!("choose what to import"),
         other => bail!("unknown import source {other}"),
     };
@@ -915,7 +1119,38 @@ fn action(state: &Shared, home: &Path, rest: &str) -> (u16, Value) {
             }
         };
     }
-    if !matches!(verb, "pause" | "resume" | "remove" | "retry") {
+    if let Some(request) = id.strip_prefix("remote:") {
+        // A request of this device for another one: only taken off the list.
+        if verb != "remove" {
+            return (
+                400,
+                json!({"error": "a job another device runs is paused or stopped on that device"}),
+            );
+        }
+        let request = request.to_string();
+        let info = RunInfo {
+            kind: "import".into(),
+            title: request.clone(),
+            source: String::new(),
+            folder: String::new(),
+            verb: Some("remove".into()),
+            target: Some(id.clone()),
+            keep: false,
+        };
+        let run = spawn(
+            state,
+            info,
+            Box::new(move |e: &mut Engine| {
+                e.import_request_remove(&request)?;
+                Ok(json!({}))
+            }),
+        );
+        return (202, json!({"ok": true, "queued": run}));
+    }
+    if !matches!(
+        verb,
+        "pause" | "resume" | "remove" | "retry" | "delete-from-camera"
+    ) {
         return (404, json!({"error": format!("no action {verb}")}));
     }
     // Exact ids only here: the page sends what it was given.
@@ -926,9 +1161,16 @@ fn action(state: &Shared, home: &Path, rest: &str) -> (u16, Value) {
     if verb == "retry" && matches!(job, JobRef::Torrent(_)) {
         return (400, json!({"error": "a torrent job tries again by itself"}));
     }
+    if verb == "delete-from-camera" && !matches!(job, JobRef::Gopro(_)) {
+        return (
+            400,
+            json!({"error": "only a GoPro job can delete from a camera"}),
+        );
+    }
     let (kind, title, folder) = match &job {
         JobRef::Torrent(j) => ("torrent", j.name.clone(), j.folder.clone()),
         JobRef::Youtube(j) => ("youtube", j.label.clone(), j.folder.clone()),
+        JobRef::Gopro(j) => ("gopro", format!("GoPro {}", j.ssid), j.folder.clone()),
     };
     let verb = verb.to_string();
     let info = RunInfo {
@@ -977,6 +1219,17 @@ fn apply_action(
             };
             tagged(&after, &format!("youtube:{}", after.id), "youtube")
         }
+        JobRef::Gopro(j) => {
+            let after = match verb {
+                "pause" => e.gopro_set_paused(&j.id, true)?,
+                "resume" => e.gopro_set_paused(&j.id, false)?,
+                "remove" => e.gopro_remove(&j.id)?,
+                "retry" => e.gopro_retry(&j.id)?,
+                "delete-from-camera" => e.gopro_request_delete(&j.id)?,
+                other => bail!("a GoPro job cannot {other}"),
+            };
+            tagged(&after, &format!("gopro:{}", after.id), "gopro")
+        }
     }
 }
 
@@ -1015,6 +1268,7 @@ pub fn spawn_driver(state: Shared, stop: std::sync::Arc<std::sync::atomic::Atomi
 fn fingerprint(home: &Path) -> String {
     job_rows(home)
         .iter()
+        .chain(crate::import_remote::remote_rows(home).iter())
         .map(|r| {
             format!(
                 "{} {} {} {} {} {:?} {:?}",
@@ -1027,7 +1281,10 @@ fn fingerprint(home: &Path) -> String {
 
 fn step_jobs(state: &Shared, home: &Path) {
     let any = torrent_jobs_at(home).iter().any(|j| j.running())
-        || youtube_jobs_at(home).iter().any(|j| j.running());
+        || youtube_jobs_at(home).iter().any(|j| j.running())
+        || gopro_jobs_at(home)
+            .iter()
+            .any(|j| j.running() || j.delete_requested);
     if !any {
         return;
     }
@@ -1046,6 +1303,9 @@ fn step_jobs(state: &Shared, home: &Path) {
     if let Some(e) = st.engine.as_mut() {
         st.service.youtube_if_due(e);
     }
+    if let Some(e) = st.engine.as_mut() {
+        st.service.gopro_if_due(e);
+    }
 }
 
 /// Where YouTube downloads wait for import unless a job names its own
@@ -1057,30 +1317,84 @@ pub(crate) fn default_youtube_download_dir() -> Result<PathBuf> {
     }
 }
 
-/// A job of either kind.
+/// Where GoPro copies wait for import unless a job names its own directory:
+/// `~/Downloads/varsto-gopro`; on a phone next to the vault's directory (not
+/// inside it, which an import refuses).
+pub(crate) fn default_gopro_spool_dir(home: &Path) -> Result<PathBuf> {
+    if crate::desktop::mobile() {
+        return Ok(home.parent().unwrap_or(home).join("gopro-spool"));
+    }
+    match std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+        Some(h) => Ok(PathBuf::from(h).join("Downloads").join("varsto-gopro")),
+        None => bail!("give --download-dir"),
+    }
+}
+
+/// `POST /api/gopro/settings`: `ssid`, `base_url`, `connect_for_me`, and
+/// `password` (kept on this device only; `""` forgets it).
+fn gopro_settings_post(state: &Shared, input: &Value) -> Result<String> {
+    let base_url = text(input, "base_url");
+    if !base_url.is_empty() && !base_url.starts_with("http://") && !base_url.starts_with("https://")
+    {
+        bail!("the camera's address starts with http://");
+    }
+    let settings = GoproSettings {
+        ssid: text(input, "ssid"),
+        base_url,
+        connect_for_me: yes(input, "connect_for_me"),
+        password_set: false,
+    };
+    let password = input
+        .get("password")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let ri = RunInfo {
+        kind: "gopro".into(),
+        title: "GoPro settings".into(),
+        source: String::new(),
+        folder: String::new(),
+        verb: None,
+        target: None,
+        keep: false,
+    };
+    Ok(spawn(
+        state,
+        ri,
+        Box::new(move |e: &mut Engine| {
+            e.gopro_set_settings(&settings, password.as_deref())?;
+            Ok(json!({}))
+        }),
+    ))
+}
+
+/// A job of any kind.
 pub enum JobRef {
     Torrent(TorrentJob),
     Youtube(YoutubeJob),
+    Gopro(GoproJob),
 }
 
 impl JobRef {
-    /// `torrent:<info hash>` or `youtube:<job id>`.
+    /// `torrent:<info hash>`, `youtube:<job id>` or `gopro:<job id>`.
     pub fn id(&self) -> String {
         match self {
             JobRef::Torrent(j) => format!("torrent:{}", j.hash),
             JobRef::Youtube(j) => format!("youtube:{}", j.id),
+            JobRef::Gopro(j) => format!("gopro:{}", j.id),
         }
     }
     pub fn line(&self) -> String {
         match self {
             JobRef::Torrent(j) => j.line(),
             JobRef::Youtube(j) => j.line(),
+            JobRef::Gopro(j) => j.line(),
         }
     }
     pub fn value(&self) -> Result<Value> {
         match self {
             JobRef::Torrent(j) => tagged(j, &self.id(), "torrent"),
             JobRef::Youtube(j) => tagged(j, &self.id(), "youtube"),
+            JobRef::Gopro(j) => tagged(j, &self.id(), "gopro"),
         }
     }
 }
@@ -1106,12 +1420,17 @@ pub fn all_jobs(home: &Path) -> Vec<JobRef> {
             .into_iter()
             .map(|j| (j.created_utc, JobRef::Youtube(j))),
     );
+    out.extend(
+        gopro_jobs_at(home)
+            .into_iter()
+            .map(|j| (j.created_utc, JobRef::Gopro(j))),
+    );
     out.sort_by_key(|(t, _)| *t);
     out.into_iter().map(|(_, j)| j).collect()
 }
 
-/// A job by `torrent:<key>`, `youtube:<key>`, or a key of either kind: an
-/// id (or its start), a folder, a name or a YouTube address.
+/// A job by `torrent:<key>`, `youtube:<key>`, `gopro:<key>`, or a key of any
+/// kind: an id (or its start), a folder, a name or a YouTube address.
 pub fn find(home: &Path, key: &str) -> Result<JobRef> {
     let key = key.trim();
     if let Some(k) = key.strip_prefix("torrent:") {
@@ -1120,22 +1439,46 @@ pub fn find(home: &Path, key: &str) -> Result<JobRef> {
     if let Some(k) = key.strip_prefix("youtube:") {
         return Ok(JobRef::Youtube(find_youtube_job(home, k)?));
     }
-    match (find_job(home, key), find_youtube_job(home, key)) {
-        (Ok(t), Err(_)) => Ok(JobRef::Torrent(t)),
-        (Err(_), Ok(y)) => Ok(JobRef::Youtube(y)),
-        (Ok(_), Ok(_)) => bail!(
-            "{key} names a torrent job and a YouTube job: write torrent:{key} or youtube:{key}"
-        ),
-        (Err(t), Err(y)) => {
+    if let Some(k) = key.strip_prefix("gopro:") {
+        return Ok(JobRef::Gopro(find_gopro_job(home, k)?));
+    }
+    let mut hits: Vec<JobRef> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    match find_job(home, key) {
+        Ok(t) => hits.push(JobRef::Torrent(t)),
+        Err(e) => errors.push(format!("{e:#}")),
+    }
+    match find_youtube_job(home, key) {
+        Ok(y) => hits.push(JobRef::Youtube(y)),
+        Err(e) => errors.push(format!("{e:#}")),
+    }
+    match find_gopro_job(home, key) {
+        Ok(g) => hits.push(JobRef::Gopro(g)),
+        Err(e) => errors.push(format!("{e:#}")),
+    }
+    match hits.len() {
+        1 => Ok(hits.remove(0)),
+        0 => {
             // Several jobs of one kind: that answer says more.
-            let many = [t, y]
-                .into_iter()
-                .map(|e| format!("{e:#}"))
-                .find(|m| m.contains("more than one"));
-            match many {
+            match errors.into_iter().find(|m| m.contains("more than one")) {
                 Some(m) => bail!("{m}"),
                 None => bail!("no import job {key}: `varsto import jobs list` shows them"),
             }
+        }
+        _ => {
+            let names: Vec<String> = hits
+                .iter()
+                .map(|h| match h {
+                    JobRef::Torrent(_) => "torrent",
+                    JobRef::Youtube(_) => "youtube",
+                    JobRef::Gopro(_) => "gopro",
+                })
+                .map(|k| format!("{k}:{key}"))
+                .collect();
+            bail!(
+                "{key} names more than one kind of job: write {}",
+                names.join(" or ")
+            )
         }
     }
 }

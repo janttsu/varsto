@@ -207,6 +207,50 @@
    "Файлов к загрузке: $1"
   ],
   [
+   "^Waiting for (.+) to pick it up$",
+   "Ожидание, пока $1 подхватит запрос"
+  ],
+  [
+   "^Started on (.+)$",
+   "Запущено на $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Импорт поставлен в очередь на $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "Свободно на диске загрузок: $1, из них $2 остаётся свободным; размер станет известен, когда задание перечислит, что скачивать"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "Всего $1; свободно на диске загрузок $2, из них $3 остаётся свободным; помещается за один раз"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "Всего $1; свободно на диске загрузок $2, из них $3 остаётся свободным; скачивается партиями: $4"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "Всего $1; свободно на диске загрузок $2, из них $3 остаётся свободным; самый большой файл ($4) не помещается в оставшиеся $5: освободите место перед началом"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "это устройство не может выполнять импорт с YouTube (yt-dlp не найден)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "это устройство не может выполнять импорт торрентов (transmission-daemon не найден)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "это устройство не может выполнять импорт с YouTube"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "это устройство не может выполнять импорт торрентов"
+  ],
+  [
    "^(\\d+) bytes left$",
    "Осталось байт: $1"
   ],
@@ -1033,9 +1077,50 @@
     [
       "^(\\d+) kinds of messages$",
       "Видов сообщений: $1"
+    ],
+    [
+      "^Downloading (\\d+) of (\\d+) · (.+)$",
+      "Загрузка $1 из $2 · $3"
+    ],
+    [
+      "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+      "Ожидание Wi-Fi для загрузки · $1 хранится на этом устройстве"
+    ],
+    [
+      "^Waiting for room: (.+)$",
+      "Ожидание места: $1"
+    ],
+    [
+      "^Waiting for the camera: (.+)$",
+      "Ожидание камеры: $1"
+    ],
+    [
+      "^Not safe to erase yet: (.+)$",
+      "Стирать пока небезопасно: $1"
+    ],
+    [
+      "^listing the camera on (.+)$",
+      "получение списка с камеры в сети $1"
+    ],
+    [
+      "^checking the camera on (.+)$",
+      "проверка камеры в сети $1"
+    ],
+    [
+      "^(\\d+) files deleted from the camera$",
+      "С камеры удалено файлов: $1"
+    ],
+    [
+      "^Delete (\\d+) files from the camera$",
+      "Удалить с камеры файлов: $1"
+    ],
+    [
+      "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+      "Удалить задание GoPro $1? Папка $2 сохраняет все файлы; ещё не сохранённые файлы в каталоге загрузки остаются там; на камере ничего не меняется."
     ]
   ],
   "strings": {
+  "Upload over mobile data for this import": "Отправлять через мобильные данные для этого импорта",
   "Do it now": "Выполнить сейчас",
   "Waiting for more battery": "Ожидание заряда батареи",
   "Waiting for the device to cool down": "Ожидание, пока устройство остынет",
@@ -2973,6 +3058,17 @@
     "Start import": "Начать импорт",
     "Finished": "Завершено",
     "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Это устройство импортирует только свои папки. Импортируйте другие источники на компьютере хранилища: тогда папка дойдёт до этого устройства, как любая другая.",
+    "Run on": "Выполнять на",
+    "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Этот телефон не может сам скачивать торренты или YouTube; это делает компьютер вашего хранилища.",
+    "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Этот телефон не может сам скачивать видео с YouTube; это делает компьютер вашего хранилища. Пока ни один не может: откройте Varsto на компьютере с установленным yt-dlp, и он появится здесь.",
+    "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Этот телефон не может сам скачивать торренты; это делает компьютер вашего хранилища. Пока ни один не может: откройте Varsto на компьютере с установленным transmission-daemon, и он появится здесь.",
+    "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Этот компьютер скачивает в собственную папку загрузок и со своими настройками и подхватит запрос при следующей синхронизации.",
+    "Waiting for the other device": "Ожидание другого устройства",
+    "Started on the other device": "Запущено на другом устройстве",
+    "Refused": "Отклонено",
+    "Removed on the other device": "Удалено на другом устройстве",
+    "Runs on": "Выполняется на",
+    "The job was removed on this device": "Задание удалено на этом устройстве",
     "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Торренты импортируются только на Linux: Varsto управляет transmission-daemon на том же компьютере.",
     "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "Импорт YouTube выполняется только на компьютерах (Linux, macOS, Windows), через yt-dlp.",
     "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "На этом компьютере нет yt-dlp. Установите его (pacman -S yt-dlp, apt install yt-dlp или brew install yt-dlp), поддерживайте его в актуальном состоянии и затем начните импорт.",
@@ -3128,6 +3224,39 @@
     "Daily summary": "Ежедневная сводка",
     "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "Раз в день: Varsto работает и сколько было оповещений. Так видно, что устройство живо.",
     "Other messages": "Другие сообщения",
-    "Anything else Varsto reports.": "Всё остальное, о чём сообщает Varsto."
+    "Anything else Varsto reports.": "Всё остальное, о чём сообщает Varsto.",
+  "GoPro camera": "Камера GoPro",
+  "Over the camera's own Wi-Fi": "Через собственную сеть Wi-Fi камеры",
+  "Camera's Wi-Fi network": "Сеть Wi-Fi камеры",
+  "Wi-Fi password": "Пароль Wi-Fi",
+  "kept on this device only": "хранится только на этом устройстве",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Сначала включите беспроводное подключение камеры (Подключения → Подключить устройство).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto сам подключается к сети Wi-Fi камеры. Пока телефон в ней, он не может пользоваться домашним Wi-Fi; файлы будут загружены, когда телефон снова окажется в сети.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Подключите этот компьютер к сети Wi-Fi камеры перед началом или позвольте Varsto сделать это ниже. Пока компьютер в сети камеры, у него может не быть интернета; файлы будут загружены, как только он появится снова.",
+  "Join the camera's Wi-Fi for me": "Подключиться к сети Wi-Fi камеры за меня",
+  "Camera address": "Адрес камеры",
+  "only if the camera is not at its usual address": "только если камера не по своему обычному адресу",
+  "Also copy the low-resolution videos (.LRV)": "Копировать также видео низкого разрешения (.LRV)",
+  "Delete the files from the camera once everything is stored and checked": "Удалить файлы с камеры, когда всё сохранено и проверено",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Выключено, пока вы не выберете это: камера никогда не очищается сама. Файлы можно удалить и позже кнопкой, после проверки.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "Импорт с GoPro пока работает только на компьютерах с Linux и телефонах с Android.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Укажите сеть Wi-Fi камеры (имя GoPro, которое она показывает).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "Не удалось подключиться к сети Wi-Fi камеры. Включено ли её беспроводное подключение и верен ли пароль?",
+  "kept; type a new one to replace it": "сохранён; введите новый, чтобы заменить",
+  "Waiting for the camera": "Ожидание камеры",
+  "Safe to erase": "Можно стирать",
+  "Delete from the camera": "Удалить с камеры",
+  "Deleting…": "Удаление…",
+  "Try the camera again": "Повторить попытку с камерой",
+  "Delete 1 file from the camera": "Удалить 1 файл с камеры",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "Удалить скопированные файлы с камеры? Удаляются только файлы, которые остались такими же, как при копировании; камера не сможет их восстановить.",
+  "Delete from the camera?": "Удалить с камеры?",
+  "Delete": "Удалить",
+  "The copied files were deleted from the camera.": "Скопированные файлы удалены с камеры.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Все файлы сохранены и проверены. Камеру можно безопасно очищать.",
+  "Not safe to erase yet:": "Стирать пока небезопасно:",
+  "pausing": "приостановка",
+  "deleting the copied files from the camera": "удаляются скопированные файлы с камеры",
+  "waiting for the first listing": "ожидание первого списка"
   }
 }

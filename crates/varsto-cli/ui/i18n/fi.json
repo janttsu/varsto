@@ -1,5 +1,6 @@
 {
  "strings": {
+  "Upload over mobile data for this import": "Lähetä tämän tuonnin tiedostot myös mobiilidatalla",
   "Do it now": "Tee se nyt",
   "Waiting for more battery": "Odotetaan, että akussa on enemmän virtaa",
   "Waiting for the device to cool down": "Odotetaan, että laite jäähtyy",
@@ -1936,6 +1937,17 @@
   "Start import": "Aloita tuonti",
   "Finished": "Valmiit",
   "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Tämä laite tuo vain omia kansioitaan. Tuo muut lähteet holvin tietokoneella: kansio tulee sitten tälle laitteelle kuten mikä tahansa muu.",
+  "Run on": "Suorita laitteella",
+  "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Tämä puhelin ei voi itse ladata torrentteja tai YouTubea; holvisi tietokone tekee sen.",
+  "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Tämä puhelin ei voi itse ladata YouTube-videoita; holvisi tietokone tekee sen. Yksikään ei vielä pysty: avaa Varsto tietokoneella, jossa on yt-dlp, niin se ilmestyy tähän.",
+  "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Tämä puhelin ei voi itse ladata torrentteja; holvisi tietokone tekee sen. Yksikään ei vielä pysty: avaa Varsto tietokoneella, jossa on transmission-daemon, niin se ilmestyy tähän.",
+  "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Tuo tietokone lataa omaan lataushakemistoonsa ja omilla asetuksillaan, ja ottaa pyynnön hoitaakseen seuraavalla synkronoinnillaan.",
+  "Waiting for the other device": "Odottaa toista laitetta",
+  "Started on the other device": "Käynnistetty toisella laitteella",
+  "Refused": "Hylätty",
+  "Removed on the other device": "Poistettu toiselta laitteelta",
+  "Runs on": "Suorittaa",
+  "The job was removed on this device": "Työ poistettiin tältä laitteelta",
   "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Torrentit tuodaan vain Linuxissa: Varsto ohjaa samalla tietokoneella toimivaa transmission-daemonia.",
   "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "YouTube-tuonnit toimivat vain tietokoneilla (Linux, macOS, Windows) yt-dlp:n avulla.",
   "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "yt-dlp:tä ei löytynyt tältä tietokoneelta. Asenna se (pacman -S yt-dlp, apt install yt-dlp tai brew install yt-dlp), pidä se ajan tasalla ja aloita sitten tuonti.",
@@ -2092,7 +2104,40 @@
   "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "Kerran päivässä: Varsto on käynnissä ja kuinka monta hälytystä oli. Osoittaa, että laite on elossa.",
   "Other messages": "Muut viestit",
   "Anything else Varsto reports.": "Kaikki muu, mistä Varsto ilmoittaa.",
-  "No analysis yet. Write one yourself.": "Ei vielä analyysia. Kirjoita se itse."
+  "No analysis yet. Write one yourself.": "Ei vielä analyysia. Kirjoita se itse.",
+  "GoPro camera": "GoPro-kamera",
+  "Over the camera's own Wi-Fi": "Kameran oman Wi-Fi-verkon kautta",
+  "Camera's Wi-Fi network": "Kameran Wi-Fi-verkko",
+  "Wi-Fi password": "Wi-Fi-salasana",
+  "kept on this device only": "tallennetaan vain tälle laitteelle",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Kytke ensin kameran langaton yhteys päälle (Yhteydet → Yhdistä laite).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto liittyy kameran Wi-Fi-verkkoon itse. Kun puhelin on siinä, se ei voi käyttää kotisi Wi-Fiä; tiedostot ladataan, kun puhelin on taas verkossa.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Liity kameran Wi-Fi-verkkoon tällä tietokoneella ennen aloitusta tai anna Varston tehdä se puolestasi alla. Kun tietokone on kameran verkossa, internetyhteys voi puuttua; tiedostot ladataan heti, kun yhteys on taas olemassa.",
+  "Join the camera's Wi-Fi for me": "Liity kameran Wi-Fi-verkkoon puolestani",
+  "Camera address": "Kameran osoite",
+  "only if the camera is not at its usual address": "vain jos kamera ei ole tavallisessa osoitteessaan",
+  "Also copy the low-resolution videos (.LRV)": "Kopioi myös pienen resoluution videot (.LRV)",
+  "Delete the files from the camera once everything is stored and checked": "Poista tiedostot kamerasta, kun kaikki on tallennettu ja tarkistettu",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Pois päältä, ellet valitse sitä: kameraa ei koskaan tyhjennetä itsestään. Voit poistaa tiedostot myös myöhemmin painikkeella tarkistuksen jälkeen.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-tuonnit toimivat toistaiseksi vain Linux-tietokoneilla ja Android-puhelimilla.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Anna kameran Wi-Fi-verkon nimi (GoPro-nimi, jonka kamera näyttää).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "Kameran Wi-Fi-verkkoon ei saatu yhteyttä. Onko sen langaton yhteys päällä ja onko salasana oikein?",
+  "kept; type a new one to replace it": "tallennettu; kirjoita uusi korvataksesi sen",
+  "Waiting for the camera": "Odottaa kameraa",
+  "Safe to erase": "Turvallista tyhjentää",
+  "Delete from the camera": "Poista kamerasta",
+  "Deleting…": "Poistetaan…",
+  "Try the camera again": "Yritä kameraa uudelleen",
+  "Delete 1 file from the camera": "Poista 1 tiedosto kamerasta",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "Poistetaanko kopioidut tiedostot kamerasta? Vain tiedostot, jotka ovat yhä sellaisia kuin kopioitiin, poistetaan, eikä kamera voi palauttaa niitä.",
+  "Delete from the camera?": "Poistetaanko kamerasta?",
+  "Delete": "Poista",
+  "The copied files were deleted from the camera.": "Kopioidut tiedostot poistettiin kamerasta.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Kaikki tiedostot on tallennettu ja tarkistettu. Kameran voi turvallisesti tyhjentää.",
+  "Not safe to erase yet:": "Ei vielä turvallista tyhjentää:",
+  "pausing": "keskeytetään",
+  "deleting the copied files from the camera": "poistetaan kopioidut tiedostot kamerasta",
+  "waiting for the first listing": "odotetaan ensimmäistä luetteloa"
  },
  "patterns": [
   [
@@ -2102,6 +2147,50 @@
   [
    "^Files to download: (\\d+)$",
    "Ladattavia tiedostoja: $1"
+  ],
+  [
+   "^Waiting for (.+) to pick it up$",
+   "Odotetaan, että $1 ottaa tämän hoitaakseen"
+  ],
+  [
+   "^Started on (.+)$",
+   "Käynnistetty laitteella $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Tuonti jonotettu laitteelle $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "$1 vapaana latauslevyllä, josta $2 pidetään vapaana; koko selviää, kun työ on listannut ladattavat"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "Yhteensä $1; latauslevyllä on vapaana $2, josta $3 pidetään vapaana; mahtuu kerralla"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "Yhteensä $1; latauslevyllä on vapaana $2, josta $3 pidetään vapaana; ladataan $4 erässä"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "Yhteensä $1; latauslevyllä on vapaana $2, josta $3 pidetään vapaana; suurin tiedosto ($4) ei mahdu jäljellä olevaan tilaan ($5): vapauta tilaa ennen aloitusta"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "tämä laite ei voi suorittaa YouTube-tuonteja (yt-dlp:tä ei löytynyt)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "tämä laite ei voi suorittaa torrent-tuonteja (transmission-daemonia ei löytynyt)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "tämä laite ei voi suorittaa YouTube-tuonteja"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "tämä laite ei voi suorittaa torrent-tuonteja"
   ],
   [
    "^Is this (.+)'s request\\?$",
@@ -2934,6 +3023,46 @@
   [
    "^(\\d+) kinds of messages$",
    "$1 viestityyppiä"
+  ],
+  [
+   "^Downloading (\\d+) of (\\d+) · (.+)$",
+   "Ladataan $1 / $2 · $3"
+  ],
+  [
+   "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+   "Odotetaan Wi-Fi-yhteyttä lähetystä varten · $1 odottaa tällä laitteella"
+  ],
+  [
+   "^Waiting for room: (.+)$",
+   "Odotetaan tilaa: $1"
+  ],
+  [
+   "^Waiting for the camera: (.+)$",
+   "Odotetaan kameraa: $1"
+  ],
+  [
+   "^Not safe to erase yet: (.+)$",
+   "Ei vielä turvallista tyhjentää: $1"
+  ],
+  [
+   "^listing the camera on (.+)$",
+   "luetteloidaan kameraa verkossa $1"
+  ],
+  [
+   "^checking the camera on (.+)$",
+   "tarkistetaan kamera verkossa $1"
+  ],
+  [
+   "^(\\d+) files deleted from the camera$",
+   "$1 tiedostoa poistettu kamerasta"
+  ],
+  [
+   "^Delete (\\d+) files from the camera$",
+   "Poista $1 tiedostoa kamerasta"
+  ],
+  [
+   "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+   "Poistetaanko GoPro-työ $1? Kansio $2 säilyttää kaikki tiedostot; lataushakemiston tiedostot, joita ei ole vielä tallennettu, jäävät sinne; kamerassa ei muuteta mitään."
   ]
  ],
  "parts": [

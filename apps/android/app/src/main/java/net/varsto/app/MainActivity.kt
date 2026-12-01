@@ -316,6 +316,25 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun shareFile(path: String) = handOff(path, true)
+
+        /** GoPro import (see GoproLink): keep the camera network's password, sealed by the Keystore. */
+        @JavascriptInterface
+        fun goproSetPassword(ssid: String, password: String) = GoproLink.setPassword(applicationContext, ssid, password)
+
+        /** Join the camera's Wi-Fi as a second network and relay it to 127.0.0.1; goproState says how it goes. */
+        @JavascriptInterface
+        fun goproConnect(ssid: String) {
+            handler.post { GoproLink.connect(applicationContext, ssid) }
+        }
+
+        @JavascriptInterface
+        fun goproDisconnect() {
+            handler.post { GoproLink.disconnect(applicationContext) }
+        }
+
+        /** {"state": idle|connecting|connected|failed, "base_url", "error"} */
+        @JavascriptInterface
+        fun goproState(): String = GoproLink.stateJson()
     }
 
     private fun pokeCameraUpload() {

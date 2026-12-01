@@ -66,11 +66,13 @@ mod folder_rules;
 mod folder_safety;
 mod forward;
 mod fsck3_ops;
+mod gopro;
 mod guide;
 mod health;
 mod help;
 mod history;
 mod home_lock;
+mod import_remote;
 mod imports;
 mod ledger3_ops;
 mod ledger_heads;
@@ -134,12 +136,18 @@ pub use forward::{
     ForwardFolder, ForwardOptions, ForwardReport, ForwardSettings, ForwardStatus, LEASE_SLOT_SECS,
     LEASE_WORK_SECS,
 };
+pub use gopro::{
+    find_gopro_job, gopro_jobs_at, gopro_settings_at, BlockingGoproEnv,
+    FileCounts as GoproFileCounts, FileStatus as GoproFileStatus, GoproAddOptions, GoproEnv,
+    GoproFile, GoproJob, GoproSettings, GoproState, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
+};
 pub use health::{is_network_error, StorageDown, StorageHealth};
 pub use help::{help_without_vault, HelpObserved};
 pub use history::{
     history_kept, parse_utc, FolderHistory, HistoryItem, HistoryList, HistoryRestoreReport,
     HistoryStatus, HistoryTarget, DEFAULT_HISTORY_DAYS, MAX_HISTORY_DAYS,
 };
+pub use import_remote::{RemoteRound, RemoteRunner, RequestSpec};
 pub use imports::{
     CleanupFile, ImportCleanupReport, ImportOptions, ImportReport, ImportStatus, ImportVerify,
     MissingFile,

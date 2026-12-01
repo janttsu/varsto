@@ -1,5 +1,6 @@
 {
  "strings": {
+  "Upload over mobile data for this import": "Ladda upp via mobildata för den här importen",
   "Do it now": "Gör det nu",
   "Waiting for more battery": "Väntar på mer batteri",
   "Waiting for the device to cool down": "Väntar på att enheten ska svalna",
@@ -1936,6 +1937,17 @@
   "Start import": "Starta importen",
   "Finished": "Klara",
   "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Den här enheten importerar bara sina egna mappar. Importera andra källor på en dator i valvet: mappen når sedan den här enheten som vilken annan som helst.",
+  "Run on": "Kör på",
+  "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Den här telefonen kan inte ladda ner torrenter eller YouTube själv; en dator i ditt valv gör det.",
+  "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Den här telefonen kan inte ladda ner YouTube-videor själv; en dator i ditt valv gör det. Ingen kan än: öppna Varsto på en dator där yt-dlp är installerat, så dyker den upp här.",
+  "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Den här telefonen kan inte ladda ner torrenter själv; en dator i ditt valv gör det. Ingen kan än: öppna Varsto på en dator där transmission-daemon är installerat, så dyker den upp här.",
+  "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Den datorn laddar ner till sin egen nedladdningsmapp och med sina egna inställningar, och tar upp begäran vid nästa synkronisering.",
+  "Waiting for the other device": "Väntar på den andra enheten",
+  "Started on the other device": "Startad på den andra enheten",
+  "Refused": "Avvisad",
+  "Removed on the other device": "Borttagen på den andra enheten",
+  "Runs on": "Körs på",
+  "The job was removed on this device": "Jobbet togs bort på den här enheten",
   "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Torrenter importeras bara på Linux: Varsto styr en transmission-daemon på samma dator.",
   "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "YouTube-importer körs bara på datorer (Linux, macOS, Windows) med yt-dlp.",
   "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "yt-dlp hittades inte på den här datorn. Installera det (pacman -S yt-dlp, apt install yt-dlp eller brew install yt-dlp), håll det uppdaterat och starta sedan importen.",
@@ -2092,7 +2104,40 @@
   "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "En gång per dygn: Varsto körs, och hur många varningar det var. Visar att enheten lever.",
   "Other messages": "Övriga meddelanden",
   "Anything else Varsto reports.": "Allt annat som Varsto rapporterar.",
-  "No analysis yet. Write one yourself.": "Ingen analys ännu. Skriv en själv."
+  "No analysis yet. Write one yourself.": "Ingen analys ännu. Skriv en själv.",
+  "GoPro camera": "GoPro-kamera",
+  "Over the camera's own Wi-Fi": "Via kamerans eget Wi-Fi",
+  "Camera's Wi-Fi network": "Kamerans Wi-Fi-nätverk",
+  "Wi-Fi password": "Wi-Fi-lösenord",
+  "kept on this device only": "sparas bara på den här enheten",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Slå först på kamerans trådlösa anslutning (Anslutningar → Anslut enhet).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto ansluter själv till kamerans Wi-Fi. Medan telefonen är på det kan den inte använda ditt Wi-Fi hemma; filerna laddas upp när telefonen är på ett nätverk igen.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Anslut till kamerans Wi-Fi på den här datorn innan du börjar, eller låt Varsto göra det åt dig nedan. Medan datorn är på kamerans nätverk kan den sakna internet; filerna laddas upp så snart internet är tillbaka.",
+  "Join the camera's Wi-Fi for me": "Anslut till kamerans Wi-Fi åt mig",
+  "Camera address": "Kamerans adress",
+  "only if the camera is not at its usual address": "bara om kameran inte finns på sin vanliga adress",
+  "Also copy the low-resolution videos (.LRV)": "Kopiera även videorna med låg upplösning (.LRV)",
+  "Delete the files from the camera once everything is stored and checked": "Ta bort filerna från kameran när allt är lagrat och kontrollerat",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Av om du inte väljer det: kameran töms aldrig av sig själv. Du kan också ta bort filerna senare med en knapp, efter kontrollen.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-importer fungerar än så länge bara på Linux-datorer och Android-telefoner.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Ange kamerans Wi-Fi-nätverk (GoPro-namnet som kameran visar).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "Det gick inte att ansluta till kamerans Wi-Fi. Är dess trådlösa anslutning på och är lösenordet rätt?",
+  "kept; type a new one to replace it": "sparat; skriv ett nytt för att ersätta det",
+  "Waiting for the camera": "Väntar på kameran",
+  "Safe to erase": "Säkert att tömma",
+  "Delete from the camera": "Ta bort från kameran",
+  "Deleting…": "Tar bort…",
+  "Try the camera again": "Försök med kameran igen",
+  "Delete 1 file from the camera": "Ta bort 1 fil från kameran",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "Ta bort de kopierade filerna från kameran? Bara filer som fortfarande är det som kopierades tas bort, och kameran kan inte få tillbaka dem.",
+  "Delete from the camera?": "Ta bort från kameran?",
+  "Delete": "Ta bort",
+  "The copied files were deleted from the camera.": "De kopierade filerna togs bort från kameran.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Alla filer är lagrade och kontrollerade. Det är säkert att tömma kameran.",
+  "Not safe to erase yet:": "Inte säkert att tömma än:",
+  "pausing": "pausar",
+  "deleting the copied files from the camera": "tar bort de kopierade filerna från kameran",
+  "waiting for the first listing": "väntar på första listan"
  },
  "patterns": [
   [
@@ -2102,6 +2147,50 @@
   [
    "^Files to download: (\\d+)$",
    "Filer att hämta: $1"
+  ],
+  [
+   "^Waiting for (.+) to pick it up$",
+   "Väntar på att $1 ska ta emot den"
+  ],
+  [
+   "^Started on (.+)$",
+   "Startad på $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Import köad på $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "$1 ledigt på nedladdningsdisken, varav $2 hålls ledigt; storleken blir känd när jobbet har listat vad det laddar ner"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "Totalt $1; $2 ledigt på nedladdningsdisken, varav $3 hålls ledigt; det ryms på en gång"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "Totalt $1; $2 ledigt på nedladdningsdisken, varav $3 hålls ledigt; det laddas ner i $4 omgångar"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "Totalt $1; $2 ledigt på nedladdningsdisken, varav $3 hålls ledigt; den största filen ($4) ryms inte i de $5 som finns kvar: frigör utrymme innan du startar"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "den här enheten kan inte köra YouTube-importer (yt-dlp hittades inte)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "den här enheten kan inte köra torrent-importer (transmission-daemon hittades inte)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "den här enheten kan inte köra YouTube-importer"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "den här enheten kan inte köra torrent-importer"
   ],
   [
    "^Is this (.+)'s request\\?$",
@@ -2934,6 +3023,46 @@
   [
    "^(\\d+) kinds of messages$",
    "$1 sorters meddelanden"
+  ],
+  [
+   "^Downloading (\\d+) of (\\d+) · (.+)$",
+   "Laddar ner $1 av $2 · $3"
+  ],
+  [
+   "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+   "Väntar på Wi-Fi för uppladdning · $1 ligger kvar på den här enheten"
+  ],
+  [
+   "^Waiting for room: (.+)$",
+   "Väntar på utrymme: $1"
+  ],
+  [
+   "^Waiting for the camera: (.+)$",
+   "Väntar på kameran: $1"
+  ],
+  [
+   "^Not safe to erase yet: (.+)$",
+   "Inte säkert att tömma än: $1"
+  ],
+  [
+   "^listing the camera on (.+)$",
+   "listar kameran på $1"
+  ],
+  [
+   "^checking the camera on (.+)$",
+   "kontrollerar kameran på $1"
+  ],
+  [
+   "^(\\d+) files deleted from the camera$",
+   "$1 filer borttagna från kameran"
+  ],
+  [
+   "^Delete (\\d+) files from the camera$",
+   "Ta bort $1 filer från kameran"
+  ],
+  [
+   "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+   "Ta bort GoPro-jobbet $1? Mappen $2 behåller alla filer; filer i nedladdningskatalogen som inte har lagrats ännu blir kvar där; ingenting ändras på kameran."
   ]
  ],
  "parts": [

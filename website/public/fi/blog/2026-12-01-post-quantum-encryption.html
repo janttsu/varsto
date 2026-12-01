@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista</title>
+<meta name="description" content="Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista">
+<meta property="og:description" content="Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.">
+<meta property="og:url" content="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fi_FI">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-01-post-quantum-encryption.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista","description":"Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.","datePublished":"2026-12-01","url":"https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fi/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=3886a51cdd">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Siirry sisältöön</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha-ohjelmisto, ei tuotantodatalle.</strong> Virheet voivat hävittää dataa, tallennusmuoto voi muuttua ilman siirtotyökalua, eikä salausta ole vielä auditoitu. Pidä omat varmuuskopiosi ja varmista, että voit palauttaa niistä.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../fi/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <nav class="main" aria-label="Päävalikko">
+      <a href="../../fi/features/">Ominaisuudet</a>
+      <a href="../../fi/how-it-works/">Miten se toimii</a>
+      <a href="../../fi/compare/">Vertailu</a>
+      <a href="../../docs/">Dokumentaatio (en)</a>
+      <a href="../../fi/blog/" aria-current="page">Blogi</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Kieli">FI</summary>
+        <nav class="pop-body langs" aria-label="Kieli"><a href="../../blog/2026-12-01-post-quantum-encryption.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-01-post-quantum-encryption.html" hreflang="fi" lang="fi" aria-current="true">Suomi</a><a href="../../sv/blog/2026-12-01-post-quantum-encryption.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-01-post-quantum-encryption.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-01-post-quantum-encryption.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-01-post-quantum-encryption.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-01-post-quantum-encryption.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../fi/downloads/">Lataa</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Valikko"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Valikko"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/compare/">Vertailu</a><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/downloads/">Lataukset</a><a href="../../fi/blog/" aria-current="page">Blogi</a><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista</h1><p class="note"><time datetime="2026-12-01">2026-12-01</time></p>
+<p>Anthropic julkaisi eilen neljä tutkimusartikkelia hilapohjaisesta kryptografiasta eli matematiikasta, johon uudet kvanttiturvalliset salausstandardit perustuvat. Yksi artikkeleista kuvaa kvanttialgoritmin tätä matematiikkaa vastaan. Varsto käyttää näitä standardeja, joten tänään on hyvä päivä selittää, mitä Varsto tekee, miksi, ja onko jokin muuttunut.</p>
+<p>Lyhyt vastaus: tämänhetkisen tiedon mukaan Varstolla salattu data on turvassa, eikä Varsto nojaa pelkkiin hiloihin.</p>
+<h2 id="miksi-siirtyä-kvanttiturvalliseen-salaukseen-jo-nyt">Miksi siirtyä kvanttiturvalliseen salaukseen jo nyt</h2>
+<p>Riittävän suuri kvanttitietokone rikkoisi julkisen avaimen algoritmit, joita lähes kaikki käyttävät nykyään: RSA:n ja elliptiset käyrät, niiden joukossa X25519:n ja Ed25519:n. Tällaista konetta ei ole vielä kenelläkään, eikä kukaan tiedä, milloin sellainen on olemassa. Silti on kolme syytä olla odottamatta.</p>
+<ul>
+<li><strong>Kerää nyt, pura myöhemmin (harvest now, decrypt later).</strong> Salatun datan voi kopioida jo tänään ja säilyttää, kunnes sen saa avattua. Se, mitä tallennat jonkun toisen levylle tai pilveen, on juuri sellaista dataa, joka voidaan kopioida.</li>
+<li><strong>Arkistot elävät pitkään.</strong> Valokuvia, asiakirjoja ja varmuuskopioita säilytetään vuosikymmeniä. Salauksen on kestettävä niin kauan kuin data on tärkeää, ei vain ensi vuoteen.</li>
+<li><strong>Siirtymä on hidas.</strong> Algoritmien vaihtaminen tallennusmuodoissa, laitteissa ja ohjelmistoissa vie vuosia. Aloittaminen vasta uhan toteuduttua on liian myöhäistä.</li>
+</ul>
+<p>Standardit ovat valmiita. NIST viimeisteli elokuussa 2024 avaimenvaihtoon tarkoitetun ML-KEM:n (<a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>) sekä allekirjoituksiin tarkoitetut ML-DSA:n (<a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>) ja SLH-DSA:n (<a href="https://csrc.nist.gov/pubs/fips/205/final">FIPS 205</a>).</p>
+<h2 id="mitä-varsto-käyttää">Mitä Varsto käyttää</h2>
+<p>Varstossa on kolme salauskerrosta. Yksityiskohdat ovat <a href="../../docs/alpha-0-format.html">tallennusmuodon määrittelyssä</a> ja <a href="../../docs/key-hierarchy.html">avainhierarkiassa</a>.</p>
+<ul>
+<li><strong>Tiedostojen sisältö, tiedostonimet ja metatiedot</strong> salataan XChaCha20-Poly1305:llä 256-bittisillä avaimilla. Avaimet johdetaan toisistaan BLAKE3:lla, ja salalause venytetään Argon2id:llä. Tämä kerros on symmetrinen. Kvanttitietokoneet heikentävät symmetristä salausta paljon vähemmän kuin julkisen avaimen salausta, ja 256-bittiset avaimet jättävät reilun turvamarginaalin.</li>
+<li><strong>Toiselle laitteelle kulkevat avaimet</strong>, kun yhdistät uuden laitteen tai annat jollekulle pääsyn kansioon, sinetöidään X25519:n ja ML-KEM-768:n hybridillä. Molemmat tuottavat salaisuuden, ja kaksi salaisuutta tiivistetään yhteen käytettäväksi avaimeksi.</li>
+<li><strong>Allekirjoitukset</strong> laitetietueissa ja holvin allekirjoitetuissa tietueissa ovat Ed25519:n ja ML-DSA-65:n hybridi. Allekirjoitus hyväksytään vain, jos molemmat osat läpäisevät tarkistuksen.</li>
+</ul>
+<p>Hybridien syy on yksinkertainen. ML-KEM ja ML-DSA ovat uusia, ja X25519:ää ja Ed25519:ää on yritetty murtaa pitkään tuloksetta, mutta kvanttitietokone rikkoisi ne. Kun molemmat ovat mukana, hyökkääjän on murrettava molemmat: klassinen osa, johon tarvitaan suuri kvanttitietokone, ja kvanttiturvallinen osa, johon tarvitaan hiloihin kohdistuva hyökkäys, jota kenelläkään ei ole.</p>
+<p>Kaikki ei ole vielä hybridiä. Esimerkiksi laitteidesi väliset suorat yhteydet käyttävät TLS 1.3:a klassisella avaimenvaihdolla, ja julkaisulataukset allekirjoitetaan Ed25519:llä. Tiedostojen sisältö kulkee näissä yhteyksissä samoina salattuina lohkoina, jotka ovat tallennuspaikoissasi, joten tänään tallennettu yhteys ei paljasta tiedostojen sisältöä myöhemmin.</p>
+<h2 id="mitä-anthropic-julkaisi">Mitä Anthropic julkaisi</h2>
+<p>Uutisten (<a href="https://thenextweb.com/news/anthropic-claude-theoretical-attack-post-quantum-encryption">The Next Web</a>, <a href="https://pasqualepillitteri.it/en/news/38170/anthropic-lattice-attack-ml-kem">Pasquale Pillitteri</a>) mukaan yksi neljästä artikkelista esittää kvanttialgoritmin, joka ratkaisee tiettyjä rakenteellisten hilojen ongelmia, siis sellaisten, joihin ML-KEM ja ML-DSA perustuvat, nopeammin kuin mikään aiemmin tunnettu menetelmä. Muut kolme vahvistavat teoreettisia perusteita rakenteettomille hiloille.</p>
+<p>Nopeutus on teoreettinen. Se tulee esiin, kun hilan dimensio kasvaa selvästi käytännössä käytettyjä kokoja suuremmaksi. ML-KEM:n ja ML-DSA:n käyttämillä kooilla uusi algoritmi on paljon kalliimpi kuin jo tunnetut hyökkäykset, ja ne olivat ulottumattomissa. Työn ennen julkaisua tarkastaneet kryptografit kutsuivat hyökkäystä "galaktiseksi". Tämä pätee jopa pienimpiin parametrijoukkoihin, ML-KEM-512:een ja ML-DSA-44:ään. Varsto käyttää keskimmäisiä, ML-KEM-768:aa ja ML-DSA-65:tä.</p>
+<p>Anthropic itse sanoo, ettei tuloksilla ole käytännön seurauksia nykyisille tietoturvajärjestelmille, ja se pitää molempia standardeja yhä vahvimpien saatavilla olevien julkisen avaimen algoritmien joukossa. Se sanoo myös, että sen pitkän aikavälin luottamus rakenteellisiin hiloihin on aiempaa pienempi. Se on reilu tiivistys: mikään ei ole rikki, mutta nyt on olemassa uudenlainen hyökkäys siellä, missä sellaista ei ollut, ja hyökkäykset yleensä paranevat. Todistukset ovat uusia, ja muiden kryptografien on vielä tarkistettava ne.</p>
+<h2 id="onko-varstolla-salattu-data-turvassa">Onko Varstolla salattu data turvassa?</h2>
+<p>Tämänhetkisen tiedon mukaan on.</p>
+<ul>
+<li><strong>Tiedostodataan tämä ei vaikuta lainkaan.</strong> Tulos koskee hiloja. XChaCha20-Poly1305:llä, BLAKE3:lla ja Argon2id:llä ei ole niiden kanssa mitään tekemistä.</li>
+<li><strong>ML-KEM-768 ja ML-DSA-65 eivät ole rikki</strong>, eikä uusi algoritmi ole lähelläkään niiden rikkomista.</li>
+<li><strong>Hilojen täydellinenkään murtuminen ei riittäisi.</strong> Hyökkääjän pitäisi silti murtaa X25519 tai Ed25519, ja siihen tarvitaan suuri kvanttitietokone, jota ei ole. Juuri tätä tilannetta varten hybridit on tehty.</li>
+</ul>
+<p>Kaksi rehellistä varausta. Varsto on alpha-vaiheen ohjelmisto, eikä sen kryptografista suunnittelua ole vielä tarkistanut ulkopuolinen taho, joten tämä kirjoitus koskee algoritmien valintaa eikä anna takuuta toteutuksesta. Eikä kukaan voi luvata, mitä matematiikka löytää kymmenen vuoden kuluttua.</p>
+<h2 id="mitä-teemme">Mitä teemme</h2>
+<p>Seuraamme artikkelien arviointia ja sitä, mitä NIST suosittaa. Jos neuvoksi tulee suuremmat parametrit tai muut perustat, kuten HQC, koodipohjainen avaimenvaihto, jonka NIST valitsi vuonna 2025, tai tiivistepohjainen SLH-DSA allekirjoituksiin, Varsto muuttuu.</p>
+<p>Tallennusmuoto on tehty tätä silmällä pitäen: jokaisella holvilla on formaattiversio, ja salatut objektit, allekirjoitukset ja sinetöidyt avaimet on sidottu käyttämiinsä algoritmeihin, joten myöhempi formaatti voi käyttää muita. Tällä hetkellä Varsto ei pysty vaihtamaan algoritmeja olemassa olevassa holvissa. Muutos tulisi uutena formaattiversiona, ja alpha-vaiheessa uusi formaattiversio on tarkoittanut holvin luomista uudelleen.</p>
+<p>Kryptografien neuvo on sama kuin ennen eilistä julkaisua: jatka siirtymistä kvanttiturvalliseen salaukseen, käytä hybridejä ja ole valmis vaihtamaan algoritmeja. Kvanttitietokone rikkoo RSA:n ja elliptiset käyrät paljon helpommin kuin hilat.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
+    <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
+    <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
+    <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
+    <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
+    <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

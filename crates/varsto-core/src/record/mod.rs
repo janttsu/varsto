@@ -119,6 +119,7 @@ pub fn section9_allows(class: WriterClass, kind: Kind) -> bool {
                 | OrgLog
                 | Mailbox
                 | Letter
+                | ImportRemote
         ),
         WriterClass::FullEditor => {
             matches!(
@@ -137,6 +138,7 @@ pub fn section9_allows(class: WriterClass, kind: Kind) -> bool {
                 | Settings
                 | StorageNames
                 | Mailbox
+                | ImportRemote
                 | Batch
                 | Letter
         ),

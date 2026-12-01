@@ -43,11 +43,65 @@ Section C of the GoPro/YouTube/power plan: device conditions. User guide
   scan). Behind a VPN the network underneath is the best validated non-VPN
   network (Android 12+: `registerBestMatchingNetworkCallback`). Not built
   locally; CI builds it. Not tried on a real phone.
+- GoPro (merged from main): a GoPro job takes its spool into a Wi-Fi-only
+  folder only when the conditions allow uploads (`gopro_import_ready`;
+  otherwise `waiting_network`, files stay in the spool). The per-job
+  "Upload over mobile data for this import" (`mobile_data`, `--mobile-data`,
+  the Advanced checkbox) lifts the folder's network rule for that job.
 - Open: the SSID allow-list (the enum exists; the CLI and API refuse
   `ssid:` until a provider reports SSIDs); iOS/macOS/Windows providers; Linux reads no SSID; the camera
   upload's old "Only on Wi-Fi" choice is not carried into the folder rule
   (the phone default is Wi-Fi only, which is what it asked for; a user who
   had it off gets Wi-Fi only too, by the owner's decision).
+
+## Branch `feat/gopro-import` (2026-12-01)
+
+GoPro import: a third job type next to torrent and YouTube jobs. User guide
+`docs/gopro.md`, spec section 85, entry in `## Unreleased` of CHANGELOG.md.
+
+- Core: `crates/varsto-core/src/gopro.rs` (HTTP client on ureq: Open GoPro
+  list, `gpMediaList`, HTML directory index with `HEAD`, 16 MiB `Range`
+  windows, keep-alive, delete) with `gopro/fake.rs` (a tiny_http camera: the
+  three list modes, ranges, cut windows, refusals, delete, request log);
+  `engine/gopro.rs` (`GoproJob`, `gopro_tick`). **No camera I/O happens inside
+  a step**: list, download batch, check and delete run on a thread per job
+  (`TASKS`, polled like `CHILDREN` in `engine/youtube.rs`; a blocking env joins
+  it). The job reads the camera's address at each step from
+  `GoproSettings.base_url` (the phone's relay port changes per connect).
+  `spool_reserve()` and `youtube_storages()` in `engine/youtube.rs` are now
+  shared. `import::is_spool_kind` covers `youtube` and `gopro` in
+  `import_run`, `import_cleanup_at` and the book merge; `SpoolSource::open_gopro`
+  takes the content id of each path from the job.
+- Confirmed (`gopro_confirm`): every file copied whole, one check task after
+  the last copy (re-list + first/last MiB compared with hashes taken at the
+  copy; done while the phone is still on the camera's network, so confirming
+  hours later after an upload does not need the camera), `import_verify`
+  complete, spool empty. Delete is a separate request (`gopro_request_delete`,
+  or `delete_after`); only files equal to the copy (name, size, mtime) go.
+- No storage in reach: `import_run` fails with "no storage took the blocks";
+  `gopro_import_ready` treats an error naming storage as `waiting_network` and
+  keeps the spool. The match is on the message text (a typed error would be
+  cleaner).
+- CLI/API: `varsto import gopro` (`crates/varsto-cli/src/gopro.rs`), `import
+  jobs ... delete-from-camera`, `JobRef::Gopro`, `gopro_row` (+ `JobRow.gopro`),
+  `GET/POST /api/gopro/settings`, `gopro_if_due` in `service.rs` (runs on
+  phones too; UPKEEP `always("gopro")`). The Wi-Fi password: desktop in
+  `secrets.enc` under `gopro-wifi:<ssid>`, Android only in Kotlin (Keystore).
+- UI: Import page card, fields, rows (`ijGoproNotes`), `goproKeep` re-joins the
+  camera while a job is `connecting` and lets go while it waits for an upload;
+  strings in all five dictionaries (script `add_i18n.py` style text insertion,
+  the files were not re-serialised).
+- Android limit: the page (`goproKeep`) is what re-joins the camera's network
+  and posts the relay's new address, so a copy on a phone needs the Import
+  page open; a native re-join from the service would remove that.
+- Android: `GoproLink.kt` (WifiNetworkSpecifier, no INTERNET capability, never
+  `bindProcessToNetwork`, loopback relay through `network.socketFactory`),
+  bridge methods `goproSetPassword/Connect/Disconnect/State`, two permissions.
+- Not verified: everything against a real camera (endpoints written from
+  documentation and memory); the Kotlin code was not built or run locally (CI
+  builds it); lab scenario `gopro-card` was not run. No "upload over mobile
+  data for this import" switch: nothing gates uploads by network type yet, that
+  belongs to `feat/conditions`. iOS, macOS and Windows UI are out of scope.
 
 ## Branch `fix/download-progress` (2026-11-30)
 
@@ -268,6 +322,57 @@ two branches added functions at the same place (both kept).
   sealed and removed by the next read. The organization request
   (`org.rs`, `org-request.enc`) is sealed the same way on the branch
   `fix/org-request-sealed`.
+
+## Remote-run YouTube and torrent imports (branch `feat/import-remote-run`)
+
+Section B of `/mnt/ssd/varsto-plans/gopro-yt-power.md`: a phone queues, a
+computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
+[docs/torrents.md](docs/torrents.md) ("Run on another device").
+
+- **Carrier.** The mailbox task board (`mailbox.rs` `Task`/`BoardEntry`) was
+  checked and does not fit: its entries are staged pool objects (key, size,
+  pool, target disk) that a reader fetches. A request is a few strings, so
+  there is a record kind of its own: 30 `import-remote`
+  (`vault/import-remote/<device>/`, registry key, newest seq wins, a full
+  device writes it). Letters (kind 29) were not used: they would show up in
+  the Letters inbox. One body per device holds its requests, its claims, its
+  runner capabilities and the rows of the jobs it made (`import_remote.rs`).
+- **Exactly once.** The runner's round (`engine/import_remote.rs`, upkeep step
+  "import requests", `varsto import jobs pickup`) runs under `exclusive()`
+  (the home lock); the claim is saved to `state/import-remote.json` before
+  the record is published, and `RemoteRunner::find` answers a request with
+  the job that already exists for the same address or info hash, so a crash
+  between job and claim, a lost state file or two processes never make a
+  second job. Tests: `crates/varsto-core/tests/import_remote.rs`,
+  `crates/varsto-cli/tests/import_remote_cli.rs`.
+- **What travels.** Only the address or torrent, folder, storage, reserve and
+  copies. The computer uses its own download directory, throttling and RPC.
+  `varsto import ... --on` refuses options that name those.
+- **Engine-free reads.** The page reads the outbox, the tracked rows and the
+  runners from `state/import-remote.json` (`import_remote::remote_rows`,
+  `runners_json`), as it does for the job files. `JobRow` gained `device` and
+  `space`: `gopro_row` (branch `feat/gopro-import`) needs `device: None,
+  space: None` in its literal after the merge.
+- **Space check** (display only): `import_remote::preflight_torrent` runs the
+  batch planner on the whole job; `POST /api/import/preflight`. A phone checks
+  against the free space and floor the computer published.
+- **Not done or uncertain.** Not tried between two real devices or on an
+  Android phone: the Rust and the web page are tested, the WebView is not.
+  The torrent `.torrent` file in a request is limited to about 1 MB. A job
+  that was removed on the computer shows "Removed on the other device". The
+  computer's rows are republished at most every 30 seconds, so progress on a
+  phone lags; a phone gets answers only after its own next sync round
+  (`import jobs pickup` forces one). The runner's free space is measured on
+  `~/Downloads/varsto-youtube`'s disk; a torrent job may download elsewhere
+  (transmission's own directory) so the published figure can differ. YouTube
+  size is unknown before listing, so there is no whole-job estimate for it.
+  Storage names in a request are the asking device's; a computer without
+  that name refuses ("unknown storage"). Any permanent error of making the
+  job (a folder that exists with `--storage`, an unreadable address) is retried
+  every round for an hour before the request is refused, so the asking
+  device shows "Waiting for ... to pick it up" until then. An idle device
+  costs one listing per other device and storage per round, no reads; each
+  record is padded to a 64 KiB class and three are kept per device.
 
 ## Open
 

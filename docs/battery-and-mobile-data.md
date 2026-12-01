@@ -44,6 +44,10 @@ What waits is not lost and nothing is marked as stored that is not:
 - When the phone joins a Wi-Fi, a sync starts at once and everything that
   waited moves.
 
+A GoPro import into a Wi-Fi-only folder copies the camera's files to the
+phone at once and takes them into the folder on the next Wi-Fi; tick "Upload
+over mobile data for this import" under Advanced to upload at once.
+
 ## Battery and heat
 
 On a phone:

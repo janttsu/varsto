@@ -131,6 +131,8 @@ pub struct ServiceState {
     /// YouTube jobs already announced as waiting for space (not repeated
     /// while they wait).
     pub youtube_notified: std::collections::BTreeSet<String>,
+    /// GoPro jobs already announced as waiting for space.
+    pub gopro_notified: std::collections::BTreeSet<String>,
     /// Storages at their quota during the last sync, one sentence each.
     pub quota_full: Vec<String>,
     /// Folders paused on this device (marker missing, deletions held), by
@@ -824,6 +826,63 @@ impl ServiceState {
                 }
                 Ok(_) => {}
                 Err(e) => log::warn!("youtube job {}: {e:#}", j.short()),
+            }
+        }
+    }
+    /// Remote-run imports (called after a sync): turn the requests other
+    /// devices addressed to this one into jobs and publish what this
+    /// device asked for and runs (`import_remote`).
+    pub fn import_requests_if_due(&mut self, engine: &mut Engine) {
+        if self.paused {
+            return;
+        }
+        let home = engine.home().to_path_buf();
+        match crate::import_remote::round(engine, &home) {
+            Ok(r) if r.started + r.refused + r.answered > 0 => log::info!(
+                "import requests: {} started, {} refused here, {} of ours answered",
+                r.started,
+                r.refused,
+                r.answered
+            ),
+            Ok(_) => {}
+            Err(e) => log::debug!("import requests: {e:#}"),
+        }
+    }
+    /// Step the GoPro jobs of this device (called after a sync, and on a
+    /// phone too): the camera tasks run between steps; notify once when a job
+    /// waits for disk space and once when it is safe to erase the camera.
+    pub fn gopro_if_due(&mut self, engine: &mut Engine) {
+        for j in engine.gopro_to_run() {
+            let mut env = varsto_core::engine::ServiceGoproEnv;
+            match engine.gopro_tick(&j.id, &mut env, false) {
+                Ok(Some(now)) => {
+                    if now.state != j.state {
+                        if now.state == varsto_core::engine::GoproState::WaitingSpace {
+                            if self.gopro_notified.insert(now.id.clone()) {
+                                notify(
+                                    Category::Space,
+                                    "Varsto GoPro",
+                                    &format!("{} waits for disk space: {}", now.ssid, now.text),
+                                );
+                            }
+                        } else {
+                            self.gopro_notified.remove(&now.id);
+                        }
+                        log::info!("gopro job {}: {}", now.short(), now.line());
+                    }
+                    if now.state == varsto_core::engine::GoproState::Confirmed && !now.announced {
+                        notify(
+                            Category::Other,
+                            "Varsto GoPro",
+                            &format!("{}: {}", now.ssid, now.text),
+                        );
+                        if let Err(e) = engine.gopro_mark_announced(&now.id) {
+                            log::warn!("gopro job {}: {e:#}", now.short());
+                        }
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => log::warn!("gopro job {}: {e:#}", j.short()),
             }
         }
     }
@@ -3255,6 +3314,7 @@ const UPKEEP_STEPS: &[Upkeep] = &[
     always("restic", |s, e| s.restic_if_due(e)),
     // Imports only add, on this device: they run after a failed round too.
     always("youtube", |s, e| s.youtube_if_due(e)),
+    always("gopro", |s, e| s.gopro_if_due(e)),
     always("moves", |s, e| {
         let _ = e.sync_round(|e| {
             s.moves_if_due(e, true);
@@ -3262,6 +3322,7 @@ const UPKEEP_STEPS: &[Upkeep] = &[
         });
     }),
     always("torrents", |s, e| s.torrents_if_due(e)),
+    always("import requests", |s, e| s.import_requests_if_due(e)),
     always("disk suggestions", |s, e| s.suggest_disks(e)),
     full("folder requests", |s, e| s.watch_folder_requests(e)),
     full("device details", |s, e| {
@@ -4004,6 +4065,8 @@ mod tests {
             run,
             [
                 "ledger",
+                "gopro",
+                "import requests",
                 "disk suggestions",
                 "folder requests",
                 "device details"
@@ -4137,8 +4200,11 @@ mod tests {
                 "restic",
                 // Imports only add, on this device.
                 "youtube",
+                "gopro",
                 "moves",
                 "torrents",
+                // Makes jobs and writes this device's own record: it adds.
+                "import requests",
                 "disk suggestions"
             ]
         );
@@ -4155,8 +4221,10 @@ mod tests {
             "trash",
             "restic",
             "youtube",
+            "gopro",
             "moves",
             "torrents",
+            "import requests",
             "disk suggestions",
             "folder requests",
             "device details",
