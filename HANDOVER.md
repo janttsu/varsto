@@ -4,6 +4,55 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/gopro-import` (2026-12-01)
+
+GoPro import: a third job type next to torrent and YouTube jobs. User guide
+`docs/gopro.md`, spec section 85, entry in `## Unreleased` of CHANGELOG.md.
+
+- Core: `crates/varsto-core/src/gopro.rs` (HTTP client on ureq: Open GoPro
+  list, `gpMediaList`, HTML directory index with `HEAD`, 16 MiB `Range`
+  windows, keep-alive, delete) with `gopro/fake.rs` (a tiny_http camera: the
+  three list modes, ranges, cut windows, refusals, delete, request log);
+  `engine/gopro.rs` (`GoproJob`, `gopro_tick`). **No camera I/O happens inside
+  a step**: list, download batch, check and delete run on a thread per job
+  (`TASKS`, polled like `CHILDREN` in `engine/youtube.rs`; a blocking env joins
+  it). The job reads the camera's address at each step from
+  `GoproSettings.base_url` (the phone's relay port changes per connect).
+  `spool_reserve()` and `youtube_storages()` in `engine/youtube.rs` are now
+  shared. `import::is_spool_kind` covers `youtube` and `gopro` in
+  `import_run`, `import_cleanup_at` and the book merge; `SpoolSource::open_gopro`
+  takes the content id of each path from the job.
+- Confirmed (`gopro_confirm`): every file copied whole, one check task after
+  the last copy (re-list + first/last MiB compared with hashes taken at the
+  copy; done while the phone is still on the camera's network, so confirming
+  hours later after an upload does not need the camera), `import_verify`
+  complete, spool empty. Delete is a separate request (`gopro_request_delete`,
+  or `delete_after`); only files equal to the copy (name, size, mtime) go.
+- No storage in reach: `import_run` fails with "no storage took the blocks";
+  `gopro_import_ready` treats an error naming storage as `waiting_network` and
+  keeps the spool. The match is on the message text (a typed error would be
+  cleaner).
+- CLI/API: `varsto import gopro` (`crates/varsto-cli/src/gopro.rs`), `import
+  jobs ... delete-from-camera`, `JobRef::Gopro`, `gopro_row` (+ `JobRow.gopro`),
+  `GET/POST /api/gopro/settings`, `gopro_if_due` in `service.rs` (runs on
+  phones too; UPKEEP `always("gopro")`). The Wi-Fi password: desktop in
+  `secrets.enc` under `gopro-wifi:<ssid>`, Android only in Kotlin (Keystore).
+- UI: Import page card, fields, rows (`ijGoproNotes`), `goproKeep` re-joins the
+  camera while a job is `connecting` and lets go while it waits for an upload;
+  strings in all five dictionaries (script `add_i18n.py` style text insertion,
+  the files were not re-serialised).
+- Android limit: the page (`goproKeep`) is what re-joins the camera's network
+  and posts the relay's new address, so a copy on a phone needs the Import
+  page open; a native re-join from the service would remove that.
+- Android: `GoproLink.kt` (WifiNetworkSpecifier, no INTERNET capability, never
+  `bindProcessToNetwork`, loopback relay through `network.socketFactory`),
+  bridge methods `goproSetPassword/Connect/Disconnect/State`, two permissions.
+- Not verified: everything against a real camera (endpoints written from
+  documentation and memory); the Kotlin code was not built or run locally (CI
+  builds it); lab scenario `gopro-card` was not run. No "upload over mobile
+  data for this import" switch: nothing gates uploads by network type yet, that
+  belongs to `feat/conditions`. iOS, macOS and Windows UI are out of scope.
+
 ## Branch `fix/download-progress` (2026-11-30)
 
 A phone downloading a 6.9 GB folder reported `total` 0, so no bar and no
