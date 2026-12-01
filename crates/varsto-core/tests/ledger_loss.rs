@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Losing ledger copies and getting them back (`docs/spec/alpha-0-format.md`
 //! section 38): a storage that lost its ledger objects (S1), a device whose
 //! local `ledger/` directory was deleted or damaged (S2), a device restored

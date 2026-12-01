@@ -30,9 +30,11 @@ ignore = [
 ]
 
 [licenses]
-# Permissive licences only. MPL-2.0 is allowed because it was already in use
+# Dependencies: permissive licences only (all of them can be combined with the
+# project's AGPL-3.0-only). MPL-2.0 is allowed because it was already in use
 # (option-ext, through dirs). Anything else, GPL and AGPL included, fails the
-# check unless it is listed as an exception below.
+# check unless it is listed as an exception below: a copyleft dependency would
+# limit the other licences the CLA lets the project offer.
 allow = [
     "MIT",
     "Apache-2.0",
@@ -58,8 +60,9 @@ exceptions = [
 ]
 
 [licenses.private]
-# The workspace crates (PolyForm Shield 1.0.0, `publish = false`) are not
-# checked: the identifier is not in cargo-deny's SPDX list.
+# The workspace crates (AGPL-3.0-only with additional terms, see
+# LICENSE-ADDITIONAL-TERMS.md; `publish = false`) are not checked: the allow
+# list above is for dependencies, and the project's own licence is not on it.
 ignore = true
 
 [bans]

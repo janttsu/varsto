@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Filling pool disks and the insert routine (`varsto disk insert`).
 //!
 //! Filling picks what the pool lacks and places whole files on the disk

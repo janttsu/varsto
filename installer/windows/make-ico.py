@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Build a multi-size Windows icon (varsto.ico) from the brand PNG files.
 
     python3 installer/windows/make-ico.py [output.ico]

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Render every illustration and compose the text layer in one go.
 
     ~/.local/opt/blender/blender -b --python website/tools/render/render_all.py -- [options]

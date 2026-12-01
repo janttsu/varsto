@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Bodies of the format-3 record kinds that had none (format 3 design,
 //! section 5's table; work package 12): `policy` (11), `placement` (12),
 //! `storage-names` (19), `access` (20), `notes` (21) and `thumbs` (22). None

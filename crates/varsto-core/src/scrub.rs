@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Bit-rot checks ("scrub"): every copy this device can read is re-hashed
 //! on a rolling schedule, whoever wrote it, and so is every synced file on
 //! this device's disk and its encrypted block cache.

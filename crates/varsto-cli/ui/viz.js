@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Live visualization page: where the data is, what flows where right now, whether it is safe and
 // what it costs, on one isometric board drawn on a single <canvas> with the 3D sprites of
 // /viz/*.webp (rendered like the website illustrations). Plain JavaScript, no libraries.

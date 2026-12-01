@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Staged moves to a disk pool: a folder moves, disk by disk, from a
 //! storage to a pool whose disks are docked one at a time. Pools are
 //! directories ("attach" = a mount directory appears under the scan root);

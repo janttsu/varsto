@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Sprites for the live visualization page (crates/varsto-cli/ui/viz/).
 
 Every object of the website scenes, rendered alone with the studio camera and

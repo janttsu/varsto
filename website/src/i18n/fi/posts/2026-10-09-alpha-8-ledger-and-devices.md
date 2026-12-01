@@ -26,7 +26,7 @@ Kansio, joka pidetään ”salattuna tällä puhelimella”, sisältää nyt vai
 
 ## Ja lisää
 
-Olemassa olevista kansioista voi tehdä Strongroom-kansioita, ja ne saavat vara-avaimen; tallennuspaikan voi poistaa, kun sen lohkot on kopioitu sinne missä niitä tarvitaan; kansion voi irrottaa tai poistaa holvista, ja ylimmän tason nimet ovat yksikäsitteisiä; siirtolevylle voi antaa kohdelaitteen; tallennuspaikkojen hinnoista lasketaan kustannusarviot, ja käyttämättömät tiedostot voi vapauttaa yhdellä napsautuksella; avustaja (MCP) ei voi koskaan poistaa tai korvata tiedostoja; ja Linuxissa ensimmäinen käynnistys asentaa Varston sinun käyttäjällesi, ja taustapalvelu jatkaa synkronointia myös niille, jotka käyttävät vain komentoriviä.
+Olemassa olevista kansioista voi tehdä Strongroom-kansioita, ja ne saavat varaturva-avaimen; tallennuspaikan voi poistaa, kun sen lohkot on kopioitu sinne missä niitä tarvitaan; kansion voi irrottaa tai poistaa holvista, ja ylimmän tason nimet ovat yksikäsitteisiä; siirtolevylle voi antaa kohdelaitteen; tallennuspaikkojen hinnoista lasketaan kustannusarviot, ja käyttämättömät tiedostot voi vapauttaa yhdellä napsautuksella; avustaja (MCP) ei voi koskaan poistaa tai korvata tiedostoja; ja Linuxissa ensimmäinen käynnistys asentaa Varston sinun käyttäjällesi, ja taustapalvelu jatkaa synkronointia myös niille, jotka käyttävät vain komentoriviä.
 
 ## Yhä alfa
 

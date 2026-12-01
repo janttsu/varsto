@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The storages of the vault as every device sees them (spec section 20):
 //! the ones configured here, and the ones other devices publish
 //! (`vault/storage-names`) that are not configured here ("known, not

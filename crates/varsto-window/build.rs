@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Put the brand icon and the version into varsto-window.exe (Windows targets
 // only; the resource compiler is windres from mingw-w64 when cross-compiling).
 fn main() {

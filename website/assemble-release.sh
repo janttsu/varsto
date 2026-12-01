@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Turn a directory of release packages into a download set: adds the source
 # archive (from a git checkout), writes manifest.json (version and one entry
 # per package for the download table) and SHA256SUMS, and signs it when the

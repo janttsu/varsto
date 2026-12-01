@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Interface languages: English (the source), Finnish, Swedish, German, Spanish
 // and Russian. French is a website language only. The page is written in
 // English; this script translates what it shows, the static page and

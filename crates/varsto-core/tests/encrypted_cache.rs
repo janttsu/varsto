@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folders kept "encrypted on this device" (phones): the device keeps the
 //! folder's encrypted blocks in its block cache and never a plain file;
 //! selective sync works as in any folder.

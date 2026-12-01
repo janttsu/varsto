@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Capture the interface of the demo vault (demo-vault.sh) in Chromium:
 desktop overview and files, and the phone layout, each light and dark.
 

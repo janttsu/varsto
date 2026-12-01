@@ -23,7 +23,7 @@ Le transfert pair à pair ne marchait que sur le réseau local et à travers des
 
 Un stockage peut être un pool de disques amovibles : Varsto les remplit selon l’espace libre, avec une réserve, sait quel disque détient quel bloc, vous demande de brancher un disque précis quand il en a besoin, et compte un disque hors ligne comme une copie en date de son dernier contrôle.
 
-## Plus petites choses
+## Petits détails
 
 - Les politiques de durabilité s’éditent pour chaque dossier dans un seul tableau sur le bureau, et la règle complète et ses raisons sont visibles.
 - Sur un téléphone, vous pouvez ajouter des fichiers et des sous-dossiers, ouvrir un fichier dans une autre application ou le partager, et garder un dossier comme fichiers en clair dans le stockage interne au lieu de chiffrés.

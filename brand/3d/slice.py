@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Slice every project in this directory with the Bambu Studio command line and report the results.
 
     python3 slice.py <Bambu Studio root> [--work DIR] [files...]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # The Linux tray icon and its menu on a virtual Xfce panel, and the interface
 # in its own window (Chromium app mode), on an Ubuntu machine (CI runner or a
 # throw-away VM; uses sudo for packages).

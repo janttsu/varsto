@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Peer-to-peer transfer of encrypted blocks, torrent-style: every device
 //! that holds a file can serve its chunks as the same ciphertext objects the
 //! storages hold (chunk keys and nonces are deterministic per folder), and a

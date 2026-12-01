@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Background service: watches attached folders, syncs on change and on a
 //! timer, serves the local API and desktop page, and writes `service.json`
 //! so that the menu-bar app and the CLI can find it.

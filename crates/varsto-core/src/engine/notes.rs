@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! File analyses: a text per file saying what the file contains, with tags,
 //! kept by Varsto and readable on every device of the folder
 //! (`docs/spec/alpha-0-format.md`, section "File analyses").

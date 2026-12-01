@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Cross-country benchmark: peer-to-peer versus object storage.
 
 One writer in Paris (fr-par-1) and two readers, Amsterdam (nl-ams-1) and
@@ -162,7 +162,7 @@ class Bench:
 
     def setup(self):
         binary = pathlib.Path(self.args.binary)
-        version = subprocess.run([str(binary), "--version"], capture_output=True, text=True).stdout.strip()
+        version = subprocess.run([str(binary), "--version"], capture_output=True, text=True).stdout.strip().partition("\n")[0]
         self.state["version"] = version
         self.state["commit"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
         self.save()

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The default placement writes the fewest storages that keep the folder's
 //! policy: one external storage for the default policy, two when the policy
 //! asks for two; an explicit placement is left alone.

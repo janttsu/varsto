@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The keys of one device as `record::RecordKeys` (format 3 design,
 //! section 1): K3 per vault epoch and what is derived from it, the folder
 //! keys it holds through grants, its own K8, the K8 public keys of the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Recovery package guide (`docs/recovery.md`): what to keep outside your
 //! devices so that every file of the vault can be restored on a new device
 //! after all of them are lost at once, and how to restore with only that.

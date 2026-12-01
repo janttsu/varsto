@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """How quickly the local service answers the requests the interface makes,
 idle and while a sync and a verification hold the engine, on a synthetic
 vault with many files. Optionally drives the page in Chromium and counts

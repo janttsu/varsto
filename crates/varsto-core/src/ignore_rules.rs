@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Ignore rules: which paths of a folder Varsto leaves alone.
 //!
 //! Rules come from `.varstoignore` files inside the folder (synced like any

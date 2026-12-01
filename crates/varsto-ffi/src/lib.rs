@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! C ABI for the mobile apps: start the local service in-process and get the
 //! URL of the embedded interface. Everything else goes through that HTTP API.
 //!

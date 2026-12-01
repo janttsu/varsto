@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Forwarding (spec section 70): a phone whose only storage is full writes
 //! a camera folder; a laptop that keeps the folder selective (placeholders)
 //! and has the bucket the policy wants carries the phone's blocks from the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The network front: axum HTTP + WebSocket routes, the UDP loop, and the
 //! sweeper. Every route answers with and without the `/rv` prefix (Caddy
 //! `handle_path /rv/*` strips it, `handle /rv/*` keeps it).

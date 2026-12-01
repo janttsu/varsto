@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder safety (spec section 47): the folder marker, the mass-deletion
 //! guard and the send-only / receive-only folder modes.
 //!

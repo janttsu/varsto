@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # The Windows tray icon and the interface in its own window (Edge app mode),
 # on a Windows machine with a desktop session (a GitHub runner or a VM).
 #   scripts/screenshots/windows-desktop.ps1 -Exe <varsto.exe> -Work <dir> -Out <dir>

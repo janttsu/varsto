@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `GET /api/events`: the service's events (`varsto_core::events`) as
 //! Server-Sent Events, so that the interface follows syncs, tasks,
 //! transfers, peers and changes instead of asking every few seconds.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A local directory as an import source. Files are read in path order
 //! (one after the other: on a rotating disk that is the fastest); symbolic
 //! links are never followed, special files (sockets, devices, pipes) and

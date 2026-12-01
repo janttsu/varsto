@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Tests of the format-3 ledger: events, scopes, the pack-level view, the
 //! store's chains, gaps, forks and checkpoints, and the settle queries.
 

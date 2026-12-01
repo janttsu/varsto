@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The pack-level location view (`docs/spec/format-3-design.md` section 4).
 //!
 //! The view holds one `PackRecord` per pack with one `PackPlace` per

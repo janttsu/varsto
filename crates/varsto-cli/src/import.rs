@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto import`: bring a git-annex repository, a cloud drive (any rclone
 //! remote: Dropbox, OneDrive, ...), a local directory or a torrent into a
 //! Varsto folder, one folder per source; see `docs/import-git-annex.md`,

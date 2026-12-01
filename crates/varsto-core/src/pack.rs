@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Chunk payload packing: compression before encryption. Ciphertext does not
 //! compress, so a chunk is compressed once, here, and every stored copy and
 //! every transfer (cloud, disk, peer on the LAN or across the internet)

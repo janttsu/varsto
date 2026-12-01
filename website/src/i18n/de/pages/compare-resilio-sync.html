@@ -10,7 +10,7 @@ description: Suchst du eine Resilio-Sync-Alternative mit Ende-zu-Ende-Verschlüs
 
     <h2>Worin sich Varsto unterscheidet</h2>
     <ul>
-      <li>Quellcode verfügbar und ein veröffentlichtes Speicherformat: deine Daten bleiben ohne den Anbieter wiederherstellbar.</li>
+      <li>Open Source und ein veröffentlichtes Speicherformat: deine Daten bleiben ohne den Anbieter wiederherstellbar.</li>
       <li>Hybride Post-Quanten-Kryptografie für jede gespeicherte Signatur und jeden versiegelten Schlüssel (dafür ausgelegt; nicht geprüft).</li>
       <li>Deine Speicher sind die immer verfügbare Kopie, also ist keine dauerhaft eingeschaltete Gegenstelle nötig; die Geräte tauschen Blöcke trotzdem direkt aus, wenn sie einander erreichen.</li>
       <li>Ein signiertes Hauptbuch zählt und prüft jede Kopie, und Aufbewahrungsregeln warnen, bevor eine Regel bricht.</li>
@@ -18,27 +18,27 @@ description: Suchst du eine Resilio-Sync-Alternative mit Ende-zu-Ende-Verschlüs
     </ul>
 
     <h2>So funktioniert Resilio Sync</h2>
-    <p>Die Geräte verbinden sich direkt; ein Konto gibt es nicht, und Ordner werden mit Schlüsseln oder Links freigegeben (nur lesen oder lesen und schreiben). Von Resilio betriebene Tracker und Relays helfen den Gegenstellen, einander zu finden. Die Daten liegen nur auf den Gegenstellen; Sync Home hat kein S3- oder rclone-Backend. Selektive Synchronisierung mit Platzhaltern gibt es, und ein „verschlüsselter Ordner“ lässt eine Gegenstelle auf einer nicht vertrauenswürdigen Maschine Daten speichern, die sie nicht lesen kann (diese Gegenstelle ist nur lesend und hat keine selektive Synchronisierung).</p>
+    <p>Die Geräte verbinden sich direkt; ein Konto gibt es nicht, und Ordner werden mit Schlüsseln oder Links freigegeben (nur lesen oder lesen und schreiben). Von Resilio betriebene Tracker und Relais helfen den Gegenstellen, einander zu finden. Die Daten liegen nur auf den Gegenstellen; Sync Home hat kein S3- oder rclone-Backend. Selektive Synchronisierung mit Platzhaltern gibt es, und ein „verschlüsselter Ordner“ lässt eine Gegenstelle auf einer nicht vertrauenswürdigen Maschine Daten speichern, die sie nicht lesen kann (diese Gegenstelle ist nur lesend und hat keine selektive Synchronisierung).</p>
 
     <h2>Nebeneinander</h2>
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">Resilio Sync</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
       <tr><th scope="row">Wo deine Dateien liegen</th><td>Nur auf den Gegenstellen (ein NAS oder ein Server zählt, wenn darauf Resilio läuft).</td><td>Auf deinen eigenen Geräten und auf Speichern, die du wählst: S3-kompatible Buckets, jedes rclone-Remote, lokale oder Netzwerkverzeichnisse sowie Plattenpools aus Wechseldatenträgern.</td></tr>
-      <tr><th scope="row">Konto oder zentraler Server</th><td>Kein Konto; von Resilio betriebene Tracker und Relays.</td><td>Keines von beiden. Es gibt keinen Varsto-Server; die Geräte finden einander über deine Speicher und im LAN.</td></tr>
+      <tr><th scope="row">Konto oder zentraler Server</th><td>Kein Konto; von Resilio betriebene Tracker und Relais.</td><td>Keines von beiden. Es gibt keinen Varsto-Server; die Geräte finden einander über deine Speicher und im LAN.</td></tr>
       <tr><th scope="row">Verschlüsselung</th><td>Während der Übertragung verschlüsselt; verschlüsselte Ordner für nicht vertrauenswürdige Gegenstellen. Geschlossener Quellcode, also nicht unabhängig prüfbar.</td><td>Ende-zu-Ende, clientseitig, bevor etwas das Gerät verlässt; hybride Post-Quanten-Verschlüsselung (ML-KEM zum Teilen der Schlüssel, Ed25519- und ML-DSA-65-Signaturen). Noch nicht unabhängig geprüft.</td></tr>
-      <tr><th scope="row">Geräte gleichzeitig online</th><td>Ja, außer es bleibt eine dauerhaft eingeschaltete Gegenstelle.</td><td>Nicht nötig: Die Geräte synchronisieren sich über deine Speicher und direkt von Gegenstelle zu Gegenstelle, wenn sie einander erreichen.</td></tr>
+      <tr><th scope="row">Geräte gleichzeitig online</th><td>Ja, es sei denn, es bleibt eine dauerhaft eingeschaltete Gegenstelle.</td><td>Nicht nötig: Die Geräte synchronisieren sich über deine Speicher und direkt von Gegenstelle zu Gegenstelle, wenn sie einander erreichen.</td></tr>
       <tr><th scope="row">Weiß, wo jede Kopie liegt</th><td>Keine Erfassung von Kopien oder ihrer Anzahl.</td><td>Ja: Ein signiertes Hauptbuch hält fest, welcher Speicher und welches Gerät jeden Block hält; Aufbewahrungsregeln (standardmäßig 1 Kopie irgendwo, 1 externe und 1 auf deinen eigenen Platten, von einem anderen Gerät innerhalb von 30 Tagen geprüft) warnen, wenn eine Regel nicht erfüllt ist.</td></tr>
       <tr><th scope="row">Wechseldatenträger und Offline-Platten</th><td>Kein Ablauf für Wechselplatten.</td><td>Ja: Plattenpools werden gefüllt, geprüft und erkannt, wenn sie zurückkommen; Dateien auf einer Platte, die weg ist, verlangen genau diese Platte.</td></tr>
       <tr><th scope="row">Sicherungen</th><td>Ein Archivordner auf jedem Gerät behält gelöschte und ersetzte Dateien, auf Desktop-Rechnern standardmäßig 30 Tage. Eine eigene Sicherung an einem anderen Ort gibt es nicht.</td><td>Ja: Wähle einen Ordner auf einem beliebigen Gerät. Varsto behält davon verschlüsselte, schreibgeschützte Schnappschüsse nur auf deinen externen Speichern, nie auf deinen Geräten, so viele Tage, wie du wählst (standardmäßig 90), und löscht danach die abgelaufenen. Stelle einen beliebigen Schnappschuss in ein Verzeichnis wieder her, das du nennst, aus der App oder von der Kommandozeile.</td></tr>
-      <tr><th scope="row">Lizenz</th><td>Proprietär.</td><td>Quellcode verfügbar (PolyForm Shield 1.0.0)</td></tr>
+      <tr><th scope="row">Lizenz</th><td>Proprietär.</td><td>Open Source (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Preis</th><td>Sync Home ist kostenlos.</td><td>Kostenlos; du zahlst nur deinen Speicheranbieter</td></tr>
-      <tr><th scope="row">Reife</th><td>Ausgereiftes kommerzielles Produkt; seine Zukunft nach der Übernahme 2026 ist noch nicht genannt.</td><td>Alpha: nicht für Produktionsdaten, und die Formate können sich noch ändern.</td></tr>
+      <tr><th scope="row">Reife</th><td>Ausgereiftes kommerzielles Produkt; seine Zukunft nach der Übernahme 2026 ist noch nicht dargelegt.</td><td>Alpha: nicht für Produktionsdaten, und die Formate können sich noch ändern.</td></tr>
       </tbody>
     </table>
 
-    <h2 id="measured">Gemessen gegen Resilio Sync (November 2026)</h2>
-    <p>Am 10. November 2026 haben beide Programme dieselben Daten zwischen denselben drei gemieteten Maschinen verschoben (ein Schreiber in Paris, Leser in Amsterdam und Warschau, je 2 vCPU), ein Programm nach dem anderen, mit Relays und Trackern aus, und jede Datei wurde danach per SHA-256 geprüft. Varsto war der Daily-Build 20261109-c1cf5c2; Resilio Sync war 2.8.1, weil 3.1.2 aus einer Konfigurationsdatei überhaupt nicht synchronisierte. Mediane aus zwei Läufen. „Bytes“ ist, was der Leser mit den anderen Maschinen ausgetauscht hat. Methode, Grenzen, Rohdaten und die Skripte zum Wiederholen stehen im <a href="{{P}}docs/resilio-vs-varsto.html">Messbericht</a> (auf Englisch).</p>
+    <h2 id="measured">Messung im Vergleich zu Resilio Sync (November 2026)</h2>
+    <p>Am 10. November 2026 haben beide Programme dieselben Daten zwischen denselben drei gemieteten Maschinen verschoben (ein Schreiber in Paris, Leser in Amsterdam und Warschau, je 2 vCPU), ein Programm nach dem anderen, mit Relais und Trackern aus, und jede Datei wurde danach per SHA-256 geprüft. Varsto war der Daily-Build 20261109-c1cf5c2; Resilio Sync war 2.8.1, weil 3.1.2 aus einer Konfigurationsdatei überhaupt nicht synchronisierte. Mediane aus zwei Läufen. „Bytes“ ist, was der Leser mit den anderen Maschinen ausgetauscht hat. Methode, Grenzen, Rohdaten und die Skripte zum Wiederholen stehen im <a href="{{P}}docs/resilio-vs-varsto.html">Messbericht</a> (auf Englisch).</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Szenario</th><th>Varsto</th><th>Resilio Sync 2.8.1</th></tr></thead>
       <tbody>
@@ -57,7 +57,7 @@ description: Suchst du eine Resilio-Sync-Alternative mit Ende-zu-Ende-Verschlüs
       <li><strong>Varsto war schneller</strong> bei den zwei großen Dateien, beim Logtext, bei Kopien und bei der Verbindung, die absichtlich unterbrochen wurde. Text kostet etwa ein Drittel der Bytes, weil Blöcke vor der Verschlüsselung komprimiert werden. Kopien bewegen weniger Daten, weil Blöcke, die schon auf der Platte des Lesers liegen, wiederverwendet werden.</li>
       <li><strong>Kleine Dateien waren gleichauf</strong> bei 25 s, und kein Lauf von Resilio Sync blieb hängen. Für die kleine Änderung und das Umbenennen stammen die Zahlen von Resilio Sync vom 8. November, während dieser Fall erneut läuft: 15 s und 12 MB für die Änderung, 67 s und 1 269 MB für das Umbenennen. Varstos Änderung vom 10. November, ein gezählter Lauf, war 12 s und 26 MB.</li>
       <li><strong>Zwei Leser</strong> wurden mit beiden Programmen zusammen in etwa zwei Minuten fertig. Warschau war der langsame. Die Schreiber sendeten je etwa 3,6 GB.</li>
-      <li><strong>Speicher:</strong> Der Schreiberdienst von Varsto erreichte 360–800 MiB, Resilio Sync 70–250 MiB.</li>
+      <li><strong>Arbeitsspeicher:</strong> Der Schreiberdienst von Varsto erreichte 360–800 MiB, Resilio Sync 70–250 MiB.</li>
     </ul>
     <p class="note">Ein Tag, ein Anbieter, zwei Läufe pro Fall und eine Alpha. Das sind Hinweise, kein Urteil. Der Bericht zählt alles auf, was sie begrenzt.</p>
 
@@ -81,7 +81,7 @@ description: Suchst du eine Resilio-Sync-Alternative mit Ende-zu-Ende-Verschlüs
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Keines der Programme war klar schneller. Die Mediane liegen bei beiden bei 25 s. Resilio Sync hat 313 MB bewegt und Varsto 292 MB, und kein Lauf blieb hängen. Zehntausend kleine Dateien bedeuten immer noch eine Anfrage pro Datei: Varsto fordert jeden verschlüsselten Block einzeln an, sodass der Handshake mehr kosten kann als die Bytes, während Resilio Sync viele Stücke mit weniger Vorbereitung pro Datei in Bewegung hält. An diesem Tag hat dieser Unterschied die Uhr nicht entschieden.</p>
+      <p class="pace-why">Keines der Programme war klar schneller. Die Mediane liegen bei beiden bei 25 s. Resilio Sync hat 313 MB bewegt und Varsto 292 MB, und kein Lauf blieb hängen. Zehntausend kleine Dateien bedeuten immer noch eine Anfrage pro Datei: Varsto fordert jeden verschlüsselten Block einzeln an, sodass der Handshake mehr kosten kann als die Bytes, während Resilio Sync viele Stücke mit weniger Vorbereitung pro Datei in Bewegung hält. An diesem Tag hat dieser Unterschied nicht den Ausschlag gegeben.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="pair" hidden>
     <figure class="pace" data-play="Abspielen" data-pace data-scene="pair" data-resilio="90 s · 2 226 MB" data-varsto="44 s · 2 178 MB">
@@ -164,7 +164,7 @@ description: Suchst du eine Resilio-Sync-Alternative mit Ende-zu-Ende-Verschlüs
     <h2>Was zu dir passt</h2>
     <div class="grid two">
       <div class="card"><h3>Resilio Sync</h3><p>Wähle Resilio Sync, wenn du schnelle Übertragungen im BitTorrent-Stil zwischen dauerhaft eingeschalteten Maschinen und einfaches Freigeben per Schlüssel oder Link willst und ein kommerzielles Produkt mit geschlossenem Quellcode für dich akzeptabel ist.</p></div>
-      <div class="card"><h3>Varsto</h3><p>Varstos Übertragung von Gegenstelle zu Gegenstelle folgt derselben Idee (verschlüsselte Blöcke von mehreren Gegenstellen gleichzeitig), ergänzt aber deine eigenen Speicher als immer verfügbare Kopie, eine Aufzeichnung, wo jede Kopie liegt, Aufbewahrungsregeln und eine offene Spezifikation der Formate.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Varstos Peer-to-Peer-Übertragung folgt derselben Idee (verschlüsselte Blöcke von mehreren Gegenstellen gleichzeitig), ergänzt aber deine eigenen Speicher als immer verfügbare Kopie, eine Aufzeichnung, wo jede Kopie liegt, Aufbewahrungsregeln und eine offene Spezifikation der Formate.</p></div>
     </div>
     <p class="note">Varsto ist Alpha-Software: Vertraue ihm keine Daten an, von denen du keine weitere Kopie hast, und seine Kryptografie ist nicht unabhängig geprüft. Die anderen Produkte hier sind ausgereift. Angaben zu ihnen wurden im Oktober 2026 anhand ihrer eigenen Dokumentation geprüft; Preise und Tarife ändern sich oft, sieh also auf ihren eigenen Seiten nach den aktuellen Zahlen. Korrekturen sind als <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-Issues</a> willkommen.</p>
 

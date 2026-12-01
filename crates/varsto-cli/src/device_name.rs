@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! This computer's name, for devices joined without `--name` and for the
 //! push notifications before the vault is open. Shared with the mobile
 //! shells (`varsto-ffi` includes this file by path).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Local control API and desktop interface, served by the background service.
 //!
 //! The server binds to 127.0.0.1 only. Every API call must carry a per-session
@@ -6175,6 +6175,11 @@ mod tests {
             "/Users/me/Varsto/Photos",
             "stun.example.net:3478",
             "Documents: a verification is about to age out",
+            // The licence notice in Help > About (data-no-i18n): the same
+            // line in every language, as LICENSE-ADDITIONAL-TERMS.md asks.
+            "Based on Varsto,",
+            "https://github.com/janttsu/varsto",
+            "(AGPL-3.0-only)",
         ];
         // Messages put together from parts are translated by patterns (a
         // whole text) or parts (inside a text); the ones the page builds

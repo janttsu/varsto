@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto message send` with the letter in a file or on standard input, a
 //! full 60 KiB one, first with the vault opened by the command itself, then
 //! through a running service's local API (`POST /api/messages`). In a

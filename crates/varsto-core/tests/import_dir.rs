@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Importing a local directory, and removing its files once they are
 //! safely stored and the folder's durability policy is met.
 

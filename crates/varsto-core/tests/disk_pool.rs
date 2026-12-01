@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Removable-disk pool (plan 6.35, 6.41): disks are temporary directories
 //! under a scan root; capacity is simulated through the free-space hook.
 

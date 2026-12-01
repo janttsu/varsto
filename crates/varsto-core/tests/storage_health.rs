@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! One storage that cannot be reached never fails a whole run (spec
 //! section 79.1): a sync, a push, a download, a snapshot and a
 //! membership read go on with the storages that

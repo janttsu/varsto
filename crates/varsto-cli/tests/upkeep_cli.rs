@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto verify`, `varsto storage price` and `varsto advice` through the binary.
 
 use std::fs;

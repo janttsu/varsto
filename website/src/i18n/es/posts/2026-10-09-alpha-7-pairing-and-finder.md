@@ -1,5 +1,5 @@
 ---
-title: Alpha.7: empareja dispositivos con un código, acciones de Finder y un camino de NAT de verdad
+title: Alpha.7: empareja dispositivos con un código, acciones de Finder y una vía real a través de NAT
 date: 2026-10-09
 summary: Los dispositivos ahora se emparejan desde la interfaz con un código de un solo uso, Finder puede descargar un marcador de posición o liberar espacio con el clic derecho, la aplicación de macOS se instala desde una imagen de disco, los dispositivos se alcanzan a través de NAT y los discos extraíbles pueden formar un grupo.
 ---
@@ -9,7 +9,7 @@ Alpha.7 sale sobre todo de usar la alfa un día en dispositivos de verdad: un te
 
 Añadir un dispositivo significaba copiar una clave de bóveda de 64 caracteres y escribir los ajustes de un almacenamiento al que llegaran los dos. Ahora el dispositivo que ya tiene la bóveda muestra **Añadir un dispositivo**, en Dispositivos: un código de nueve cifras que sirve una vez, durante diez minutos. En el dispositivo nuevo eliges **Emparejar con tu otro dispositivo**, escribes el código, un nombre y una frase de contraseña, y eso es todo.
 
-Los dos dispositivos se encuentran en la red local, ejecutan SPAKE2 con el código como clave (una suposición errónea no se puede comprobar fuera de línea, y tres códigos erróneos cierran la oferta), confirman la clave en los dos sentidos, y solo entonces viaja la clave de la bóveda, con los ajustes de los almacenamientos y sus secretos, sellada bajo la clave compartida. El dispositivo nuevo se une a través del primer almacenamiento al que llega. Si no se encuentra en la red, también sirve la dirección que aparece bajo el código. El mismo recorrido existe en la línea de comandos: `varsto pair offer` y `varsto pair join`.
+Los dos dispositivos se encuentran en la red local, ejecutan SPAKE2 con el código como clave (un intento fallido de adivinarlo no se puede comprobar fuera de línea, y tres códigos erróneos cierran la oferta), confirman la clave en los dos sentidos, y solo entonces viaja la clave de la bóveda, con los ajustes de los almacenamientos y sus secretos, sellada bajo la clave compartida. El dispositivo nuevo se une a través del primer almacenamiento al que llega. Si no se encuentra en la red, también sirve la dirección que aparece bajo el código. El mismo proceso existe en la línea de comandos: `varsto pair offer` y `varsto pair join`.
 
 ## Finder conoce los marcadores de posición
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Vault identity, keys, device and folder records, local configuration.
 //!
 //! Alpha-0 key hierarchy (subset of `docs/spec/key-hierarchy.md`):

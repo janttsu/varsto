@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder membership of storage format 3 through the binary (work package
 //! 8b): request, requests, approve (the fingerprint question and `--yes`),
 //! members, deny, role, remove (a new folder epoch), resolve-epoch, the

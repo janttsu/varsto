@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Organizations: which device platforms may belong. An approval for a
 //! platform the policy does not allow is refused; a device already in the
 //! organization is locked out when its platform stops being allowed (the

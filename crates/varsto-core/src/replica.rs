@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Untrusted replica devices ("untrusted device encryption", F-045), in
 //! storage format 3 (`docs/spec/format-3-design.md` sections 5 and 9, spec
 //! section 77.9).

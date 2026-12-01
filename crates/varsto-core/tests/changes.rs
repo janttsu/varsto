@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Change history of files (`varsto changes`): versions made on two devices
 //! with the right devices and order, a rename shown as a rename (and the
 //! file's history followed back through it), a deletion and a restore, the

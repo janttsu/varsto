@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Peer records of format 3 (design section 8): SignedRecords of kind
 //! `peer` at `vault/peers/<device>/<seq 16>-0000.rec`, sealed under the
 //! registry key, newest seq wins; and the directory built from the

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Sign (or check) the checksum list of a DAILY build with the daily key.
 #
 #   scripts/sign-daily.sh --build-id ID [SHA256SUMS]   sign: writes SHA256SUMS.sig next to the list

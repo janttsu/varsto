@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Dead and undead marks (section 3, "Dead marks, settling and
 //! collection", "Who may mark"): a writer of the folder that finds an
 //! object referenced by nothing publishes `dead` marks for its places in

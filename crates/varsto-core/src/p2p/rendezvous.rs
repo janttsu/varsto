@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The rendezvous service as the peer-to-peer runtime uses it
 //! (`alpha-0-format.md` section 83.9): one [`Rendezvous`] per running
 //! service keeps

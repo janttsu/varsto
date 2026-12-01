@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Any rclone remote as a storage. Varsto runs the user's own `rclone`
 //! binary and never sees the remote's credentials: they stay in rclone's
 //! configuration. Object names map to files under the remote path.

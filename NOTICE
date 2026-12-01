@@ -2,7 +2,18 @@ Varsto
 
 Copyright 2026 The Varsto Authors
 
-Licensed under the PolyForm Shield License 1.0.0
-https://polyformproject.org/licenses/shield/1.0.0
+Based on Varsto, https://github.com/janttsu/varsto
+
+Licensed under the GNU Affero General Public License, version 3 only
+(AGPL-3.0-only); the full text is in LICENSE.
+https://www.gnu.org/licenses/agpl-3.0.html
+
+Additional terms under section 7 of the AGPL (an App Store permission, the
+"Based on Varsto" notice above, marking of modified versions and no trademark
+rights) are in LICENSE-ADDITIONAL-TERMS.md. Modified versions must keep the
+"Based on Varsto" line in their Appropriate Legal Notices.
+
+Releases published before 30 November 2026 (0.0.1-alpha.17 and earlier)
+remain under the PolyForm Shield License 1.0.0 they were released under.
 
 The Varsto name and logo are covered by TRADEMARK.md.

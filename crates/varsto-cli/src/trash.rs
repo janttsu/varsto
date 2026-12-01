@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto trash`: files deleted on any device of the vault, kept for the
 //! trash days (30 by default) and restorable from the storages on every
 //! device; settings, restore, delete for good.

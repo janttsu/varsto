@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `Membership`: the membership records of one vault as one device sees
 //! them, and the operations that write new ones.
 

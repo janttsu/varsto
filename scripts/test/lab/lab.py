@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """A small internet in virtual machines, for testing Varsto end to end.
 
     lab.py up                 networks, VMs, NAT routers (idempotent)

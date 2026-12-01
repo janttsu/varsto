@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Change history of a folder's files (`docs/spec/alpha-0-format.md`,
 //! section "Change history of files"): which version of a path appeared
 //! when, made by which device, with its size and content hash.

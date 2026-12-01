@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Two devices that are never online at the same time converge through one
 //! shared storage. This is the first scenario of plan section 6.19 and of
 //! section 8's blocking question on offline convergence.

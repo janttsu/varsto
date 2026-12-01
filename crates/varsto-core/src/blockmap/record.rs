@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The body of a `block-map` record (section 3, "Body") and its limits.
 
 use serde::{Deserialize, Serialize};

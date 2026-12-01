@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `folder` records (format 3 design, section 6): `vault/folders/<folder>/
 //! <device>/`, key_id `registry@<e>`. Name, settings, participants with
 //! roles and denied devices; never key material, so a device that holds K3

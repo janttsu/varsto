@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Minimum free disk space (like Syncthing's `minDiskFree`).
 //!
 //! Every place this device writes new data to has a limit: the disk holding

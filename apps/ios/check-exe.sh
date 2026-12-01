@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Fail unless the Rust core is inside the app executable:  check-exe.sh EXECUTABLE
 # (a dylib reference to varsto_ffi, or a tiny executable, means it was not linked in).
 set -euo pipefail

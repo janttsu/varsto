@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `fsck` on the pack-level format (`docs/spec/format-3-design.md`
 //! sections 3, 4, 5, 12; work package 10b).
 //!

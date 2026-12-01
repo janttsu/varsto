@@ -32,7 +32,7 @@ El formato 3 se describe en la sección 77 de la especificación y en el documen
 
 ## Encontrarse: el servicio de rendezvous
 
-Los dispositivos pueden encontrarse entre redes a través de un servicio de rendezvous opcional, por defecto `https://varsto.net/rv`. Un dispositivo deja allí su registro de par sellado, lee los registros de la bóveda, aprende su propia dirección pública y, cuando ninguna dirección responde, alcanza a un par mediante una perforación coordinada o, como último camino, un relé cifrado de extremo a extremo (se muestra como `relayed via rendezvous`). Un dispositivo que se une y no encuentra nada en su red puede buscar una oferta por código o por enlace y emparejarse a través del relé. El servicio ve etiquetas, direcciones IP y cuentas de bytes, nunca la identidad de la bóveda ni el contenido. Lo cambian `varsto p2p rendezvous set <url> | on | --off | status` o la página Pares, y el servidor se puede alojar uno mismo (`varsto-rendezvous`, un binario estático de Linux en la compilación diaria; el puerto UDP por defecto es 3334). Todo funciona también sin él.
+Los dispositivos pueden encontrarse entre redes a través de un servicio de rendezvous opcional, por defecto `https://varsto.net/rv`. Un dispositivo deja allí su registro de par sellado, lee los registros de la bóveda, aprende su propia dirección pública y, cuando ninguna dirección responde, alcanza a un par mediante una perforación coordinada o, como último camino, un relé cifrado de extremo a extremo (se muestra como `relayed via rendezvous`). Un dispositivo que se une y no encuentra nada en su red puede buscar una oferta por código o por enlace y emparejarse a través del relé. El servicio ve etiquetas, direcciones IP y cuentas de bytes, nunca la identidad de la bóveda ni el contenido. Lo cambian `varsto p2p rendezvous set <url> | on | --off | status` o la página Pares, y el servidor se puede autoalojar (`varsto-rendezvous`, un binario estático de Linux en la compilación diaria; el puerto UDP por defecto es 3334). Todo funciona también sin él.
 
 ## Una red mala y trabajar sin conexión
 
@@ -57,7 +57,7 @@ Los dispositivos pueden encontrarse entre redes a través de un servicio de rend
 
 ## Correcciones y refuerzo
 
-- Una descarga ya no sobrescribe un archivo editado después del examen, y un archivo malo ya no detiene la descarga o la subida de una carpeta. Un archivo o un directorio que no se puede leer se cuenta, en lugar de hacer que los archivos que hay debajo parezcan borrados.
+- Una descarga ya no sobrescribe un archivo editado después del escaneo, y un archivo malo ya no detiene la descarga o la subida de una carpeta. Un archivo o un directorio que no se puede leer se cuenta, en lugar de hacer que los archivos que hay debajo parezcan borrados.
 - Miembros: quitar un dispositivo vale para quien se une después y para las carpetas a las que no se les cambió la clave, y solo se adopta una época, una revocación o una orden de borrado de un administrador.
 - El vaciado, quitar un almacenamiento y la limpieza después de insertar un disco conservan cualquier paquete que pueda ser la única copia. Están corregidas la reparación, la subida después de un lote que falta y acoplar después de desacoplar.
 - Las lecturas por rango de S3 ya no hacen que `fsck` dé todos los paquetes por cortos.

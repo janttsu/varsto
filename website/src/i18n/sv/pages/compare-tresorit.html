@@ -10,7 +10,7 @@ description: Söker du ett alternativ till Tresorit med totalsträckskryptering 
 
     <h2>Där Varsto skiljer sig</h2>
     <ul>
-      <li>Ingen leverantör har en kopia eller ett konto: dina egna buckets, NAS-utdelningar och diskar, till dina leverantörers priser.</li>
+      <li>Ingen leverantör har en kopia eller ett konto: dina egna buckets, NAS-resurser och diskar, till dina leverantörers priser.</li>
       <li>Kopior på flyttbara diskar, räknade och verifierade, vid sidan av molnkopiorna.</li>
       <li>Strongroom-mappar som bara öppnas med en säkerhetsnyckel i hårdvara, med skyddet i kryptografin.</li>
       <li>Organisationer med administratörer, godkännande av enheter och en signerad, kedjad logg (nytt, alfa).</li>
@@ -29,8 +29,8 @@ description: Söker du ett alternativ till Tresorit med totalsträckskryptering 
       <tr><th scope="row">Enheterna online samtidigt</th><td>Behövs inte: molnet har kopian.</td><td>Behövs inte: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
       <tr><th scope="row">Vet var varje kopia finns</th><td>En kopia hos leverantören; ingen uppföljning på dina egna lagringsmedier.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna enheter eller diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td>Inget arbetsflöde för flyttbara diskar.</td><td>Ja: diskpooler fylls, kontrolleras och känns igen när de kommer tillbaka; filer på en disk som är borta ber om just den disken.</td></tr>
-      <tr><th scope="row">Säkerhetskopior</th><td>Tvåvägssynkronisering med versionshistorik (antalet versioner beror på abonnemanget) och återställning av raderade filer. Ingen enkelriktad säkerhetskopiering.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade versioner av den bara i din externa lagring, aldrig på dina enheter. Versionerna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken version som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
-            <tr><th scope="row">Licens</th><td>Proprietär.</td><td>Källkoden tillgänglig (PolyForm Shield 1.0.0)</td></tr>
+      <tr><th scope="row">Säkerhetskopior</th><td>Tvåvägssynkronisering med versionshistorik (antalet versioner beror på abonnemanget) och återställning av raderade filer. Ingen enkelriktad säkerhetskopiering.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara i din externa lagring, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
+            <tr><th scope="row">Licens</th><td>Proprietär.</td><td>Öppen källkod (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Pris</th><td>Gratis Basic är 3 GB. Personliga priser i euro, 12 november 2026: Lite 50 GB för 5,99 € i månaden (57,50 € om året); Essential 1 TB för 13,99 € i månaden (134,30 € om året); Pro 4 TB för 35,99 € i månaden (345,50 € om året). Business börjar på 24 € per användare i månaden.</td><td>Gratis; du betalar bara din lagringsleverantör</td></tr>
       <tr><th scope="row">Mognad</th><td>Mogen kommersiell tjänst med funktioner för regelefterlevnad.</td><td>Alfa: inte för produktionsdata, formaten kan fortfarande ändras.</td></tr>
       </tbody>

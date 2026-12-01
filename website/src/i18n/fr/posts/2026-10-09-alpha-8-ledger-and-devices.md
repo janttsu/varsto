@@ -3,7 +3,7 @@ title: Alpha.8 : un registre qui reste petit, le retrait des appareils, et des 
 date: 2026-10-09
 summary: Le registre ne liste plus que ce qui est nouveau, garde une vue en cache et s’élague derrière des points de contrôle signés ; les appareils peuvent être retirés, avec de nouvelles clés pour tout ce qui est écrit ensuite ; les téléphones gardent les dossiers chiffrés sous forme de blocs chiffrés ; et l’interface montre où sont vos données et comment circule le trafic pair à pair.
 ---
-Alpha.8 est sorti d’une longue journée à utiliser alpha.7 sur un Mac, un bureau Linux et un téléphone Samsung, et à demander ce que devient la conception après quelques années d’usage.
+Alpha.8 est sorti d’une longue journée à utiliser alpha.7 sur un Mac, un poste Linux et un téléphone Samsung, et à demander ce que devient la conception après quelques années d’usage.
 
 ## Un registre qui reste petit
 
@@ -26,7 +26,7 @@ Un dossier gardé « chiffré sur ce téléphone » ne contient plus que des b
 
 ## Et encore
 
-Les dossiers Strongroom peuvent être convertis depuis des dossiers existants et reçoivent une clé de sécurité de secours ; les stockages peuvent être retirés une fois leurs blocs copiés là où il le faut ; les dossiers peuvent être détachés ou retirés du coffre, et les noms de premier niveau sont uniques ; les disques transporteurs peuvent recevoir un appareil de destination ; les prix des stockages alimentent les estimations de coût et la libération en un clic des fichiers inactifs ; l’assistant (MCP) ne peut jamais supprimer ni écraser des fichiers ; et sous Linux le premier démarrage installe Varsto pour votre utilisateur, avec un service en arrière-plan qui continue de synchroniser aussi pour ceux qui n’utilisent que la ligne de commande.
+Les dossiers Strongroom peuvent être convertis depuis des dossiers existants et reçoivent une clé de sécurité de secours ; les stockages peuvent être retirés une fois leurs blocs copiés là où il le faut ; les dossiers peuvent être détachés ou retirés du coffre, et les noms de premier niveau sont uniques ; les disques transporteurs peuvent recevoir un appareil de destination ; les prix des stockages alimentent les estimations de coût et la libération en un clic des fichiers inactifs ; l’assistant (MCP) ne peut jamais supprimer ni écraser des fichiers ; et sous Linux le premier démarrage installe Varsto pour votre utilisateur, avec un service en arrière-plan qui continue de synchroniser aussi pour les utilisateurs de la ligne de commande.
 
 ## Encore une alpha
 

@@ -7,7 +7,7 @@ Synkronointi pitää jokaisen kopion samana, mikä on juuri sitä, mitä et halu
 
 ## Miten se toimii
 
-Valitset kansion yhdellä laitteella ja annat varmuuskopiolle nimen. Varsto ottaa siitä tilannevedoksen: tiedostoluettelon ja jokaisen lohkon, salattuina kuten kaikki muukin, mitä se tallentaa. Tilannevedokset menevät vain ulkoisiin tallennuspaikkoihin (S3-ämpärit, rclone-etäkohteet, NAS-jaot, hakemistot ja kylmätallennus), ei koskaan siirtolevyille eikä muille laitteillesi. Muut laitteesi näkevät, että varmuuskopio on olemassa ja mitkä tilannevedokset sillä on, mutta ne eivät lataa sen sisältöä.
+Valitset kansion yhdellä laitteella ja annat varmuuskopiolle nimen. Varsto ottaa siitä tilannevedoksen: tiedostoluettelon ja jokaisen lohkon, salattuina kuten kaikki muukin, mitä se tallentaa. Tilannevedokset menevät vain ulkoisiin tallennuspaikkoihin (S3-säilöt, rclone-etäkohteet, NAS-jaot, hakemistot ja kylmätallennus), ei koskaan siirtolevyille eikä muille laitteillesi. Muut laitteesi näkevät, että varmuuskopio on olemassa ja mitkä tilannevedokset sillä on, mutta ne eivät lataa sen sisältöä.
 
 ```
 varsto backup add accounting ~/Accounting --retention-days 90
@@ -16,7 +16,7 @@ varsto backup snapshots accounting
 varsto backup restore accounting 2026-10-01 --to ~/restored
 ```
 
-Tilannevedokset otetaan oletuksena päivittäin, viikoittain tai vain kun pyydät (`varsto backup take`). Lohkot, jotka eivät muuttuneet, tallennetaan kerran, käyttivät niitä miten monta tilannevedosta tahansa.
+Tilannevedokset otetaan oletuksena päivittäin; vaihtoehtoina ovat viikoittain tai vain pyynnöstä (`varsto backup take`). Lohkot, jotka eivät muuttuneet, tallennetaan kerran, käyttivät niitä miten monta tilannevedosta tahansa.
 
 ## Vain luku, ja säilytys määräajan
 
@@ -28,6 +28,6 @@ Palautus menee aina hakemistoon, jonka nimeät, ja sen hakemiston on oltava tyhj
 
 ## Yksityiskohdat ja rajat
 
-Muoto on [määrittelyn](../docs/alpha-0-format.html) kohdassa 31. Tässä ensimmäisessä versiossa vanheneminen seuraa kunkin laitteen omaa kelloa, säilytyssäännöt eivät vielä kata varmuuskopioita, eikä näkymä siitä missä data on näytä niitä.
+Muoto on [määrittelyn](../../docs/alpha-0-format.html) kohdassa 31. Tässä ensimmäisessä versiossa vanheneminen seuraa kunkin laitteen omaa kelloa, säilytyssäännöt eivät vielä kata varmuuskopioita, eikä näkymä siitä missä data on näytä niitä.
 
 Vanhemmat versiot eivät ymmärrä varmuuskopioita: päivitä holvin jokainen laite versioon alpha.13 ennen kuin lisäät sellaisen.

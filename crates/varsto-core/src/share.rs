@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Shared folders with other people (F-047) on storage format 3: what the
 //! two sides compare, and the roles a member gets.
 //!

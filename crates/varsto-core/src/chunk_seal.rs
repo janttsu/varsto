@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Sealing and opening chunk objects (format 2).
 //!
 //! Every chunk object is made by [`seal_chunk`] and read by [`open_chunk`],

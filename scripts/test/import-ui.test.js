@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Tests of the Import page's pure rules (crates/varsto-cli/ui/app.js): what a
 // YouTube address names, which decides the "One video" / "Whole channel or
 // playlist" toggle. Plain node, no packages:

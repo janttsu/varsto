@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A long upload with peers (spec section 77.23): the uploading device
 //! publishes its file list before the upload and the packs it stored so
 //! far while the upload runs, so another device gets the new files from

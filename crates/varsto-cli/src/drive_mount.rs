@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Mounting and unmounting pool drives for work, shared by the command line
 //! (`drives`) and the local API (`desktop`, also built into the phone
 //! library, where none of it runs: phones have no block devices).

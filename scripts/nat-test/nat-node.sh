@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Runs as root on a test machine of home-nat.py.
 #   nat-node.sh setup                 binary in place, two NAT namespaces:
 #                                     natc (cone: MASQUERADE keeps the port per source)

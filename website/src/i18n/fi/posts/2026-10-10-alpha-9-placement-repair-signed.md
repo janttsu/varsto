@@ -7,7 +7,7 @@ Alpha.9 (käännös, jota ei koskaan merkitty omaksi julkaisukseen; sen muutokse
 
 ## Data sinne, minne haluat sen
 
-Jokaisella kansiolla voi nyt olla sijoittelu: tallennuspaikat, joihin sen lohkot menevät. Datan voi siirtää tallennuspaikasta toiseen (koko kansion, tai vain tiedostot jotka ovat olleet käyttämättä tietyn määrän päiviä), lohko kerrallaan. Kukin lohko kirjoitetaan ja luetaan takaisin uudella tallennuspaikalla ennen kuin vanha kopio poistetaan, ja keskeytynyt siirto jatkuu, kun sen ajaa uudelleen. Irrotettavien levyjen varasto voi pyytää kopioita levyille, joita pidetään eri paikoissa, esimerkiksi yksi kotona ja yksi töissä, ja Varsto täyttää kunkin levyn sillä, mitä sen paikasta vielä puuttuu.
+Jokaisella kansiolla voi nyt olla sijoittelu: tallennuspaikat, joihin sen lohkot menevät. Datan voi siirtää tallennuspaikasta toiseen (koko kansion, tai vain tiedostot jotka ovat olleet käyttämättä tietyn määrän päiviä), lohko kerrallaan. Kukin lohko kirjoitetaan ja luetaan takaisin uudella tallennuspaikalla ennen kuin vanha kopio poistetaan, ja keskeytynyt siirto jatkuu, kun sen ajaa uudelleen. Irrotettavista levyistä koottu levyvarasto voi pyytää kopioita levyille, joita pidetään eri paikoissa, esimerkiksi yksi kotona ja yksi töissä, ja Varsto täyttää kunkin levyn sillä, mitä sen paikasta vielä puuttuu.
 
 ## Korjaus itsestään
 
@@ -19,7 +19,7 @@ Jokaisen julkaisun tarkistussummaluettelo allekirjoitetaan nyt projektin julkais
 
 ## Nopeampi vertaisyhteys
 
-Latauksissa on kerrallaan liikkeellä enintään kahdeksan lohkoa (silloin), pienet tiedostot haetaan ennakkoon kansion poikki ja vertaista kohden käytetään yhtä yhteyttä; lohkoja tarjoileva laite ei enää aloita omaa täyttä synkronointiaan muutaman sekunnin välein. [Suorituskykymittaukset](../benchmarks/) vertaavat Pariisia, Amsterdamia ja Varsovaa, vertaisyhteyttä S3-ämpäriä vastaan.
+Latauksissa on kerrallaan liikkeellä enintään kahdeksan lohkoa (silloin), pienet tiedostot haetaan ennakkoon kansion poikki ja vertaista kohden käytetään yhtä yhteyttä; lohkoja tarjoileva laite ei enää aloita omaa täyttä synkronointiaan muutaman sekunnin välein. [Suorituskykymittaukset](../benchmarks/) vertaavat Pariisia, Amsterdamia ja Varsovaa, vertaisyhteyttä S3-säilöä vastaan.
 
 ## Käännetty avoimesti
 

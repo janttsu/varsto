@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Section 7's merge rules, unchanged, as pure functions over format-3
 //! entries and views:
 //!

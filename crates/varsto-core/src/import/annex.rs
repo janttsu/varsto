@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A git-annex repository as an import source, read without git-annex and
 //! without changing anything: `git ls-tree` for the file list of a commit,
 //! `git cat-file` for symlink targets, pointer files, small files committed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto-rendezvous`: the rendezvous server (docs/rendezvous.md).
 
 use clap::Parser;
@@ -13,7 +13,13 @@ use varsto_rendezvous::{http, limits::RateConfig, proto, Config};
 /// Every option can also be set in the environment as VARSTO_RV_<NAME>
 /// (for example VARSTO_RV_LISTEN), which suits systemd EnvironmentFile=.
 #[derive(Parser, Debug)]
-#[command(name = "varsto-rendezvous", version)]
+#[command(
+    name = "varsto-rendezvous",
+    version = concat!(
+        env!("CARGO_PKG_VERSION"),
+        "\nBased on Varsto, https://github.com/janttsu/varsto (AGPL-3.0-only)"
+    )
+)]
 struct Args {
     /// HTTP and WebSocket listener (put Caddy or another TLS proxy in front).
     #[arg(long, env = "VARSTO_RV_LISTEN", default_value = "127.0.0.1:8790")]

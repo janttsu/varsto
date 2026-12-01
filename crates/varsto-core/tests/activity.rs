@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Live activity between two devices on localhost: the laptop verifies
 //! every pack of its storage, block by block (`fsck --verify`, slowed by the test
 //! hook), and the desktop, watching, sees that task with its progress over

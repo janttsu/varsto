@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Smoke test of the Windows installer, for a Windows machine with a desktop
 # session (a GitHub runner). It installs silently into a temporary folder,
 # starts the service, upgrades in place with a setup of a newer version,

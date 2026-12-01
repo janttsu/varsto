@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A vault written by an older storage format (0.0.1-alpha.14 wrote format 1)
 //! is refused with a message that says to recreate it, on this device and
 //! when joining through a storage; a vault of a newer format asks for an

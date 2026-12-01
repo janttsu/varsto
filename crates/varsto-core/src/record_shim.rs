@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The envelope of the records the block layer publishes: pack indexes and
 //! tombstone lists (`crate::packs`).
 //!

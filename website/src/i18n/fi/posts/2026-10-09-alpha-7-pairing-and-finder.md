@@ -1,15 +1,15 @@
 ---
-title: Alpha.7: parita laitteet koodilla, Finder-toiminnot ja oikea NAT-reitti
+title: Alpha.7: muodosta laitteille pari koodilla, Finder-toiminnot ja oikea NAT-reitti
 date: 2026-10-09
-summary: Laitteet pariutuvat nyt käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi tehdä varaston.
+summary: Laitteille voi nyt muodostaa parin käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi muodostaa levyvaraston.
 ---
-Alpha.7 on enimmäkseen tulosta siitä, että alfaa käytettiin oikeilla laitteilla yhden päivän: Samsung-puhelimella, Macilla ja testiämpärillä. Jokainen alla oleva osio alkoi siitä, että jokin ei toiminut niin kuin sen piti.
+Alpha.7 on enimmäkseen tulosta siitä, että alfaa käytettiin oikeilla laitteilla yhden päivän: Samsung-puhelimella, Macilla ja testisäilöllä. Jokainen alla oleva osio alkoi siitä, että jokin ei toiminut niin kuin sen piti.
 
-## Parita laite koodilla
+## Muodosta laitteelle pari koodilla
 
 Laitteen lisääminen tarkoitti ennen 64 merkin holviavaimen kopioimista ja sellaisen tallennuspaikan asetusten kirjoittamista, johon molemmat laitteet yltävät. Nyt laite, jolla holvi jo on, näyttää Laitteet-kohdassa **Lisää laite**: yhdeksän numeron koodi, joka toimii kerran, kymmenen minuuttia. Uudella laitteella valitset **Muodosta pari toisen laitteesi kanssa**, kirjoitat koodin, nimen ja salalauseen. Siinä kaikki.
 
-Laitteet löytävät toisensa lähiverkosta ja ajavat SPAKE2:n, joka on avainnettu koodilla (väärää arvausta ei voi tarkistaa ilman yhteyttä, ja kolme väärää koodia sulkee tarjouksen), vahvistavat avaimen molempiin suuntiin, ja vasta sitten holviavain kulkee, mukanaan tallennuspaikkojen asetukset ja niiden salaisuudet, sinetöitynä yhteisen avaimen alle. Uusi laite liittyy ensimmäisen tallennuspaikan kautta, johon se yltää. Jos sitä ei löydy verkosta, koodin alla näkyvä osoite toimii myös. Sama kulku on komentorivillä: `varsto pair offer` ja `varsto pair join`.
+Laitteet löytävät toisensa lähiverkosta ja ajavat SPAKE2:n, joka on avainnettu koodilla (väärää arvausta ei voi kokeilla offline-tilassa, ja kolme väärää koodia sulkee tarjouksen), vahvistavat avaimen molempiin suuntiin, ja vasta sitten holviavain kulkee, mukanaan tallennuspaikkojen asetukset ja niiden salaisuudet, sinetöitynä yhteisen avaimen alle. Uusi laite liittyy ensimmäisen tallennuspaikan kautta, johon se yltää. Jos sitä ei löydy verkosta, koodin alla näkyvä osoite toimii myös. Sama kulku on komentorivillä: `varsto pair offer` ja `varsto pair join`.
 
 ## Finder tuntee paikkamerkit
 
@@ -19,9 +19,9 @@ macOS:ssä tiedostoja voi napsauttaa hiiren oikealla ja valita **Lataa Varstolla
 
 Vertaissiirto toimi ennen lähiverkossa ja edelleenohjattujen porttien kautta. Nyt laitteet saavat julkisen osoitteensa STUNilla, puhkaisevat NATin QUICin yli varmenteella, joka on kiinnitetty laitekohtaisesti, ja turvautuvat tarvittaessa välitykseen jonkin oman tavoitettavan laitteesi kautta. Sitä kokeiltiin kotiverkon ja oman NATinsa takana olevan pilvikoneen välillä, molempiin suuntiin, ja UDP estettynä niin että välitys oli ainoa tie.
 
-## Irrotettavien levyjen varastot
+## Irrotettavien levyjen levyvarastot
 
-Tallennuspaikka voi olla irrotettavien levyjen varasto: Varsto täyttää ne vapaan tilan mukaan ja jättää varauksen, tietää mikä levy pitää minkäkin lohkon, pyytää sinua liittämään tietyn levyn, kun se tarvitsee sitä, ja laskee offline-levyn kopioksi sellaisena kuin se oli viimeisessä tarkistuksessa.
+Tallennuspaikka voi olla irrotettavista levyistä koottu levyvarasto: Varsto täyttää ne vapaan tilan mukaan ja jättää varauksen, tietää mikä levy pitää minkäkin lohkon, pyytää sinua liittämään tietyn levyn, kun se tarvitsee sitä, ja laskee offline-levyn kopioksi sellaisena kuin se oli viimeisessä tarkistuksessa.
 
 ## Pienempiä asioita
 

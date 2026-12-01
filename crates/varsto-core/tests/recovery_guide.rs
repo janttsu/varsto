@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The recovery package guide of a vault with every kind of storage, a disk
 //! pool, a Strongroom folder and restic settings: every item is there, and
 //! no secret is anywhere in it, in any format.

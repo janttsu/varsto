@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What this device is doing right now, and what the other devices of the
 //! vault said they are doing (`docs/spec/alpha-0-format.md`, section
 //! "Live activity between devices").

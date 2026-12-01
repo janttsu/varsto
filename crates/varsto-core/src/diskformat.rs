@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What "format a drive" means, in one place (spec section 66).
 //!
 //! Every platform gets the same layout: a GPT partition table (never MBR),

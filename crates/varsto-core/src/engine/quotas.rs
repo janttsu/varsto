@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Storage quotas and the vault-wide settings of storages
 //! (`crate::storage_settings`, `docs/spec/alpha-0-format.md` section 44).
 //!

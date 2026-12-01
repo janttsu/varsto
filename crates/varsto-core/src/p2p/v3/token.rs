@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Request tokens bound to the TLS connection (format 3 design, section 8).
 //!
 //! `X-Varsto-Auth: <device>:<responder>:<unix>:<nonce 32 hex>:<mac 64 hex>`

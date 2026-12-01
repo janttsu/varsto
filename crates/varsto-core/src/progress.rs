@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Transfers running now, readable without the engine (the service answers
 //! while a sync holds the engine): the file being downloaded, so the
 //! interface can show "Downloading 1.2 of 5.0 MiB" under the button that

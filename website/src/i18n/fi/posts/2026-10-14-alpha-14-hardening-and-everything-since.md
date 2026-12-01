@@ -9,13 +9,13 @@ Alpha.14 on tähän asti suurin julkaisu. Siinä on kaksi asiaa: ominaisuuksien 
 
 ## Tietoturvakatselmointi
 
-Katselmointi piti kryptografisia primitiivejä kunnossa olevina ja valtuutusta niiden ympärillä puutteellisena. Alpha.14 sulkee ne kohdat, jotka voitiin sulkea muuttamatta tallennusmuotoa:
+Katselmoinnin mukaan kryptografiset perusosat olivat kunnossa, mutta niiden ympärillä oleva valtuutus oli puutteellinen. Alpha.14 sulkee ne kohdat, jotka voitiin sulkea muuttamatta tallennusmuotoa:
 
-- Kirjanpidon tapahtumat hyväksytään roolin mukaan: replika saa väittää vain kopioita, jaetun kansion jäsen saa puhua vain tuosta kansiosta, ja tarkistuspisteet otetaan vain täysiltä laitteilta. Tallennuspaikka, joka pidättää erän, huomataan, laitteen oman nimen alle kirjoitettu roskaobjekti ei enää sulje laitetta ulos, ja kumous lasketaan vain yhdessä allekirjoitetun avainkautensa kanssa.
-- Palvelu ja vertaiskuljetus: STUN-sivukanava on rajattu, selain saa kertakäyttöisen aloituskoodin istuntotunnisteen sijaan, tarkoin laadittu pyyntö ei voi enää kaataa rajapintaa, Strongroom-avainten on täsmättävä sitoumukseen ja suojausavain kysyy PIN-koodiaan, salaisuudet on poistettu komentoriviltä, päivitysohjelma hylkää vanhentuneet allekirjoitetut luettelot, ja tallennuspaikan luvut on rajattu.
-- Hygienia: avaintiedostot luodaan yksityisiksi heti ensimmäisestä tavusta, tunnisteita verrataan vakioajassa, avainmateriaali pyyhitään muistista, palautusosuuksissa on tarkiste, ja Shamir-kirjasto vaihdettiin korjattuun haaraan.
+- Kirjanpidon tapahtumat hyväksytään roolin mukaan: replika saa väittää vain kopioita, jaetun kansion jäsen saa puhua vain tuosta kansiosta, ja tarkistuspisteet otetaan vain täysiltä laitteilta. Erän pimittävä tallennuspaikka huomataan, laitteen oman nimen alle kirjoitettu roskaobjekti ei enää sulje laitetta ulos, ja kumous lasketaan vain yhdessä allekirjoitetun avainkautensa kanssa.
+- Palvelu ja vertaiskuljetus: STUN-sivukanava on rajattu, selain saa kertakäyttöisen aloituskoodin istuntotunnisteen sijaan, erikoisesti muotoiltu pyyntö ei voi enää kaataa rajapintaa, Strongroom-avainten on täsmättävä sitoumukseen ja turva-avain kysyy PIN-koodiaan, salaisuudet on poistettu komentoriviltä, päivitysohjelma hylkää vanhentuneet allekirjoitetut luettelot, ja tallennuspaikasta luettavan datan määrä on rajattu.
+- Hygienia: avaintiedostot luodaan yksityisiksi heti ensimmäisestä tavusta, tunnisteita verrataan vakioajassa, avainmateriaali pyyhitään muistista, palautusosissa on tarkiste, ja Shamir-kirjasto vaihdettiin korjattuun haaraan.
 
-Kaksi löydöstä tarvitsee uuden tallennusmuodon, eivätkä ne ole tässä julkaisussa: tiedostoluettelot ja jakokaudet hyväksytään yhä pelkällä kansioavaimella, ja palan nonce tulee yhä selvätekstistä. Molemmat on rakennettu muodon 2 haaroille, joka on seuraava julkaisu. Siihen asti kohtele jaettuja kansioita ja epäluotettavia replikoita niin kuin katselmointi kuvaa: kansion avaimen haltija voi yhä muuttaa sitä, mitä kansio näyttää.
+Kaksi löydöstä tarvitsee uuden tallennusmuodon, eivätkä ne ole tässä julkaisussa: tiedostoluettelot ja jakokaudet hyväksytään yhä pelkällä kansioavaimella, ja palan nonce johdetaan yhä selvätekstistä. Molemmat on rakennettu muodon 2 haaroille, joka on seuraava julkaisu. Siihen asti kohtele jaettuja kansioita ja epäluotettavia replikoita niin kuin katselmointi kuvaa: kansion avaimen haltija voi yhä muuttaa sitä, mitä kansio näyttää.
 
 ## Nopeampi
 
@@ -23,7 +23,7 @@ Kaksi löydöstä tarvitsee uuden tallennusmuodon, eivätkä ne ole tässä julk
 
 ## Kaikki alpha.13:n jälkeen
 
-Reaaliaikainen toiminta laitteiden välillä, bittimätätarkistus, kokonaiset asemat levyvarastoihin, varmuuskopiot resticillä, tiedostoanalyysit ja `varsto search`, rajatut MCP-avaimet, kirjanpidon uudelleenrakennus, mediasta tietoinen tarkistus, levyjen kirjanpito ja ”seuraava telakoitava levy”, palautuspaketin opas, tuonnit git-annexista, pilviasemista ja paikallisista kansioista, holvinlaajuinen roskakori, tallennuspaikkojen kiintiöt ja tyhjennys, paikalliset vianjäljityslokit, alkuperäiset nimet, kansion turva (merkki, massapoiston esto, vain lähetys ja vain vastaanotto), ohitussäännöt, tiedostojen metatiedot, versiohistoria, QR-kutsut, reitittimen porttiohjaus, vähimmäisvapaa levytila, tapahtumavirta, vain luku -jäsenet, alustasäännöt, muutoshistoria ja jatkettavat siirrot kansiosta irrotettavien levyjen pinoon, yksi levy kerrallaan.
+Reaaliaikainen toiminta laitteiden välillä, bittimätätarkistus, kokonaiset asemat levyvarastoihin, varmuuskopiot resticillä, tiedostoanalyysit ja `varsto search`, rajatut MCP-avaimet, kirjanpidon uudelleenrakennus, mediatietoinen tarkistus, levyjen kirjanpito ja ”seuraava telakoitava levy”, palautusaineiston opas, tuonnit git-annexista, pilviasemista ja paikallisista kansioista, holvinlaajuinen roskakori, tallennuspaikkojen kiintiöt ja tyhjennys, paikalliset vianjäljityslokit, alkuperäiset nimet, kansion turva (merkki, massapoiston esto, vain lähetys ja vain vastaanotto), ohitussäännöt, tiedostojen metatiedot, versiohistoria, QR-kutsut, reitittimen porttiohjaus, vähimmäisvapaa levytila, tapahtumavirta, vain luku -jäsenet, alustasäännöt, muutoshistoria ja jatkettavat siirrot kansiosta irrotettavien levyjen pinoon, yksi levy kerrallaan.
 
 ## Yhteensopivuus
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What kind of medium a path lives on, so that verification reads
 //! (`crate::parverify`) can be parallel where that is cheap and stay strictly
 //! sequential on spinning disks, where parallel reads only add seeks.

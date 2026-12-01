@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Folder membership of storage format 3 (`docs/spec/format-3-design.md`,
 //! sections 1, 5, 6 and 9; work package 8a).
 //!

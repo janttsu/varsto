@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """The Visualization page never draws invented content (spec section 64): on a
 phone viewport, while the first /api/viz answer is delayed, it shows only a
 loading note (no board, no chips, no scene hook); the real answer then

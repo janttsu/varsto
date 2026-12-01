@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The folder safety indicator (`Engine::protection`, `FolderStatus::protection`):
 //! computed from the ledger view per folder and storage class. Cloud means an
 //! S3 or rclone target, disks mean directories and disk pools, devices mean

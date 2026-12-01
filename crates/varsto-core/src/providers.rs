@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The open provider price data (`data/providers`), embedded at build time so
 //! it works offline, and a summary of each S3-compatible provider for the Add
 //! storage form: its regions with endpoints and addressing style, and the

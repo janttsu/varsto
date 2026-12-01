@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Hybrid key encapsulation: X25519 and ML-KEM-768 (FIPS 203) combined into
 //! one shared secret, so that a secret sent to another party's public key
 //! stays private unless both algorithms are broken. Used wherever a key must

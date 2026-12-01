@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! End-to-end smoke test of the `varsto` binary: two device directories, one
 //! shared local storage, JSON output on every step.
 
@@ -537,4 +537,31 @@ fn secrets_stay_off_the_command_line() {
         .write_all(b"not a key\n")
         .unwrap();
     assert!(!child.wait_with_output().unwrap().status.success());
+}
+
+/// `varsto --version` carries the "Based on Varsto" notice that the additional
+/// licence terms (LICENSE-ADDITIONAL-TERMS.md, term 2) ask modified versions to keep.
+#[test]
+fn version_shows_the_licence_notice() {
+    let tmp = tempfile::tempdir().unwrap();
+    for flag in ["--version", "-V"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_varsto"))
+            .arg("--home")
+            .arg(tmp.path().join("a"))
+            .arg(flag)
+            .output()
+            .expect("run varsto");
+        assert!(out.status.success());
+        let text = String::from_utf8_lossy(&out.stdout);
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(
+            lines[0].starts_with(&format!("varsto {}", env!("CARGO_PKG_VERSION"))),
+            "{text}"
+        );
+        assert_eq!(
+            lines.get(1).copied(),
+            Some("Based on Varsto, https://github.com/janttsu/varsto (AGPL-3.0-only)"),
+            "{text}"
+        );
+    }
 }

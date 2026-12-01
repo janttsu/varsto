@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Strongroom (S-012) beyond creation: converting an existing folder and
 //! enrolling backup security keys, across two devices that share one storage.
 //! The software key stands in for a FIDO2 authenticator.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The writer side of the block map (section 3, "Writer", "Base and
 //! delta"): one push, import, data move, repair, rewrite or forward run
 //! writes its packs, then one map delta listing their members, then one

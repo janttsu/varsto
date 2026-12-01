@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! QR invitations through the `varsto` binary and the local service
 //! (`docs/spec/alpha-0-format.md` section 51): a share made with the
 //! `varsto://` links only, the interface's QR and scan endpoints, and a link

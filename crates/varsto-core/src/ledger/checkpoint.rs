@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Signed checkpoints of one device's ledger (`docs/spec/alpha-0-format.md`
 //! section 22). A checkpoint holds what that device's batches 1..=seq add to
 //! the location view, sealed and signed like a batch, and names the hash of

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Scene kit for the website illustrations, importable inside Blender.
 
 Design grid: the same coordinates as the old SVGs (640 x 320 for the feature and

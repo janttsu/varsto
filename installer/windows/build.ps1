@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build Varsto-<version>-setup.exe with Inno Setup.
 #
 #   installer\windows\build.ps1 -Version 0.0.1-alpha.15 -Source <folder> [-Out dist\installer]

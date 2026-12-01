@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto log`: where the local debug log is, follow it, and pack it into a
 //! diagnostics bundle for a bug report. Also sets up this process's log.
 

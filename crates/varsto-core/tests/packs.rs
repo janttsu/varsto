@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Every block is stored in a pack: a storage sees pack sizes only, never a
 //! block of its own, and the same file pushed to two folders is cut and
 //! packed differently. Packs that are mostly dead are rewritten by garbage

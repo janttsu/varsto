@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Cryptographic primitives used by alpha-0.
 //!
 //! Choices (all recorded with algorithm identifiers in object headers so they

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Pairing: add a device to a vault from the interface with a one-time code.
 //!
 //! The device that already holds the vault opens an offer and shows a code of

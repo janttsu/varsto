@@ -3,7 +3,7 @@ title: Alpha.16: lagringsformat 3, mappåtkomst genom godkännande och en mötes
 date: 2026-11-04
 summary: Ett nytt lagringsformat med en liggare på paketnivå, signerade poster och återställningsord, så befintliga valv måste skapas på nytt; mappar öppnas för en enhet genom en ägares godkännande; enheter hittar varandra via en valfri mötestjänst; anslutning och medlemsändringar fungerar offline; och import från torrents och YouTube.
 ---
-Den aktuella versionen är [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Den här texten beskriver en äldre version. [Nedladdningarna](https://varsto.net/downloads/) ger alpha.17, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
+Den aktuella versionen är [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.17, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.16 ändrar lagringsformatet igen. Det är det viktigaste att veta innan du uppdaterar: valv som gjorts av alpha.15 eller tidigare kan inte öppnas av den här versionen och måste skapas på nytt. Resten av versionen är en lång lista med ändringar i hur enheter ansluter, hittar varandra och klarar ett dåligt nätverk, en ny sida Import, och en stor mängd fixar och härdning från en granskning av det nya formatet.
 
@@ -13,7 +13,7 @@ Det finns ingen migrering. Alpha.16 vägrar ett äldre valv när det öppnar det
 
 1. Behåll alpha.15-binären om du kan behöva läsa det gamla valvet.
 2. `varsto reset --yes` på enheten, sedan `varsto init`. Den skriver ut ett återställningspaket med två uppsättningar ord: valvorden och, nytt i format 3, återställningsorden. Spara båda.
-3. Lägg till lagringsplatserna igen, lägg till mapparna (återställningsorden efterfrågas här) och synka.
+3. Lägg till lagringsplatserna igen, lägg till mapparna (återställningsorden efterfrågas här) och synkronisera.
 
 ## Android: avinstallera den gamla APK:n först
 
@@ -24,29 +24,29 @@ Android-paketet är nu en releasesignerad APK (`varsto-<version>-android.apk`), 
 Format 3 beskrivs i avsnitt 77 i specifikationen och i designdokumentet för format 3. Det som ändras för dig:
 
 - Liggaren listar inte längre varje block. Den gör anspråk på paket av några fasta storlekar (256 KiB till 64 MiB, utfyllda), så en lagringsplats ser storleksklasser och inte hur många block eller filer det finns.
-- Varje publicerat objekt utom ett paket är en signerad post som namnger nyckeln den är förseglad med. Fillistor, papperskorgslistor och versioner är en bas plus små deltan, och varje mapp har en signerad blockkarta per skrivande enhet.
-- En mappnyckel når en enhet bara som ett beviljande som en ägare har godkänt. En enhet som ansluter med valvorden ser mappnamn och har inget innehåll; den ber med `varsto folder request`, en ägare jämför sex ord som visas på båda enheterna och godkänner med `varsto folder approve` (också `requests`, `deny`, `members`, `role`). Bakgrundstjänsten godkänner aldrig. Gränssnittet har kortet Åtkomst till mappar på sidan Filer.
+- Varje publicerat objekt utom ett paket är en signerad post som namnger nyckeln den är förseglad med. Fillistor, papperskorgslistor och ögonblicksbilder är en bas plus små deltan, och varje mapp har en signerad blockkarta per skrivande enhet.
+- En mappnyckel når en enhet bara som en beviljad åtkomst som en ägare har godkänt. En enhet som ansluter med valvorden ser mappnamn och har inget innehåll; den ber med `varsto folder request`, en ägare jämför sex ord som visas på båda enheterna och godkänner med `varsto folder approve` (också `requests`, `deny`, `members`, `role`). Bakgrundstjänsten godkänner aldrig. Gränssnittet har kortet Åtkomst till mappar på sidan Filer.
 - Varje epok av mappnyckeln har en återställningskopia under återställningsorden. `varsto folder add` gör den, `varsto recovery escrow` skriver en som saknas senare, och `varsto status` varnar tills dess. `varsto join --recovery-words` öppnar varje mapp som har en återställningskopia.
-- Peers talar bara TLS, med token bundna till anslutningen, och jämför liggarens huvuden, så en lagringsplats som undanhåller eller rullar tillbaka batcher märks, och sidan Hjälp och en avisering säger det.
-- Att ta bort en enhet håller i sig nu: en återkallad enhet får inte nästa mappnyckel, och dess poster slutar räknas vid borttagningen.
+- Peers talar bara TLS, med token bundna till anslutningen, och jämför liggarens huvuden, så en lagringsplats som undanhåller eller rullar tillbaka batcher upptäcks, och sidan Hjälp och en avisering säger det.
+- Att ta bort en enhet gäller nu på riktigt: en återkallad enhet får inte nästa mappnyckel, och dess poster slutar räknas vid borttagningen.
 
 ## Hitta varandra: mötestjänsten
 
-Enheter kan hitta varandra över nätverk via en valfri mötestjänst, som standard `https://varsto.net/rv`. En enhet lämnar sin förseglade peer-post där, läser valvets poster, får reda på sin egen publika adress och, när ingen adress svarar, når en peer genom ett samordnat hole punching eller, som sista väg, ett totalsträckskrypterat relä (visas som `relayed via rendezvous`). En enhet som ansluter och inte hittar något i sitt nätverk kan slå upp ett erbjudande med kod eller länk och paras ihop via reläet. Tjänsten ser taggar, IP-adresser och antal byte, aldrig valvets identitet eller innehåll. `varsto p2p rendezvous set <url> | on | --off | status` eller sidan Peers ändrar den, och du kan driva servern själv (`varsto-rendezvous`, en statisk Linux-binär i det dagliga bygget; standardporten för UDP är 3334). Allt fungerar också utan den.
+Enheter kan hitta varandra över nätverk via en valfri mötestjänst, som standard `https://varsto.net/rv`. En enhet lämnar sin förseglade peer-post där, läser valvets poster, får reda på sin egen publika adress och, när ingen adress svarar, når en peer genom samordnad hole punching eller, som sista utväg, ett end-to-end-krypterat relä (visas som `relayed via rendezvous`). En enhet som ansluter och inte hittar något i sitt nätverk kan slå upp ett erbjudande med kod eller länk och parkopplas via reläet. Tjänsten ser taggar, IP-adresser och antal byte, aldrig valvets identitet eller innehåll. `varsto p2p rendezvous set <url> | on | --off | status` eller sidan Peers ändrar den, och du kan driva servern själv (`varsto-rendezvous`, en statisk Linux-binär i det dagliga bygget; standardporten för UDP är 3334). Allt fungerar också utan den.
 
 ## Ett dåligt nätverk och att arbeta offline
 
-- En lagringsplats som inte kan nås får inte längre en hel synk att misslyckas. Den markeras som nere för körningen och vilar mellan körningar, och de andra lagringsplatserna fortsätter; det den missade kopieras dit senare.
+- En lagringsplats som inte kan nås får inte längre hela synkroniseringen att misslyckas. Den markeras som nere för körningen och vilar mellan körningar, och de andra lagringsplatserna fortsätter; det den missade kopieras dit senare.
 - Anrop till S3 och rclone har tidsgränser som följer överföringens storlek, nya försök och multipart-uppladdningar som kan återupptas, så en långsam länk kostar sekunder, inte minuter.
-- Peer-to-peer fungerar utan någon lagringsplats, från en sparad peer-katalog, så synk i det lokala nätverket fungerar utan internet.
-- Att ansluta genom ihopparning behöver inte längre att en lagringsplats svarar, och medlemsändringar (lägga till en mapp, godkänna, byta roll, dela) sparas först på enheten och skickas när en lagringsplats svarar. `varsto status` säger ”N ändringar väntar på uppladdning”.
+- Peer-to-peer fungerar utan någon lagringsplats, från en sparad peer-katalog, så synkronisering i det lokala nätverket fungerar utan internet.
+- Att ansluta genom parkoppling kräver inte längre att en lagringsplats svarar, och medlemsändringar (lägga till en mapp, godkänna, byta roll, dela) sparas först på enheten och skickas när en lagringsplats svarar. `varsto status` säger ”N ändringar väntar på uppladdning”.
 - Lokala åtgärder (importer, sidan Papperskorg, miniatyrer, filskrivningar) blir klara medan en lagringsplats är nere och rapporterar ”uppladdning väntar”.
-- Gränssnittet, aktivitetsfältet, kommandoraden och MCP fryser inte längre medan en synk väntar på en död länk.
+- Gränssnittet, systemfältet, kommandoraden och MCP fryser inte längre medan en synkronisering väntar på en död länk.
 
 ## Importer
 
 - En sida Import för varje källa (en mapp eller disk, ett git-annex-arkiv, en molnlagring via rclone, en torrent, YouTube), med en lista över importer som pågår.
-- `varsto import torrent` importerar torrentfiler som är större än disken i omgångar som håller en reserv för ledigt utrymme; en fil lämnar nedladdningsdisken först när dess block finns på en lagringsplats och mappens regel håller.
+- `varsto import torrent` importerar torrentfiler som är större än disken i omgångar som håller en reserv för ledigt utrymme; en fil lämnar nedladdningsdisken först när dess block finns på en lagringsplats och mappens lagringsregel uppfylls.
 - `varsto import youtube` arkiverar kanaler, spellistor och videor till mappar med yt-dlp, med varsamma standardvärden och en reserv för ledigt utrymme.
 
 ## Diskar och servrar
@@ -62,7 +62,7 @@ Enheter kan hitta varandra över nätverk via en valfri mötestjänst, som stand
 - Tömning, borttagning av en lagringsplats och uppstädningen efter att en disk satts i behåller varje paket som kan vara den enda kopian. Reparation, sändning efter en saknad batch och anslutning efter frånkoppling är rättade.
 - Intervalläsningar mot S3 får inte längre `fsck` att kalla varje paket för kort.
 - Visualiseringen visar en notis om laddning eller en notis om tomt valv i stället för exempelscenen, och miniatyrer syns på sidan.
-- TLS-handskakningar har en tidsgräns som håller, och en adress kan ha högst 64 ofärdiga. En lokal klient som har fastnat kan inte längre frysa det lokala API:t. Mötestjänstens server har en gräns per förfrågningsklass och begränsat minne för uppslag. Sårbarhetsråd som `cargo audit` rapporterar är åtgärdade.
+- TLS-handskakningar har en tidsgräns som håller, och en adress kan ha högst 64 oavslutade. En lokal klient som har fastnat kan inte längre frysa det lokala API:t. Mötestjänstens server har en gräns per förfrågningsklass och begränsat minne för uppslag. Sårbarhetsråd som `cargo audit` rapporterar är åtgärdade.
 - GitHub-arbetsflödena körs med enbart läsrättigheter utom där de publicerar.
 
 ## Kompatibilitet

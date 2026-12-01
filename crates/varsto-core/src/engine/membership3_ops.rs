@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The user-facing side of format-3 folder membership (design section 6,
 //! work package 8b): requests, approval, roles, removal and recovery
 //! copies as operations of the engine, so that the command line, the local

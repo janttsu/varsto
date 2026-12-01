@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Rate limits (spec 83.8): token buckets per client address (IPv6 by
 //! /64) and per tag, per class of request. The [`RateLimit`] trait is the
 //! hook; [`Buckets`] the default. Each class has its own map, so a flood

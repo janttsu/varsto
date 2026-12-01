@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! One writer of a device directory at a time.
 //!
 //! The background service keeps its engine open; the command line opens

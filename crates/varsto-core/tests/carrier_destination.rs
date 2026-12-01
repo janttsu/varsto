@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A transferrer with a destination carries what that device lacks, even
 //! when other devices already hold it, and empties as the destination
 //! receives it. Transferrer and cold storage exclude each other.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Bit-rot checks (scrub): damaged and missing objects on a storage (in
 //! packs, written by this very device), on a pool disk, and synced
 //! files on this device whose content changed under an unchanged size and

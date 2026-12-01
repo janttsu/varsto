@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! One writer's view of a folder, reconstructed from its newest announced
 //! base and the deltas after it, in order (section 7).
 

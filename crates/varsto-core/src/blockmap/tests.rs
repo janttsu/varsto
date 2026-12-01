@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 use super::*;
 use crate::crypto::{SecretKey, SigningKey, VerifyingKey};
 use crate::ledger3::events::{Event, PackOn};

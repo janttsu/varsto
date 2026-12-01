@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Push notification channels (ntfy, Pushover, Telegram): `varsto notify`.
 //! The HTTP routes of the interface (`/api/notify/...`) are in
 //! `notify_api.rs`, which the mobile shells share.

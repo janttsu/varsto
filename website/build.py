@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Build the static website into website/public.
 
 Sources:
@@ -43,7 +43,7 @@ RELEASE_KEY = ROOT / "release-key.pub"
 # The daily channel has its own key; it signs only daily/latest/SHA256SUMS.
 DAILY_KEY = ROOT / "daily-key.pub"
 FOOTER = [
-    f'{BRAND} is a working name. Source: <a href="{REPO}">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).',
+    f'{BRAND} is a working name. Source: <a href="{REPO}">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.',
     "No cookies, no tracking. The web server keeps a standard access log for at most seven days.",
     '<a href="{p}docs/security-policy.html">Security policy</a> · <a href="{p}docs/licence.html">Licence</a> · <a href="{p}docs/trademark.html">Trademark</a>',
 ]
@@ -57,9 +57,9 @@ FOOT_COLUMNS = [
 UI_I18N = {
     "en": {"Menu": "Menu", "Language": "Language", "Product": "Product", "Learn": "Learn", "Community": "Community", "Download": "Download", "Main": "Main"},
     "fi": {"Menu": "Valikko", "Language": "Kieli", "Product": "Tuote", "Learn": "Opi", "Community": "Yhteisö", "Download": "Lataa", "Main": "Päävalikko"},
-    "sv": {"Menu": "Meny", "Language": "Språk", "Product": "Produkt", "Learn": "Lär dig", "Community": "Gemenskap", "Download": "Ladda ner", "Main": "Huvudmeny"},
+    "sv": {"Menu": "Meny", "Language": "Språk", "Product": "Produkt", "Learn": "Lär dig", "Community": "Gemenskap", "Download": "Ladda ned", "Main": "Huvudmeny"},
     "fr": {"Menu": "Menu", "Language": "Langue", "Product": "Produit", "Learn": "Découvrir", "Community": "Communauté", "Download": "Télécharger", "Main": "Menu principal"},
-    "de": {"Menu": "Menü", "Language": "Sprache", "Product": "Produkt", "Learn": "Lernen", "Community": "Gemeinschaft", "Download": "Herunterladen", "Main": "Hauptmenü"},
+    "de": {"Menu": "Menü", "Language": "Sprache", "Product": "Produkt", "Learn": "Mehr erfahren", "Community": "Community", "Download": "Herunterladen", "Main": "Hauptmenü"},
     "es": {"Menu": "Menú", "Language": "Idioma", "Product": "Producto", "Learn": "Aprender", "Community": "Comunidad", "Download": "Descargar", "Main": "Menú principal"},
     "ru": {"Menu": "Меню", "Language": "Язык", "Product": "Продукт", "Learn": "Изучить", "Community": "Сообщество", "Download": "Скачать", "Main": "Главное меню"},
 }
@@ -86,6 +86,8 @@ DOCS = [
     ("SECURITY.md", "security-policy", "Security policy", "Project"),
     ("TESTING.md", "testing", "Testing", "Project"),
     ("CONTRIBUTING.md", "contributing", "Contributing", "Project"),
+    ("LICENSE-ADDITIONAL-TERMS.md", "licence-additional-terms", "Additional licence terms", "Project"),
+    ("CLA.md", "cla", "Contributor licence agreement", "Project"),
     ("TRADEMARK.md", "trademark", "Trademark policy (draft)", "Project"),
     ("data/providers/README.md", "provider-price-data", "Provider price data", "Project"),
     ("docs/testing/mobile.md", "mobile-testing", "Mobile testing guide", "Project"),
@@ -119,7 +121,9 @@ DOC_DESCRIPTIONS = {
     "trademark": "Draft rules for using the Varsto name and mark.",
     "provider-price-data": "How the published storage-provider prices used by Varsto are collected and checked.",
     "mobile-testing": "How the Varsto Android and iOS shells are exercised on emulators and devices. Internal testing notes.",
-    "licence": "Varsto is source-available under the PolyForm Shield License 1.0.0. It is not an OSI open-source licence.",
+    "licence": "Varsto is open source under the GNU Affero General Public License, version 3 only, with additional terms (credit line, App Store permission, no trademark grant).",
+    "licence-additional-terms": "The additional terms Varsto adds to the AGPL-3.0 under its section 7: the Based on Varsto notice, marking modified versions, an App Store permission and no trademark rights.",
+    "cla": "The Varsto contributor licence agreement: you keep your copyright and give the project a licence to use your contribution.",
     "index": "Guides, the storage-format specification and the security notes for Varsto, rendered from the GitHub repository. The contributing guide says how to send a change.",
 }
 NOINDEX_DOCS = {"mobile-testing"}
@@ -187,8 +191,8 @@ NAV_I18N = {
     "sv": {"Project": "Projekt", "Features": "Funktioner", "Use cases": "Användningsfall", "Compare": "Jämförelse",
            "How it works": "Så fungerar det", "Screenshots": "Skärmbilder", "Docs": "Dokumentation (en)",
            "Downloads": "Nedladdningar", "Blog": "Blogg", "Forum": "Forum (en)", "Contribute": "Bidra", "GitHub": "GitHub"},
-    "fr": {"Project": "Projet", "Features": "Fonctionnalités", "Use cases": "Cas d'usage", "Compare": "Comparaison",
-           "How it works": "Fonctionnement", "Screenshots": "Captures d'écran", "Docs": "Documentation (en)",
+    "fr": {"Project": "Projet", "Features": "Fonctionnalités", "Use cases": "Cas d’usage", "Compare": "Comparaison",
+           "How it works": "Fonctionnement", "Screenshots": "Captures d’écran", "Docs": "Documentation (en)",
            "Downloads": "Téléchargements", "Blog": "Blog", "Forum": "Forum (en)", "Contribute": "Contribuer", "GitHub": "GitHub"},
     "de": {"Project": "Projekt", "Features": "Funktionen", "Use cases": "Anwendungsfälle", "Compare": "Vergleich",
            "How it works": "So funktioniert es", "Screenshots": "Bildschirmfotos", "Docs": "Dokumentation (en)",
@@ -207,36 +211,36 @@ ALPHA_I18N = {
     "fr": "<strong>Logiciel alpha, pas pour des données de production.</strong> Des erreurs peuvent entraîner une perte de données, le format de stockage peut changer sans outil de migration et le chiffrement n'a pas encore été audité. Conservez vos propres sauvegardes et vérifiez que vous pouvez en restaurer.",
     "de": "<strong>Alpha-Software, nicht für Produktionsdaten.</strong> Fehler können Daten zerstören, das Speicherformat kann sich ohne Migrationswerkzeug ändern, und die Verschlüsselung ist noch nicht geprüft. Behalte eigene Sicherungskopien und prüfe, dass du daraus wiederherstellen kannst.",
     "es": "<strong>Software alfa, no para datos de producción.</strong> Los errores pueden destruir datos, el formato de almacenamiento puede cambiar sin una herramienta de migración y el cifrado aún no se ha auditado. Conserva tus propias copias de seguridad y comprueba que puedes restaurar desde ellas.",
-    "ru": "<strong>Альфа-версия, не для рабочих данных.</strong> Ошибки могут уничтожить данные, формат хранения может измениться без средства переноса, а шифрование ещё не проверяли. Храни собственные резервные копии и убедись, что из них можно восстановиться.",
+    "ru": "<strong>Альфа-версия, не для рабочих данных.</strong> Ошибки могут уничтожить данные, формат хранения может измениться без средства переноса, а шифрование ещё не проверяли. Храните собственные резервные копии и убедитесь, что из них можно восстановиться.",
 }
 FOOTER_I18N = {
     "fi": [
-        f'{BRAND} on työnimi. Lähdekoodi: <a href="{REPO}">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).',
+        f'{BRAND} on työnimi. Lähdekoodi: <a href="{REPO}">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.',
         "Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.",
         '<a href="{p}docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="{p}docs/licence.html">Lisenssi</a> · <a href="{p}docs/trademark.html">Tavaramerkki</a> (englanniksi)',
     ],
     "sv": [
-        f'{BRAND} är ett arbetsnamn. Källkod: <a href="{REPO}">github.com/janttsu/varsto</a>, under PolyForm Shield License 1.0.0 (källkoden tillgänglig).',
+        f'{BRAND} är ett arbetsnamn. Källkod: <a href="{REPO}">github.com/janttsu/varsto</a>, öppen källkod under GNU AGPL-3.0 med tilläggsvillkor.',
         "Inga kakor, ingen spårning. Webbservern sparar en vanlig åtkomstlogg i högst sju dagar.",
         '<a href="{p}docs/security-policy.html">Säkerhetspolicy</a> · <a href="{p}docs/licence.html">Licens</a> · <a href="{p}docs/trademark.html">Varumärke</a> (på engelska)',
     ],
     "fr": [
-        f'{BRAND} est un nom de travail. Code source : <a href="{REPO}">github.com/janttsu/varsto</a>, sous licence PolyForm Shield License 1.0.0 (code source disponible).',
-        "Pas de cookies, pas de suivi. Le serveur web conserve un journal d'accès ordinaire pendant sept jours au plus.",
+        f'{BRAND} est un nom de travail. Code source : <a href="{REPO}">github.com/janttsu/varsto</a>, open source sous licence GNU AGPL-3.0 avec des conditions supplémentaires.',
+        "Pas de cookies, pas de suivi. Le serveur web conserve un journal d’accès ordinaire pendant sept jours au plus.",
         '<a href="{p}docs/security-policy.html">Politique de sécurité</a> · <a href="{p}docs/licence.html">Licence</a> · <a href="{p}docs/trademark.html">Marque</a> (en anglais)',
     ],
     "de": [
-        f'{BRAND} ist ein Arbeitsname. Quellcode: <a href="{REPO}">github.com/janttsu/varsto</a>, unter der PolyForm Shield License 1.0.0 (Quellcode verfügbar).',
+        f'{BRAND} ist ein Arbeitsname. Quellcode: <a href="{REPO}">github.com/janttsu/varsto</a>, Open Source unter der GNU AGPL-3.0 mit zusätzlichen Bedingungen.',
         "Keine Cookies, kein Tracking. Der Webserver behält ein gewöhnliches Zugriffsprotokoll höchstens sieben Tage.",
         '<a href="{p}docs/security-policy.html">Sicherheitsrichtlinie</a> · <a href="{p}docs/licence.html">Lizenz</a> · <a href="{p}docs/trademark.html">Marke</a> (auf Englisch)',
     ],
     "es": [
-        f'{BRAND} es un nombre provisional. Código fuente: <a href="{REPO}">github.com/janttsu/varsto</a>, bajo la PolyForm Shield License 1.0.0 (código fuente disponible).',
+        f'{BRAND} es un nombre provisional. Código fuente: <a href="{REPO}">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.',
         "Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.",
         '<a href="{p}docs/security-policy.html">Política de seguridad</a> · <a href="{p}docs/licence.html">Licencia</a> · <a href="{p}docs/trademark.html">Marca</a> (en inglés)',
     ],
     "ru": [
-        f'{BRAND} — рабочее название. Исходный код: <a href="{REPO}">github.com/janttsu/varsto</a>, по лицензии PolyForm Shield License 1.0.0 (исходный код доступен).',
+        f'{BRAND} — рабочее название. Исходный код: <a href="{REPO}">github.com/janttsu/varsto</a>, открытый исходный код по лицензии GNU AGPL-3.0 с дополнительными условиями.',
         "Без cookie и без слежения. Веб-сервер хранит обычный журнал доступа не дольше семи дней.",
         '<a href="{p}docs/security-policy.html">Политика безопасности</a> · <a href="{p}docs/licence.html">Лицензия</a> · <a href="{p}docs/trademark.html">Товарный знак</a> (на английском)',
     ],
@@ -246,12 +250,12 @@ SKIP_I18N = {"en": "Skip to content", "fi": "Siirry sisältöön", "sv": "Hoppa 
              "ru": "К содержанию"}
 # The home page title: what people search for.
 TAGLINE = {"en": "encrypted file sync and backup on your own storage",
-           "fi": "salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan",
-           "sv": "krypterad filsynkronisering och säkerhetskopiering till din egen lagring",
+           "fi": "salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin",
+           "sv": "krypterad filsynkronisering och säkerhetskopiering till dina egna lagringsplatser",
            "fr": "synchronisation et sauvegarde de fichiers chiffrées sur votre propre stockage",
            "de": "verschlüsselte Dateisynchronisierung und Sicherung auf deinem eigenen Speicher",
            "es": "sincronización y copia de seguridad de archivos cifradas en tu propio almacenamiento",
-           "ru": "шифрованная синхронизация и резервное копирование файлов на твоём хранилище"}
+           "ru": "шифрованная синхронизация и резервное копирование файлов в вашем собственном хранилище данных"}
 
 
 OG_LOCALE = {"en": "en_GB", "fi": "fi_FI", "sv": "sv_SE", "fr": "fr_FR",
@@ -282,7 +286,7 @@ def home_structured_data(lang: str, url: str, description: str) -> str:
              "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "isAccessibleForFree": True},
             {"@type": "SoftwareSourceCode", "name": f"{BRAND} source code", "codeRepository": REPO,
              "programmingLanguage": ["Rust", "Swift", "Kotlin", "JavaScript"], "runtimePlatform": "Rust",
-             "license": "https://polyformproject.org/licenses/shield/1.0.0/", "version": version,
+             "license": "https://www.gnu.org/licenses/agpl-3.0.html", "version": version,
              "targetProduct": {"@type": "SoftwareApplication", "name": BRAND}},
         ],
     })
@@ -359,7 +363,7 @@ def page(title: str, description: str, body: str, nav: str, depth: int, lang: st
     )
     if is_home and lang == "fi":
         # "Varsto" alone is also a Finnish company. The title says this is the app.
-        full_title = "Varsto-sovellus: salattu synkronointi ja varmuuskopio omaan tallennustilaan"
+        full_title = "Varsto-sovellus: salattu synkronointi ja varmuuskopio omiin tallennuspaikkoihin"
     elif is_home:
         full_title = f"{BRAND}: {TAGLINE[lang]}"
     else:
@@ -479,7 +483,7 @@ GROUP_COPY = {
     "fi": {
         "desktop": ("Työpöytä", "Palvelu, käyttöliittymä ja komentorivi samassa paketissa."),
         "mobile": ("Puhelin ja tabletti", "Android asentuu APK:na. iOS on allekirjoittamaton ipa, jonka allekirjoitat omalla Apple ID:llä."),
-        "source": ("Lähdekoodi", "Julkaistu tagi git-arkistona. Arkisto on sama puu."),
+        "source": ("Lähdekoodi", "Merkitty julkaisu git-arkistona. Koodivarasto on sama puu."),
     },
     "sv": {
         "desktop": ("Skrivbord", "Tjänsten, gränssnittet och kommandoraden i samma paket."),
@@ -492,9 +496,9 @@ GROUP_COPY = {
         "source": ("Source", "La version étiquetée en archive git. Le dépôt est le même arbre."),
     },
     "de": {
-        "desktop": ("Schreibtisch", "Dienst, Oberfläche und Befehlszeile in einem Paket."),
+        "desktop": ("Desktop", "Dienst, Oberfläche und Befehlszeile in einem Paket."),
         "mobile": ("Telefon und Tablet", "Android wird als APK installiert. iOS ist ein unsigniertes IPA, das du mit deiner eigenen Apple-ID signierst."),
-        "source": ("Quellcode", "Der markierte Release als Git-Archiv. Das Archiv ist derselbe Baum."),
+        "source": ("Quellcode", "Das getaggte Release als Git-Archiv. Das Repository ist derselbe Baum."),
     },
     "es": {
         "desktop": ("Escritorio", "El servicio, la interfaz y la línea de comandos en un mismo paquete."),
@@ -503,7 +507,7 @@ GROUP_COPY = {
     },
     "ru": {
         "desktop": ("Компьютер", "Служба, интерфейс и командная строка в одном пакете."),
-        "mobile": ("Телефон и планшет", "Android ставится как APK. iOS — неподписанный IPA, который ты подписываешь своим Apple ID."),
+        "mobile": ("Телефон и планшет", "Android ставится как APK. iOS — неподписанный IPA, который вы подписываете своим Apple ID."),
         "source": ("Исходный код", "Отмеченный выпуск как git-архив. Репозиторий — то же дерево."),
     },
 }
@@ -772,37 +776,29 @@ DAILY_I18N = {
         "gaps": {},
     },
     "fi": {
-        "build": 'Uusin versio <strong data-f="id"></strong>, <span data-f="date"></span>; versiotunnus <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
+        "build": 'Uusin koontiversio <strong data-f="id"></strong>, <span data-f="date"></span>; versiotunnus <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
         "noscript": 'Taulukon linkit osoittavat aina uusimpaan versioon. Version tunnuksen, koot ja tarkistussummat täyttää pieni skripti; ilman sitä lue <a href="{pre}daily/latest.json">latest.json</a> ja <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> suoraan.',
         "unavailable": "Version tietoja ei voitu ladata juuri nyt. Taulukon linkit osoittavat silti uusimpaan versioon.",
         "cols": ("Alusta", "Lataus", "Koko", "Rakennettu commitista", "SHA-256"),
         "main": 'Päähaara commitissa <a data-f="commit"></a>.',
         "ci": 'CI-ajo: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Versioissa ei ole julkaisuallekirjoitusta eikä Applen tai Microsoftin koodinallekirjoitusta. Tarkistussummaluettelo on allekirjoitettu erillisellä päivittäisellä avaimella (varsto update --daily tarkistaa sen), mikä osoittaa version tulleen projektin CI:stä, ei sitä että se olisi testattu.",
+            "unsigned": "Versioissa ei ole julkaisuallekirjoitusta eikä Applen tai Microsoftin koodinallekirjoitusta. Tarkistussummaluettelo on allekirjoitettu erillisellä päivittäisellä avaimella (varsto update --daily tarkistaa sen), mikä osoittaa version tulleen projektin CI:stä, ei sitä, että se olisi testattu.",
             "os-warnings": "macOS, Windows ja iOS varoittavat allekirjoittamattomasta ohjelmistosta; macOS:ssä avaus onnistuu hiiren oikealla painikkeella ja Avaa, Windowsissa SmartScreen pyytää vahvistusta.",
             "windows-ci-only": "Windows-asennusohjelma on savutestattu vain CI:ssä (asennus, päivitys, korjaus, vanhempaan versioon palaamisen esto, poisto), ei oikealla koneella.",
             "ios-untested": "iOS-ipa:a ei ole ajettu oikealla laitteella. Asenna se AltStorella, SideStorella tai Sideloadlyllä.",
             "ui-strings": "Osa sovelluksen käyttöliittymän teksteistä on vielä kääntämättä; ne kirjataan lokiin.",
             "format3": "Nämä versiot kirjoittavat tallennusmuotoa 3. Version 0.0.1-alpha.15 tai sitä vanhemman tekemä holvi hylätään ja se on luotava uudelleen (varsto reset --yes, varsto init, tiedostot synkronoidaan uudelleen); päivitystä ei ole. Liittyvällä laitteella ei ole yhtään kansiota, ennen kuin omistaja hyväksyy sen pyynnön.",
-            "windows-ios-previous": "Windows et iOS viennent toujours de la version précédente 20261016-316c579 ; ils n’ont pas été reconstruits cette fois.",
-            "grace-default": "Le délai de grâce avant d’abandonner un stockage en retard (paquet E) est de 30 jours par défaut.",
-            "devices-unverified": "Le code plein écran Kotlin, Swift et Windows et le correctif d’appairage n’ont pas été vérifiés sur de vrais appareils.",
-            "first-daily-update": "La première mise à jour avec --daily exige un binaire qui contient déjà la fonction : installez cette version à la main une fois, ensuite varsto update --daily prend le relais.",
-            "windows-ios-previous": "Windows och iOS kommer fortfarande från det föregående bygget 20261016-316c579; de byggdes inte om den här omgången.",
-            "grace-default": "Respitiden innan en lagringsplats som har halkat efter ges upp (paket E) är som standard 30 dagar.",
-            "devices-unverified": "Kotlin-, Swift- och Windows-helskärmskoden samt parningsrättningen har inte verifierats på riktiga enheter.",
-            "first-daily-update": "Den första uppdateringen med --daily kräver en binär som redan har funktionen, så installera det här bygget för hand en gång; därefter kan varsto update --daily ta över.",
             "windows-ios-previous": "Windows ja iOS ovat edelleen edellisestä versiosta 20261016-316c579; niitä ei rakennettu tällä kierroksella.",
-            "grace-default": "Määräaika, jonka jälkeen jälkeen jäänyt tallennuspaikka jätetään (paketti E), on oletuksena 30 päivää.",
-            "devices-unverified": "Kotlin-, Swift- ja Windows-kokoruutukoodia sekä pariutuskorjausta ei ole varmistettu oikeilla laitteilla.",
+            "grace-default": "Määräaika, jonka kuluttua jälkeen jäänyt tallennuspaikka hylätään (paketti E), on oletuksena 30 päivää.",
+            "devices-unverified": "Kotlin-, Swift- ja Windows-kokoruutukoodia sekä parituskorjausta ei ole tarkistettu oikeilla laitteilla.",
             "first-daily-update": "Ensimmäinen --daily-päivitys vaatii ohjelman, jossa ominaisuus jo on, joten asenna tämä versio kerran käsin; sen jälkeen varsto update --daily hoitaa loput.",
         },
     },
     "sv": {
         "build": 'Senaste bygget <strong data-f="id"></strong>, <span data-f="date"></span>; versionssträng <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
         "noscript": 'Länkarna i tabellen pekar alltid på det nyaste bygget. Bygg-id, storlekar och kontrollsummor fylls i av ett litet skript; utan det kan du läsa <a href="{pre}daily/latest.json">latest.json</a> och <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> direkt.',
-        "unavailable": "Uppgifterna om bygget kunde inte laddas just nu. Länkarna i tabellen pekar ändå på det nyaste bygget.",
+        "unavailable": "Uppgifterna om bygget kunde inte hämtas just nu. Länkarna i tabellen pekar ändå på det nyaste bygget.",
         "cols": ("Plattform", "Nedladdning", "Storlek", "Byggd från", "SHA-256"),
         "main": 'Huvudgrenen vid commit <a data-f="commit"></a>.',
         "ci": 'CI-körning: <a data-f="ci_run"></a>',
@@ -812,7 +808,11 @@ DAILY_I18N = {
             "windows-ci-only": "Windows-installationsprogrammet har bara röktestats i CI (installation, uppgradering, reparation, nekad nedgradering, avinstallation), inte på en riktig dator.",
             "ios-untested": "iOS-ipa:n har inte körts på en riktig enhet. Installera den med AltStore, SideStore eller Sideloadly.",
             "ui-strings": "Vissa texter i appens gränssnitt är ännu inte översatta; de loggas.",
-            "format3": "De här byggena skriver lagringsformat 3. Ett valv som skapats av 0.0.1-alpha.15 eller äldre avvisas och måste skapas på nytt (varsto reset --yes, varsto init, synka filerna igen); det finns ingen uppgradering. En enhet som ansluter har ingen mapp förrän en ägare godkänner dess förfrågan.",
+            "format3": "De här byggena skriver lagringsformat 3. Ett valv som skapats med 0.0.1-alpha.15 eller äldre avvisas och måste skapas på nytt (varsto reset --yes, varsto init, synkronisera filerna igen); det finns ingen uppgradering. En enhet som ansluter har ingen mapp förrän en ägare godkänner dess förfrågan.",
+            "windows-ios-previous": "Windows och iOS kommer fortfarande från det föregående bygget 20261016-316c579; de byggdes inte om den här omgången.",
+            "grace-default": "Respitiden innan en lagringsplats som har halkat efter ges upp (paket E) är som standard 30 dagar.",
+            "devices-unverified": "Kotlin-, Swift- och Windows-helskärmskoden samt parkopplingsrättningen har inte verifierats på riktiga enheter.",
+            "first-daily-update": "Den första uppdateringen med --daily kräver en binär som redan har funktionen, så installera det här bygget för hand en gång; därefter kan varsto update --daily ta över.",
         },
     },
     "fr": {
@@ -823,16 +823,20 @@ DAILY_I18N = {
         "main": 'La branche principale au commit <a data-f="commit"></a>.',
         "ci": 'Exécution CI : <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Les versions n’ont ni signature de version ni signature de code Apple ou Microsoft. La liste des sommes de contrôle est signée avec la clé quotidienne distincte (vérifiée par varsto update --daily), ce qui montre qu’une version provient de la CI du projet, pas qu’elle a été testée.",
+            "unsigned": "Les versions n’ont ni signature de publication ni signature de code Apple ou Microsoft. La liste des sommes de contrôle est signée avec la clé quotidienne distincte (vérifiée par varsto update --daily), ce qui montre qu’une version provient de la CI du projet, pas qu’elle a été testée.",
             "os-warnings": "macOS, Windows et iOS avertissent à propos des logiciels non signés ; sous macOS, ouvrez par clic droit puis Ouvrir, sous Windows SmartScreen demande une confirmation.",
             "windows-ci-only": "Le programme d’installation Windows n’a subi qu’un test de fumée en CI (installation, mise à jour, réparation, refus de rétrogradation, désinstallation), pas sur une vraie machine.",
             "ios-untested": "L’ipa iOS n’a pas été exécuté sur un vrai appareil. Installez-le avec AltStore, SideStore ou Sideloadly.",
             "ui-strings": "Certains textes de l’interface de l’application ne sont pas encore traduits ; ils sont consignés dans les journaux.",
             "format3": "Ces versions écrivent le format de stockage 3. Un coffre créé par 0.0.1-alpha.15 ou plus ancien est refusé et doit être recréé (varsto reset --yes, varsto init, resynchroniser les fichiers) ; il n’y a pas de mise à niveau. Un appareil qui rejoint ne détient aucun dossier tant qu’un propriétaire n’a pas approuvé sa demande.",
+            "windows-ios-previous": "Windows et iOS viennent toujours de la version précédente 20261016-316c579 ; ils n’ont pas été reconstruits cette fois.",
+            "grace-default": "Le délai de grâce avant d’abandonner un stockage en retard (paquet E) est de 30 jours par défaut.",
+            "devices-unverified": "Le code plein écran Kotlin, Swift et Windows et le correctif d’appairage n’ont pas été vérifiés sur de vrais appareils.",
+            "first-daily-update": "La première mise à jour avec --daily exige un binaire qui contient déjà la fonction : installez cette version à la main une fois, ensuite varsto update --daily prend le relais.",
         },
     },
     "de": {
-        "build": 'Neuester Build <strong data-f="id"></strong>, <span data-f="date"></span>; Versionszeichenkette <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
+        "build": 'Neuester Build <strong data-f="id"></strong>, <span data-f="date"></span>; Versionskennung <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
         "noscript": 'Die Links in der Tabelle zeigen immer auf den neuesten Build. Build-Kennung, Größen und Prüfsummen setzt ein kleines Skript; ohne es liest du <a href="{pre}daily/latest.json">latest.json</a> und <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> direkt.',
         "unavailable": "Die Angaben zum Build konnten gerade nicht geladen werden. Die Links in der Tabelle zeigen trotzdem auf den neuesten Build.",
         "cols": ("Plattform", "Download", "Größe", "Gebaut aus", "SHA-256"),
@@ -841,13 +845,13 @@ DAILY_I18N = {
         "gaps": {
             "unsigned": "Die Builds haben keine Release-Signatur und keine Codesignatur von Apple oder Microsoft. Die Prüfsummenliste ist mit dem separaten Daily-Schlüssel signiert (varsto update --daily prüft ihn). Das zeigt, dass ein Build aus der CI des Projekts kommt, nicht dass er getestet wurde.",
             "os-warnings": "macOS, Windows und iOS warnen vor unsignierter Software; unter macOS Rechtsklick und Öffnen, unter Windows fragt SmartScreen nach.",
-            "windows-ci-only": "Das Windows-Installationsprogramm wurde nur in der CI angeraucht (Installation, Upgrade, Reparatur, verweigerte Rückstufung, Deinstallation), nicht auf einem echten Rechner.",
-            "ios-untested": "Das iOS-IPA lief nicht auf einem echten Gerät. Sideload mit AltStore, SideStore oder Sideloadly.",
+            "windows-ci-only": "Das Windows-Installationsprogramm hat nur in der CI einen Smoke-Test durchlaufen (Installation, Upgrade, Reparatur, verweigerte Rückstufung, Deinstallation), nicht auf einem echten Rechner.",
+            "ios-untested": "Das iOS-IPA lief nicht auf einem echten Gerät. Installiere es mit AltStore, SideStore oder Sideloadly.",
             "ui-strings": "Einige Texte der Oberfläche sind noch nicht übersetzt; sie werden protokolliert.",
             "format3": "Diese Builds schreiben Speicherformat 3. Ein Tresor von 0.0.1-alpha.15 oder älter wird abgelehnt und muss neu angelegt werden (varsto reset --yes, varsto init, Dateien erneut synchronisieren); ein Upgrade gibt es nicht. Ein beitretendes Gerät hat keinen Ordner, bis ein Eigentümer die Anfrage annimmt.",
             "windows-ios-previous": "Windows und iOS stammen noch vom vorherigen Build 20261016-316c579; sie wurden in dieser Runde nicht neu gebaut.",
             "grace-default": "Die Frist, nach der ein zurückgefallener Speicher aufgegeben wird (Paket E), ist standardmäßig 30 Tage.",
-            "devices-unverified": "Der Vollbild-Code für Kotlin, Swift und Windows und die Paarungskorrektur sind auf echten Geräten nicht geprüft.",
+            "devices-unverified": "Der Vollbild-Code für Kotlin, Swift und Windows und die Kopplungskorrektur sind auf echten Geräten nicht geprüft.",
             "first-daily-update": "Das erste Update mit --daily braucht eine Binary, die die Funktion schon enthält. Installiere diesen Build einmal von Hand; danach übernimmt varsto update --daily.",
         },
     },
@@ -873,7 +877,7 @@ DAILY_I18N = {
     },
     "ru": {
         "build": 'Последняя сборка <strong data-f="id"></strong>, <span data-f="date"></span>; строка версии <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
-        "noscript": 'Ссылки в таблице всегда ведут на самую новую сборку. Идентификатор, размеры и контрольные суммы подставляет небольшой скрипт; без него читай <a href="{pre}daily/latest.json">latest.json</a> и <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> напрямую.',
+        "noscript": 'Ссылки в таблице всегда ведут на самую новую сборку. Идентификатор, размеры и контрольные суммы подставляет небольшой скрипт; без него читайте <a href="{pre}daily/latest.json">latest.json</a> и <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> напрямую.',
         "unavailable": "Сведения о сборке сейчас не загрузились. Ссылки в таблице всё равно ведут на самую новую сборку.",
         "cols": ("Платформа", "Загрузка", "Размер", "Собрано из", "SHA-256"),
         "main": 'Основная ветка на коммите <a data-f="commit"></a>.',
@@ -882,13 +886,13 @@ DAILY_I18N = {
             "unsigned": "У сборок нет подписи выпуска и подписи кода Apple или Microsoft. Список контрольных сумм подписан отдельным ежедневным ключом (его проверяет varsto update --daily). Это показывает, что сборка пришла из CI проекта, а не то, что её тестировали.",
             "os-warnings": "macOS, Windows и iOS предупреждают о неподписанном ПО; на macOS это правый клик и «Открыть», на Windows — запрос SmartScreen.",
             "windows-ci-only": "Установщик Windows прошёл только дымовой тест в CI (установка, обновление, восстановление, отказ понизить версию, удаление), не на настоящей машине.",
-            "ios-untested": "IPA для iOS не запускали на настоящем устройстве. Ставь его через AltStore, SideStore или Sideloadly.",
+            "ios-untested": "IPA для iOS не запускали на настоящем устройстве. Установите его через AltStore, SideStore или Sideloadly.",
             "ui-strings": "Часть строк интерфейса ещё не переведена; они пишутся в журнал.",
             "format3": "Эти сборки пишут формат хранения 3. Хранилище, созданное версией 0.0.1-alpha.15 или старше, отклоняется, и его нужно создать заново (varsto reset --yes, varsto init, синхронизировать файлы снова); обновления нет. У присоединившегося устройства нет папок, пока владелец не примет запрос.",
             "windows-ios-previous": "Windows и iOS всё ещё из предыдущей сборки 20261016-316c579; в этом круге их не пересобирали.",
             "grace-default": "Срок, после которого отстающее хранилище данных бросают (пакет E), по умолчанию 30 дней.",
             "devices-unverified": "Полноэкранный код Kotlin, Swift и Windows и исправление сопряжения на настоящих устройствах не проверяли.",
-            "first-daily-update": "Первое обновление через --daily требует программу, в которой эта возможность уже есть, поэтому поставь эту сборку один раз вручную; дальше это делает varsto update --daily.",
+            "first-daily-update": "Первое обновление через --daily требует программу, в которой эта возможность уже есть, поэтому установите эту сборку один раз вручную; дальше это делает varsto update --daily.",
         },
     },
 }
@@ -972,9 +976,9 @@ def build_docs() -> dict[str, str]:
         groups.setdefault(group, []).append((slug, title))
     # Licence page from the plain-text LICENSE.
     licence = (ROOT / "LICENSE").read_text()
-    body = f"<article class=\"prose\"><h1>Licence</h1><p class=\"note\">PolyForm Shield License 1.0.0, verbatim from <code>LICENSE</code>.</p><pre class=\"licence\">{html.escape(licence)}</pre></article>"
+    body = f"<article class=\"prose\"><h1>Licence</h1><p class=\"note\">GNU Affero General Public License, version 3 (AGPL-3.0-only), verbatim from <code>LICENSE</code>. Varsto adds <a href=\"licence-additional-terms.html\">additional terms</a> under its section 7. Releases before 30 November 2026 (up to 0.0.1-alpha.17) remain under the PolyForm Shield License 1.0.0 they were released under.</p><pre class=\"licence\">{html.escape(licence)}</pre></article>"
     (OUT / "docs" / "licence.html").write_text(page("Licence", DOC_DESCRIPTIONS["licence"], body, "Docs", 1, rel="docs/licence.html"))
-    groups.setdefault("Project", []).append(("licence", "Licence (PolyForm Shield 1.0.0)"))
+    groups.setdefault("Project", []).append(("licence", "Licence (AGPL-3.0-only)"))
     # Index.
     sections = []
     for group in ["Start here", "Specifications", "Security", "Project"]:

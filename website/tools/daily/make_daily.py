@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Prepare a Varsto daily build for publishing BY HAND (the manual/offline path).
 
 The normal path is automatic: .github/workflows/daily.yml builds, signs and

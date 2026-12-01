@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Draining a storage: emptying it onto the other storages without ever
 //! weakening a folder's copies (`docs/spec/alpha-0-format.md` sections 44
 //! and 77.9).

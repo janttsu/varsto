@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The mailbox for offline pool disks (`docs/spec/alpha-0-format.md`
 //! section 78): the device with the dock keeps, in a durable outbox, the
 //! ciphertext objects that a disk which is docked now holds and that a disk

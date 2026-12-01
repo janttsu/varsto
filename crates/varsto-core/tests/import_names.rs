@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Imports keep file names as they are (`12:30.jpg` from a git-annex
 //! repository, a directory or a cloud drive), and rclone downloads are
 //! staged on the destination folder's filesystem with a free-space check.

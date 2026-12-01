@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Wire formats of the rendezvous service (`alpha-0-format.md` section 83).
 //!
 //! This file is shared word for word by the client (`varsto-core`) and the

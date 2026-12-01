@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Map pruning (section 3, "Pruning"): a writer deletes its map records
 //! older than its newest base B on every hot metadata storage once every
 //! reader of the folder (devices holding its K10: own full devices with a

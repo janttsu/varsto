@@ -3,7 +3,7 @@ title: Alpha.9 : les données où vous les voulez, la réparation toute seule, 
 date: 2026-10-10
 summary: Les dossiers peuvent être placés sur des stockages choisis et déplacés de l’un à l’autre, les copies perdues sont réparées automatiquement, les mises à jour sont signées avec une clé hors ligne, les téléchargements pair à pair récupèrent plusieurs blocs à la fois, et chaque paquet est maintenant construit, testé et photographié sur les runners de GitHub.
 ---
-Alpha.9 (un build qui n’a jamais été étiqueté seul ; ses changements ont été livrés dans alpha.10) porte sur la durée : décider où vivent les données, les ramener au nombre de copies que votre politique demande, sans avoir à vous le dire, et faire confiance à la mise à jour qui apporte la version suivante.
+Alpha.9 (un build qui n’a jamais été étiqueté seul ; ses changements ont été livrés dans alpha.10) porte sur la durée : décider où vivent les données, les ramener au nombre de copies que votre politique demande, sans qu’on ait à le lui dire, et faire confiance à la mise à jour qui apporte la version suivante.
 
 ## Les données où vous les voulez
 

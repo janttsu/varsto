@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! What YouTube jobs need apart from the engine (`engine::youtube`,
 //! `docs/youtube.md`, `docs/spec/alpha-0-format.md` section "YouTube
 //! channels through yt-dlp"): reading channel, playlist and video

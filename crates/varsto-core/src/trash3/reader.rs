@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Every device's trash record of one folder: which streams a pull reads,
 //! applying their records, and the merged trash and history the rest of
 //! the program asks for (section 43's union and removal rules, section

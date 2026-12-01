@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Draining a storage and storage quotas: blocks leave only once the copies
 //! that stay (checked by reading them back) keep every folder's policy, a
 //! drain that cannot keep a policy stops and says what is missing, the

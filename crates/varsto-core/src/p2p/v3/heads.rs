@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Head exchange, batch fetch from peers and the rollback warning of format
 //! 3 (design section 8), built on the format-2 exchange of section 74
 //! (`crate::ledger_heads`): the same occasions (every new connection, at

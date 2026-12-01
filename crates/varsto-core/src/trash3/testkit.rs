@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A small world for the tests of this work package (and `snapshot3`):
 //! devices with signing keys, two in-memory storages, a ledger view that
 //! records announcements, and helpers to publish and acknowledge.

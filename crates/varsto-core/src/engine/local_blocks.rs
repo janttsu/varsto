@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Blocks a pull takes from this device instead of a peer or a storage.
 //!
 //! A block is named by its chunk id, the folder's keyed hash of its

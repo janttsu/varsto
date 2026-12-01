@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Invented snapshot for the TV example screenshot of the full-screen visualization.
 
 Everything in it is made up (folders, storages, devices, sizes, prices). Write it with

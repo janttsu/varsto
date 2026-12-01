@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Peer-to-peer through real NATs: this machine (behind a home router) with
 machines in other countries, one of them hosting devices behind a cone NAT
 and a symmetric NAT.

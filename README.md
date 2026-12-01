@@ -154,7 +154,14 @@ Test data only. Keep your own backups.
 
 ## Licence
 
-Varsto is **source-available, not open source**. It is licensed under the [PolyForm Shield License 1.0.0](LICENSE): you may use it for any purpose, privately or in a company, except for providing a product that competes with it. It may not be sold, repackaged or rebranded as a competing product; redistribution of unmodified copies under the licence is allowed. The name and logo are covered separately by [TRADEMARK.md](TRADEMARK.md). Storage formats and protocols are intended to be openly specified so that your data stays recoverable.
+Varsto is **open source**, licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`) with [additional terms](LICENSE-ADDITIONAL-TERMS.md) under section 7 of that licence:
+
+- you may use, study, change and share Varsto; a modified version that you give to others, or run as a network service for others, must come with its source under the same licence;
+- a modified version keeps the line "Based on Varsto, https://github.com/janttsu/varsto" in its legal notices and is marked as changed;
+- copies that otherwise follow the AGPL may be published through the Apple App Store;
+- the licence grants no rights to the name or logo, which are covered by [TRADEMARK.md](TRADEMARK.md).
+
+The additional terms were written by the project, not by a lawyer, and may be refined. Releases before 30 November 2026 (0.0.1-alpha.17 and earlier) remain under the PolyForm Shield License 1.0.0 they were released under. Contributions are accepted under the [Contributor Licence Agreement](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md). If you improve Varsto, please send the change back. Storage formats and protocols are openly specified so that your data stays recoverable.
 
 ## Contributing, security and testing
 

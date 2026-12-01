@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Any rclone remote as an import source: Dropbox, OneDrive, Google Drive,
 //! and every other backend rclone knows. Varsto runs the user's own
 //! `rclone` (`VARSTO_RCLONE`, else `rclone` on the path) with the user's own

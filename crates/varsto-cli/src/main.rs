@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! `varsto`: command-line interface (alpha). Every command has a `--json`
 //! output for scripts (P-004); exit codes: 0 ok, 1 failure, 2 usage.
 
@@ -6266,6 +6266,11 @@ fn run(cli: &Cli) -> Result<()> {
     Ok(())
 }
 
+/// The notice that LICENSE-ADDITIONAL-TERMS.md (term 2) asks every modified
+/// version to keep in its Appropriate Legal Notices; `--version` prints it
+/// under the version line.
+const ORIGIN_NOTICE: &str = "Based on Varsto, https://github.com/janttsu/varsto (AGPL-3.0-only)";
+
 /// `varsto [--home DIR] [--json] --version` (or `-V`): the device directory
 /// given on the command line, if any. `None` for any other command line.
 fn version_request(args: &[String]) -> Option<Option<PathBuf>> {
@@ -6315,6 +6320,7 @@ fn main() {
             Some(n) => println!("varsto {} ({n})", env!("CARGO_PKG_VERSION")),
             None => println!("varsto {}", env!("CARGO_PKG_VERSION")),
         }
+        println!("{ORIGIN_NOTICE}");
         return;
     }
     let cli = Cli::parse_from(args);

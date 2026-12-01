@@ -12,12 +12,16 @@ Thanks for your interest. Varsto is alpha (0.0.1-alpha.16) and the contribution 
 - **Security first.** Do not implement your own cryptographic primitives. Use reviewed libraries and document every choice.
 - **Logging.** Never log secrets, keys, file names or paths in clear text. Use the sanctioned logging macros and the secret wrapper types; see [docs/architecture/logging.md](docs/architecture/logging.md).
 - **One name in one place.** The product name lives in `brand/brand.toml`; do not hard-code it where it can be avoided, because the working name may change.
-- **Licence headers.** Every source file (Rust, shell, JavaScript, CSS) starts with `SPDX-License-Identifier: PolyForm-Shield-1.0.0`. Markdown, JSON, YAML and HTML files carry no header.
+- **Licence headers.** Every source file (Rust, shell, JavaScript, CSS) starts with `SPDX-License-Identifier: AGPL-3.0-only`. Markdown, JSON, YAML and HTML files carry no header.
 - **Rust.** Stable toolchain (see `rust-version` in `Cargo.toml`). `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` must pass before a pull request. CI runs them, and also `cargo audit` and `cargo deny check` (`deny.toml`: permissive licences only, no known vulnerabilities); a new dependency with another licence, or an advisory without a fix, needs an entry there with its reason.
 
 ## Licence of contributions
 
-The project is licensed under the PolyForm Shield License 1.0.0. By contributing you agree that your contribution may be distributed under that licence and relicensed by the project. The exact mechanism (Developer Certificate of Origin sign-off or a Contributor Licence Agreement) is not decided yet; until it is, please open an issue before sending large changes.
+Varsto is licensed under the GNU AGPL-3.0 only ([LICENSE](LICENSE)) with the additional terms in [LICENSE-ADDITIONAL-TERMS.md](LICENSE-ADDITIONAL-TERMS.md). Contributions are accepted under the same licence and terms, and under the [Contributor Licence Agreement](CLA.md): you keep the copyright in your contribution and give the project owner a licence to use it, including under other terms (for example to publish the apps on the Apple App Store). To agree, write `I agree to CLA.md` in the description of your pull request; once is enough for all your later contributions. Please open an issue before sending large changes.
+
+## Send improvements back
+
+The AGPL asks you to offer the source of a modified version to the people you give it to or serve it to. It does not ask you to send your changes to this project, so this is a request instead: if you fix a bug or improve Varsto in a fork, please open a pull request or an issue here as well, so that everyone who uses Varsto gets it.
 
 ## Workflow
 

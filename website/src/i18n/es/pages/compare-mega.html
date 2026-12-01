@@ -23,14 +23,14 @@ description: ¿Buscas una alternativa a MEGA con cifrado de extremo a extremo en
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">MEGA</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Dónde están tus archivos</th><td>En la nube de MEGA; no puedes usar tu propio almacenamiento como base del disco.</td><td>En tus propios dispositivos y en los almacenamientos que elijas: buckets compatibles con S3, cualquier remoto de rclone, directorios locales o de red y grupos de discos extraíbles.</td></tr>
+      <tr><th scope="row">Dónde están tus archivos</th><td>En la nube de MEGA; no puedes usar tu propio almacenamiento para la unidad.</td><td>En tus propios dispositivos y en los almacenamientos que elijas: buckets compatibles con S3, cualquier remoto de rclone, directorios locales o de red y grupos de discos extraíbles.</td></tr>
       <tr><th scope="row">Cuenta o servidor central</th><td>Hace falta una cuenta; todo pasa por MEGA.</td><td>Ninguno. No hay servidor de Varsto; los dispositivos se encuentran a través de tus almacenamientos y en la LAN.</td></tr>
       <tr><th scope="row">Cifrado</th><td>De extremo a extremo, en el cliente; las debilidades que hallaron antes investigadores académicos ya están corregidas.</td><td>De extremo a extremo, en el cliente, antes de que nada salga del dispositivo; cifrado híbrido poscuántico (ML-KEM para compartir claves, firmas Ed25519 + ML-DSA-65). Aún no auditado de forma independiente.</td></tr>
       <tr><th scope="row">Dispositivos en línea a la vez</th><td>No hace falta: la copia está en la nube.</td><td>No hace falta: los dispositivos se sincronizan a través de tus almacenamientos y directamente de par a par cuando pueden alcanzarse.</td></tr>
       <tr><th scope="row">Sabe dónde está cada copia</th><td>Una copia en el proveedor; no hay seguimiento de tus propios soportes.</td><td>Sí: un libro mayor firmado registra qué almacenamiento y qué dispositivo conserva cada bloque; las políticas de conservación (por defecto, 1 copia en cualquier sitio, 1 externa y 1 en tus propios discos, comprobada por otro dispositivo en un plazo de 30 días) avisan cuando no se cumple una regla.</td></tr>
       <tr><th scope="row">Discos extraíbles y sin conexión</th><td>No hay un flujo de trabajo para discos extraíbles.</td><td>Sí: los grupos de discos se llenan, se comprueban y se reconocen cuando vuelven; los archivos que están en un disco ausente piden ese disco.</td></tr>
       <tr><th scope="row">Copias de seguridad</th><td>La aplicación de escritorio copia carpetas en un solo sentido hacia la nube de MEGA, donde son de solo lectura. El historial de versiones depende del plan.</td><td>Sí: elige una carpeta en cualquier dispositivo. Varsto guarda de ella instantáneas cifradas y de solo lectura solo en tus almacenamientos externos, nunca en tus dispositivos. Las conserva el número de días que elijas (90 por defecto) y borra las caducadas. Puedes restaurar cualquier instantánea en un directorio que nombres, desde la aplicación o la línea de órdenes.</td></tr>
-            <tr><th scope="row">Licencia</th><td>Código de los clientes publicado (el SDK con licencia BSD, la aplicación de escritorio con la licencia propia de MEGA).</td><td>Código fuente disponible (PolyForm Shield 1.0.0)</td></tr>
+            <tr><th scope="row">Licencia</th><td>Código de los clientes publicado (el SDK con licencia BSD, la aplicación de escritorio con la licencia propia de MEGA).</td><td>Código abierto (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Precio</th><td>20 GB gratis, con una cuota de transferencia limitada. Precios de lista en euros antes del impuesto local, 12 de noviembre de 2026: Essential 200 GB a 3,33 € al mes con pago anual; Pro Lite 750 GB a 4,99 € al mes; Pro I 3 TB a 9,99 € al mes (8,33 € con pago anual); Pro II 10 TB a 19,99 € al mes (16,67 € con pago anual); Pro III 20 TB a 29,99 € al mes (25 € con pago anual). Cada plan de pago tiene una cuota de transferencia. Pro Flexi empieza en 15 € al mes por 3 TB de almacenamiento y 3 TB de transferencia, y después 3,50 € por cada TB extra.</td><td>Gratis; solo pagas a tu proveedor de almacenamiento</td></tr>
       <tr><th scope="row">Madurez</th><td>Servicio grande y de larga trayectoria.</td><td>Alfa: no para datos de producción, y los formatos aún pueden cambiar.</td></tr>
       </tbody>
@@ -46,6 +46,6 @@ description: ¿Buscas una alternativa a MEGA con cifrado de extremo a extremo en
     <h2>Fuentes</h2>
     <ul>
       <li><a href="https://mega.io/">Sitio web de MEGA</a></li>
-      <li><a href="https://github.com/meganz/MEGAsync">Código fuente de la aplicación de escritorio de MEGA</a></li>
       <li><a href="https://eprint.iacr.org/2022/959">MEGA: Malleable Encryption Goes Awry (ETH Zúrich)</a></li>
+      <li><a href="https://github.com/meganz/MEGAsync">Código fuente de la aplicación de escritorio de MEGA</a></li>
     </ul>

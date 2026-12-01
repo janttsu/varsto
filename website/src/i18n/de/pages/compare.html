@@ -7,7 +7,7 @@ description: Wie Varsto im Vergleich zu Syncthing, Resilio Sync, MEGA, Filen, Tr
     <h1>Wie Varsto im Vergleich dasteht</h1>
     <figure class="qpace" data-qpace>
       <h2>Ist quantenresistente Verschlüsselung langsam?</h2>
-      <p class="qpace-scene">Zehntausend kleine Dateien, etwa 330 MB, über eine 100-Mbit/s-Verbindung mit 40 ms Verzögerung, 1 % Paketverlust und einer Unterbrechung von 0,3 s alle 4 s. Jeder Balken läuft im Verhältnis der gemessenen Zielzeit.</p>
+      <p class="qpace-scene">Zehntausend kleine Dateien, etwa 330 MB, über eine 100-Mbit/s-Verbindung mit 40 ms Verzögerung, 1 % Paketverlust und einer Unterbrechung von 0,3 s alle 4 s. Jeder Balken läuft im Verhältnis der gemessenen Dauer.</p>
       <canvas width="720" height="150" role="img" aria-label="Varsto ist in 432 Sekunden fertig, Syncthing in 489 Sekunden und Resilio Sync in 934 Sekunden."></canvas>
       <ol class="qpace-lanes">
         <li data-lane="varsto" data-sec="432"><i class="qpace-swatch" aria-hidden="true"></i><span>Varsto</span><b>432 s</b><small>336 MB</small></li>
@@ -15,9 +15,9 @@ description: Wie Varsto im Vergleich zu Syncthing, Resilio Sync, MEGA, Filen, Tr
         <li data-lane="resilio" data-sec="934"><i class="qpace-swatch" aria-hidden="true"></i><span>Resilio Sync</span><b>934 s</b><small>328 MB</small></li>
       </ol>
       <p class="qpace-answer">Varsto war zuerst im Ziel, in 432 s. Syncthing brauchte 489 s und Resilio Sync 934 s. In diesem Lauf war das quantenresistente Werkzeug das schnellste.</p>
-      <button type="button" class="qpace-play" hidden>Abspielen</button>
+      <button type="button" class="qpace-play" hidden>Erneut abspielen</button>
     </figure>
-    <p class="lead">Werkzeuge, die Dateien synchron halten, fallen in drei Gruppen. Peer-to-Peer-Werkzeuge wie Syncthing und Resilio Sync kopieren Ordner zwischen deinen eigenen Geräten. Verschlüsselte Clouds wie MEGA, Filen und Tresorit behalten deine Dateien bei einem Anbieter. git-annex verfolgt große Dateien über alle Platten und Remotes, die dir gehören. Varsto verbindet Teile aller drei: Ende-zu-Ende verschlüsselte Dateien auf Speichern, die du wählst, Übertragung von Gegenstelle zu Gegenstelle zwischen deinen Geräten und eine Aufzeichnung, wo jede Kopie liegt.</p>
+    <p class="lead">Werkzeuge, die Dateien synchron halten, fallen in drei Gruppen. Peer-to-Peer-Werkzeuge wie Syncthing und Resilio Sync kopieren Ordner zwischen deinen eigenen Geräten. Verschlüsselte Clouds wie MEGA, Filen und Tresorit behalten deine Dateien bei einem Anbieter. git-annex verfolgt große Dateien über alle Platten und Remotes, die dir gehören. Varsto verbindet Teile aller drei: Ende-zu-Ende-verschlüsselte Dateien auf Speichern, die du wählst, Peer-to-Peer-Übertragung zwischen deinen Geräten und eine Aufzeichnung, wo jede Kopie liegt.</p>
 
     <table class="compare-table compare-overview">
       <thead><tr><th scope="col"></th><th scope="col">Varsto</th><th scope="col"><a href="{{L}}compare/syncthing/">Syncthing</a></th><th scope="col"><a href="{{L}}compare/resilio-sync/">Resilio Sync</a></th><th scope="col"><a href="{{L}}compare/mega/">MEGA</a></th><th scope="col"><a href="{{L}}compare/filen/">Filen</a></th><th scope="col"><a href="{{L}}compare/tresorit/">Tresorit</a></th><th scope="col"><a href="{{L}}compare/git-annex/">git-annex</a></th></tr></thead>
@@ -29,19 +29,19 @@ description: Wie Varsto im Vergleich zu Syncthing, Resilio Sync, MEGA, Filen, Tr
       <tr><th scope="row">Wechseldatenträger und Offline-Platten</th><td class="win"><strong>Ja</strong></td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td><td class="win">Ja</td></tr>
       <tr><th scope="row">Sicherungen</th><td class="win"><strong>Schreibgeschützte Schnappschüsse auf deinen Speichern, N Tage aufbewahrt</strong></td><td>Versionierung nur auf den empfangenden Geräten</td><td>Archivordner, standardmäßig 30 Tage</td><td>Schreibgeschützte Sicherungen in MEGAs Cloud</td><td>Einseitiger Sicherungsmodus in Filens Cloud</td><td class="closed">Versionsverlauf, keine eigenen Sicherungen</td><td>Kopien werden gezählt, keine Schnappschüsse und keine Aufbewahrungsdauer</td></tr>
       <tr><th scope="row">Quantenresistente Verschlüsselung</th><td class="win"><strong>Ja, hybrid (nicht geprüft)</strong></td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td><td>Nein</td></tr>
-      <tr><th scope="row">Lizenz</th><td class="win"><strong>Quellcode verfügbar</strong></td><td class="win">Open Source</td><td class="cloud">Proprietär</td><td class="closed">Quellcode der Clients veröffentlicht</td><td class="closed">Open-Source-Clients</td><td class="closed">Proprietär</td><td class="cloud">Freie Software</td></tr>
+      <tr><th scope="row">Lizenz</th><td class="win"><strong>Open Source (AGPL-3.0)</strong></td><td class="win">Open Source</td><td class="cloud">Proprietär</td><td class="closed">Quellcode der Clients veröffentlicht</td><td class="closed">Open-Source-Clients</td><td class="closed">Proprietär</td><td class="cloud">Freie Software</td></tr>
       <tr><th scope="row">Preis</th><td class="win"><strong>Kostenlos</strong></td><td class="win">Kostenlos</td><td class="plain">Kostenloses Kontingent</td><td class="plain">20 GB gratis; ab 4,99 € im Monat, mit Transferkontingenten</td><td class="plain">10 GB gratis; ab 1,99 € im Monat</td><td class="plain">3 GB gratis; ab 5,99 € im Monat</td><td class="win">Kostenlos</td></tr>
       </tbody>
     </table>
-    <p class="note">„Eine Kopie beim Anbieter“ heißt, dass die Kopie außerhalb deiner Räume bei diesem Anbieter liegt; deine Geräte behalten auch ihre eigenen Kopien. Jede Vergleichsseite erklärt die Einzelheiten und verlinkt die Quellen.</p>
+    <p class="note">„Eine Kopie beim Anbieter“ heißt, dass die Kopie an einem anderen Ort bei diesem Anbieter liegt; deine Geräte behalten auch ihre eigenen Kopien. Jede Vergleichsseite erklärt die Einzelheiten und verlinkt die Quellen.</p>
 
     <h2>Vergleiche</h2>
     <div class="grid three">
       <a class="card" href="{{L}}compare/syncthing/"><h3>Varsto und Syncthing</h3><p>Syncthing hält Ordner auf deinen eigenen Geräten gleich, fortlaufend und ohne jede Cloud.</p></a>
       <a class="card" href="{{L}}compare/resilio-sync/"><h3>Varsto und Resilio Sync</h3><p>Resilio Sync synchronisiert und gibt Ordner zwischen Geräten per Peer-to-Peer frei, auf Basis von BitTorrent.</p></a>
-      <a class="card" href="{{L}}compare/mega/"><h3>Varsto und MEGA</h3><p>MEGA ist Ende-zu-Ende verschlüsselter Cloud-Speicher für Privatpersonen und Unternehmen, mit großzügigen Speichertarifen, Desktop-Synchronisierung, mobilen Apps und zugehörigen Diensten wie Chat und einem VPN.</p></a>
+      <a class="card" href="{{L}}compare/mega/"><h3>Varsto und MEGA</h3><p>MEGA ist Ende-zu-Ende-verschlüsselter Cloud-Speicher für Privatpersonen und Unternehmen, mit großzügigen Speichertarifen, Desktop-Synchronisierung, mobilen Apps und zugehörigen Diensten wie Chat und einem VPN.</p></a>
       <a class="card" href="{{L}}compare/filen/"><h3>Varsto und Filen</h3><p>Filen ist Zero-Knowledge-verschlüsselter Cloud-Speicher aus Deutschland, für Menschen und Teams, denen Privatsphäre wichtig ist.</p></a>
-      <a class="card" href="{{L}}compare/tresorit/"><h3>Varsto und Tresorit</h3><p>Tresorit ist Ende-zu-Ende verschlüsselter Cloud-Speicher und Dateifreigabe aus der Schweiz, vor allem für Unternehmen und regulierte Branchen, mit persönlichen Tarifen dazu.</p></a>
+      <a class="card" href="{{L}}compare/tresorit/"><h3>Varsto und Tresorit</h3><p>Tresorit ist Ende-zu-Ende-verschlüsselter Cloud-Speicher und Dateifreigabe aus der Schweiz, vor allem für Unternehmen und regulierte Branchen, mit persönlichen Tarifen dazu.</p></a>
       <a class="card" href="{{L}}compare/git-annex/"><h3>Varsto und git-annex</h3><p>git-annex verwaltet große Dateien mit git, ohne ihren Inhalt in git zu speichern.</p></a>
       <a class="card" href="{{L}}compare/cryptomator/"><h3>Varsto und Cryptomator</h3><p>Cryptomator verschlüsselt einen Tresorordner für eine beliebige Cloud; der eigene Client des Cloud-Anbieters trägt ihn zwischen den Geräten.</p></a>
       <a class="card" href="{{L}}compare/rclone/"><h3>Varsto und rclone</h3><p>rclone kopiert und synchronisiert Dateien mit mehr als siebzig Speichersystemen; ein crypt-Remote verschlüsselt, was hindurchgeht.</p></a>

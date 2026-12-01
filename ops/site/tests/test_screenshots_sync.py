@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 """Dry run of ops/site/screenshots-sync.py against a generated fixture tarball
 and a fixture site in a temp directory (no network, no server):
 
@@ -122,7 +122,7 @@ class SyncTest(unittest.TestCase):
         self.assertIn("screenshots-fi/desktop-overview-light.png?v=", fi)
         self.assertIn('alt="a" width="64" height="41"', fi)
         self.assertIn('alt="b" width="30" height="60"', fi)  # shared native shot, English set
-        self.assertIn("Kuvattu automaattisesti versiosta 9.9.9-test (commit 0123456) 2026-01-02, GitHub Actions -ajo 7.", fi)
+        self.assertIn("Kuvattu automaattisesti versiosta 9.9.9-test (commit 0123456), 2026-01-02, GitHub Actions -ajo 7.", fi)
         sv = (self.site / "sv/screenshots/index.html").read_text()
         self.assertIn('alt="a" width="64" height="42"', sv)
         fr = (self.site / "fr/screenshots/index.html").read_text()

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! TLS 1.3 over TCP for format 3 (design section 8: "Plain HTTP over TCP is
 //! gone"): the same self-signed certificates, pins and client
 //! authentication as QUIC, ALPN `varsto-p2p/3`, and the same request lines

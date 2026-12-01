@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The trash (`docs/spec/alpha-0-format.md` section 43): a file deleted on
 //! one device can be restored on any device from the storages for the
 //! trash days; its blocks survive moves and storage removal meanwhile and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! The rendezvous service, client side (`alpha-0-format.md` section 83).
 //!
 //! A small server (`crates/varsto-rendezvous`, default

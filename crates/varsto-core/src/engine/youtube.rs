@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! YouTube jobs: a channel, playlist or video is listed with the local
 //! `yt-dlp` and downloaded politely, one video at a time, into a spool
 //! directory on the download disk; each finished video goes into a Varsto

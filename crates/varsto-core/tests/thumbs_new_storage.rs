@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Shield-1.0.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A storage added after the thumbnails were made gets them too: a device that
 //! reaches only that storage (a phone with a bucket) must still show previews.
 

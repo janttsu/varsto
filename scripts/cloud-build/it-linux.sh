@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: PolyForm-Shield-1.0.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Cross-platform integration test, Linux side. Env: VARSTO_IT_ROLE=owner|peer,
 # S3_ENDPOINT S3_REGION S3_BUCKET S3_KEY S3_SECRET, VAULT_KEY (peer role),
 # PUBLIC_IP. The release tarball is expected in /it/varsto.tar.gz.
