@@ -310,7 +310,8 @@ fn stream_for(kind: Kind, a: Id16, b: Id16) -> (StreamRef, KeyId, u64) {
         | Kind::OrgManifest
         | Kind::OrgRoster
         | Kind::OrgLog
-        | Kind::Mailbox => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
+        | Kind::Mailbox
+        | Kind::ImportRemote => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
         Kind::Strongroom => (StreamRef::new(kind, FOLDER, a), KeyId::Registry(0), seq),
         Kind::Epoch => (StreamRef::new(kind, [0; 16], a), KeyId::Epoch(0), 1),
         Kind::ShareEpoch => (
@@ -400,7 +401,7 @@ fn every_kind_code_has_a_name_and_round_trips() {
         assert_eq!(Kind::from_code(k.code()), Some(*k));
     }
     assert_eq!(Kind::from_code(0), None);
-    assert_eq!(Kind::from_code(30), None);
+    assert_eq!(Kind::from_code(31), None);
     let (a, b) = ([0xa1; 16], [0xb2; 16]);
     for k in Kind::ALL {
         let (stream, _, seq) = stream_for(k, a, b);

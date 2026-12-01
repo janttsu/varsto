@@ -36,6 +36,7 @@ pub mod help;
 pub mod ids;
 pub mod ignore_rules;
 pub mod import;
+pub mod import_remote;
 pub mod kem;
 pub mod ledger;
 pub mod ledger3;

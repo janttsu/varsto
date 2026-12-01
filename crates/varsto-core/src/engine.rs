@@ -71,6 +71,7 @@ mod health;
 mod help;
 mod history;
 mod home_lock;
+mod import_remote;
 mod imports;
 mod ledger3_ops;
 mod ledger_heads;
@@ -145,6 +146,7 @@ pub use history::{
     history_kept, parse_utc, FolderHistory, HistoryItem, HistoryList, HistoryRestoreReport,
     HistoryStatus, HistoryTarget, DEFAULT_HISTORY_DAYS, MAX_HISTORY_DAYS,
 };
+pub use import_remote::{RemoteRound, RemoteRunner, RequestSpec};
 pub use imports::{
     CleanupFile, ImportCleanupReport, ImportOptions, ImportReport, ImportStatus, ImportVerify,
     MissingFile,

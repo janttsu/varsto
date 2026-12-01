@@ -48,6 +48,9 @@ pub enum Kind {
     /// A message sealed to one device. Every record is one message; a
     /// later one does not replace an earlier one.
     Letter = 29,
+    /// What a device asks other devices to import for it, and what a
+    /// computer that runs such imports reports back (`import_remote`).
+    ImportRemote = 30,
 }
 
 /// One segment of a stream's storage path.
@@ -69,7 +72,7 @@ enum Seg {
 use Seg::*;
 
 impl Kind {
-    pub const ALL: [Kind; 29] = [
+    pub const ALL: [Kind; 30] = [
         Kind::Manifest,
         Kind::BlockMap,
         Kind::Trash,
@@ -99,6 +102,7 @@ impl Kind {
         Kind::OrgLog,
         Kind::Mailbox,
         Kind::Letter,
+        Kind::ImportRemote,
     ];
 
     pub fn code(self) -> u8 {
@@ -141,6 +145,7 @@ impl Kind {
             Kind::OrgLog => "org-log",
             Kind::Mailbox => "mailbox",
             Kind::Letter => "letter",
+            Kind::ImportRemote => "import-remote",
         }
     }
 
@@ -204,6 +209,7 @@ impl Kind {
             Kind::OrgLog => &[Lit("vault"), Lit("org"), Lit("log"), Device],
             Kind::Mailbox => &[Lit("vault"), Lit("mailbox"), Device],
             Kind::Letter => &[Lit("vault"), Lit("letters"), Recipient, Device],
+            Kind::ImportRemote => &[Lit("vault"), Lit("import-remote"), Device],
         }
     }
 
@@ -246,7 +252,8 @@ impl Kind {
                 | Kind::OrgManifest
                 | Kind::OrgRoster
                 | Kind::OrgLog
-                | Kind::Mailbox,
+                | Kind::Mailbox
+                | Kind::ImportRemote,
                 KeyId::Registry(_),
             ) => zero,
             (Kind::Strongroom, KeyId::Registry(_)) => !zero,

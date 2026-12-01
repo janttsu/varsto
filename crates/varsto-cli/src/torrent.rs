@@ -85,6 +85,12 @@ pub struct TorrentAddArgs {
     /// `import jobs run`).
     #[arg(long)]
     run: bool,
+    /// Ask another device of the vault (a computer, by its name) to run the
+    /// import and come back: it makes the job with its own transmission and
+    /// download directory, at its next sync. Only --folder, --storage,
+    /// --free-min, --min-copies and --keep-policy go with the request.
+    #[arg(long, value_name = "DEVICE")]
+    on: Option<String>,
     #[command(flatten)]
     rpc: RpcArgs,
 }
@@ -109,6 +115,39 @@ impl TorrentEnv for CliEnv {
 
 /// `varsto import torrent`.
 pub fn add(cli: &Cli, home: &Path, a: &TorrentAddArgs) -> Result<()> {
+    if let Some(on) = &a.on {
+        // The device that runs it needs Linux, not this one.
+        if a.download_dir.is_some()
+            || a.verify_existing
+            || a.run
+            || a.rpc.rpc_url.is_some()
+            || a.rpc.rpc_user.is_some()
+            || a.rpc.rpc_password.is_some()
+        {
+            bail!("with --on the other device downloads with its own transmission and directory: only --folder, --storage, --free-min, --min-copies and --keep-policy go with the request");
+        }
+        let mut spec = varsto_core::engine::RequestSpec {
+            kind: "torrent".into(),
+            folder: a.folder.clone().unwrap_or_default(),
+            storages: a.storages.clone(),
+            free_min: a.free_min.clone(),
+            min_copies: if a.keep_policy {
+                0
+            } else {
+                a.min_copies.max(1)
+            },
+            target: on.clone(),
+            ..Default::default()
+        };
+        if a.source.starts_with("magnet:") {
+            spec.magnet = a.source.clone();
+        } else {
+            use base64::Engine as _;
+            let bytes = std::fs::read(&a.source).with_context(|| format!("read {}", a.source))?;
+            spec.torrent_b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+        }
+        return crate::import_jobs_cmd::queue(cli, home, spec);
+    }
     linux_only()?;
     let free_min = MinFree::parse(&a.free_min)?;
     let (src, name) = if a.source.starts_with("magnet:") {

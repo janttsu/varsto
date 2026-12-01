@@ -199,6 +199,50 @@
   ],
   "patterns": [
   [
+   "^Waiting for (.+) to pick it up$",
+   "Esperando a que $1 recoja la solicitud"
+  ],
+  [
+   "^Started on (.+)$",
+   "Iniciado en $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Importación en cola en $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "$1 libres en el disco de descargas, de los que $2 se mantienen libres; el tamaño se conoce cuando el trabajo haya listado lo que descarga"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "$1 en total; $2 libres en el disco de descargas, de los que $3 se mantienen libres; cabe de una vez"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "$1 en total; $2 libres en el disco de descargas, de los que $3 se mantienen libres; se descarga en $4 tandas"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "$1 en total; $2 libres en el disco de descargas, de los que $3 se mantienen libres; el archivo más grande ($4) no cabe en los $5 que quedan: libera espacio antes de empezar"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "este dispositivo no puede ejecutar importaciones de YouTube (no se encontró yt-dlp)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "este dispositivo no puede ejecutar importaciones de torrents (no se encontró transmission-daemon)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "este dispositivo no puede ejecutar importaciones de YouTube"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "este dispositivo no puede ejecutar importaciones de torrents"
+  ],
+  [
    "^(\\d+) bytes left$",
    "Quedan $1 bytes"
   ],
@@ -2995,6 +3039,17 @@
     "Start import": "Iniciar la importación",
     "Finished": "Terminado",
     "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Este dispositivo solo importa sus propias carpetas. Importa las demás fuentes en un ordenador de la bóveda: la carpeta llega entonces a este dispositivo como cualquier otra.",
+    "Run on": "Ejecutar en",
+    "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Este teléfono no puede descargar torrents ni YouTube por sí mismo; lo hace un ordenador de tu bóveda.",
+    "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Este teléfono no puede descargar vídeos de YouTube por sí mismo; lo hace un ordenador de tu bóveda. Todavía ninguno puede: abre Varsto en un ordenador que tenga yt-dlp instalado y aparecerá aquí.",
+    "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Este teléfono no puede descargar torrents por sí mismo; lo hace un ordenador de tu bóveda. Todavía ninguno puede: abre Varsto en un ordenador que tenga transmission-daemon instalado y aparecerá aquí.",
+    "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Ese ordenador descarga en su propio directorio de descargas y con sus propios ajustes, y recoge la solicitud en su próxima sincronización.",
+    "Waiting for the other device": "Esperando al otro dispositivo",
+    "Started on the other device": "Iniciado en el otro dispositivo",
+    "Refused": "Rechazado",
+    "Removed on the other device": "Eliminado en el otro dispositivo",
+    "Runs on": "Se ejecuta en",
+    "The job was removed on this device": "El trabajo se eliminó en este dispositivo",
     "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Los torrents solo se importan en Linux: Varsto controla un transmission-daemon en el mismo ordenador.",
     "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "Las importaciones de YouTube solo se ejecutan en ordenadores (Linux, macOS, Windows), con yt-dlp.",
     "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "No se ha encontrado yt-dlp en este ordenador. Instálalo (pacman -S yt-dlp, apt install yt-dlp o brew install yt-dlp), mantenlo al día y después inicia la importación.",

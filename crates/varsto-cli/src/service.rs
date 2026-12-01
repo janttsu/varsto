@@ -774,6 +774,25 @@ impl ServiceState {
             }
         }
     }
+    /// Remote-run imports (called after a sync): turn the requests other
+    /// devices addressed to this one into jobs and publish what this
+    /// device asked for and runs (`import_remote`).
+    pub fn import_requests_if_due(&mut self, engine: &mut Engine) {
+        if self.paused {
+            return;
+        }
+        let home = engine.home().to_path_buf();
+        match crate::import_remote::round(engine, &home) {
+            Ok(r) if r.started + r.refused + r.answered > 0 => log::info!(
+                "import requests: {} started, {} refused here, {} of ours answered",
+                r.started,
+                r.refused,
+                r.answered
+            ),
+            Ok(_) => {}
+            Err(e) => log::debug!("import requests: {e:#}"),
+        }
+    }
     /// Step the GoPro jobs of this device (called after a sync, and on a
     /// phone too): the camera tasks run between steps; notify once when a job
     /// waits for disk space and once when it is safe to erase the camera.
@@ -3175,6 +3194,7 @@ const UPKEEP_STEPS: &[Upkeep] = &[
         });
     }),
     always("torrents", |s, e| s.torrents_if_due(e)),
+    always("import requests", |s, e| s.import_requests_if_due(e)),
     always("disk suggestions", |s, e| s.suggest_disks(e)),
     full("folder requests", |s, e| s.watch_folder_requests(e)),
     full("device details", |s, e| {
@@ -3937,6 +3957,8 @@ mod tests {
                 "gopro",
                 "moves",
                 "torrents",
+                // Makes jobs and writes this device's own record: it adds.
+                "import requests",
                 "disk suggestions"
             ]
         );
@@ -3956,6 +3978,7 @@ mod tests {
             "gopro",
             "moves",
             "torrents",
+            "import requests",
             "disk suggestions",
             "folder requests",
             "device details",

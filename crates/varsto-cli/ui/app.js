@@ -2094,12 +2094,70 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // and a poll while the page is open; finished ones below.
   var importInfo = { platform: {}, tools: {}, defaults: {}, jobs: [] };
   var importKindNow = "dir", importTorrentB64 = "", importYtTouched = false;
-  var importJobsTimer = null, importJobsSoon = null, importJobsLast = null, importDoneKey = null;
+  var importRunnersKey = "", importJobsTimer = null, importJobsSoon = null, importJobsLast = null, importDoneKey = null;
   var importKinds = ["dir", "git-annex", "cloud", "torrent", "youtube", "gopro"];
   var cloudCmds = { dropbox: "rclone config create mydropbox dropbox", onedrive: "rclone config create myonedrive onedrive", rclone: "rclone config" };
   var cloudPlaceholders = { dropbox: "mydropbox:", onedrive: "myonedrive:", rclone: "gdrive:Photos" };
+  // The computers of the vault that can run this kind of import for this device.
+  function ijRunners(kind) {
+    return (importInfo.runners || []).filter(function (r) { return kind === "torrent" ? r.torrents : r.youtube; });
+  }
+  // The device chosen under "Run on": "" is this device.
+  function importRunOn() {
+    var box = $("import-runon"), sel = $("import-run-on");
+    return box.classList.contains("hidden") || (importKindNow !== "torrent" && importKindNow !== "youtube") ? "" : sel.value;
+  }
+  function fillImportRunOn() {
+    var box = $("import-runon"), sel = $("import-run-on"), kind = importKindNow, p = importInfo.platform || {};
+    var runners = (kind === "torrent" || kind === "youtube") ? ijRunners(kind) : [];
+    var here = kind === "torrent" ? p.torrents !== false : p.youtube !== false;
+    var prev = sel.value;
+    sel.innerHTML = "";
+    function opt(v, text, raw) { var o = el("option", null, text); o.value = v; if (raw) { o.setAttribute("data-no-i18n", ""); } sel.appendChild(o); }
+    if (here && !p.mobile) { opt("", "This device"); }
+    runners.forEach(function (r) { opt(r.device_id, r.name, true); });
+    if (Array.prototype.some.call(sel.options, function (o) { return o.value === prev; })) { sel.value = prev; }
+    box.classList.toggle("hidden", !runners.length);
+    $("import-runon-phone").classList.toggle("hidden", !(runners.length && p.mobile));
+    importRemoteFields();
+  }
+  // What only this device's own downloads need is hidden when another device runs it.
+  function importRemoteFields() {
+    var remote = !!importRunOn();
+    document.querySelectorAll("#importform .ij-local-only").forEach(function (d) { d.classList.toggle("remote-off", remote); });
+    $("import-runon-note").classList.toggle("hidden", !remote);
+    importPreflight();
+  }
+  var importPreflightTimer = null, importPreflightSeq = 0;
+  // The whole job against the free space of the disk that downloads it, as a sentence.
+  function importPreflight() {
+    if (importPreflightTimer) { clearTimeout(importPreflightTimer); }
+    importPreflightTimer = setTimeout(function () {
+      importPreflightTimer = null;
+      var box = $("import-preflight"), kind = importKindNow;
+      if (kind !== "torrent" && kind !== "youtube") { box.classList.add("hidden"); return; }
+      var d = formData($("importform")), body = { kind: kind, free_min: d.free_min, download_dir: d.download_dir, run_on: importRunOn() };
+      if (kind === "torrent") {
+        var magnet = /^magnet:/i.test((d.magnet || "").trim());
+        if (!magnet && !importTorrentB64) { box.classList.add("hidden"); return; }
+        body.magnet = magnet ? d.magnet.trim() : ""; body.torrent_base64 = magnet ? "" : importTorrentB64;
+      } else {
+        if (!ytKind(d.url)) { box.classList.add("hidden"); return; }
+        body.url = ytAddress();
+      }
+      var mine = ++importPreflightSeq;
+      api("POST", "/api/import/preflight", body).then(function (r) {
+        if (mine !== importPreflightSeq) { return; }
+        box.textContent = r.text || ""; box.classList.toggle("hidden", !r.text);
+      }).catch(function () { if (mine === importPreflightSeq) { box.classList.add("hidden"); } });
+    }, 400);
+  }
   function importUnavailable(kind) {
     var p = importInfo.platform || {};
+    // Another device of the vault can run torrents and YouTube for this one.
+    if ((kind === "torrent" || kind === "youtube") && ijRunners(kind).length) { return ""; }
+    if (p.mobile && kind === "youtube") { return "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here."; }
+    if (p.mobile && kind === "torrent") { return "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here."; }
     if (p.mobile && kind !== "dir" && kind !== "gopro") { return "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other."; }
     if (kind === "torrent" && p.torrents === false) { return "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer."; }
     if (kind === "youtube" && p.youtube === false) { return "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp."; }
@@ -2117,6 +2175,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   function importSelect(kind) {
     if (importKinds.indexOf(kind) < 0) { kind = "dir"; }
     importKindNow = kind; $("import-kind").value = kind;
+    fillImportRunOn();
     document.querySelectorAll("#import-sources .ij-source").forEach(function (b) {
       b.setAttribute("aria-checked", b.dataset.kind === kind ? "true" : "false");
       b.tabIndex = b.dataset.kind === kind ? 0 : -1;
@@ -2132,7 +2191,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // What this device cannot import says why, instead of the fields; a
   // missing program is named above the fields.
   function importAvailability() {
-    var why = importUnavailable(importKindNow), note = why || importToolNote(importKindNow);
+    var why = importUnavailable(importKindNow), note = why || (importRunOn() ? "" : importToolNote(importKindNow));
     $("import-unavailable").textContent = note;
     $("import-unavailable").classList.toggle("hidden", !note);
     $("import-fields").classList.toggle("hidden", !!why);
@@ -2196,7 +2255,9 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     else if (k.kind === "channel") { set("list"); note.textContent = "A channel: every video in it, one at a time; new videos are listed again later."; }
     else { if (!importYtTouched) { set("video"); } note.textContent = "A video in a playlist: choose the video alone or the whole playlist."; }
   }
-  $("import-yt-url").addEventListener("input", function () { importYtTouched = false; importYtDetect(); });
+  $("import-yt-url").addEventListener("input", function () { importYtTouched = false; importYtDetect(); importPreflight(); });
+  $("import-run-on").onchange = function () { importAvailability(); importRemoteFields(); };
+  ["magnet", "free_min", "download_dir"].forEach(function (n) { var f = document.querySelector("#importform [name=" + n + "]"); if (f) { f.addEventListener("input", importPreflight); } });
   document.querySelectorAll("#importform input[name=yt_scope]").forEach(function (r) { r.addEventListener("change", function () { importYtTouched = true; }); });
   // The address to send: a video in a playlist becomes the playlist or the
   // video alone, as chosen.
@@ -2213,7 +2274,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (!f) { return; }
     if (f.size > 5 * 1024 * 1024) { alertBox("This .torrent file is larger than the page can send (5 MB). Add it on the command line: varsto import torrent <file>."); ev.target.value = ""; return; }
     var r = new FileReader();
-    r.onload = function () { var s = String(r.result || ""); importTorrentB64 = s.slice(s.indexOf(",") + 1); };
+    r.onload = function () { var s = String(r.result || ""); importTorrentB64 = s.slice(s.indexOf(",") + 1); importPreflight(); };
     r.onerror = function () { alertBox("The .torrent file could not be read."); };
     r.readAsDataURL(f);
   };
@@ -2276,7 +2337,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     var d = formData(ev.target), kind = importKindNow;
     var why = importUnavailable(kind);
     if (why) { alertBox(why); return; }
-    var body = { kind: kind, folder: d.folder };
+    var body = { kind: kind, folder: d.folder }, runOn = importRunOn();
+    if (runOn) { body.run_on = runOn; }
     if (kind === "dir" || kind === "git-annex" || kind === "cloud") {
       if (d.where === "full" && !d.dest) { alertBox("Choose the directory for the copy."); return; }
       body.dest = d.where === "full" ? d.dest : ""; body.selective = d.where !== "full";
@@ -2327,7 +2389,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }
     busy(true);
     api("POST", "/api/import/start", body).then(function () {
-      log("Import started: " + (d.folder || body.source || body.url || "torrent"));
+      log(runOn ? "Import queued on " + ($("import-run-on").selectedOptions[0] || {}).text : "Import started: " + (d.folder || body.source || body.url || "torrent"));
       importJobsLast = null;
       return loadImportJobs().then(function () { $("importjobs-card").scrollIntoView({ block: "start", behavior: "smooth" }); });
     }).catch(function (e) { alertBox(e.message); }).then(function () { busy(false); });
@@ -2340,7 +2402,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     adding: ["Adding", "accent"], metadata: ["Fetching the file list", "accent"], downloading: ["Downloading", "accent"], checking: ["Checking", "accent"],
     waiting_space: ["Waiting for space", "risk"], waiting_policy: ["Waiting for the policy", "risk"], waiting_retry: ["Waiting to try again", "risk"],
     paused: ["Paused", "grey"], complete: ["Complete", "ok"], listing: ["Listing the videos", "accent"], probing: ["Checking a video's size", "accent"], up_to_date: ["Up to date", "ok"],
-    connecting: ["Waiting for the camera", "risk"], waiting_network: ["Waiting for Wi-Fi", "risk"], importing: ["Importing", "accent"], confirmed: ["Safe to erase", "ok"]
+    connecting: ["Waiting for the camera", "risk"], waiting_network: ["Waiting for Wi-Fi", "risk"], importing: ["Importing", "accent"], confirmed: ["Safe to erase", "ok"],
+    waiting_runner: ["Waiting for the other device", "grey"], claimed: ["Started on the other device", "accent"], refused: ["Refused", "bad"], removed: ["Removed on the other device", "grey"]
   };
   var ijActions = { pause: "Pause", resume: "Resume", retry: "Try failed videos again", remove: "Remove", "delete-from-camera": "Delete from the camera" };
   var ijPending = { pause: "Pausing…", resume: "Resuming…", remove: "Removing…", retry: "Trying again…", "delete-from-camera": "Deleting…" };
@@ -2358,6 +2421,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     body.appendChild(title);
     if (j.folder && j.folder !== j.title) { body.appendChild(el("div", "li-sub", "Into folder " + j.folder)); }
     if (j.source && j.source !== j.title) { body.appendChild(rawSpan(j.source, "li-sub ij-source-line")); }
+    if (j.device) { var dv = el("div", "li-sub"); dv.appendChild(el("span", null, "Runs on")); dv.appendChild(document.createTextNode(" ")); dv.appendChild(rawSpan(j.device)); body.appendChild(dv); }
+    if (j.space) { body.appendChild(el("div", "li-sub", j.space)); }
     if (!j.finished) {
       var bar = el("div", "act-bar ij-progress"), fill = el("i"); bar.appendChild(fill);
       var share = j.total > 0 ? j.done / j.total : j.bytes_total > 0 ? j.bytes_done / j.bytes_total : -1;
@@ -2398,7 +2463,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }
     li.appendChild(body);
     var act = el("div", "li-actions");
-    var run = j.id.indexOf("run:") === 0;
+    var run = j.id.indexOf("run:") === 0 || j.id.indexOf("remote:") === 0;
     (j.actions || []).forEach(function (a) {
       var label = run && a === "remove" ? "Dismiss" : (ijActions[a] || a);
       if (j.kind === "gopro" && a === "retry") { label = "Try the camera again"; }
@@ -2436,7 +2501,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       confirmBox("Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.", { title: "Delete from the camera?", ok: "Delete", danger: true }).then(function (yes) { if (yes) { go(); } });
       return;
     }
-    if (a !== "remove" || j.id.indexOf("run:") === 0) { go(); return; }
+    if (a !== "remove" || j.id.indexOf("run:") === 0 || j.id.indexOf("remote:") === 0) { go(); return; }
     var msg = j.kind === "gopro"
       ? "Remove the GoPro job " + j.title + "? Folder " + j.folder + " keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera."
       : j.kind === "torrent"
@@ -2448,7 +2513,10 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     return api("GET", "/api/import/jobs").then(function (r) {
       importInfo = r || importInfo;
       importInfo.platform = importInfo.platform || {}; importInfo.tools = importInfo.tools || {}; importInfo.defaults = importInfo.defaults || {};
+      importInfo.runners = importInfo.runners || [];
       renderImportJobs(importInfo.jobs || []);
+      var rk = JSON.stringify(importInfo.runners.map(function (r) { return [r.name, r.torrents, r.youtube]; }));
+      if (rk !== importRunnersKey) { importRunnersKey = rk; fillImportRunOn(); }
       goproKeep(importInfo.jobs || []);
       importAvailability();
       ijSchedule();

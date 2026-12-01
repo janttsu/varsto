@@ -1926,6 +1926,17 @@
   "Start import": "Aloita tuonti",
   "Finished": "Valmiit",
   "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Tämä laite tuo vain omia kansioitaan. Tuo muut lähteet holvin tietokoneella: kansio tulee sitten tälle laitteelle kuten mikä tahansa muu.",
+  "Run on": "Suorita laitteella",
+  "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Tämä puhelin ei voi itse ladata torrentteja tai YouTubea; holvisi tietokone tekee sen.",
+  "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Tämä puhelin ei voi itse ladata YouTube-videoita; holvisi tietokone tekee sen. Yksikään ei vielä pysty: avaa Varsto tietokoneella, jossa on yt-dlp, niin se ilmestyy tähän.",
+  "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Tämä puhelin ei voi itse ladata torrentteja; holvisi tietokone tekee sen. Yksikään ei vielä pysty: avaa Varsto tietokoneella, jossa on transmission-daemon, niin se ilmestyy tähän.",
+  "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Tuo tietokone lataa omaan lataushakemistoonsa ja omilla asetuksillaan, ja ottaa pyynnön hoitaakseen seuraavalla synkronoinnillaan.",
+  "Waiting for the other device": "Odottaa toista laitetta",
+  "Started on the other device": "Käynnistetty toisella laitteella",
+  "Refused": "Hylätty",
+  "Removed on the other device": "Poistettu toiselta laitteelta",
+  "Runs on": "Suorittaa",
+  "The job was removed on this device": "Työ poistettiin tältä laitteelta",
   "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Torrentit tuodaan vain Linuxissa: Varsto ohjaa samalla tietokoneella toimivaa transmission-daemonia.",
   "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "YouTube-tuonnit toimivat vain tietokoneilla (Linux, macOS, Windows) yt-dlp:n avulla.",
   "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "yt-dlp:tä ei löytynyt tältä tietokoneelta. Asenna se (pacman -S yt-dlp, apt install yt-dlp tai brew install yt-dlp), pidä se ajan tasalla ja aloita sitten tuonti.",
@@ -2118,6 +2129,50 @@
   "waiting for the first listing": "odotetaan ensimmäistä luetteloa"
  },
  "patterns": [
+  [
+   "^Waiting for (.+) to pick it up$",
+   "Odotetaan, että $1 ottaa tämän hoitaakseen"
+  ],
+  [
+   "^Started on (.+)$",
+   "Käynnistetty laitteella $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Tuonti jonotettu laitteelle $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "$1 vapaana latauslevyllä, josta $2 pidetään vapaana; koko selviää, kun työ on listannut ladattavat"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "Yhteensä $1; latauslevyllä on vapaana $2, josta $3 pidetään vapaana; mahtuu kerralla"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "Yhteensä $1; latauslevyllä on vapaana $2, josta $3 pidetään vapaana; ladataan $4 erässä"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "Yhteensä $1; latauslevyllä on vapaana $2, josta $3 pidetään vapaana; suurin tiedosto ($4) ei mahdu jäljellä olevaan tilaan ($5): vapauta tilaa ennen aloitusta"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "tämä laite ei voi suorittaa YouTube-tuonteja (yt-dlp:tä ei löytynyt)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "tämä laite ei voi suorittaa torrent-tuonteja (transmission-daemonia ei löytynyt)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "tämä laite ei voi suorittaa YouTube-tuonteja"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "tämä laite ei voi suorittaa torrent-tuonteja"
+  ],
   [
    "^Is this (.+)'s request\\?$",
    "Onko tämä pyyntö henkilöltä $1?"

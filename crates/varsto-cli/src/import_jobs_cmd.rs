@@ -59,6 +59,13 @@ pub enum JobsCmd {
         #[command(flatten)]
         rpc: RpcArgs,
     },
+    /// Look for import requests of other devices now, make the jobs asked
+    /// of this device and publish what this device asked for and runs. The
+    /// background service does this after every sync.
+    Pickup,
+    /// The computers of this vault that publish that they can run imports
+    /// (`import youtube --on NAME`, `import torrent --on NAME`).
+    Runners,
     /// GoPro: delete the copied files from the camera, once the job says it
     /// is safe to erase it (every file stored and checked). Only files that
     /// are still what was copied (name, size, time) are deleted.
@@ -87,9 +94,24 @@ fn describe(job: &JobRef, videos: bool) -> String {
 /// `varsto import jobs ...`.
 pub fn jobs(cli: &Cli, home: &Path, cmd: &JobsCmd) -> Result<()> {
     match cmd {
+        JobsCmd::Runners => runners(cli, home),
+        JobsCmd::Pickup => {
+            let mut engine = Engine::open(home, &crate::passphrase()?)?;
+            let _ = engine.refresh_devices();
+            let r = crate::import_remote::round(&mut engine, home)?;
+            print(cli, &r, |r| {
+                format!(
+                    "{} job(s) started here for other devices, {} refused, {} request(s) of this device answered",
+                    r.started, r.refused, r.answered
+                )
+            })
+        }
         JobsCmd::List => {
-            let rows = job_rows(home);
-            let lines: Vec<String> = all_jobs(home).iter().map(JobRef::line).collect();
+            let mut rows = job_rows(home);
+            let remote = crate::import_remote::remote_rows(home);
+            let mut lines: Vec<String> = all_jobs(home).iter().map(JobRef::line).collect();
+            lines.extend(remote.iter().map(crate::import_remote::describe_row));
+            rows.extend(remote);
             print(cli, &rows, |_| {
                 if lines.is_empty() {
                     "no import jobs (varsto import torrent ..., varsto import youtube ..., varsto import gopro ...)".into()
@@ -227,6 +249,9 @@ pub fn jobs(cli: &Cli, home: &Path, cmd: &JobsCmd) -> Result<()> {
             keep_in_transmission,
             rpc,
         } => {
+            if job.starts_with("remote:") {
+                return remove(cli, home, job);
+            }
             let j = find(home, job)?;
             let mut engine = Engine::open(home, &crate::passphrase()?)?;
             match j {
@@ -333,4 +358,78 @@ fn run_one(
             Ok(JobRef::Gopro(after))
         }
     }
+}
+
+// ----- remote-run imports (`import_remote`) ----------------------------------------
+
+/// `--on DEVICE`: queue the request and say so.
+pub fn queue(cli: &crate::Cli, home: &Path, spec: varsto_core::engine::RequestSpec) -> Result<()> {
+    let mut engine = Engine::open(home, &crate::passphrase()?)?;
+    let req = engine.import_request_queue(spec)?;
+    let mut shown = req.clone();
+    shown.torrent_b64 = if shown.torrent_b64.is_empty() {
+        String::new()
+    } else {
+        "(the .torrent file)".into()
+    };
+    crate::print(cli, &shown, |r| {
+        format!(
+            "{} will import {} for this device: request {} is queued.\nIt picks the request up at its next sync; `varsto import jobs list` shows how it goes.",
+            r.target_name,
+            r.title(),
+            &r.id[..8]
+        )
+    })
+}
+
+/// `varsto import jobs runners`.
+pub fn runners(cli: &crate::Cli, home: &Path) -> Result<()> {
+    let mut engine = Engine::open(home, &crate::passphrase()?)?;
+    let list = engine.import_runners()?;
+    let now = varsto_core::util::now_utc();
+    crate::print(cli, &list, |l| {
+        if l.is_empty() {
+            return "no other device of this vault publishes that it can run imports".into();
+        }
+        l.iter()
+            .map(|r| {
+                let what: Vec<&str> = [
+                    r.info
+                        .can_run(varsto_core::import_remote::KIND_YOUTUBE)
+                        .then_some("YouTube"),
+                    r.info
+                        .can_run(varsto_core::import_remote::KIND_TORRENT)
+                        .then_some("torrents"),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                format!(
+                    "{}: {}; {} free{}",
+                    r.name,
+                    if what.is_empty() {
+                        "runs nothing now (yt-dlp or transmission-daemon not found)".to_string()
+                    } else {
+                        what.join(", ")
+                    },
+                    varsto_core::util::human_bytes(r.info.free_bytes),
+                    if now - r.updated_utc > crate::import_remote::STALE_SECS {
+                        " (not heard from for a week)"
+                    } else {
+                        ""
+                    }
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+/// `varsto import jobs remove remote:<id>`.
+pub fn remove(cli: &crate::Cli, home: &Path, id: &str) -> Result<()> {
+    let mut engine = Engine::open(home, &crate::passphrase()?)?;
+    engine.import_request_remove(id)?;
+    crate::print(cli, &serde_json::json!({"removed": id}), |_| {
+        format!("{id} is off the list; a job already made stays on the other device")
+    })
 }

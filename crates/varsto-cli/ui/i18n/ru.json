@@ -199,6 +199,50 @@
   ],
   "patterns": [
   [
+   "^Waiting for (.+) to pick it up$",
+   "Ожидание, пока $1 подхватит запрос"
+  ],
+  [
+   "^Started on (.+)$",
+   "Запущено на $1"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Импорт поставлен в очередь на $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "Свободно на диске загрузок: $1, из них $2 остаётся свободным; размер станет известен, когда задание перечислит, что скачивать"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "Всего $1; свободно на диске загрузок $2, из них $3 остаётся свободным; помещается за один раз"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "Всего $1; свободно на диске загрузок $2, из них $3 остаётся свободным; скачивается партиями: $4"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "Всего $1; свободно на диске загрузок $2, из них $3 остаётся свободным; самый большой файл ($4) не помещается в оставшиеся $5: освободите место перед началом"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "это устройство не может выполнять импорт с YouTube (yt-dlp не найден)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "это устройство не может выполнять импорт торрентов (transmission-daemon не найден)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "это устройство не может выполнять импорт с YouTube"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "это устройство не может выполнять импорт торрентов"
+  ],
+  [
    "^(\\d+) bytes left$",
    "Осталось байт: $1"
   ],
@@ -2995,6 +3039,17 @@
     "Start import": "Начать импорт",
     "Finished": "Завершено",
     "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Это устройство импортирует только свои папки. Импортируйте другие источники на компьютере хранилища: тогда папка дойдёт до этого устройства, как любая другая.",
+    "Run on": "Выполнять на",
+    "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Этот телефон не может сам скачивать торренты или YouTube; это делает компьютер вашего хранилища.",
+    "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Этот телефон не может сам скачивать видео с YouTube; это делает компьютер вашего хранилища. Пока ни один не может: откройте Varsto на компьютере с установленным yt-dlp, и он появится здесь.",
+    "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Этот телефон не может сам скачивать торренты; это делает компьютер вашего хранилища. Пока ни один не может: откройте Varsto на компьютере с установленным transmission-daemon, и он появится здесь.",
+    "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Этот компьютер скачивает в собственную папку загрузок и со своими настройками и подхватит запрос при следующей синхронизации.",
+    "Waiting for the other device": "Ожидание другого устройства",
+    "Started on the other device": "Запущено на другом устройстве",
+    "Refused": "Отклонено",
+    "Removed on the other device": "Удалено на другом устройстве",
+    "Runs on": "Выполняется на",
+    "The job was removed on this device": "Задание удалено на этом устройстве",
     "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Торренты импортируются только на Linux: Varsto управляет transmission-daemon на том же компьютере.",
     "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "Импорт YouTube выполняется только на компьютерах (Linux, macOS, Windows), через yt-dlp.",
     "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "На этом компьютере нет yt-dlp. Установите его (pacman -S yt-dlp, apt install yt-dlp или brew install yt-dlp), поддерживайте его в актуальном состоянии и затем начните импорт.",
