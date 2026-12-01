@@ -3915,6 +3915,8 @@ mod tests {
                 "youtube",
                 "moves",
                 "torrents",
+                // Makes jobs and writes this device's own record: it adds.
+                "import requests",
                 "disk suggestions"
             ]
         );
@@ -3933,6 +3935,7 @@ mod tests {
             "youtube",
             "moves",
             "torrents",
+            "import requests",
             "disk suggestions",
             "folder requests",
             "device details",
