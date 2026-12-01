@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cryptomator-vaihtoehto: Varsto ja Cryptomator vertailussa</title>
-<meta name="description" content="Etsitkö Cryptomator-vaihtoehtoa, joka sekä salaa että synkronoi omaan tallennustilaan (S3, NAS, levyt, rclone)? Mihin Cryptomator on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
+<meta name="description" content="Etsitkö Cryptomator-vaihtoehtoa, joka sekä salaa että synkronoi omiin tallennuspaikkoihin (S3, NAS, levyt, rclone)? Mihin Cryptomator on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/compare/cryptomator/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Cryptomator-vaihtoehto: Varsto ja Cryptomator vertailussa">
-<meta property="og:description" content="Etsitkö Cryptomator-vaihtoehtoa, joka sekä salaa että synkronoi omaan tallennustilaan (S3, NAS, levyt, rclone)? Mihin Cryptomator on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
+<meta property="og:description" content="Etsitkö Cryptomator-vaihtoehtoa, joka sekä salaa että synkronoi omiin tallennuspaikkoihin (S3, NAS, levyt, rclone)? Mihin Cryptomator on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
 <meta property="og:url" content="https://varsto.net/fi/compare/cryptomator/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -69,15 +69,15 @@
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">Cryptomator</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Missä tiedostosi ovat</th><td>Holvikansiossa laitteellasi ja kaikkialla, minne käyttämäsi pilviohjelma kopioi kansion.</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa bucketeissa, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
+      <tr><th scope="row">Missä tiedostosi ovat</th><td>Holvikansiossa laitteellasi ja kaikkialla, minne käyttämäsi pilviohjelma kopioi kansion.</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa säilöissä, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
       <tr><th scope="row">Tili tai keskuspalvelin</th><td>Ei Cryptomatorilla itsellään; pilvellä, jossa holvia pidetään, on oma tilinsä.</td><td>Ei kumpaakaan. Varstolla ei ole palvelinta; laitteet löytävät toisensa tallennuspaikkojesi kautta ja lähiverkossa.</td></tr>
-      <tr><th scope="row">Salaus</th><td>Asiakaspäässä, ennen kuin pilviohjelma näkee tiedostot: AES-sisältösalaus, salatut tiedostonimet, salasanalla suojatut pääavaimet. Kypsä ja laajasti tarkasteltu.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; hybridi post-kvanttisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
+      <tr><th scope="row">Salaus</th><td>Asiakaspäässä, ennen kuin pilviohjelma näkee tiedostot: AES-sisältösalaus, salatut tiedostonimet, salasanalla suojatut pääavaimet. Kypsä ja laajasti tarkasteltu.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; jälkikvanttinen hybridisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
       <tr><th scope="row">Synkronointi laitteiden välillä</th><td>Ei omaa: pilvipalvelun asiakasohjelma synkronoi holvikansion.</td><td>Kyllä: laitteet synkronoituvat tallennuspaikkojesi kautta ja suoraan vertaisyhteydellä, kun ne tavoittavat toisensa.</td></tr>
-      <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Ei: Cryptomator näkee vain tämän laitteen holvikansion.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla laitteillasi tai levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
-      <tr><th scope="row">Jakaminen muiden kanssa</th><td>Ei omaa jakamismekanismia: holvin avaa kuka tahansa, jolla on kansio ja salasana.</td><td>Kyllä: kansio jaetaan toiselle käyttäjälle sinetöidyllä avaimella, jäseniä voi poistaa, ja jäsen voi olla vain lukija.</td></tr>
+      <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Ei: Cryptomator näkee vain tämän laitteen holvikansion.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
+      <tr><th scope="row">Jakaminen muiden kanssa</th><td>Ei omaa jakamismekanismia: holvin avaa kuka tahansa, jolla on kansio ja salasana.</td><td>Kyllä: kansio jaetaan toiselle käyttäjälle sinetöidyllä avaimella, jäseniä voi poistaa, ja jäsenellä voi olla vain lukuoikeus.</td></tr>
       <tr><th scope="row">Irrotettavat ja verkosta irti olevat levyt</th><td>Holvin voi pitää millä tahansa levyllä, mutta mikään ei seuraa poissa olevia levyjä.</td><td>Kyllä: levyvarastot täytetään, tarkistetaan ja tunnistetaan, kun levyt palaavat; poissa olevalla levyllä olevat tiedostot pyytävät kyseistä levyä.</td></tr>
-      <tr><th scope="row">Varmuuskopiot</th><td>Ei omia; pilvipalvelun mahdollinen versiointi koskee salattuja tiedostoja.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia versioita pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Versiot säilytetään valitsemasi päivämäärän ajan (oletuksena 90 päivää), ja vanhentuneet poistetaan. Minkä tahansa version voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
-            <tr><th scope="row">Lisenssi</th><td>Avoin lähdekoodi (GPL-3.0); ohjelmistotoimittajille tarjotaan kaupallista lisenssiä.</td><td>Lähdekoodi saatavilla (PolyForm Shield 1.0.0)</td></tr>
+      <tr><th scope="row">Varmuuskopiot</th><td>Ei omia; pilvipalvelun mahdollinen versiointi koskee salattuja tiedostoja.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia tilannevedoksia pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Tilannevedoksia säilytetään valitsemasi määrän päiviä (oletuksena 90), ja vanhentuneet poistetaan. Minkä tahansa tilannevedoksen voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
+            <tr><th scope="row">Lisenssi</th><td>Avoin lähdekoodi (GPL-3.0); ohjelmistotoimittajille tarjotaan kaupallista lisenssiä.</td><td>Avoin lähdekoodi (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Hinta</th><td>Ilmainen.</td><td>Ilmainen; maksat vain tallennuspalvelun tarjoajallesi</td></tr>
       <tr><th scope="row">Kypsyys</th><td>Kypsä, pitkäikäinen projekti.</td><td>Alfa: ei tuotantodatalle, ja formaatit voivat vielä muuttua.</td></tr>
       </tbody>
@@ -85,8 +85,8 @@
 
     <h2>Kumpi sopii sinulle</h2>
     <div class="grid two">
-      <div class="card"><h3>Cryptomator</h3><p>Valitse Cryptomator, kun käytät jo pilviohjelmaa, johon olet tyytyväinen, haluat sen kansion salatuksi kypsällä avoimen lähdekoodin työkalulla, etkä tarvitse tietoa kopioiden sijainnista tai jakamista muiden kanssa.</p></div>
-      <div class="card"><h3>Varsto</h3><p>Valitse Varsto, kun salauksen pitää kulkea synkronoinnin mukana bucketeihin, NAS-jakoihin ja irrotettaville levyille, kirjanpidon kanssa siitä, missä jokainen kopio on, varoittavien sääntöjen kanssa ja jakamisen kanssa muiden ihmisten kanssa.</p></div>
+      <div class="card"><h3>Cryptomator</h3><p>Valitse Cryptomator, kun käytät jo pilviohjelmaa, johon olet tyytyväinen, haluat sen kansion salatuksi kypsällä avoimen lähdekoodin työkalulla, etkä tarvitse tietoa kopioiden sijainnista etkä jakamista muiden kanssa.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Valitse Varsto, kun salauksen pitää kuulua itse synkronointiin säilöjen, NAS-jakojen ja irrotettavien levyjen välillä ja haluat kirjanpidon siitä, missä jokainen kopio on, säännöt, jotka varoittavat puuttuvasta kopiosta, sekä jakamisen muiden ihmisten kanssa.</p></div>
     </div>
     <p class="note">Varsto on alfavaiheen ohjelmisto: älä luota sille tietoja, joista sinulla ei ole muuta kopiota. Sen kryptografiaa ei ole myöskään auditoitu riippumattomasti. Muut tässä esitellyt tuotteet ovat kypsiä. Niitä koskevat tiedot tarkistettiin niiden omasta dokumentaatiosta lokakuussa 2026; hinnat ja tilausvaihtoehdot muuttuvat usein, joten katso ajantasaiset tiedot niiden omilta sivuilta. Korjaukset ovat tervetulleita <a href="../../../forum/">foorumilla</a> tai GitHubissa.</p>
 
@@ -102,13 +102,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../../fi/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../../fi/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../../fi/">Projekti</a><a href="../../../fi/features/">Ominaisuudet</a><a href="../../../fi/use-cases/">Käyttötapaukset</a><a href="../../../fi/screenshots/">Kuvakaappaukset</a><a href="../../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../../fi/how-it-works/">Miten se toimii</a><a href="../../../fi/compare/" aria-current="page">Vertailu</a><a href="../../../docs/">Dokumentaatio (en)</a><a href="../../../fi/blog/">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../../forum/">Foorumi (en)</a><a href="../../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../../docs/licence.html">Lisenssi</a> · <a href="../../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

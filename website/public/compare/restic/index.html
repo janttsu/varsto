@@ -78,7 +78,7 @@
       <tr><th scope="row">Removable and offline disks</th><td>A repository can be on a removable disk; nothing tracks the disk while it is away.</td><td>Yes: disk pools are filled, checked and recognised when they come back; files on a disk that is away ask for that disk.</td></tr>
       <tr><th scope="row">Backups</th><td>Yes: deduplicated, encrypted snapshots with retention rules (<code>forget</code> and <code>prune</code>), verifiable and restorable with the tool alone.</td><td>Yes: pick a folder on any device and Varsto keeps encrypted, read-only snapshots of it on your external storages only, never on your devices, for the number of days you choose (90 by default), then deletes the expired ones. Restore any snapshot into a directory you name, from the app or the command line.</td></tr>
       <tr><th scope="row">Using them together</th><td>restic can back up any directory, a Varsto folder included.</td><td>New in 0.0.1-alpha.14: the restic mirror. One device keeps a complete plaintext copy of the vault, Varsto checks the copy is whole, and restic backs it up into a repository outside the vault's storages. Restoring needs only restic and the repository password, so a bug in Varsto or a lost vault key does not reach that copy.</td></tr>
-            <tr><th scope="row">Licence</th><td>Open source: restic BSD-2-Clause, borg BSD-3-Clause.</td><td>Source-available (PolyForm Shield 1.0.0)</td></tr>
+            <tr><th scope="row">Licence</th><td>Open source: restic BSD-2-Clause, borg BSD-3-Clause.</td><td>Open source (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Price</th><td>Free</td><td>Free; you pay only your storage provider</td></tr>
       <tr><th scope="row">Maturity</th><td>Mature, long-running projects.</td><td>Alpha: not for production data, formats may still change.</td></tr>
       </tbody>
@@ -110,7 +110,7 @@
     <div><h2>Community</h2><nav aria-label="Community"><a href="../../forum/">Forum</a><a href="../../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).</span>
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
     <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
     <span><a href="../../docs/security-policy.html">Security policy</a> · <a href="../../docs/licence.html">Licence</a> · <a href="../../docs/trademark.html">Trademark</a></span>
   </div>

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alpha.7: empareja dispositivos con un código, acciones de Finder y un camino de NAT de verdad: Varsto</title>
+<title>Alpha.7: empareja dispositivos con un código, acciones de Finder y una vía real a través de NAT: Varsto</title>
 <meta name="description" content="Los dispositivos ahora se emparejan desde la interfaz con un código de un solo uso, Finder puede descargar un marcador de posición o liberar espacio con el clic derecho, la aplicación de macOS se instala desde una imagen de disco, los dispositivos se alcanzan a través de NAT y los discos extraíbles pueden formar un grupo.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/es/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Alpha.7: empareja dispositivos con un código, acciones de Finder y un camino de NAT de verdad: Varsto">
+<meta property="og:title" content="Alpha.7: empareja dispositivos con un código, acciones de Finder y una vía real a través de NAT: Varsto">
 <meta property="og:description" content="Los dispositivos ahora se emparejan desde la interfaz con un código de un solo uso, Finder puede descargar un marcador de posición o liberar espacio con el clic derecho, la aplicación de macOS se instala desde una imagen de disco, los dispositivos se alcanzan a través de NAT y los discos extraíbles pueden formar un grupo.">
 <meta property="og:url" content="https://varsto.net/es/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-09-alpha-7-pairing-and-finder.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.7: empareja dispositivos con un código, acciones de Finder y un camino de NAT de verdad","description":"Los dispositivos ahora se emparejan desde la interfaz con un código de un solo uso, Finder puede descargar un marcador de posición o liberar espacio con el clic derecho, la aplicación de macOS se instala desde una imagen de disco, los dispositivos se alcanzan a través de NAT y los discos extraíbles pueden formar un grupo.","datePublished":"2026-10-09","url":"https://varsto.net/es/blog/2026-10-09-alpha-7-pairing-and-finder.html","inLanguage":"es","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.7: empareja dispositivos con un código, acciones de Finder y una vía real a través de NAT","description":"Los dispositivos ahora se emparejan desde la interfaz con un código de un solo uso, Finder puede descargar un marcador de posición o liberar espacio con el clic derecho, la aplicación de macOS se instala desde una imagen de disco, los dispositivos se alcanzan a través de NAT y los discos extraíbles pueden formar un grupo.","datePublished":"2026-10-09","url":"https://varsto.net/es/blog/2026-10-09-alpha-7-pairing-and-finder.html","inLanguage":"es","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../es/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=3886a51cdd">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -59,11 +59,11 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Alpha.7: empareja dispositivos con un código, acciones de Finder y un camino de NAT de verdad</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
+<article class="prose"><h1>Alpha.7: empareja dispositivos con un código, acciones de Finder y una vía real a través de NAT</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
 <p>Alpha.7 sale sobre todo de usar la alfa un día en dispositivos de verdad: un teléfono Samsung, un Mac y un bucket de prueba. Cada apartado de abajo empezó como algo que no funcionaba como debía.</p>
 <h2 id="empareja-un-dispositivo-con-un-código">Empareja un dispositivo con un código</h2>
 <p>Añadir un dispositivo significaba copiar una clave de bóveda de 64 caracteres y escribir los ajustes de un almacenamiento al que llegaran los dos. Ahora el dispositivo que ya tiene la bóveda muestra <strong>Añadir un dispositivo</strong>, en Dispositivos: un código de nueve cifras que sirve una vez, durante diez minutos. En el dispositivo nuevo eliges <strong>Emparejar con tu otro dispositivo</strong>, escribes el código, un nombre y una frase de contraseña, y eso es todo.</p>
-<p>Los dos dispositivos se encuentran en la red local, ejecutan SPAKE2 con el código como clave (una suposición errónea no se puede comprobar fuera de línea, y tres códigos erróneos cierran la oferta), confirman la clave en los dos sentidos, y solo entonces viaja la clave de la bóveda, con los ajustes de los almacenamientos y sus secretos, sellada bajo la clave compartida. El dispositivo nuevo se une a través del primer almacenamiento al que llega. Si no se encuentra en la red, también sirve la dirección que aparece bajo el código. El mismo recorrido existe en la línea de comandos: <code>varsto pair offer</code> y <code>varsto pair join</code>.</p>
+<p>Los dos dispositivos se encuentran en la red local, ejecutan SPAKE2 con el código como clave (un intento fallido de adivinarlo no se puede comprobar fuera de línea, y tres códigos erróneos cierran la oferta), confirman la clave en los dos sentidos, y solo entonces viaja la clave de la bóveda, con los ajustes de los almacenamientos y sus secretos, sellada bajo la clave compartida. El dispositivo nuevo se une a través del primer almacenamiento al que llega. Si no se encuentra en la red, también sirve la dirección que aparece bajo el código. El mismo proceso existe en la línea de comandos: <code>varsto pair offer</code> y <code>varsto pair join</code>.</p>
 <h2 id="finder-conoce-los-marcadores-de-posición">Finder conoce los marcadores de posición</h2>
 <p>En macOS, el clic derecho en los archivos ofrece <strong>Descargar con Varsto</strong> o <strong>Liberar espacio con Varsto</strong>, y un doble clic en un marcador de posición descarga el archivo y lo abre. Liberar espacio se rechaza salvo que cada bloque esté en un almacenamiento <em>y</em> el archivo del disco sea la versión que se sincronizó; antes de esta versión, un archivo editado después de la última sincronización podía quedar sustituido por su marcador de posición. La descarga de macOS es ahora una imagen de disco: ábrela y arrastra Varsto a Aplicaciones.</p>
 <h2 id="los-dispositivos-se-alcanzan-a-través-de-nat">Los dispositivos se alcanzan a través de NAT</h2>
@@ -92,7 +92,7 @@
     <div><h2>Comunidad</h2><nav aria-label="Comunidad"><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, bajo la PolyForm Shield License 1.0.0 (código fuente disponible).</span>
+    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.</span>
     <span>Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.</span>
     <span><a href="../../docs/security-policy.html">Política de seguridad</a> · <a href="../../docs/licence.html">Licencia</a> · <a href="../../docs/trademark.html">Marca</a> (en inglés)</span>
   </div>

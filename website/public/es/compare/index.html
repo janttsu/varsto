@@ -71,7 +71,7 @@
       <p class="qpace-answer">Varsto llegó primero, en 432 s. Syncthing tardó 489 s y Resilio Sync 934 s. En esta medición, la herramienta resistente a la computación cuántica fue la más rápida.</p>
       <button type="button" class="qpace-play" hidden>Reproducir</button>
     </figure>
-    <p class="lead">Las herramientas para mantener archivos sincronizados se dividen en tres grupos. Las de par a par, como Syncthing y Resilio Sync, copian carpetas entre tus propios dispositivos. Las nubes cifradas, como MEGA, Filen y Tresorit, guardan tus archivos en un solo proveedor. git-annex sigue archivos grandes en los discos y remotos que tú tienes. Varsto junta partes de los tres: archivos cifrados de extremo a extremo en almacenamientos que eliges, transferencia de par a par entre tus dispositivos y un registro de dónde está cada copia.</p>
+    <p class="lead">Las herramientas para mantener archivos sincronizados se dividen en tres grupos. Las de par a par, como Syncthing y Resilio Sync, copian carpetas entre tus propios dispositivos. Las nubes cifradas, como MEGA, Filen y Tresorit, guardan tus archivos en un solo proveedor. git-annex hace el seguimiento de archivos grandes en todos los discos y remotos que tengas. Varsto junta partes de los tres: archivos cifrados de extremo a extremo en almacenamientos que eliges, transferencia de par a par entre tus dispositivos y un registro de dónde está cada copia.</p>
 
     <table class="compare-table compare-overview">
       <thead><tr><th scope="col"></th><th scope="col">Varsto</th><th scope="col"><a href="../compare/syncthing/">Syncthing</a></th><th scope="col"><a href="../compare/resilio-sync/">Resilio Sync</a></th><th scope="col"><a href="../compare/mega/">MEGA</a></th><th scope="col"><a href="../compare/filen/">Filen</a></th><th scope="col"><a href="../compare/tresorit/">Tresorit</a></th><th scope="col"><a href="../compare/git-annex/">git-annex</a></th></tr></thead>
@@ -83,7 +83,7 @@
       <tr><th scope="row">Discos extraíbles y sin conexión</th><td class="win"><strong>Sí</strong></td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td><td class="win">Sí</td></tr>
       <tr><th scope="row">Copias de seguridad</th><td class="win"><strong>Instantáneas de solo lectura en tus almacenamientos, conservadas N días</strong></td><td>Versionado solo en los dispositivos que reciben</td><td>Carpeta de archivo, 30 días por defecto</td><td>Copias de seguridad de solo lectura en la nube de MEGA</td><td>Modo de copia de seguridad en un sentido hacia la nube de Filen</td><td class="closed">Historial de versiones, sin copias de seguridad aparte</td><td>Copias contadas, sin instantáneas ni plazo de conservación</td></tr>
       <tr><th scope="row">Cifrado resistente a la computación cuántica</th><td class="win"><strong>Sí, híbrido (sin auditar)</strong></td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
-      <tr><th scope="row">Licencia</th><td class="win"><strong>Código fuente disponible</strong></td><td class="win">Código abierto</td><td class="cloud">Propietario</td><td class="closed">Código de los clientes publicado</td><td class="closed">Clientes de código abierto</td><td class="closed">Propietario</td><td class="cloud">Software libre</td></tr>
+      <tr><th scope="row">Licencia</th><td class="win"><strong>Código abierto (AGPL-3.0)</strong></td><td class="win">Código abierto</td><td class="cloud">Propietario</td><td class="closed">Código de los clientes publicado</td><td class="closed">Clientes de código abierto</td><td class="closed">Propietario</td><td class="cloud">Software libre</td></tr>
       <tr><th scope="row">Precio</th><td class="win"><strong>Gratis</strong></td><td class="win">Gratis</td><td class="plain">Plan gratuito</td><td class="plain">20 GB gratis; desde 4,99 € al mes, con cuotas de transferencia</td><td class="plain">10 GB gratis; desde 1,99 € al mes</td><td class="plain">3 GB gratis; desde 5,99 € al mes</td><td class="win">Gratis</td></tr>
       </tbody>
     </table>
@@ -95,7 +95,7 @@
       <a class="card" href="../compare/resilio-sync/"><h3>Varsto y Resilio Sync</h3><p>Resilio Sync sincroniza y comparte carpetas entre dispositivos de par a par, sobre la tecnología BitTorrent.</p></a>
       <a class="card" href="../compare/mega/"><h3>Varsto y MEGA</h3><p>MEGA es almacenamiento en la nube cifrado de extremo a extremo para particulares y empresas. Tiene planes con mucho espacio, sincronización de escritorio, aplicaciones móviles y servicios relacionados, como un chat y una VPN.</p></a>
       <a class="card" href="../compare/filen/"><h3>Varsto y Filen</h3><p>Filen es almacenamiento en la nube cifrado con conocimiento cero, de Alemania, para personas y equipos que cuidan su privacidad.</p></a>
-      <a class="card" href="../compare/tresorit/"><h3>Varsto y Tresorit</h3><p>Tresorit es almacenamiento en la nube y uso compartido de archivos cifrados de extremo a extremo, de Suiza, dirigido sobre todo a empresas y sectores regulados, con planes personales también.</p></a>
+      <a class="card" href="../compare/tresorit/"><h3>Varsto y Tresorit</h3><p>Tresorit es almacenamiento en la nube y uso compartido de archivos cifrados de extremo a extremo, de Suiza, dirigido sobre todo a empresas y sectores regulados, y con planes personales también.</p></a>
       <a class="card" href="../compare/git-annex/"><h3>Varsto y git-annex</h3><p>git-annex gestiona archivos grandes con git sin guardar su contenido en git.</p></a>
       <a class="card" href="../compare/cryptomator/"><h3>Varsto y Cryptomator</h3><p>Cryptomator cifra una carpeta de bóveda para cualquier nube; el propio cliente del proveedor la lleva de un dispositivo a otro.</p></a>
       <a class="card" href="../compare/rclone/"><h3>Varsto y rclone</h3><p>rclone copia y sincroniza archivos con más de setenta sistemas de almacenamiento; su remoto crypt cifra lo que pasa por él.</p></a>
@@ -113,7 +113,7 @@
     <div><h2>Comunidad</h2><nav aria-label="Comunidad"><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, bajo la PolyForm Shield License 1.0.0 (código fuente disponible).</span>
+    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.</span>
     <span>Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.</span>
     <span><a href="../../docs/security-policy.html">Política de seguridad</a> · <a href="../../docs/licence.html">Licencia</a> · <a href="../../docs/trademark.html">Marca</a> (en inglés)</span>
   </div>

@@ -63,55 +63,55 @@
 <p>Nykyinen julkaisu on <a href="https://varsto.net/fi/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">0.0.1-alpha.17</a>. Tämä teksti kuvaa vanhempaa julkaisua. <a href="https://varsto.net/fi/downloads/">Lataukset</a> antavat version alpha.17, ja lähdekoodi on <a href="https://github.com/janttsu/varsto">GitHubissa</a>.</p>
 <p>Alpha.16 muuttaa tallennusmuodon jälleen. Tämä pitää tietää ennen päivitystä: alpha.15:n tai sitä vanhemman tekemää holvia tämä versio ei avaa, vaan holvi on luotava uudelleen. Julkaisun loppu on pitkä lista muutoksista siinä, miten laitteet liittyvät, löytävät toisensa ja selviävät huonosta verkosta, uusi Tuonti-sivu sekä suuri joukko korjauksia ja kovennusta uuden muodon katselmoinnista.</p>
 <h2 id="holvin-luominen-uudelleen">Holvin luominen uudelleen</h2>
-<p>Siirtoa ei ole. Alpha.16 hylkää vanhemman holvin avatessaan sen tai kun laite liittyy sen tallennuspaikan kautta, ja viesti sanoo, mitä tehdä. Alpha.15 hylkää muodon 3 holvin samalla tavalla, joten nämä kaksi versiota eivät voi jakaa holvia kumpaankaan suuntaan. Holvin jokaisen laitteen on oltava versiossa alpha.16. Pidä tiedostosi siellä missä ne ovat, ja sitten:</p>
+<p>Vanhaa holvia ei voi muuntaa. Alpha.16 hylkää vanhemman holvin avatessaan sen tai kun laite liittyy sen tallennuspaikan kautta, ja viesti sanoo, mitä tehdä. Alpha.15 hylkää muodon 3 holvin samalla tavalla, joten nämä kaksi versiota eivät voi jakaa holvia kumpaankaan suuntaan. Holvin jokaisen laitteen on oltava versiossa alpha.16. Pidä tiedostosi siellä missä ne ovat, ja sitten:</p>
 <ol type="1">
 <li>Pidä alpha.15:n binääri tallessa siltä varalta, että joudut lukemaan vanhan holvin.</li>
-<li><code>varsto reset --yes</code> laitteella, sitten <code>varsto init</code>. Se tulostaa paketin, jossa on kaksi sanajoukkoa: holvisanat ja, uutena muodossa 3, palautussanat. Säilytä molemmat.</li>
-<li>Lisää tallennuspaikat uudelleen, lisää kansiot (palautussanoja kysytään tässä) ja synkronoi.</li>
+<li><code>varsto reset --yes</code> laitteella, sitten <code>varsto init</code>. Se tulostaa palautuspaketin, jossa on kaksi sanajoukkoa: holvisanat ja, uutena muodossa 3, palautussanat. Säilytä molemmat.</li>
+<li>Lisää tallennuspaikat uudelleen, lisää kansiot (tässä vaiheessa kysytään palautussanoja) ja synkronoi.</li>
 </ol>
 <h2 id="android-poista-vanha-apk-ensin">Android: poista vanha APK ensin</h2>
-<p>Android-paketti on nyt julkaisuallekirjoitettu APK (<code>varsto-&lt;version&gt;-android.apk</code>), ei debug-käännös, joten myöhempi julkaisu asentuu sen päälle päivityksenä. Se on allekirjoitettu uudella avaimella. Aiempaa debug-APK:ta (alpha.15 tai vanhempi päivittäinen versio) ei voi päivittää siihen: Android kieltäytyy päivityksestä. Poista vanha sovellus ensin ja asenna sitten uusi. Asennuksen poisto poistaa sen laitteen holvikopion, joten varmista ennen sitä, että holvilla on toinen laite tai tallennuspaikka. Päivittäinen Android-lataus pysyy debug-käännöksenä nimellä <code>varsto-daily-android-debug.apk</code>.</p>
+<p>Android-paketti on nyt julkaisuavaimella allekirjoitettu APK (<code>varsto-&lt;version&gt;-android.apk</code>), ei debug-koontiversio, joten myöhempi julkaisu asentuu sen päälle päivityksenä. Se on allekirjoitettu uudella avaimella. Aiempaa debug-APK:ta (alpha.15 tai vanhempi päivittäinen versio) ei voi päivittää siihen: Android kieltäytyy päivityksestä. Poista vanha sovellus ensin ja asenna sitten uusi. Sovelluksen poistaminen poistaa sen laitteen holvikopion, joten varmista ennen sitä, että holvilla on toinen laite tai tallennuspaikka. Päivittäinen Android-lataus pysyy debug-käännöksenä nimellä <code>varsto-daily-android-debug.apk</code>.</p>
 <h2 id="tallennusmuoto-3">Tallennusmuoto 3</h2>
 <p>Muoto 3 on kuvattu määrittelyn kohdassa 77 ja muodon 3 suunnitteludokumentissa. Mitä se muuttaa sinulle:</p>
 <ul>
-<li>Kirjanpito ei enää luettele jokaista lohkoa. Se väittää paketteja, joilla on yksi muutamasta kiinteästä koosta (256 KiB–64 MiB, täytettynä), joten tallennuspaikka näkee kokoluokat, ei sitä montako lohkoa tai tiedostoa on.</li>
-<li>Jokainen julkaistu objekti pakettia lukuun ottamatta on allekirjoitettu tietue, joka nimeää avaimen, jolla se on sinetöity. Tiedostoluettelot, roskakorin luettelot ja tilannevedokset ovat pohja ja pieniä deltoja, ja jokainen kansio pitää allekirjoitetun lohkokartan kutakin kirjoittavaa laitetta kohden.</li>
+<li>Kirjanpito ei enää luettele jokaista lohkoa. Se ilmoittaa paketteja, joilla on yksi muutamasta kiinteästä koosta (256 KiB–64 MiB, täytettynä), joten tallennuspaikka näkee kokoluokat, ei sitä, montako lohkoa tai tiedostoa on.</li>
+<li>Jokainen julkaistu objekti pakettia lukuun ottamatta on allekirjoitettu tietue, joka nimeää avaimen, jolla se on sinetöity. Tiedostoluettelot, roskakorin luettelot ja tilannevedokset koostuvat pohjasta ja pienistä muutoksista, ja jokaisella kansiolla on allekirjoitettu lohkokartta kutakin kirjoittavaa laitetta kohden.</li>
 <li>Kansioavain päätyy laitteelle vain myöntönä, jonka omistaja on hyväksynyt. Holvisanoilla liittyvä laite näkee kansioiden nimet eikä saa sisältöä; se pyytää komennolla <code>varsto folder request</code>, omistaja vertaa kuutta sanaa, jotka näkyvät molemmilla laitteilla, ja hyväksyy komennolla <code>varsto folder approve</code> (myös <code>requests</code>, <code>deny</code>, <code>members</code>, <code>role</code>). Taustapalvelu ei koskaan hyväksy. Käyttöliittymässä on Kansioiden käyttöoikeudet -kortti Tiedostot-sivulla.</li>
 <li>Jokaisella kansioavaimen kaudella on palautuskopio palautussanojen alla. <code>varsto folder add</code> tekee sen, <code>varsto recovery escrow</code> kirjoittaa puuttuvan myöhemmin, ja <code>varsto status</code> varoittaa siihen asti. <code>varsto join --recovery-words</code> avaa jokaisen kansion, jolla on palautuskopio.</li>
-<li>Vertaiset puhuvat vain TLS:ää, tunnisteilla jotka on sidottu yhteyteen, ja vertaavat kirjanpidon päitä, joten tallennuspaikka, joka pidättää eriä tai kelaa niitä taaksepäin, huomataan, ja Ohje-sivu sekä ilmoitus kertovat siitä.</li>
-<li>Laitteen poistaminen pysyy nyt: kumottu laite ei saa seuraavaa kansioavainta, ja sen tietueet lakkaavat laskemasta poistosta.</li>
+<li>Vertaiset keskustelevat vain TLS:llä, tunnisteet on sidottu yhteyteen, ja vertaiset vertaavat kirjanpidon päitä, joten tallennuspaikka, joka pidättää eriä tai kelaa niitä taaksepäin, huomataan, ja Ohje-sivu sekä ilmoitus kertovat siitä.</li>
+<li>Laitteen poistaminen pysyy nyt: poistettu laite ei saa seuraavaa kansioavainta, ja sen tietueet lakkaavat lasketuista poiston hetkestä alkaen.</li>
 </ul>
 <h2 id="toistensa-löytäminen-kohtaamispalvelu">Toistensa löytäminen: kohtaamispalvelu</h2>
-<p>Laitteet voivat löytää toisensa verkkojen yli valinnaisen kohtaamispalvelun kautta, oletuksena <code>https://varsto.net/rv</code>. Laite jättää sinne sinetöidyn vertaistietueensa, lukee holvin tietueet, saa tietää oman julkisen osoitteensa ja, kun mikään osoite ei vastaa, tavoittaa vertaisen koordinoidulla reiänlyönnillä tai viimeisenä reittinä päästä päähän salatulla välityksellä (näkyy muodossa <code>relayed via rendezvous</code>). Liittyvä laite, joka ei löydä verkostaan mitään, voi hakea tarjouksen koodilla tai linkillä ja pariutua välityksen kautta. Palvelu näkee tunnisteita, IP-osoitteita ja tavumääriä, ei koskaan holvin identiteettiä eikä sisältöä. <code>varsto p2p rendezvous set &lt;url&gt; | on | --off | status</code> tai Vertaiset-sivu muuttaa sitä, ja palvelimen voi pitää itse (<code>varsto-rendezvous</code>, staattinen Linux-binääri päivittäisessä versiossa; oletus-UDP-portti on 3334). Kaikki toimii myös ilman sitä.</p>
+<p>Laitteet voivat löytää toisensa verkkojen yli valinnaisen kohtaamispalvelun kautta, oletuksena <code>https://varsto.net/rv</code>. Laite jättää sinne sinetöidyn vertaistietueensa, lukee holvin tietueet, saa tietää oman julkisen osoitteensa ja, kun mikään osoite ei vastaa, tavoittaa vertaisen koordinoidulla reiänlyönnillä tai viimeisenä reittinä päästä päähän salatulla välityksellä (näkyy muodossa <code>relayed via rendezvous</code>). Liittyvä laite, joka ei löydä verkostaan mitään, voi hakea tarjouksen koodilla tai linkillä ja muodostaa parin välityksen kautta. Palvelu näkee tunnisteita, IP-osoitteita ja tavumääriä, ei koskaan holvin identiteettiä eikä sisältöä. <code>varsto p2p rendezvous set &lt;url&gt; | on | --off | status</code> tai Vertaiset-sivu muuttaa sitä, ja palvelimen voi pitää itse (<code>varsto-rendezvous</code>, staattinen Linux-binääri päivittäisessä versiossa; oletus-UDP-portti on 3334). Kaikki toimii myös ilman sitä.</p>
 <h2 id="huono-verkko-ja-työ-ilman-yhteyttä">Huono verkko ja työ ilman yhteyttä</h2>
 <ul>
-<li>Yksi tallennuspaikka, johon ei saada yhteyttä, ei enää kaada koko synkronointia. Se merkitään alhaalla olevaksi ajon ajaksi ja lepää ajojen välillä, ja muut tallennuspaikat jatkavat; se minkä se missasi kopioidaan sinne myöhemmin.</li>
+<li>Yksi tallennuspaikka, johon ei saada yhteyttä, ei enää kaada koko synkronointia. Se merkitään ajon ajaksi tavoittamattomaksi ja lepää ajojen välillä, ja muut tallennuspaikat jatkavat; mitä siltä jäi saamatta, kopioidaan sinne myöhemmin.</li>
 <li>S3- ja rclone-kutsuilla on aikarajat, jotka sopivat siirron kokoon, uudelleenyritykset ja jatkettavat moniosaiset lähetykset, joten hidas yhteys maksaa sekunteja, ei minuutteja.</li>
 <li>Vertaisyhteys toimii ilman yhtään tallennuspaikkaa, tallennetusta vertaishakemistosta, joten lähiverkon synkronointi toimii ilman internetiä.</li>
-<li>Liittyminen pariutumalla ei enää tarvitse tallennuspaikan vastausta, ja jäsenyyden muutokset (kansion lisääminen, hyväksyminen, roolin muuttaminen, jakaminen) pidetään ensin laitteella ja lähetetään, kun tallennuspaikka vastaa. <code>varsto status</code> kertoo, montako muutosta odottaa lähetystä: ”N changes waiting to upload”.</li>
-<li>Paikalliset toimet (tuonnit, Roskakori-sivu, esikatselukuvat, tiedostojen kirjoitukset) valmistuvat, kun tallennuspaikka on alhaalla, ja ilmoittavat, että lähetys odottaa: ”upload pending”.</li>
+<li>Liittyminen parituksella ei enää tarvitse tallennuspaikan vastausta, ja jäsenyyden muutokset (kansion lisääminen, hyväksyminen, roolin muuttaminen, jakaminen) pidetään ensin laitteella ja lähetetään, kun tallennuspaikka vastaa. <code>varsto status</code> kertoo, montako muutosta odottaa lähetystä: ”N changes waiting to upload”.</li>
+<li>Paikalliset toimet (tuonnit, Roskakori-sivu, esikatselukuvat, tiedostojen kirjoitukset) valmistuvat, vaikka tallennuspaikka ei vastaa, ja ilmoittavat, että lähetys odottaa: ”upload pending”.</li>
 <li>Käyttöliittymä, ilmoitusalue, komentorivi ja MCP eivät enää jumitu, kun synkronointi odottaa kuollutta yhteyttä.</li>
 </ul>
 <h2 id="tuonnit">Tuonnit</h2>
 <ul>
 <li>Yksi Tuonti-sivu jokaiselle lähteelle (kansio tai levy, git-annex-tietovarasto, pilviasema rclonen kautta, torrent, YouTube), ja luettelo käynnissä olevista tuonneista.</li>
-<li><code>varsto import torrent</code> tuo levyä suurempia torrentteja erissä, jotka pitävät vapaan tilan varauksen; tiedosto lähtee latauslevyltä vasta, kun sen lohkot ovat tallennuspaikassa ja kansion sääntö pätee.</li>
+<li><code>varsto import torrent</code> tuo levyä suurempia torrentteja erissä, jotka pitävät vapaan tilan varauksen; tiedosto lähtee latauslevyltä vasta, kun sen lohkot ovat tallennuspaikassa ja kansion säilytyssääntö täyttyy.</li>
 <li><code>varsto import youtube</code> arkistoi kanavat, soittolistat ja videot kansioihin yt-dlp:llä, kohteliain oletuksin ja vapaan tilan varauksella.</li>
 </ul>
 <h2 id="levyt-ja-palvelimet">Levyt ja palvelimet</h2>
 <ul>
-<li><code>varsto mailbox</code> puskuroi lohkot telakoidulta levyltä levyvaraston levylle tai tallennuspaikalle, joka on poissa, kestävään, tiivisteellä tarkistettuun lähtölaatikkoon, joten lohko joka on vain levyllä A päätyy levylle B, kun B telakoidaan.</li>
+<li><code>varsto mailbox</code> välivarastoi lohkot telakoidulta levyltä levyvaraston levylle tai tallennuspaikalle, joka on poissa, kestävään, tiivisteellä tarkistettuun lähtölaatikkoon, joten lohko joka on vain levyllä A päätyy levylle B, kun B telakoidaan.</li>
 <li><code>varsto service remember</code> toimii ilman työpöytäistuntoa (SSH:n yli, palvelimilla) <code>systemd-creds</code>-palvelun tai ytimen avainnipun kautta; <code>varsto service forget</code> poistaa sen.</li>
 <li><code>varsto service stop</code> pysyy nyt pysäytettynä, ja itsepäivitys käynnistää palvelun yhä uudelleen.</li>
 </ul>
 <h2 id="korjaukset-ja-kovennus">Korjaukset ja kovennus</h2>
 <ul>
-<li>Haku ei enää korvaa tiedostoa, jota on muokattu skannauksen jälkeen, eikä yksi huono tiedosto enää pysäytä kansion hakua tai työntöä. Lukukelvoton tiedosto tai hakemisto lasketaan, sen sijaan että sen alla olevat tiedostot näyttäisivät poistetuilta.</li>
+<li>Haku ei enää korvaa tiedostoa, jota on muokattu skannauksen jälkeen, eikä yksi huono tiedosto enää pysäytä kansion hakua tai työntöä. Lukematon tiedosto tai hakemisto lasketaan, sen sijaan että sen alla olevat tiedostot näyttäisivät poistetuilta.</li>
 <li>Jäsenyys: laitteen poisto pätee myöhempiin liittyjiin ja kansioihin, joita ei avainnettu uudelleen, ja vain ylläpitäjän kausi, kumous tai tyhjennys otetaan käyttöön.</li>
 <li>Tyhjennys, tallennuspaikan poistaminen ja siivous levyn liittämisen jälkeen säilyttävät jokaisen paketin, joka saattaa olla ainoa kopio. Korjaus, työntö puuttuvan erän jälkeen ja liittäminen irrottamisen jälkeen on korjattu.</li>
-<li>S3:n aluehaut eivät enää saa <code>fsck</code>:tä pitämään jokaista pakettia lyhyenä.</li>
+<li>S3:n aluehaut eivät enää saa <code>fsck</code>-komentoa ilmoittamaan jokaista pakettia liian lyhyeksi.</li>
 <li>Visualisointi näyttää lataushuomautuksen tai tyhjän holvin huomautuksen esimerkkikuvan sijaan, ja esikatselukuvat näkyvät sivulla.</li>
-<li>TLS-kättelyillä on aikaraja, joka pitää, ja osoitteella voi olla enintään 64 keskeneräistä. Jumittunut paikallinen asiakas ei voi enää jäädyttää paikallista rajapintaa. Kohtaamispalvelimella on nopeusraja pyyntöluokkaa kohden ja rajattu muisti hauille. <code>cargo audit</code> -ohjelman raportoimat riippuvuusvaroitukset on paikattu.</li>
+<li>TLS-kättelyillä on aikaraja, joka pitää, ja osoitteella voi olla enintään 64 keskeneräistä kättelyä. Jumittunut paikallinen asiakas ei voi enää jäädyttää paikallista rajapintaa. Kohtaamispalvelimella on nopeusraja pyyntöluokkaa kohden ja rajattu muisti hauille. <code>cargo audit</code> -ohjelman raportoimat riippuvuusvaroitukset on paikattu.</li>
 <li>GitHub-työnkulut ajetaan vain luku -oikeuksin, paitsi siellä missä ne julkaisevat.</li>
 </ul>
 <h2 id="yhteensopivuus">Yhteensopivuus</h2>
@@ -122,13 +122,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

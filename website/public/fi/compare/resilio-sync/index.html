@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Resilio Sync-vaihtoehto: Varsto ja Resilio Sync vertailussa</title>
-<meta name="description" content="Etsitkö Resilio Sync-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omaan tallennustilaan (S3, NAS, levyt, rclone)? Mihin Resilio Sync on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
+<meta name="description" content="Etsitkö Resilio Sync-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omiin tallennuspaikkoihin (S3, NAS, levyt, rclone)? Mihin Resilio Sync on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/compare/resilio-sync/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Resilio Sync-vaihtoehto: Varsto ja Resilio Sync vertailussa">
-<meta property="og:description" content="Etsitkö Resilio Sync-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omaan tallennustilaan (S3, NAS, levyt, rclone)? Mihin Resilio Sync on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
+<meta property="og:description" content="Etsitkö Resilio Sync-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omiin tallennuspaikkoihin (S3, NAS, levyt, rclone)? Mihin Resilio Sync on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
 <meta property="og:url" content="https://varsto.net/fi/compare/resilio-sync/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -64,11 +64,11 @@
 
     <h2>Missä Varsto eroaa</h2>
     <ul>
-      <li>Lähdekoodi saatavilla ja tallennusmuoto julkaistu: datasi pysyy palautettavissa ilman toimittajaa.</li>
+      <li>Avoin lähdekoodi ja tallennusmuoto julkaistu: datasi pysyy palautettavissa ilman toimittajaa.</li>
       <li>Jälkikvanttinen hybridikryptografia jokaiselle tallennetulle allekirjoitukselle ja jokaiselle sinetöidylle avaimelle (sitä varten suunniteltu; ei auditoitu).</li>
       <li>Tallennuspaikkasi ovat aina saatavilla oleva kopio, joten jatkuvasti päällä olevaa vertaislaitetta ei tarvita; laitteet vaihtavat lohkoja silti suoraan, kun ne tavoittavat toisensa.</li>
       <li>Allekirjoitettu kirjanpito laskee ja tarkistaa jokaisen kopion, ja säilytyssäännöt varoittavat ennen kuin sääntö rikkoutuu.</li>
-      <li>Ei toimittajan seuranta- tai välityspalvelimia: laitteet löytävät toisensa tallennuspaikkojesi kautta ja lähiverkossa ja kulkevat jonkin oman laitteesi kautta, kun NATia ei voi puhkaista.</li>
+      <li>Ei toimittajan seuranta- tai välityspalvelimia: laitteet löytävät toisensa tallennuspaikkojesi kautta ja lähiverkossa ja välittävät liikenteen jonkin oman laitteesi kautta, kun NATia ei voi puhkaista.</li>
     </ul>
 
     <h2>Miten Resilio Sync toimii</h2>
@@ -78,21 +78,21 @@
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">Resilio Sync</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Missä tiedostosi ovat</th><td>Vain vertaisilla (myös NAS tai palvelin käy, jos siinä ajetaan Resiliota).</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa bucketeissa, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
+      <tr><th scope="row">Missä tiedostosi ovat</th><td>Vain vertaisilla (myös NAS tai palvelin käy, jos siinä ajetaan Resiliota).</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa säilöissä, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
       <tr><th scope="row">Tili tai keskuspalvelin</th><td>Ei tiliä; Resilion ylläpitämät seurantapalvelimet ja välittäjät.</td><td>Ei kumpaakaan. Varstolla ei ole palvelinta; laitteet löytävät toisensa tallennuspaikkojesi kautta ja lähiverkossa.</td></tr>
-      <tr><th scope="row">Salaus</th><td>Salattu siirron aikana; salatut kansiot epäluotetuille vertaisille. Suljettu lähdekoodi, joten sitä ei voi tarkistaa riippumattomasti.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; hybridi post-kvanttisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
+      <tr><th scope="row">Salaus</th><td>Salattu siirron aikana; salatut kansiot epäluotetuille vertaisille. Suljettu lähdekoodi, joten sitä ei voi tarkistaa riippumattomasti.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; jälkikvanttinen hybridisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
       <tr><th scope="row">Laitteet verkossa yhtä aikaa</th><td>Kyllä, ellei jokin vertainen ole aina päällä.</td><td>Ei tarvita: laitteet synkronoituvat tallennuspaikkojesi kautta ja suoraan vertaisyhteydellä, kun ne tavoittavat toisensa.</td></tr>
-      <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Kopioista tai niiden määrästä ei pidetä kirjaa.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla laitteillasi tai levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
+      <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Kopioista tai niiden määrästä ei pidetä kirjaa.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
       <tr><th scope="row">Irrotettavat ja verkosta irti olevat levyt</th><td>Ei irrotettavien levyjen työnkulkua.</td><td>Kyllä: levyvarastot täytetään, tarkistetaan ja tunnistetaan, kun levyt palaavat; poissa olevalla levyllä olevat tiedostot pyytävät kyseistä levyä.</td></tr>
-      <tr><th scope="row">Varmuuskopiot</th><td>Jokaisen laitteen arkistokansio säilyttää poistetut ja korvatut tiedostot, työpöytäkoneilla oletuksena 30 päivää. Erillistä varmuuskopiota toiseen paikkaan ei ole.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia versioita pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Versiot säilytetään valitsemasi päivämäärän ajan (oletuksena 90 päivää), ja vanhentuneet poistetaan. Minkä tahansa version voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
-            <tr><th scope="row">Lisenssi</th><td>Suljettu.</td><td>Lähdekoodi saatavilla (PolyForm Shield 1.0.0)</td></tr>
+      <tr><th scope="row">Varmuuskopiot</th><td>Jokaisen laitteen arkistokansio säilyttää poistetut ja korvatut tiedostot, työpöytäkoneilla oletuksena 30 päivää. Erillistä varmuuskopiota toiseen paikkaan ei ole.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia tilannevedoksia pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Tilannevedoksia säilytetään valitsemasi määrän päiviä (oletuksena 90), ja vanhentuneet poistetaan. Minkä tahansa tilannevedoksen voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
+            <tr><th scope="row">Lisenssi</th><td>Suljettu.</td><td>Avoin lähdekoodi (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Hinta</th><td>Sync Home on ilmainen.</td><td>Ilmainen; maksat vain tallennuspalvelun tarjoajallesi</td></tr>
       <tr><th scope="row">Kypsyys</th><td>Kypsä kaupallinen tuote; sen tulevaisuudesta vuoden 2026 yrityskaupan jälkeen ei ole vielä kerrottu.</td><td>Alfa: ei tuotantodatalle, ja formaatit voivat vielä muuttua.</td></tr>
       </tbody>
     </table>
 
     <h2 id="measured">Mitattu Resilio Synciä vastaan (marraskuu 2026)</h2>
-    <p>10. marraskuuta 2026 molemmat ohjelmat siirsivät saman datan samojen kolmen vuokrakoneen välillä (kirjoittaja Pariisissa, lukijat Amsterdamissa ja Varsovassa, 2 vCPU kukin), yksi ohjelma kerrallaan, välittäjät ja seurantapalvelimet pois päältä, ja jokainen tiedosto tarkistettiin jälkikäteen SHA-256-tiivisteellä. Varsto oli daily-käännös 20261109-c1cf5c2; Resilio Sync oli versio 2.8.1, koska 3.1.2 ei synkronoinut asetustiedostosta lainkaan. Kahden ajon mediaanit. "Tavut" on se, mitä lukija vaihtoi muiden koneiden kanssa. Menetelmä, sen rajoitukset, raakadata ja toistamiseen tarvittavat skriptit ovat <a href="../../../docs/resilio-vs-varsto.html">mittausraportissa</a> (englanniksi).</p>
+    <p>10. marraskuuta 2026 molemmat ohjelmat siirsivät saman datan samojen kolmen vuokrakoneen välillä (kirjoittaja Pariisissa, lukijat Amsterdamissa ja Varsovassa, 2 vCPU kukin), yksi ohjelma kerrallaan, välittäjät ja seurantapalvelimet pois päältä, ja jokainen tiedosto tarkistettiin jälkikäteen SHA-256-tiivisteellä. Varsto oli päivittäinen koontiversio (daily build) 20261109-c1cf5c2; Resilio Sync oli versio 2.8.1, koska 3.1.2 ei synkronoinut asetustiedostosta lainkaan. Kahden ajon mediaanit. "Tavut" on se, mitä lukija vaihtoi muiden koneiden kanssa. Menetelmä, sen rajoitukset, raakadata ja toistamiseen tarvittavat skriptit ovat <a href="../../../docs/resilio-vs-varsto.html">mittausraportissa</a> (englanniksi).</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Skenaario</th><th>Varsto</th><th>Resilio Sync 2.8.1</th></tr></thead>
       <tbody>
@@ -106,10 +106,10 @@
         <tr><th scope="row">100 Mbit/s, 40 ms, 1 % hävikki, katko 0,3 s joka 4. sekunti (pienet tiedostot)</th><td class="win">432 s · 336 MB</td><td>934 s · 328 MB</td></tr>
       </tbody>
     </table>
-    <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Vihreä on nopeampi valmistuminen. Jos hitaampi aika on enintään 10 % hitaampaa, molemmat sarakkeet ovat vihreät.</p>
+    <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Vihreä on nopeampi valmistuminen. Jos hitaampi aika poikkeaa nopeammasta enintään 10 %, molemmat sarakkeet ovat vihreät.</p>
     <ul>
       <li><strong>Varsto oli nopeampi</strong> kahdella suurella tiedostolla, lokitekstillä, kopioilla ja yhteydellä, joka katkaistiin tahallaan. Teksti vie noin kolmasosan tavuista, koska lohkot pakataan ennen salausta. Kopiot siirtävät vähemmän, koska lukijan levyllä jo olevat lohkot käytetään uudelleen.</li>
-      <li><strong>Pienet tiedostot olivat tasoissa</strong> 25 sekunnissa, eikä Resilio Sync jumittunut. Pienen muutoksen ja uudelleennimeämisen Resilio Sync -luvut ovat 8.11. siksi aikaa, kun tapaus ajetaan uudelleen: muutos 15 s ja 12 MB, uudelleennimeäminen 67 s ja 1 269 MB. Varston 10.11. muutos, yksi laskettu ajo, oli 12 s ja 26 MB.</li>
+      <li><strong>Pienet tiedostot olivat tasoissa</strong> 25 sekunnissa, eikä kumpikaan Resilio Syncin ajo jumittunut. Pienen muutoksen ja uudelleennimeämisen Resilio Sync -luvut ovat 8.11. ajalta, kunnes tapaus ajetaan uudelleen: muutos 15 s ja 12 MB, uudelleennimeäminen 67 s ja 1 269 MB. Varston 10.11. muutos, yksi laskettu ajo, oli 12 s ja 26 MB.</li>
       <li><strong>Kaksi lukijaa</strong> valmistuivat yhdessä noin kahdessa minuutissa kummallakin ohjelmalla. Varsova oli hitaampi. Kirjoittajat lähettivät noin 3,6 GB kumpikin.</li>
       <li><strong>Muisti:</strong> Varston kirjoittajapalvelu käytti enimmillään 360–800 MiB, Resilio Sync 70–250 MiB.</li>
     </ul>
@@ -190,7 +190,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Resilio Syncin luku on 8.11., kun tapausta ajetaan uudelleen. Silloin se valmistui 15 sekunnissa ja siirsi 12 MB: se lähettää muuttuneen palan ja lopettaa. Varston yksi laskettu ajo 10.11. siirsi 26 MB 12 sekunnissa. Varsto siirtää myös vain muuttuneet lohkot, mutta kirjoittaja synkronoi jokaisen kansion ja lukija laskee uudelleen tiivisteet lohkoille, jotka sillä jo on. Se voi maksaa enemmän kuin itse siirto. Toinen Varston ajo ei siirtänyt mitään, eikä sitä laskettu.</p>
+      <p class="pace-why">Resilio Syncin luku on 8.11. ajalta, ja tapausta ajetaan parhaillaan uudelleen. Silloin se valmistui 15 sekunnissa ja siirsi 12 MB: se lähettää muuttuneen palan ja lopettaa. Varston yksi laskettu ajo 10.11. siirsi 26 MB 12 sekunnissa. Varsto siirtää myös vain muuttuneet lohkot, mutta kirjoittaja synkronoi jokaisen kansion ja lukija laskee uudelleen tiivisteet lohkoille, jotka sillä jo on. Se voi maksaa enemmän kuin itse siirto. Toinen Varston ajo ei siirtänyt mitään, eikä sitä laskettu.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Toista" data-pace data-scene="rename" data-resilio="67 s · 1 269 MB" data-varsto="10 s · 0 MB tiedostodataa">
@@ -201,7 +201,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Resilio Syncin luku on 8.11., kun tapausta ajetaan uudelleen. Silloin se käsitteli uuden hakemiston uutena datana ja lähetti sen uudelleen, 67 s ja 1 269 MB. Varston uudelleennimeäminen 10.11. valmistui 10 sekunnissa, eikä lukija noutanut tiedostodataa: uusi nimi koskee lohkoja, jotka sillä jo on, ja Varsto siirtää paikalliset tiedostot.</p>
+      <p class="pace-why">Resilio Syncin luku on 8.11. ajalta, ja tapausta ajetaan parhaillaan uudelleen. Silloin se käsitteli uuden hakemiston uutena datana ja lähetti sen uudelleen, 67 s ja 1 269 MB. Varston uudelleennimeäminen 10.11. valmistui 10 sekunnissa, eikä lukija noutanut tiedostodataa: uusi nimi koskee lohkoja, jotka sillä jo on, ja Varsto siirtää paikalliset tiedostot.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="slow" hidden>
     <figure class="pace" data-play="Toista" data-pace data-scene="slow" data-resilio="934 s · 328 MB" data-varsto="432 s · 336 MB">
@@ -234,13 +234,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../../fi/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../../fi/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../../fi/">Projekti</a><a href="../../../fi/features/">Ominaisuudet</a><a href="../../../fi/use-cases/">Käyttötapaukset</a><a href="../../../fi/screenshots/">Kuvakaappaukset</a><a href="../../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../../fi/how-it-works/">Miten se toimii</a><a href="../../../fi/compare/" aria-current="page">Vertailu</a><a href="../../../docs/">Dokumentaatio (en)</a><a href="../../../fi/blog/">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../../forum/">Foorumi (en)</a><a href="../../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../../docs/licence.html">Lisenssi</a> · <a href="../../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

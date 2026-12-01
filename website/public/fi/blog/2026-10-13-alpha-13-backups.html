@@ -62,18 +62,18 @@
 <article class="prose"><h1>Alpha.13: varmuuskopiot, joita mikään ei voi muuttaa</h1><p class="note"><time datetime="2026-10-13">2026-10-13</time></p>
 <p>Synkronointi pitää jokaisen kopion samana, mikä on juuri sitä, mitä et halua, kun tiedosto poistetaan vahingossa tai kiristyshaittaohjelma salaa sen: vahinko yltää jokaiseen laitteeseen. Alpha.13 lisää varmuuskopiot, jotka toimivat toisin päin.</p>
 <h2 id="miten-se-toimii">Miten se toimii</h2>
-<p>Valitset kansion yhdellä laitteella ja annat varmuuskopiolle nimen. Varsto ottaa siitä tilannevedoksen: tiedostoluettelon ja jokaisen lohkon, salattuina kuten kaikki muukin, mitä se tallentaa. Tilannevedokset menevät vain ulkoisiin tallennuspaikkoihin (S3-ämpärit, rclone-etäkohteet, NAS-jaot, hakemistot ja kylmätallennus), ei koskaan siirtolevyille eikä muille laitteillesi. Muut laitteesi näkevät, että varmuuskopio on olemassa ja mitkä tilannevedokset sillä on, mutta ne eivät lataa sen sisältöä.</p>
+<p>Valitset kansion yhdellä laitteella ja annat varmuuskopiolle nimen. Varsto ottaa siitä tilannevedoksen: tiedostoluettelon ja jokaisen lohkon, salattuina kuten kaikki muukin, mitä se tallentaa. Tilannevedokset menevät vain ulkoisiin tallennuspaikkoihin (S3-säilöt, rclone-etäkohteet, NAS-jaot, hakemistot ja kylmätallennus), ei koskaan siirtolevyille eikä muille laitteillesi. Muut laitteesi näkevät, että varmuuskopio on olemassa ja mitkä tilannevedokset sillä on, mutta ne eivät lataa sen sisältöä.</p>
 <pre><code>varsto backup add accounting ~/Accounting --retention-days 90
 varsto backup list
 varsto backup snapshots accounting
 varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
-<p>Tilannevedokset otetaan oletuksena päivittäin, viikoittain tai vain kun pyydät (<code>varsto backup take</code>). Lohkot, jotka eivät muuttuneet, tallennetaan kerran, käyttivät niitä miten monta tilannevedosta tahansa.</p>
+<p>Tilannevedokset otetaan oletuksena päivittäin; vaihtoehtoina ovat viikoittain tai vain pyynnöstä (<code>varsto backup take</code>). Lohkot, jotka eivät muuttuneet, tallennetaan kerran, käyttivät niitä miten monta tilannevedosta tahansa.</p>
 <h2 id="vain-luku-ja-säilytys-määräajan">Vain luku, ja säilytys määräajan</h2>
 <p>Tilannevedosta ei koskaan muokata sen ottamisen jälkeen. Sen vanhenemispäivä sinetöidään sen sisään, kun se kirjoitetaan, joten säilytysajan muuttaminen myöhemmin vaikuttaa vain uusiin tilannevedoksiin. Kun tilannevedos on vanhentunut, varmuuskopion tehnyt laite poistaa sen tallennuspaikoista. Vain ne lohkot poistetaan, joita mikään jäljellä oleva tilannevedos ei tarvitse, ja yhden päivän armonaika antaa tilaa kelloille, jotka ovat hieman väärässä. Jos se laite on poissa, holvin mikä tahansa muu laite tekee sen vähän myöhemmin. Varmuuskopion pysäyttäminen ei ota uusia tilannevedoksia, mutta ei poista mitään etuajassa.</p>
 <h2 id="palauttaminen">Palauttaminen</h2>
 <p>Palautus menee aina hakemistoon, jonka nimeät, ja sen hakemiston on oltava tyhjä, ellet salli päällekirjoitusta. Voit valita uusimman tilannevedoksen, numeroidun tai uusimman, joka on tiettynä päivänä tai sitä ennen, ja palauttaa kaiken tai vain joitakin polkuja. Sovelluksessa on Varmuuskopiot-sivu, joka tekee saman.</p>
 <h2 id="yksityiskohdat-ja-rajat">Yksityiskohdat ja rajat</h2>
-<p>Muoto on <a href="../docs/alpha-0-format.html">määrittelyn</a> kohdassa 31. Tässä ensimmäisessä versiossa vanheneminen seuraa kunkin laitteen omaa kelloa, säilytyssäännöt eivät vielä kata varmuuskopioita, eikä näkymä siitä missä data on näytä niitä.</p>
+<p>Muoto on <a href="../../docs/alpha-0-format.html">määrittelyn</a> kohdassa 31. Tässä ensimmäisessä versiossa vanheneminen seuraa kunkin laitteen omaa kelloa, säilytyssäännöt eivät vielä kata varmuuskopioita, eikä näkymä siitä missä data on näytä niitä.</p>
 <p>Vanhemmat versiot eivät ymmärrä varmuuskopioita: päivitä holvin jokainen laite versioon alpha.13 ennen kuin lisäät sellaisen.</p>
 
 </article>
@@ -81,13 +81,13 @@ varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

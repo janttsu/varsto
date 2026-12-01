@@ -81,9 +81,9 @@
       <tr><th scope="row">Laitteiden oltava verkossa yhtä aikaa</th><td class="win"><strong>Ei</strong></td><td class="closed">Kyllä</td><td class="closed">Kyllä</td><td class="win">Ei</td><td class="win">Ei</td><td class="win">Ei</td><td class="win">Ei</td></tr>
       <tr><th scope="row">Tietää, missä jokainen kopio on (täysi kirjanpito on kootusti saatavilla yhdessä paikassa)</th><td class="win"><strong>Kyllä</strong></td><td class="cloud">Ei</td><td class="cloud">Ei</td><td class="win">Yksi kopio palveluntarjoajalla</td><td class="win">Yksi kopio palveluntarjoajalla</td><td class="win">Yksi kopio palveluntarjoajalla</td><td class="win">Kyllä</td></tr>
       <tr><th scope="row">Irrotettavat ja verkosta irti olevat levyt</th><td class="win"><strong>Kyllä</strong></td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td class="win">Kyllä</td></tr>
-      <tr><th scope="row">Varmuuskopiot</th><td class="win"><strong>Vain luku -versiot omissa tallennuspaikoissa, säilytys N päivää</strong></td><td>Versiointi vain vastaanottavilla laitteilla</td><td>Arkistokansio, oletuksena 30 päivää</td><td>Vain luku -varmuuskopiot MEGAn pilvessä</td><td>Yksisuuntainen varmuuskopiotila Filenin pilveen</td><td class="closed">Versiohistoria, ei erillisiä varmuuskopioita</td><td>Kopiot lasketaan, ei versioita eikä säilytysaikaa</td></tr>
+      <tr><th scope="row">Varmuuskopiot</th><td class="win"><strong>Vain luku -tilannevedokset omissa tallennuspaikoissa, säilytys N päivää</strong></td><td>Versiointi vain vastaanottavilla laitteilla</td><td>Arkistokansio, oletuksena 30 päivää</td><td>Vain luku -varmuuskopiot MEGAn pilvessä</td><td>Yksisuuntainen varmuuskopiotila Filenin pilveen</td><td class="closed">Versiohistoria, ei erillisiä varmuuskopioita</td><td>Kopiot lasketaan, ei tilannevedoksia eikä säilytysaikaa</td></tr>
       <tr><th scope="row">Kvantinkestävä salaus</th><td class="win"><strong>Kyllä, hybridi (ei auditoitu)</strong></td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td></tr>
-      <tr><th scope="row">Lisenssi</th><td class="win"><strong>Lähdekoodi saatavilla</strong></td><td class="win">Avoin lähdekoodi</td><td class="cloud">Suljettu</td><td class="closed">Asiakasohjelmien lähdekoodi julkaistu</td><td class="closed">Avoimen lähdekoodin asiakasohjelmat</td><td class="closed">Suljettu</td><td class="cloud">Vapaa ohjelmisto</td></tr>
+      <tr><th scope="row">Lisenssi</th><td class="win"><strong>Avoin lähdekoodi (AGPL-3.0)</strong></td><td class="win">Avoin lähdekoodi</td><td class="cloud">Suljettu</td><td class="closed">Asiakasohjelmien lähdekoodi julkaistu</td><td class="closed">Avoimen lähdekoodin asiakasohjelmat</td><td class="closed">Suljettu</td><td class="cloud">Vapaa ohjelmisto</td></tr>
       <tr><th scope="row">Hinta</th><td class="win"><strong>Ilmainen</strong></td><td class="win">Ilmainen</td><td class="plain">Ilmaisversio</td><td class="plain">Ilmainen 20 GB; alkaen 4,99 € kuukaudessa, siirtokiintiöillä</td><td class="plain">Ilmainen 10 GB; alkaen 1,99 € kuukaudessa</td><td class="plain">Ilmainen 3 GB; alkaen 5,99 € kuukaudessa</td><td class="win">Ilmainen</td></tr>
       </tbody>
     </table>
@@ -99,7 +99,7 @@
       <a class="card" href="../compare/git-annex/"><h3>Varsto ja git-annex</h3><p>git-annex hallitsee suuria tiedostoja gitillä tallentamatta niiden sisältöä gitiin.</p></a>
       <a class="card" href="../compare/cryptomator/"><h3>Varsto ja Cryptomator</h3><p>Cryptomator salaa holvikansion mitä tahansa pilveä varten; pilvipalvelun oma asiakasohjelma kuljettaa sen laitteiden välillä.</p></a>
       <a class="card" href="../compare/rclone/"><h3>Varsto ja rclone</h3><p>rclone kopioi ja synkronoi tiedostoja yli seitsemänkymmenen tallennusjärjestelmän kanssa; sen crypt-etäkohde salaa läpi kulkevat tiedostot.</p></a>
-      <a class="card" href="../compare/restic/"><h3>Varsto, restic ja BorgBackup</h3><p>restic ja borg ottavat salattuja, deduplikoituja versioita varastoon: varmuuskopiointia, ei synkronointia.</p></a>
+      <a class="card" href="../compare/restic/"><h3>Varsto, restic ja BorgBackup</h3><p>restic ja borg ottavat salattuja, deduplikoituja tilannevedoksia tietovarastoon (repository): varmuuskopiointia, ei synkronointia.</p></a>
     </div>
     <p class="note">Varsto on alfavaiheen ohjelmisto: älä luota sille tietoja, joista sinulla ei ole muuta kopiota. Sen kryptografiaa ei ole myöskään auditoitu riippumattomasti. Muut tässä esitellyt tuotteet ovat kypsiä. Niitä koskevat tiedot tarkistettiin niiden omasta dokumentaatiosta marraskuussa 2026; hinnat ja tilausvaihtoehdot muuttuvat usein, joten katso ajantasaiset tiedot niiden omilta sivuilta. Korjaukset ovat tervetulleita <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issueina</a>.</p>
 
@@ -107,13 +107,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/" aria-current="page">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alpha.7: parita laitteet koodilla, Finder-toiminnot ja oikea NAT-reitti: Varsto</title>
-<meta name="description" content="Laitteet pariutuvat nyt käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi tehdä varaston.">
+<title>Alpha.7: muodosta laitteille pari koodilla, Finder-toiminnot ja oikea NAT-reitti: Varsto</title>
+<meta name="description" content="Laitteille voi nyt muodostaa parin käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi muodostaa levyvaraston.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Alpha.7: parita laitteet koodilla, Finder-toiminnot ja oikea NAT-reitti: Varsto">
-<meta property="og:description" content="Laitteet pariutuvat nyt käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi tehdä varaston.">
+<meta property="og:title" content="Alpha.7: muodosta laitteille pari koodilla, Finder-toiminnot ja oikea NAT-reitti: Varsto">
+<meta property="og:description" content="Laitteille voi nyt muodostaa parin käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi muodostaa levyvaraston.">
 <meta property="og:url" content="https://varsto.net/fi/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-09-alpha-7-pairing-and-finder.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-09-alpha-7-pairing-and-finder.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.7: parita laitteet koodilla, Finder-toiminnot ja oikea NAT-reitti","description":"Laitteet pariutuvat nyt käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi tehdä varaston.","datePublished":"2026-10-09","url":"https://varsto.net/fi/blog/2026-10-09-alpha-7-pairing-and-finder.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.7: muodosta laitteille pari koodilla, Finder-toiminnot ja oikea NAT-reitti","description":"Laitteille voi nyt muodostaa parin käyttöliittymästä kertakäyttöisellä koodilla, Finder voi ladata paikkamerkin tai vapauttaa tilaa hiiren oikealla painikkeella, macOS-sovellus asentuu levykuvasta, laitteet tavoittavat toisensa NATin läpi, ja irrotettavista levyistä voi muodostaa levyvaraston.","datePublished":"2026-10-09","url":"https://varsto.net/fi/blog/2026-10-09-alpha-7-pairing-and-finder.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fi/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=3886a51cdd">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -59,17 +59,17 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Alpha.7: parita laitteet koodilla, Finder-toiminnot ja oikea NAT-reitti</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
-<p>Alpha.7 on enimmäkseen tulosta siitä, että alfaa käytettiin oikeilla laitteilla yhden päivän: Samsung-puhelimella, Macilla ja testiämpärillä. Jokainen alla oleva osio alkoi siitä, että jokin ei toiminut niin kuin sen piti.</p>
-<h2 id="parita-laite-koodilla">Parita laite koodilla</h2>
+<article class="prose"><h1>Alpha.7: muodosta laitteille pari koodilla, Finder-toiminnot ja oikea NAT-reitti</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
+<p>Alpha.7 on enimmäkseen tulosta siitä, että alfaa käytettiin oikeilla laitteilla yhden päivän: Samsung-puhelimella, Macilla ja testisäilöllä. Jokainen alla oleva osio alkoi siitä, että jokin ei toiminut niin kuin sen piti.</p>
+<h2 id="muodosta-laitteelle-pari-koodilla">Muodosta laitteelle pari koodilla</h2>
 <p>Laitteen lisääminen tarkoitti ennen 64 merkin holviavaimen kopioimista ja sellaisen tallennuspaikan asetusten kirjoittamista, johon molemmat laitteet yltävät. Nyt laite, jolla holvi jo on, näyttää Laitteet-kohdassa <strong>Lisää laite</strong>: yhdeksän numeron koodi, joka toimii kerran, kymmenen minuuttia. Uudella laitteella valitset <strong>Muodosta pari toisen laitteesi kanssa</strong>, kirjoitat koodin, nimen ja salalauseen. Siinä kaikki.</p>
-<p>Laitteet löytävät toisensa lähiverkosta ja ajavat SPAKE2:n, joka on avainnettu koodilla (väärää arvausta ei voi tarkistaa ilman yhteyttä, ja kolme väärää koodia sulkee tarjouksen), vahvistavat avaimen molempiin suuntiin, ja vasta sitten holviavain kulkee, mukanaan tallennuspaikkojen asetukset ja niiden salaisuudet, sinetöitynä yhteisen avaimen alle. Uusi laite liittyy ensimmäisen tallennuspaikan kautta, johon se yltää. Jos sitä ei löydy verkosta, koodin alla näkyvä osoite toimii myös. Sama kulku on komentorivillä: <code>varsto pair offer</code> ja <code>varsto pair join</code>.</p>
+<p>Laitteet löytävät toisensa lähiverkosta ja ajavat SPAKE2:n, joka on avainnettu koodilla (väärää arvausta ei voi kokeilla offline-tilassa, ja kolme väärää koodia sulkee tarjouksen), vahvistavat avaimen molempiin suuntiin, ja vasta sitten holviavain kulkee, mukanaan tallennuspaikkojen asetukset ja niiden salaisuudet, sinetöitynä yhteisen avaimen alle. Uusi laite liittyy ensimmäisen tallennuspaikan kautta, johon se yltää. Jos sitä ei löydy verkosta, koodin alla näkyvä osoite toimii myös. Sama kulku on komentorivillä: <code>varsto pair offer</code> ja <code>varsto pair join</code>.</p>
 <h2 id="finder-tuntee-paikkamerkit">Finder tuntee paikkamerkit</h2>
 <p>macOS:ssä tiedostoja voi napsauttaa hiiren oikealla ja valita <strong>Lataa Varstolla</strong> tai <strong>Vapauta tilaa Varstolla</strong>, ja paikkamerkin kaksoisnapsautus lataa tiedoston ja avaa sen. Tilaa ei vapauteta, ellei jokainen lohko ole tallennuspaikassa <em>ja</em> levyllä oleva tiedosto ole se versio, joka synkronoitiin; ennen tätä julkaisua tiedosto, jota oli muokattu viimeisen synkronoinnin jälkeen, olisi voitu korvata paikkamerkillään. macOS-lataus on nyt levykuva: avaa se ja vedä Varsto Applications-kansioon.</p>
 <h2 id="laitteet-tavoittavat-toisensa-natin-läpi">Laitteet tavoittavat toisensa NATin läpi</h2>
 <p>Vertaissiirto toimi ennen lähiverkossa ja edelleenohjattujen porttien kautta. Nyt laitteet saavat julkisen osoitteensa STUNilla, puhkaisevat NATin QUICin yli varmenteella, joka on kiinnitetty laitekohtaisesti, ja turvautuvat tarvittaessa välitykseen jonkin oman tavoitettavan laitteesi kautta. Sitä kokeiltiin kotiverkon ja oman NATinsa takana olevan pilvikoneen välillä, molempiin suuntiin, ja UDP estettynä niin että välitys oli ainoa tie.</p>
-<h2 id="irrotettavien-levyjen-varastot">Irrotettavien levyjen varastot</h2>
-<p>Tallennuspaikka voi olla irrotettavien levyjen varasto: Varsto täyttää ne vapaan tilan mukaan ja jättää varauksen, tietää mikä levy pitää minkäkin lohkon, pyytää sinua liittämään tietyn levyn, kun se tarvitsee sitä, ja laskee offline-levyn kopioksi sellaisena kuin se oli viimeisessä tarkistuksessa.</p>
+<h2 id="irrotettavien-levyjen-levyvarastot">Irrotettavien levyjen levyvarastot</h2>
+<p>Tallennuspaikka voi olla irrotettavista levyistä koottu levyvarasto: Varsto täyttää ne vapaan tilan mukaan ja jättää varauksen, tietää mikä levy pitää minkäkin lohkon, pyytää sinua liittämään tietyn levyn, kun se tarvitsee sitä, ja laskee offline-levyn kopioksi sellaisena kuin se oli viimeisessä tarkistuksessa.</p>
 <h2 id="pienempiä-asioita">Pienempiä asioita</h2>
 <ul>
 <li>Säilytyssääntöjä muokataan työpöydällä jokaiselle kansiolle samassa taulukossa, ja koko sääntö perusteluineen näkyy.</li>
@@ -86,13 +86,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

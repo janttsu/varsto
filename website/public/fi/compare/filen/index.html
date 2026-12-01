@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Filen-vaihtoehto: Varsto ja Filen vertailussa</title>
-<meta name="description" content="Etsitkö Filen-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omaan tallennustilaan (S3, NAS, levyt, rclone)? Mihin Filen on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
+<meta name="description" content="Etsitkö Filen-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omiin tallennuspaikkoihin (S3, NAS, levyt, rclone)? Mihin Filen on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/compare/filen/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Filen-vaihtoehto: Varsto ja Filen vertailussa">
-<meta property="og:description" content="Etsitkö Filen-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omaan tallennustilaan (S3, NAS, levyt, rclone)? Mihin Filen on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
+<meta property="og:description" content="Etsitkö Filen-vaihtoehtoa, joka salaa päästä päähän ja tallentaa omiin tallennuspaikkoihin (S3, NAS, levyt, rclone)? Mihin Filen on tarkoitettu, miten se toimii ja miten se vertautuu Varstoon.">
 <meta property="og:url" content="https://varsto.net/fi/compare/filen/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -64,11 +64,11 @@
 
     <h2>Missä Varsto eroaa</h2>
     <ul>
-      <li>Valitset tallennuspaikan itse ja voit vaihtaa sitä: minkä tahansa palveluntarjoajan bucket, NAS, rclone-etäkohde, omat levysi.</li>
+      <li>Valitset tallennuspaikan itse ja voit vaihtaa sitä: minkä tahansa palveluntarjoajan säilö, NAS, rclone-etäkohde, omat levysi.</li>
       <li>Kopiot omilla levyilläsi ja usealla palveluntarjoajalla yhtä aikaa, jokainen laskettuna kirjanpitoon.</li>
-      <li>Säilytyssäännöt kuten ”vähintään yksi kopio kodin ulkopuolella”, tarkistettuina kirjanpidosta ja varoituksella ennen kuin ne rikkoutuvat.</li>
-      <li>Strongroom-kansiot, jotka avautuvat vain laitteistopohjaisella suojausavaimella.</li>
-      <li>Lähdekoodiltaan saatavilla oleva ydin ja kirjallinen tallennusmuoto (Filenin asiakasohjelmat ovat avointa lähdekoodia ja sen tilaukset edullisia; katso alla).</li>
+      <li>Säilytyssäännöt kuten ”vähintään yksi kopio talon ulkopuolella”, tarkistettuina kirjanpidosta ja varoituksella ennen kuin ne rikkoutuvat.</li>
+      <li>Strongroom-kansiot, jotka avautuvat vain laitteistopohjaisella turva-avaimella.</li>
+      <li>Avoimen lähdekoodin ydin (AGPL-3.0, kuten Filenin asiakasohjelmat) ja kirjallinen tallennusmuoto (Filenin tilaukset ovat edullisia; katso alla).</li>
     </ul>
 
     <h2>Miten Filen toimii</h2>
@@ -78,14 +78,14 @@
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">Filen</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Missä tiedostosi ovat</th><td>Filenin pilvessä Saksassa; ei omia taustajärjestelmiä.</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa bucketeissa, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
+      <tr><th scope="row">Missä tiedostosi ovat</th><td>Filenin pilvessä Saksassa; ei omia taustajärjestelmiä.</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa säilöissä, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
       <tr><th scope="row">Tili tai keskuspalvelin</th><td>Tili vaaditaan.</td><td>Ei kumpaakaan. Varstolla ei ole palvelinta; laitteet löytävät toisensa tallennuspaikkojesi kautta ja lähiverkossa.</td></tr>
-      <tr><th scope="row">Salaus</th><td>Päästä päähän, asiakaspäässä (AES-256); avoimen lähdekoodin asiakasohjelmat.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; hybridi post-kvanttisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
+      <tr><th scope="row">Salaus</th><td>Päästä päähän, asiakaspäässä (AES-256); avoimen lähdekoodin asiakasohjelmat.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; jälkikvanttinen hybridisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
       <tr><th scope="row">Laitteet verkossa yhtä aikaa</th><td>Ei tarvita: kopio on pilvessä.</td><td>Ei tarvita: laitteet synkronoituvat tallennuspaikkojesi kautta ja suoraan vertaisyhteydellä, kun ne tavoittavat toisensa.</td></tr>
-      <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Yksi kopio palveluntarjoajalla; omista tallennusvälineistäsi ei pidetä kirjaa.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla laitteillasi tai levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
+      <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Yksi kopio palveluntarjoajalla; omista tallennusvälineistäsi ei pidetä kirjaa.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
       <tr><th scope="row">Irrotettavat ja verkosta irti olevat levyt</th><td>Ei irrotettavien levyjen työnkulkua.</td><td>Kyllä: levyvarastot täytetään, tarkistetaan ja tunnistetaan, kun levyt palaavat; poissa olevalla levyllä olevat tiedostot pyytävät kyseistä levyä.</td></tr>
-      <tr><th scope="row">Varmuuskopiot</th><td>Työpöytäsovelluksessa on "Local Backup" -synkronointitila, joka vain lähettää tiedostoja eikä koskaan poista mitään Filenin pilvestä.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia versioita pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Versiot säilytetään valitsemasi päivämäärän ajan (oletuksena 90 päivää), ja vanhentuneet poistetaan. Minkä tahansa version voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
-            <tr><th scope="row">Lisenssi</th><td>Asiakasohjelmat AGPL-3.0.</td><td>Lähdekoodi saatavilla (PolyForm Shield 1.0.0)</td></tr>
+      <tr><th scope="row">Varmuuskopiot</th><td>Työpöytäsovelluksessa on "Local Backup" -synkronointitila, joka vain lähettää tiedostoja eikä koskaan poista mitään Filenin pilvestä.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia tilannevedoksia pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Tilannevedoksia säilytetään valitsemasi määrän päiviä (oletuksena 90), ja vanhentuneet poistetaan. Minkä tahansa tilannevedoksen voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
+            <tr><th scope="row">Lisenssi</th><td>Asiakasohjelmat AGPL-3.0.</td><td>Avoin lähdekoodi (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Hinta</th><td>Ilmainen 10 GB kelpoiselle uudelle tilille. Kuukausihinnat 12. marraskuuta 2026: Pro I 200 GiB hintaan 1,99 €, Pro II 500 GiB hintaan 3,99 €, Pro III 2 TiB hintaan 8,99 €, Pro X 10 TiB hintaan 39,99 €. Tilaukset voi pinota samalle tilille, ja näissä maksullisissa tilauksissa kaista on rajaton.</td><td>Ilmainen; maksat vain tallennuspalvelun tarjoajallesi</td></tr>
       <tr><th scope="row">Kypsyys</th><td>Vakiintunut palvelu.</td><td>Alfa: ei tuotantodatalle, ja formaatit voivat vielä muuttua.</td></tr>
       </tbody>
@@ -110,13 +110,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../../fi/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../../fi/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../../fi/">Projekti</a><a href="../../../fi/features/">Ominaisuudet</a><a href="../../../fi/use-cases/">Käyttötapaukset</a><a href="../../../fi/screenshots/">Kuvakaappaukset</a><a href="../../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../../fi/how-it-works/">Miten se toimii</a><a href="../../../fi/compare/" aria-current="page">Vertailu</a><a href="../../../docs/">Dokumentaatio (en)</a><a href="../../../fi/blog/">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../../forum/">Foorumi (en)</a><a href="../../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../../docs/licence.html">Lisenssi</a> · <a href="../../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

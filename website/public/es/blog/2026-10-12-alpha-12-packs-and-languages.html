@@ -65,7 +65,7 @@
 <p>Hasta ahora cada bloque cifrado era un objeto propio en el almacenamiento. Es simple y robusto, pero una carpeta con muchos archivos pequeños, como notas, código fuente o los archivos que acompañan a una fototeca, se convierte en decenas de miles de objetos diminutos. Muchos proveedores cobran por petición, algunos por objeto, y listarlos y comprobarlos todos es lento.</p>
 <p>Desde esta versión, los bloques de hasta 128 KiB se reúnen en paquetes de unos 4 MiB o 256 miembros. Un paquete se escribe con un índice que nombra a sus miembros y dónde empieza cada uno, y un miembro se lee con una petición por rango, así que leer un archivo pequeño sigue descargando solo sus propios bytes. Los bloques grandes se siguen escribiendo de uno en uno. Los paquetes se usan en buckets S3, remotos de rclone y directorios; el almacenamiento en frío, los grupos de discos y los discos transportadores siguen con objetos sueltos.</p>
 <p>En el laboratorio, una carpeta de 20 000 archivos pequeños llegó al bucket como 79 paquetes en lugar de 20 000 objetos. Después de la pasada se comprobó cada miembro contra su nombre.</p>
-<p>Borrar un bloque que vive en un paquete escribe una marca de borrado pequeña, y el propio paquete desaparece cuando ya no queda ningún miembro. La reparación, la verificación, las réplicas, los movimientos de datos y quitar un almacenamiento entienden los paquetes. El formato de almacenamiento se describe en la sección 30 de la <a href="../docs/alpha-0-format.html">especificación del formato</a>.</p>
+<p>Borrar un bloque que vive en un paquete escribe una marca de borrado pequeña, y el propio paquete desaparece cuando ya no queda ningún miembro. La reparación, la verificación, las réplicas, los movimientos de datos y quitar un almacenamiento entienden los paquetes. El formato de almacenamiento se describe en la sección 30 de la <a href="../../docs/alpha-0-format.html">especificación del formato</a>.</p>
 <p>No hay compatibilidad con las versiones anteriores: un dispositivo con alpha.11 o anterior no ve los bloques que están en paquetes. Actualiza todos los dispositivos.</p>
 <h2 id="fallos-encontrados-por-el-camino">Fallos encontrados por el camino</h2>
 <p>Las pasadas del laboratorio encontraron problemas que las pruebas unitarias no habían visto:</p>
@@ -93,7 +93,7 @@
     <div><h2>Comunidad</h2><nav aria-label="Comunidad"><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, bajo la PolyForm Shield License 1.0.0 (código fuente disponible).</span>
+    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.</span>
     <span>Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.</span>
     <span><a href="../../docs/security-policy.html">Política de seguridad</a> · <a href="../../docs/licence.html">Licencia</a> · <a href="../../docs/trademark.html">Marca</a> (en inglés)</span>
   </div>

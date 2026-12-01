@@ -62,13 +62,13 @@
 <article class="prose"><h1>Alpha.9: data sinne minne haluat sen, korjaus itsestään, allekirjoitetut päivitykset ja jokainen alusta käännettynä avoimesti</h1><p class="note"><time datetime="2026-10-10">2026-10-10</time></p>
 <p>Alpha.9 (käännös, jota ei koskaan merkitty omaksi julkaisukseen; sen muutokset tulivat version alpha.10 mukana) katsoo pitkälle: missä data asuu, miten se palaa niihin kopioihin, joita sääntösi pyytää, ilman erillistä käskyä, ja miten seuraavan version tuovaan päivitykseen voi luottaa.</p>
 <h2 id="data-sinne-minne-haluat-sen">Data sinne, minne haluat sen</h2>
-<p>Jokaisella kansiolla voi nyt olla sijoittelu: tallennuspaikat, joihin sen lohkot menevät. Datan voi siirtää tallennuspaikasta toiseen (koko kansion, tai vain tiedostot jotka ovat olleet käyttämättä tietyn määrän päiviä), lohko kerrallaan. Kukin lohko kirjoitetaan ja luetaan takaisin uudella tallennuspaikalla ennen kuin vanha kopio poistetaan, ja keskeytynyt siirto jatkuu, kun sen ajaa uudelleen. Irrotettavien levyjen varasto voi pyytää kopioita levyille, joita pidetään eri paikoissa, esimerkiksi yksi kotona ja yksi töissä, ja Varsto täyttää kunkin levyn sillä, mitä sen paikasta vielä puuttuu.</p>
+<p>Jokaisella kansiolla voi nyt olla sijoittelu: tallennuspaikat, joihin sen lohkot menevät. Datan voi siirtää tallennuspaikasta toiseen (koko kansion, tai vain tiedostot jotka ovat olleet käyttämättä tietyn määrän päiviä), lohko kerrallaan. Kukin lohko kirjoitetaan ja luetaan takaisin uudella tallennuspaikalla ennen kuin vanha kopio poistetaan, ja keskeytynyt siirto jatkuu, kun sen ajaa uudelleen. Irrotettavista levyistä koottu levyvarasto voi pyytää kopioita levyille, joita pidetään eri paikoissa, esimerkiksi yksi kotona ja yksi töissä, ja Varsto täyttää kunkin levyn sillä, mitä sen paikasta vielä puuttuu.</p>
 <h2 id="korjaus-itsestään">Korjaus itsestään</h2>
 <p>Kun kopio katoaa, tallennuspaikka poistetaan tai tarkistus epäonnistuu, dataa hallussaan pitävä laite laittaa lohkon takaisin sinne, minne kansion sääntö ja sijoittelu sen haluavat: omista tiedostoistaan, salattujen lohkojen välimuistista, toisesta tallennuspaikasta tai vertaiselta. Korjausjono näkyy käyttöliittymässä ja komennolla <code>varsto repair</code>.</p>
 <h2 id="allekirjoitetut-päivitykset">Allekirjoitetut päivitykset</h2>
 <p>Jokaisen julkaisun tarkistussummaluettelo allekirjoitetaan nyt projektin julkaisuavaimella, joka ei koskaan poistu ylläpitäjän koneelta, ja päivitysohjelma hylkää julkaisun, jota ei ole allekirjoitettu sillä. Se vertaa tarkistussummaa myös siihen, joka on liitetty GitHub-julkaisuun: toinen kanava. <code>varsto verify-release</code> tarkistaa latauksen käsin, ja niin tekee <code>minisign</code>. <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a> selittää järjestelyn.</p>
 <h2 id="nopeampi-vertaisyhteys">Nopeampi vertaisyhteys</h2>
-<p>Latauksissa on kerrallaan liikkeellä enintään kahdeksan lohkoa (silloin), pienet tiedostot haetaan ennakkoon kansion poikki ja vertaista kohden käytetään yhtä yhteyttä; lohkoja tarjoileva laite ei enää aloita omaa täyttä synkronointiaan muutaman sekunnin välein. <a href="../../docs/./">Suorituskykymittaukset</a> vertaavat Pariisia, Amsterdamia ja Varsovaa, vertaisyhteyttä S3-ämpäriä vastaan.</p>
+<p>Latauksissa on kerrallaan liikkeellä enintään kahdeksan lohkoa (silloin), pienet tiedostot haetaan ennakkoon kansion poikki ja vertaista kohden käytetään yhtä yhteyttä; lohkoja tarjoileva laite ei enää aloita omaa täyttä synkronointiaan muutaman sekunnin välein. <a href="../../docs/./">Suorituskykymittaukset</a> vertaavat Pariisia, Amsterdamia ja Varsovaa, vertaisyhteyttä S3-säilöä vastaan.</p>
 <h2 id="käännetty-avoimesti">Käännetty avoimesti</h2>
 <p>Jokainen alusta käännetään ja testataan nyt GitHubin ajokoneilla jokaisesta muutoksesta: Linux- ja Windows-paketit (Windows-paketti testattuna Windows Server 2025:llä, myös Explorerin valikkokohdat), Android-sovellus emulaattorissa, macOS-levykuva ja iOS-sovellus Apple Siliconilla. Samat ajot ottavat <a href="../../docs/./">kuvakaappaukset</a>, joten tämän sivuston kuvat seuraavat uusinta käännöstä.</p>
 <h2 id="ja-lisää">Ja lisää</h2>
@@ -83,13 +83,13 @@
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

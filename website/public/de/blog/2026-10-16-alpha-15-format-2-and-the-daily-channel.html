@@ -66,7 +66,7 @@
 <p>Die Sicherheitsprüfung hinter alpha.14 fand zwei Probleme darin, wie Blöcke gespeichert wurden, die sich ohne Formatwechsel nicht beheben ließen. Format 2 behebt sie:</p>
 <ul>
 <li>Die Nonce eines verschlüsselten Blocks wird jetzt aus genau den Bytes abgeleitet, die verschlüsselt werden (nach der Kompression), nicht aus dem Klartext. Vorher hing die Nonce von einem Kompressionsergebnis ab, das über zstd-Versionen hinweg nicht garantiert gleich war.</li>
-<li>Das Schneiden ist je Ordner schlüsselgebunden. Die Schnittpunkte waren früher eine öffentliche Funktion des Dateiinhalts, sodass ein Speicher, der eine Datei kannte, sie an den Größen ihrer Blöcke wiedererkennen konnte. Jetzt wird dieselbe Datei in zwei Ordnern an anderen Stellen geschnitten.</li>
+<li>Die Zerlegung in Stücke ist je Ordner schlüsselgebunden. Die Schnittpunkte waren früher eine öffentliche Funktion des Dateiinhalts, sodass ein Speicher, der eine Datei kannte, sie an den Größen ihrer Blöcke wiedererkennen konnte. Jetzt wird dieselbe Datei in zwei Ordnern an anderen Stellen geschnitten.</li>
 <li>Jeder Block liegt in einem Paket (64 MiB, 256 MiB auf Kaltspeichern), und kein Block ist ein eigenes Objekt, sodass ein Speicher Paketgrößen sieht und nicht die Größen oder die Zahl der Blöcke darin. Pakete haben verschlüsselte Indexe, und gelöschte Blöcke werden je Ordner geführt und beim Umschreiben entfernt.</li>
 <li>Die Kompression ist zstd-Stufe 3 nach einer kurzen Probe: Text komprimiert fast so gut wie vorher und wird um ein Mehrfaches schneller geschrieben.</li>
 </ul>
@@ -88,7 +88,7 @@
 <li>Das Koppeln bietet jede nutzbare lokale Adresse an, die beste zuerst, und das Beitreten geht sie der Reihe nach durch und sucht im lokalen Netz, mit sichtbarem Fortschritt und einem Fehler, der nennt, was versucht wurde.</li>
 <li>Neue Daten bekommen eine Schonfrist, bevor die Prüfung eine Verletzung meldet: Blöcke, die innerhalb des größeren Werts aus Prüfungsfenster und 24 Stunden gespeichert wurden, erscheinen als „Prüfung ausstehend“.</li>
 <li>Die Oberfläche bleibt bei langen Synchronisierungen benutzbar: Lesevorgänge werden aus der letzten gemerkten Antwort beantwortet, wenn der Dienst beschäftigt ist, Listen werden schrittweise gezeichnet, und die Seite wird nie neu geladen.</li>
-<li>Korrekturen: Entleeren und Platzierung lehnen widersprüchliche Wahlen jetzt ab, Vorschaubilder für später hinzugefügte Speicher, Telefone nehmen nur S3- und rclone-Speicher an, Fotos und Videos, die schon auf einem Telefon sind, werden neueste zuerst gesichert, das Drucken des Wiederherstellungssatzes, das Dock-Symbol unter macOS, Zurück und die Tastatur unter Android, <code>reset</code> und Neustarts des Dienstes, und das Einrichten von Laufwerken mit einem modernen GPT-Layout.</li>
+<li>Korrekturen: Entleeren und Platzierung lehnen widersprüchliche Wahlen jetzt ab, Vorschaubilder für später hinzugefügte Speicher, Telefone nehmen nur S3- und rclone-Speicher an, Fotos und Videos, die schon auf einem Telefon sind, werden neueste zuerst gesichert, das Drucken des Wiederherstellungspakets, das Dock-Symbol unter macOS, Zurück und die Tastatur unter Android, <code>reset</code> und Neustarts des Dienstes, und das Einrichten von Laufwerken mit einem modernen GPT-Layout.</li>
 <li>Ein unsigniertes iOS-<code>.ipa</code> für AltStore, SideStore und Sideloadly.</li>
 <li>Die Website hat eine französische Übersetzung, und die finnischen und schwedischen Seiten zeigen Bildschirmfotos der Oberfläche in ihrer eigenen Sprache.</li>
 </ul>
@@ -96,7 +96,7 @@
 <p><code>varsto update --daily</code> installiert den neuesten täglichen Build der Hauptlinie. Tägliche Builds werden für alle Plattformen gemacht, sobald sich der Hauptzweig bewegt, und unter varsto.net/daily/ veröffentlicht. Die Prüfsummenliste ist mit einem Daily-Schlüssel signiert, der vom Veröffentlichungsschlüssel getrennt ist: die Aktualisierung vertraut jedem Schlüssel nur für seinen eigenen Kanal, sodass eine Daily-Signatur nie eine Veröffentlichung bestätigt, und umgekehrt. Sie lehnt auch Listen ab, die veraltet sind, aus der Zukunft kommen oder älter sind als der Build, den du ausführst. Die Aktualisierung im Hintergrund und die Oberfläche bleiben bei den Veröffentlichungen; den täglichen Kanal startest du nur von Hand.</p>
 <p>Tägliche Builds sind Entwicklungs-Builds. Sie sind nichts für Produktionsdaten, und ein täglicher Build kann eine Änderung des Speicherformats tragen, bevor es irgendeine Veröffentlichung tut.</p>
 <h2 id="kompatibilität">Kompatibilität</h2>
-<p>Jedes Gerät eines Tresors muss alpha.15 ausführen. Alpha.14 kann einen Tresor von alpha.15 nicht lesen, und alpha.15 kann einen Tresor von alpha.14 nicht lesen, und keines liest die Pakete oder die Tot-Marken-Listen des anderen. Aktualisiere alle Geräte zusammen und lege den Tresor neu an, wie oben beschrieben.</p>
+<p>Jedes Gerät eines Tresors muss alpha.15 ausführen. Alpha.14 kann einen Tresor von alpha.15 nicht lesen, und alpha.15 kann einen Tresor von alpha.14 nicht lesen, und keines liest die Pakete oder die Löschmarkierungslisten des anderen. Aktualisiere alle Geräte zusammen und lege den Tresor neu an, wie oben beschrieben.</p>
 
 </article>
   </div>
@@ -105,11 +105,11 @@
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../de/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Verschlüsselte dateisynchronisierung und sicherung auf deinem eigenen speicher.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../de/">Projekt</a><a href="../../de/features/">Funktionen</a><a href="../../de/use-cases/">Anwendungsfälle</a><a href="../../de/screenshots/">Bildschirmfotos</a><a href="../../de/downloads/">Downloads</a></nav></div>
-    <div><h2>Lernen</h2><nav aria-label="Lernen"><a href="../../de/how-it-works/">So funktioniert es</a><a href="../../de/compare/">Vergleich</a><a href="../../docs/">Dokumentation (en)</a><a href="../../de/blog/" aria-current="page">Blog</a></nav></div>
-    <div><h2>Gemeinschaft</h2><nav aria-label="Gemeinschaft"><a href="../../forum/">Forum (en)</a><a href="../../de/contribute/">Mitwirken</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+    <div><h2>Mehr erfahren</h2><nav aria-label="Mehr erfahren"><a href="../../de/how-it-works/">So funktioniert es</a><a href="../../de/compare/">Vergleich</a><a href="../../docs/">Dokumentation (en)</a><a href="../../de/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Community</h2><nav aria-label="Community"><a href="../../forum/">Forum (en)</a><a href="../../de/contribute/">Mitwirken</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto ist ein Arbeitsname. Quellcode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, unter der PolyForm Shield License 1.0.0 (Quellcode verfügbar).</span>
+    <span>Varsto ist ein Arbeitsname. Quellcode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, Open Source unter der GNU AGPL-3.0 mit zusätzlichen Bedingungen.</span>
     <span>Keine Cookies, kein Tracking. Der Webserver behält ein gewöhnliches Zugriffsprotokoll höchstens sieben Tage.</span>
     <span><a href="../../docs/security-policy.html">Sicherheitsrichtlinie</a> · <a href="../../docs/licence.html">Lizenz</a> · <a href="../../docs/trademark.html">Marke</a> (auf Englisch)</span>
   </div>
