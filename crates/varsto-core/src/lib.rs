@@ -31,6 +31,7 @@ pub mod freespace;
 pub mod fsck3;
 pub mod fsmeta;
 pub mod gc3;
+pub mod gopro;
 pub mod help;
 pub mod ids;
 pub mod ignore_rules;
