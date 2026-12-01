@@ -1065,6 +1065,46 @@
     [
       "^Use this for a lost or stolen device\\. (.+) is cut off at once: its ledger entries from now on are ignored, your other devices refuse its peer connections, and the vault gets new keys that only your remaining devices receive\\. What is written from now on is unreadable to it, except in folders shared with other people and Strongroom folders, which keep their keys\\. Everything it could read until now it can still read: keys cannot be recalled, and its storage credentials work until you change them at your storage provider\\. Remove and wipe also orders it to delete its keys, sync state and the contents of its folders, unsynced changes included, the next time it reaches one of your storages\\. Afterwards print a new recovery kit: the old one does not open new data\\. This cannot be undone\\.$",
       "Nutze das für ein verlorenes oder gestohlenes Gerät. $1 wird sofort abgeschnitten: Seine Einträge im Hauptbuch werden ab jetzt ignoriert, deine anderen Geräte lehnen seine Verbindungen ab, und der Tresor erhält neue Schlüssel, die nur deine verbleibenden Geräte bekommen. Was ab jetzt geschrieben wird, kann es nicht lesen, außer in Ordnern, die für andere Personen freigegeben sind, und in Strongroom-Ordnern, die ihre Schlüssel behalten. Alles, was es bis jetzt lesen konnte, kann es weiterhin lesen: Schlüssel lassen sich nicht zurückrufen, und seine Zugangsdaten für die Speicher gelten, bis du sie bei deinem Speicheranbieter änderst. „Entfernen und löschen“ weist es außerdem an, seine Schlüssel, den Synchronisierungsstand und den Inhalt seiner Ordner zu löschen, auch nicht synchronisierte Änderungen, sobald es das nächste Mal einen deiner Speicher erreicht. Drucke danach einen neuen Wiederherstellungssatz: Der alte öffnet keine neuen Daten. Das lässt sich nicht rückgängig machen."
+    ],
+    [
+      "^Downloading (\\d+) of (\\d+) · (.+)$",
+      "Lade $1 von $2 herunter · $3"
+    ],
+    [
+      "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+      "Warten auf WLAN zum Hochladen · $1 bleiben auf diesem Gerät"
+    ],
+    [
+      "^Waiting for room: (.+)$",
+      "Warten auf Platz: $1"
+    ],
+    [
+      "^Waiting for the camera: (.+)$",
+      "Warten auf die Kamera: $1"
+    ],
+    [
+      "^Not safe to erase yet: (.+)$",
+      "Noch nicht sicher zu löschen: $1"
+    ],
+    [
+      "^listing the camera on (.+)$",
+      "Kamera im Netzwerk $1 wird aufgelistet"
+    ],
+    [
+      "^checking the camera on (.+)$",
+      "Kamera im Netzwerk $1 wird geprüft"
+    ],
+    [
+      "^(\\d+) files deleted from the camera$",
+      "$1 Dateien von der Kamera gelöscht"
+    ],
+    [
+      "^Delete (\\d+) files from the camera$",
+      "$1 Dateien von der Kamera löschen"
+    ],
+    [
+      "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+      "GoPro-Auftrag $1 entfernen? Ordner $2 behält jede Datei; Dateien im Download-Verzeichnis, die noch nicht gespeichert wurden, bleiben dort; an der Kamera wird nichts verändert."
     ]
   ],
   "strings": {
@@ -3150,6 +3190,39 @@
     "Daily summary": "Tagesübersicht",
     "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "Einmal am Tag: Varsto läuft, und wie viele Warnungen es gab. Zeigt, dass das Gerät noch da ist.",
     "Other messages": "Weitere Nachrichten",
-    "Anything else Varsto reports.": "Alles andere, was Varsto meldet."
+    "Anything else Varsto reports.": "Alles andere, was Varsto meldet.",
+  "GoPro camera": "GoPro-Kamera",
+  "Over the camera's own Wi-Fi": "Über das eigene WLAN der Kamera",
+  "Camera's Wi-Fi network": "WLAN-Netzwerk der Kamera",
+  "Wi-Fi password": "WLAN-Passwort",
+  "kept on this device only": "wird nur auf diesem Gerät gespeichert",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Schalte zuerst die drahtlose Verbindung der Kamera ein (Verbindungen → Gerät verbinden).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto verbindet sich selbst mit dem WLAN der Kamera. Solange das Telefon darin ist, kann es dein WLAN zu Hause nicht nutzen; die Dateien werden hochgeladen, sobald es wieder in einem Netzwerk ist.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Verbinde diesen Computer vor dem Start mit dem WLAN der Kamera oder lass Varsto das unten für dich übernehmen. Solange der Computer im Netzwerk der Kamera ist, hat er möglicherweise kein Internet; die Dateien werden hochgeladen, sobald es wieder da ist.",
+  "Join the camera's Wi-Fi for me": "Mit dem WLAN der Kamera für mich verbinden",
+  "Camera address": "Adresse der Kamera",
+  "only if the camera is not at its usual address": "nur wenn die Kamera nicht unter ihrer üblichen Adresse erreichbar ist",
+  "Also copy the low-resolution videos (.LRV)": "Auch die niedrig aufgelösten Videos (.LRV) kopieren",
+  "Delete the files from the camera once everything is stored and checked": "Dateien von der Kamera löschen, sobald alles gespeichert und geprüft ist",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Aus, solange du es nicht wählst: Die Kamera wird nie von selbst geleert. Du kannst die Dateien auch später nach der Prüfung per Schaltfläche löschen.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-Importe laufen vorerst nur auf Linux-Computern und Android-Telefonen.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Gib das WLAN-Netzwerk der Kamera an (den GoPro-Namen, den sie anzeigt).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "Das WLAN der Kamera konnte nicht verbunden werden. Ist ihre drahtlose Verbindung eingeschaltet und das Passwort richtig?",
+  "kept; type a new one to replace it": "gespeichert; gib ein neues ein, um es zu ersetzen",
+  "Waiting for the camera": "Wartet auf die Kamera",
+  "Safe to erase": "Löschen unbedenklich",
+  "Delete from the camera": "Von der Kamera löschen",
+  "Deleting…": "Wird gelöscht…",
+  "Try the camera again": "Kamera erneut versuchen",
+  "Delete 1 file from the camera": "1 Datei von der Kamera löschen",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "Die kopierten Dateien von der Kamera löschen? Nur Dateien, die noch genau dem entsprechen, was kopiert wurde, werden gelöscht, und die Kamera kann sie nicht wiederherstellen.",
+  "Delete from the camera?": "Von der Kamera löschen?",
+  "Delete": "Löschen",
+  "The copied files were deleted from the camera.": "Die kopierten Dateien wurden von der Kamera gelöscht.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Alle Dateien sind gespeichert und geprüft. Die Kamera kann bedenkenlos gelöscht werden.",
+  "Not safe to erase yet:": "Noch nicht sicher zu löschen:",
+  "pausing": "wird pausiert",
+  "deleting the copied files from the camera": "die kopierten Dateien werden von der Kamera gelöscht",
+  "waiting for the first listing": "wartet auf die erste Liste"
   }
 }

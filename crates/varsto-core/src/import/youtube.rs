@@ -9,6 +9,11 @@
 //!
 //! Only the files the job names are listed (completed downloads); yt-dlp's
 //! work directory (`.varsto-work`) is never listed.
+//!
+//! A GoPro job's spool is the same kind of source ([`SpoolSource::open_gopro`]):
+//! its identity is `gopro:<camera network name>`, and the content id of each
+//! file comes from the job (`gopro:<dir>/<name>:<size>:<mtime>`), not from
+//! the file's name.
 
 use super::{dir, Delivery, ImportSource, ListedItem, Listing, Note, SourceInfo, Verdict, Wanted};
 use anyhow::{bail, Result};
@@ -19,6 +24,8 @@ pub struct SpoolSource {
     root: PathBuf,
     info: SourceInfo,
     only: BTreeSet<String>,
+    /// GoPro: the content id of each path (the job knows it).
+    ids: Option<BTreeMap<String, String>>,
     /// (size, mtime) of each listed path, checked again when it is read.
     listed: BTreeMap<String, (u64, i64)>,
 }
@@ -26,6 +33,11 @@ pub struct SpoolSource {
 /// The identity of a job's source.
 pub fn identity(canonical_url: &str) -> String {
     format!("youtube:{canonical_url}")
+}
+
+/// The identity of a GoPro job's source: the camera, by its network name.
+pub fn gopro_identity(ssid: &str) -> String {
+    format!("gopro:{ssid}")
 }
 
 impl SpoolSource {
@@ -43,11 +55,57 @@ impl SpoolSource {
             bail!("{} is not a directory", root.display());
         }
         let id = identity(canonical_url);
+        Self::build(
+            root,
+            super::KIND_YOUTUBE,
+            id,
+            canonical_url,
+            label,
+            only,
+            None,
+        )
+    }
+
+    /// A GoPro job's spool: `ids` gives the content id of each path in
+    /// `only`; `ssid` names the camera's Wi-Fi network.
+    pub fn open_gopro(
+        dir: &Path,
+        ssid: &str,
+        label: &str,
+        ids: BTreeMap<String, String>,
+    ) -> Result<SpoolSource> {
+        let root = dir.canonicalize().map_err(|e| {
+            anyhow::anyhow!("the download directory {} is not there: {e}", dir.display())
+        })?;
+        if !root.is_dir() {
+            bail!("{} is not a directory", root.display());
+        }
+        let only = ids.keys().cloned().collect();
+        Self::build(
+            root,
+            super::KIND_GOPRO,
+            gopro_identity(ssid),
+            ssid,
+            label,
+            only,
+            Some(ids),
+        )
+    }
+
+    fn build(
+        root: PathBuf,
+        kind: &'static str,
+        id: String,
+        display: &str,
+        label: &str,
+        only: BTreeSet<String>,
+        ids: Option<BTreeMap<String, String>>,
+    ) -> Result<SpoolSource> {
         Ok(SpoolSource {
             info: SourceInfo {
-                kind: super::KIND_YOUTUBE,
+                kind,
                 identity: vec![id.clone()],
-                display: canonical_url.to_string(),
+                display: display.to_string(),
                 default_folder: super::folder_name_from(label),
                 instance: id,
                 instance_name: root.display().to_string(),
@@ -57,6 +115,7 @@ impl SpoolSource {
             },
             root,
             only,
+            ids,
             listed: BTreeMap::new(),
         })
     }
@@ -93,10 +152,18 @@ impl ImportSource for SpoolSource {
                 });
                 continue;
             }
-            let Some(id) = path_content_id(path) else {
+            let id = match &self.ids {
+                Some(ids) => ids.get(path).cloned(),
+                None => path_content_id(path),
+            };
+            let Some(id) = id else {
                 listing.skipped.push(Note {
                     path: path.clone(),
-                    reason: "no video id in the name".into(),
+                    reason: if self.ids.is_some() {
+                        "the job does not know this file".into()
+                    } else {
+                        "no video id in the name".into()
+                    },
                 });
                 continue;
             };

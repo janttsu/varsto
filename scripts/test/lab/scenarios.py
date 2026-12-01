@@ -3333,6 +3333,118 @@ def s_youtube_spool():
     check(scan.get("videos") == 1, f"scan: {scan}")
 
 
+GOPRO_CAMERA = r"""#!/usr/bin/env python3
+# A fake GoPro camera for the lab (nothing leaves the VM): http://127.0.0.1:8099 serves the
+# Open GoPro media list of ~/gopro-card and its files with Range support, deletes on request
+# and logs every request line to ~/gopro-calls.log.
+import json, os, re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ROOT = os.path.expanduser("~/gopro-card")
+LOG = os.path.expanduser("~/gopro-calls.log")
+
+
+def listing():
+    out = []
+    for d in sorted(os.listdir(ROOT)):
+        fs = []
+        for n in sorted(os.listdir(os.path.join(ROOT, d))):
+            p = os.path.join(ROOT, d, n)
+            fs.append({"n": n, "mod": str(int(os.path.getmtime(p))), "s": str(os.path.getsize(p))})
+        out.append({"d": d, "fs": fs})
+    return out
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body=b"", headers=()):
+        self.send_response(code)
+        for k, v in headers:
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        with open(LOG, "a") as f:
+            f.write(self.path + " " + (self.headers.get("Range") or "") + "\n")
+        path, _, query = self.path.partition("?")
+        if path == "/gopro/media/list":
+            return self.send(200, json.dumps({"id": "lab", "media": listing()}).encode(), [("Content-Type", "application/json")])
+        if path == "/gopro/camera/keep_alive":
+            return self.send(200)
+        if path == "/gopro/media/delete/file":
+            key = query.split("path=", 1)[1]
+            os.remove(os.path.join(ROOT, key))
+            return self.send(200, b"{}")
+        m = re.match(r"/videos/DCIM/([^/]+)/([^/]+)$", path)
+        if not m or not os.path.isfile(os.path.join(ROOT, m.group(1), m.group(2))):
+            return self.send(404)
+        data = open(os.path.join(ROOT, m.group(1), m.group(2)), "rb").read()
+        r = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "")
+        if not r:
+            return self.send(200, data)
+        a = int(r.group(1))
+        b = min(int(r.group(2) or len(data) - 1), len(data) - 1)
+        self.send(206, data[a:b + 1], [("Content-Range", f"bytes {a}-{b}/{len(data)}")])
+
+
+ThreadingHTTPServer(("127.0.0.1", 8099), H).serve_forever()
+"""
+
+
+@scenario("gopro-card")
+def s_gopro_card():
+    """Spec 85 with a fake GoPro camera on the VM (nothing goes to a network): a card of a
+    video, a photo and a thumbnail. `import gopro` copies the media (never the thumbnail) with
+    ranged reads into the spool, stores them in the folder, empties the spool and says the job is
+    confirmed, which needs the end-of-job check of the camera and a complete `import verify`;
+    nothing is deleted on the camera. A second run after another clip was recorded fetches only
+    that clip, and `import jobs delete-from-camera` removes the copied files and nothing else."""
+    dl_clean()
+    vm = DL_VM
+    run(vm, "pkill -f '[f]ake-gopro.py'; rm -rf ~/gopro-card ~/gopro-dl ~/gopro-calls.log ~/fake-gopro.py ~/Varsto/lab-camera; true",
+        check_rc=False)
+    dl_init()
+    dl("storage add-local box /home/varsto/dl-box --place cloud", json_out=False)
+    run(vm, "mkdir -p ~/gopro-card/100GOPRO && cd ~/gopro-card/100GOPRO && head -c 3000000 /dev/urandom > GX010001.MP4 "
+            "&& head -c 600000 /dev/urandom > GOPR0002.JPG && echo thumb > GX010001.THM")
+    run(vm, f"cat > ~/fake-gopro.py <<'PY'\n{GOPRO_CAMERA}PY\nnohup python3 ~/fake-gopro.py > ~/gopro-camera.log 2>&1 &")
+    time.sleep(1)
+    args = ("import gopro --ssid GP00000001 --base-url http://127.0.0.1:8099 --folder lab-camera --storage box "
+            "--download-dir /home/varsto/gopro-dl --free-min 1%")
+    job = dl(args)
+    check(isinstance(job, dict) and job.get("state") == "confirmed", f"import gopro: {str(job)[:600]}")
+    names = {f["path"] for f in dl("folder files lab-camera")}
+    check({"100GOPRO/GX010001.MP4", "100GOPRO/GOPR0002.JPG"} <= names and not any(n.endswith(".THM") for n in names),
+          f"files: {sorted(names)}")
+    left = run(vm, f"find {job['spool_dir']} -type f | wc -l").stdout.strip()
+    check(left == "0", f"the spool still holds {left} file(s)")
+    check(dl("import verify lab-camera").get("complete") is True, "import verify of the camera folder")
+    calls = run(vm, "cat ~/gopro-calls.log").stdout
+    check("bytes=" in calls and ".THM" not in calls, f"camera requests: {calls[-500:]}")
+    check(run(vm, "ls ~/gopro-card/100GOPRO | wc -l").stdout.strip() == "3", "nothing was deleted on the camera")
+    fsck_clean(vm, "after the GoPro job", home=DL)
+    # Another clip: only it is fetched.
+    run(vm, "head -c 400000 /dev/urandom > ~/gopro-card/100GOPRO/GX010003.MP4")
+    before = int(run(vm, "wc -l < ~/gopro-calls.log").stdout.strip())
+    job2 = dl(args)
+    check(isinstance(job2, dict) and job2.get("state") == "confirmed", f"second import gopro: {str(job2)[:600]}")
+    new = run(vm, f"tail -n +{before + 1} ~/gopro-calls.log").stdout
+    check("GX010003" in new and "GX010001.MP4" not in new and "GOPR0002" not in new, f"calls of the second run: {new[-600:]}")
+    rows = dl("import jobs list")
+    row = next((r for r in rows if r["id"] == f"gopro:{job2['id']}"), None)
+    check(row is not None and row["kind"] == "gopro" and row["gopro"]["erase"] == "safe"
+          and "delete-from-camera" in row["actions"], f"import jobs list: {str(rows)[:600]}")
+    dl(f"import jobs delete-from-camera {job2['id'][:8]}")
+    check(run(vm, "ls ~/gopro-card/100GOPRO").stdout.split() == ["GX010001.THM"],
+          "only the copied files were deleted on the camera")
+    run(vm, "pkill -f '[f]ake-gopro.py'; rm -rf ~/gopro-card ~/gopro-dl ~/fake-gopro.py; true", check_rc=False)
+
+
 # ----- working offline (spec section 79) -------------------------------------------------------
 
 S3B_PORT = 9901
@@ -3594,7 +3706,7 @@ SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, 
              s_outage, s_blackhole, s_crash, s_clock, s_clock_behind, s_p2p_upload, s_scale, s_format3_scale,
              s_backup, s_gc_settling, s_activity, s_disk_init, s_disk_fetch_plan, s_staged_move, s_mailbox_offline_disk,
              s_scrub, s_restic, s_ledger_loss, s_ledger_withhold, s_ledger_rollback, s_rollback_warning,
-             s_upgrade, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool,
+             s_upgrade, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
              s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve]
 
 # What a run must contain (the format 3 switch): the old scenarios, updated, and the new ones.
@@ -3611,7 +3723,7 @@ REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second
             "format3-scale", "approval-flow", "recovery-escrow", "rollback-warning", "member-removal", "gc-settling",
             "mailbox-offline-disk",
             # torrents through a local transmission-daemon (spec 81), YouTube through yt-dlp (spec 82)
-            "torrent-spool", "youtube-spool",
+            "torrent-spool", "youtube-spool", "gopro-card",
             # working offline (spec 79, 77.8 "Offline", 77.6 "Offline", 68)
             "offline-storage-down-mid-sync", "offline-lan-only", "offline-pair-join-without-storage",
             "offline-approve-then-flush",
