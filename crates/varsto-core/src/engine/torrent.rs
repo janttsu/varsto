@@ -634,10 +634,17 @@ impl Engine {
     /// less than Varsto's own minimum (section 53) of a folder, a directory
     /// storage or this device's directory on the same disk (5 % by default).
     fn torrent_reserve(&self, job: &TorrentJob, dir: &Path, total: u64) -> u64 {
-        let mut r = MinFree::parse(&job.free_min)
+        MinFree::parse(&job.free_min)
             .unwrap_or(DEFAULT_FREE_MIN)
             .bytes(total)
-            .max(crate::freespace::DEFAULT.bytes(total));
+            .max(self.reserve_floor(dir, total))
+    }
+
+    /// The least a download disk keeps free whatever a job asks: Varsto's
+    /// own minimum (section 53) and the minimum of a folder, a directory
+    /// storage or this device's directory on the same disk.
+    pub(super) fn reserve_floor(&self, dir: &Path, total: u64) -> u64 {
+        let mut r = crate::freespace::DEFAULT.bytes(total);
         for m in &self.config.folders {
             if same_fs(dir, &m.path) {
                 r = r.max(m.min_free.unwrap_or(crate::freespace::DEFAULT).bytes(total));
