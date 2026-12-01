@@ -5162,6 +5162,12 @@ fn run(cli: &Cli) -> Result<()> {
             if !removed.is_empty() {
                 println!("removed: {}", removed.join(", "));
             }
+            // The service clears it too when it does the reset; this covers
+            // a reset without a running service.
+            let forgot = remember::forget_after_reset(&home);
+            if !forgot.is_empty() {
+                println!("forgot the remembered passphrase ({})", forgot.join(", "));
+            }
             if running {
                 // The old service keeps no state now; start it again so it
                 // runs without the old vault.

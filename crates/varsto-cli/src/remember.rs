@@ -227,6 +227,20 @@ pub fn forget(home: &Path) -> Result<String> {
     })
 }
 
+/// Forget the passphrase after `reset`: it belonged to the vault that is
+/// gone, and the service would try it, and be refused, at every start. The
+/// names of the stores it was removed from. A store that cannot be cleared
+/// is logged, not returned as an error: the reset itself has happened.
+pub fn forget_after_reset(home: &Path) -> Vec<&'static str> {
+    match forget_with(&system_chain(), home) {
+        Ok(removed) => removed.iter().map(|s| s.name()).collect(),
+        Err(e) => {
+            log::warn!("reset: {e:#}");
+            Vec::new()
+        }
+    }
+}
+
 /// The credential file of `systemd-creds` in the device directory.
 pub fn cred_file(home: &Path) -> PathBuf {
     home.join("passphrase.cred")

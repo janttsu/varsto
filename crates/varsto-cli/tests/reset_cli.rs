@@ -28,12 +28,21 @@ fn init_works_again_after_reset() {
         String::from_utf8_lossy(&first.stderr)
     );
     assert!(home.join("vault.json").exists());
+    // A passphrase remembered with systemd-creds for this vault (the file is
+    // only a stand-in: forgetting removes it without reading it).
+    #[cfg(target_os = "linux")]
+    std::fs::write(home.join("passphrase.cred"), b"stand-in").unwrap();
 
     let reset = varsto(&home, &["reset", "--yes"]);
     assert!(
         reset.status.success(),
         "reset failed: {}",
         String::from_utf8_lossy(&reset.stderr)
+    );
+    #[cfg(target_os = "linux")]
+    assert!(
+        !home.join("passphrase.cred").exists(),
+        "reset left the passphrase of the old vault, which the service would try at every start"
     );
     assert!(!home.join("vault.json").exists(), "reset left vault.json");
 

@@ -2316,9 +2316,10 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
             }
             st.engine = None;
             let removed = varsto_core::engine::reset_device(&st.home)?;
+            let forgot = crate::remember::forget_after_reset(&st.home);
             st.service.policies.clear();
             st.service.policy_worst = None;
-            Ok(json!({"ok": true, "removed": removed}))
+            Ok(json!({"ok": true, "removed": removed, "forgot_passphrase": forgot}))
         }
         (Method::Get, "/api/service") => Ok(service_summary(st)),
         // The Help page: where this device stands, where the data is and what
