@@ -211,7 +211,7 @@ the request under *In progress* with the computer's name, first "Waiting for
 {device} to pick it up", then the computer's own state and counts. Pause,
 resume and retry are done on the computer; **Dismiss** (`varsto import jobs
 remove remote:<id>`) takes the request off the asking device's list and
-leaves the job where it runs. A computer that cannot run the request (no
+leaves the job where it runs. The storage names are the asking device's: a computer that has no storage of that name refuses the request ("unknown storage"). A computer that cannot run the request (no
 yt-dlp, no transmission-daemon, or a job that cannot be made for an hour)
 answers with the reason, which the list shows as "Refused".
 

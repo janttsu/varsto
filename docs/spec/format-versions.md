@@ -49,6 +49,10 @@ Alpha-0-format.md sections 76 and 77.20. Commands, local API routes, event-strea
 4. Update this table before publishing each storage format version, with the release number and reader status.
 5. Once the product launches (first public release), every subsequent format change requires forward compatibility for at least one previous version.
 
+## Remote-run imports (kind 30; packs and folder bytes unchanged)
+
+An `import-remote` record lives at `vault/import-remote/<device>/<seq>-<part>.rec`, sealed with `registry@<e>`, newest seq of a device wins. It carries import requests (a YouTube address or a torrent), a computer's answers and the rows of the jobs it made (alpha-0-format.md section 85). An older Varsto does not know the kind: it leaves the objects in place, ignores them and cannot ask for or run a remote import. Nothing else changes.
+
 ## Letters (kind 29; packs and folder bytes unchanged)
 
 A `letter` record lives at `vault/letters/<recipient>/<sender>/<seq>-<part>.rec`. The body is sealed with `kem:<recipient>` (the recipient device's K8, hybrid X25519 + ML-KEM-768) and signed by the sender. Every seq is one letter; a later record does not replace an earlier one. The record is not announced in the ledger. Device-local `state/letters.json` holds letters this device opened and letters it sent (the sender cannot open the stored record). A letter's text is at most 61 440 bytes of UTF-8 (60 KiB, counted in bytes); its record is always one part, of one 64 KiB size class. A reader decompresses a letter body to at most 64 KiB, reads a letter object up to 128 KiB, and refuses a letter listed or sealed in more than one part before fetching its parts. A writer never reuses a seq of a letter stream, even after the record was deleted. Earlier versions do not know kind 29: they leave the objects in place and cannot read them; a build with the first 16 KiB limit refuses a longer letter and leaves it in place. See [../messages.md](../messages.md).

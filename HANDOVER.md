@@ -267,6 +267,13 @@ computer runs. Spec section 85, [docs/youtube.md](docs/youtube.md) and
   `~/Downloads/varsto-youtube`'s disk; a torrent job may download elsewhere
   (transmission's own directory) so the published figure can differ. YouTube
   size is unknown before listing, so there is no whole-job estimate for it.
+  Storage names in a request are the asking device's; a computer without
+  that name refuses ("unknown storage"). Any permanent error of making the
+  job (a folder that exists with `--storage`, an unreadable address) is retried
+  every round for an hour before the request is refused, so the asking
+  device shows "Waiting for ... to pick it up" until then. An idle device
+  costs one listing per other device and storage per round, no reads; each
+  record is padded to a 64 KiB class and three are kept per device.
 
 ## Open
 
