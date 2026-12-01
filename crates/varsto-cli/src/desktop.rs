@@ -983,6 +983,7 @@ fn handle_unlocked(fixed: &Fixed, request: Request) -> Result<Option<Request>> {
     if path == "/api/import/start"
         || path == "/api/import/jobs"
         || path.starts_with("/api/import/jobs/")
+        || path == "/api/gopro/settings"
     {
         // Every import of this device, and starting or changing one: never
         // waits for the state (an import or a sync may hold it for long).
@@ -4891,6 +4892,82 @@ mod tests {
     }
 
     #[test]
+    fn gopro_jobs_are_rows_and_the_settings_are_served() {
+        let (port, token, tmp, _state) = test_server_state();
+        let dir = tmp.path().join("state").join("gopro");
+        std::fs::create_dir_all(&dir).unwrap();
+        let job = json!({
+            "id": "0123456789abcdef",
+            "ssid": "GP12345678",
+            "folder": "gopro-gp12345678",
+            "free_min": "15%",
+            "spool_dir": "/tmp/spool/0123456789abcdef",
+            "folder_parent": "/tmp/folders",
+            "created_utc": 1_790_000_000i64,
+            "updated_utc": 1_790_000_100i64,
+            "state": "downloading",
+            "text": "Downloading 2 of 2 \u{b7} GX010002.MP4",
+            "files": [
+                {"dir": "100GOPRO", "name": "GX010001.MP4", "size": 1000, "mtime": 5, "path": "100GOPRO/GX010001.MP4", "status": "stored"},
+                {"dir": "100GOPRO", "name": "GX010002.MP4", "size": 3000, "mtime": 6, "path": "100GOPRO/GX010002.MP4", "status": "pending", "got_bytes": 500},
+            ],
+            "blockers": ["GX010002.MP4 is not copied yet"],
+        });
+        std::fs::write(dir.join("0123456789abcdef.json"), job.to_string()).unwrap();
+        let h = [("X-Varsto-Token", token.as_str())];
+        assert_eq!(raw(port, "GET", "/api/gopro/settings", &[], "").0, 401);
+        let (st, _, body) = raw(port, "GET", "/api/import/jobs", &h, "");
+        assert_eq!(st, 200, "{body}");
+        let v: Value = serde_json::from_str(&body).unwrap();
+        let g = v["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|j| j["kind"] == "gopro")
+            .expect("a gopro row")
+            .clone();
+        assert_eq!(g["id"], "gopro:0123456789abcdef");
+        assert_eq!(g["unit"], "files");
+        assert_eq!(
+            (g["done"].as_u64(), g["total"].as_u64()),
+            (Some(1), Some(2))
+        );
+        assert_eq!(
+            (g["bytes_done"].as_u64(), g["bytes_total"].as_u64()),
+            (Some(1500), Some(4000))
+        );
+        assert_eq!(g["current"], "GX010002.MP4");
+        assert_eq!(g["actions"], json!(["pause", "retry", "remove"]));
+        assert_eq!(g["gopro"]["erase"], "not_yet");
+        assert_eq!(g["gopro"]["file_no"], 2);
+        assert_eq!(g["gopro"]["blockers"][0], "GX010002.MP4 is not copied yet");
+        assert!(v["platform"]["gopro"].is_boolean());
+        assert!(v["gopro"]["camera_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("http://"));
+        assert!(v["defaults"]["gopro_spool_dir"].is_string());
+        // The settings are served on their own, and checked before they are queued.
+        let (st, _, body) = raw(port, "GET", "/api/gopro/settings", &h, "");
+        assert_eq!(st, 200, "{body}");
+        assert_eq!(
+            serde_json::from_str::<Value>(&body).unwrap()["connect_for_me"],
+            false
+        );
+        let post = |path: &str, body: &str| raw(port, "POST", path, &h, body).0;
+        assert_eq!(
+            post("/api/gopro/settings", r#"{"base_url":"ftp://x"}"#),
+            400
+        );
+        assert_eq!(post("/api/import/start", r#"{"kind":"gopro"}"#), 400);
+        // What only a GoPro job can do.
+        assert_eq!(
+            post("/api/import/jobs/gopro%3A0123456789abcdef/explode", "{}"),
+            404
+        );
+    }
+
+    #[test]
     fn import_jobs_are_one_list_answered_without_the_state() {
         let (port, token, tmp, state) = test_server_state();
         let (hash, yid) = crate::import_jobs::tests::write_jobs(tmp.path());
@@ -6169,6 +6246,8 @@ mod tests {
             "/Users/me/Pictures",
             "/Volumes/Old drive/Photos",
             "/Volumes/Archive disk/annex",
+            "GP12345678",
+            "http://10.5.5.9:8080",
             "mydropbox:",
             "magnet:?xt=urn:btih:...",
             "https://www.youtube.com/@channel",

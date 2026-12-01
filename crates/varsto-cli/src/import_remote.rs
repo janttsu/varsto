@@ -160,6 +160,8 @@ impl RemoteRunner for LocalRunner {
         let row = match &found {
             JobRef::Torrent(j) => import_jobs::torrent_row(j),
             JobRef::Youtube(j) => import_jobs::youtube_row(j),
+            // A camera import is not run for another device.
+            JobRef::Gopro(_) => return None,
         };
         Some(RemoteJobRow {
             kind: row.kind,

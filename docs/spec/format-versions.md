@@ -51,7 +51,7 @@ Alpha-0-format.md sections 76 and 77.20. Commands, local API routes, event-strea
 
 ## Remote-run imports (kind 30; packs and folder bytes unchanged)
 
-An `import-remote` record lives at `vault/import-remote/<device>/<seq>-<part>.rec`, sealed with `registry@<e>`, newest seq of a device wins. It carries import requests (a YouTube address or a torrent), a computer's answers and the rows of the jobs it made (alpha-0-format.md section 85). An older Varsto does not know the kind: it leaves the objects in place, ignores them and cannot ask for or run a remote import. Nothing else changes.
+An `import-remote` record lives at `vault/import-remote/<device>/<seq>-<part>.rec`, sealed with `registry@<e>`, newest seq of a device wins. It carries import requests (a YouTube address or a torrent), a computer's answers and the rows of the jobs it made (alpha-0-format.md section 86). An older Varsto does not know the kind: it leaves the objects in place, ignores them and cannot ask for or run a remote import. Nothing else changes.
 
 ## Letters (kind 29; packs and folder bytes unchanged)
 

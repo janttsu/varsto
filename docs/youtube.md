@@ -203,7 +203,7 @@ policy needs travel; the computer downloads with its own download directory,
 politeness settings and yt-dlp, and options that name those (`--download-dir`,
 `--rate`, `--format`, ...) are refused with `--on`. The request is kept on the
 asking device first, so it can be made offline, and is published to the
-vault's storages as a small sealed record (spec section 85). The computer
+vault's storages as a small sealed record (spec section 86). The computer
 reads it at its next sync round, makes the job once (a request that was
 answered is never made twice, and an address that already has a job is
 answered with that job), and publishes a row for it. The asking device lists

@@ -289,7 +289,7 @@ magnet link for larger ones). The computer makes the job with its own
 transmission-daemon and download directory, once, and the asking device's
 list shows it with the computer's name and state. The details, the limits and
 what is refused are the same as for YouTube: see
-[youtube.md](youtube.md#run-on-another-device) and section 85 of the
+[youtube.md](youtube.md#run-on-another-device) and section 86 of the
 specification.
 
 With a `.torrent` file the Import page and the computer's job row also show

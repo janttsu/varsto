@@ -2093,7 +2093,40 @@
   "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "En gång per dygn: Varsto körs, och hur många varningar det var. Visar att enheten lever.",
   "Other messages": "Övriga meddelanden",
   "Anything else Varsto reports.": "Allt annat som Varsto rapporterar.",
-  "No analysis yet. Write one yourself.": "Ingen analys ännu. Skriv en själv."
+  "No analysis yet. Write one yourself.": "Ingen analys ännu. Skriv en själv.",
+  "GoPro camera": "GoPro-kamera",
+  "Over the camera's own Wi-Fi": "Via kamerans eget Wi-Fi",
+  "Camera's Wi-Fi network": "Kamerans Wi-Fi-nätverk",
+  "Wi-Fi password": "Wi-Fi-lösenord",
+  "kept on this device only": "sparas bara på den här enheten",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Slå först på kamerans trådlösa anslutning (Anslutningar → Anslut enhet).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto ansluter själv till kamerans Wi-Fi. Medan telefonen är på det kan den inte använda ditt Wi-Fi hemma; filerna laddas upp när telefonen är på ett nätverk igen.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Anslut till kamerans Wi-Fi på den här datorn innan du börjar, eller låt Varsto göra det åt dig nedan. Medan datorn är på kamerans nätverk kan den sakna internet; filerna laddas upp så snart internet är tillbaka.",
+  "Join the camera's Wi-Fi for me": "Anslut till kamerans Wi-Fi åt mig",
+  "Camera address": "Kamerans adress",
+  "only if the camera is not at its usual address": "bara om kameran inte finns på sin vanliga adress",
+  "Also copy the low-resolution videos (.LRV)": "Kopiera även videorna med låg upplösning (.LRV)",
+  "Delete the files from the camera once everything is stored and checked": "Ta bort filerna från kameran när allt är lagrat och kontrollerat",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Av om du inte väljer det: kameran töms aldrig av sig själv. Du kan också ta bort filerna senare med en knapp, efter kontrollen.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-importer fungerar än så länge bara på Linux-datorer och Android-telefoner.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Ange kamerans Wi-Fi-nätverk (GoPro-namnet som kameran visar).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "Det gick inte att ansluta till kamerans Wi-Fi. Är dess trådlösa anslutning på och är lösenordet rätt?",
+  "kept; type a new one to replace it": "sparat; skriv ett nytt för att ersätta det",
+  "Waiting for the camera": "Väntar på kameran",
+  "Safe to erase": "Säkert att tömma",
+  "Delete from the camera": "Ta bort från kameran",
+  "Deleting…": "Tar bort…",
+  "Try the camera again": "Försök med kameran igen",
+  "Delete 1 file from the camera": "Ta bort 1 fil från kameran",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "Ta bort de kopierade filerna från kameran? Bara filer som fortfarande är det som kopierades tas bort, och kameran kan inte få tillbaka dem.",
+  "Delete from the camera?": "Ta bort från kameran?",
+  "Delete": "Ta bort",
+  "The copied files were deleted from the camera.": "De kopierade filerna togs bort från kameran.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Alla filer är lagrade och kontrollerade. Det är säkert att tömma kameran.",
+  "Not safe to erase yet:": "Inte säkert att tömma än:",
+  "pausing": "pausar",
+  "deleting the copied files from the camera": "tar bort de kopierade filerna från kameran",
+  "waiting for the first listing": "väntar på första listan"
  },
  "patterns": [
   [
@@ -2971,6 +3004,46 @@
   [
    "^(\\d+) kinds of messages$",
    "$1 sorters meddelanden"
+  ],
+  [
+   "^Downloading (\\d+) of (\\d+) · (.+)$",
+   "Laddar ner $1 av $2 · $3"
+  ],
+  [
+   "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+   "Väntar på Wi-Fi för uppladdning · $1 ligger kvar på den här enheten"
+  ],
+  [
+   "^Waiting for room: (.+)$",
+   "Väntar på utrymme: $1"
+  ],
+  [
+   "^Waiting for the camera: (.+)$",
+   "Väntar på kameran: $1"
+  ],
+  [
+   "^Not safe to erase yet: (.+)$",
+   "Inte säkert att tömma än: $1"
+  ],
+  [
+   "^listing the camera on (.+)$",
+   "listar kameran på $1"
+  ],
+  [
+   "^checking the camera on (.+)$",
+   "kontrollerar kameran på $1"
+  ],
+  [
+   "^(\\d+) files deleted from the camera$",
+   "$1 filer borttagna från kameran"
+  ],
+  [
+   "^Delete (\\d+) files from the camera$",
+   "Ta bort $1 filer från kameran"
+  ],
+  [
+   "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+   "Ta bort GoPro-jobbet $1? Mappen $2 behåller alla filer; filer i nedladdningskatalogen som inte har lagrats ännu blir kvar där; ingenting ändras på kameran."
   ]
  ],
  "parts": [

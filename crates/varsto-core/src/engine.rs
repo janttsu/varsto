@@ -65,6 +65,7 @@ mod folder_rules;
 mod folder_safety;
 mod forward;
 mod fsck3_ops;
+mod gopro;
 mod guide;
 mod health;
 mod help;
@@ -133,6 +134,11 @@ pub use folder_safety::{
 pub use forward::{
     ForwardFolder, ForwardOptions, ForwardReport, ForwardSettings, ForwardStatus, LEASE_SLOT_SECS,
     LEASE_WORK_SECS,
+};
+pub use gopro::{
+    find_gopro_job, gopro_jobs_at, gopro_settings_at, BlockingGoproEnv,
+    FileCounts as GoproFileCounts, FileStatus as GoproFileStatus, GoproAddOptions, GoproEnv,
+    GoproFile, GoproJob, GoproSettings, GoproState, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
 };
 pub use health::{is_network_error, StorageDown, StorageHealth};
 pub use help::{help_without_vault, HelpObserved};

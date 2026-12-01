@@ -131,6 +131,8 @@ pub struct ServiceState {
     /// YouTube jobs already announced as waiting for space (not repeated
     /// while they wait).
     pub youtube_notified: std::collections::BTreeSet<String>,
+    /// GoPro jobs already announced as waiting for space.
+    pub gopro_notified: std::collections::BTreeSet<String>,
     /// Storages at their quota during the last sync, one sentence each.
     pub quota_full: Vec<String>,
     /// Folders paused on this device (marker missing, deletions held), by
@@ -789,6 +791,44 @@ impl ServiceState {
             ),
             Ok(_) => {}
             Err(e) => log::debug!("import requests: {e:#}"),
+        }
+    }
+    /// Step the GoPro jobs of this device (called after a sync, and on a
+    /// phone too): the camera tasks run between steps; notify once when a job
+    /// waits for disk space and once when it is safe to erase the camera.
+    pub fn gopro_if_due(&mut self, engine: &mut Engine) {
+        for j in engine.gopro_to_run() {
+            let mut env = varsto_core::engine::ServiceGoproEnv;
+            match engine.gopro_tick(&j.id, &mut env, false) {
+                Ok(Some(now)) => {
+                    if now.state != j.state {
+                        if now.state == varsto_core::engine::GoproState::WaitingSpace {
+                            if self.gopro_notified.insert(now.id.clone()) {
+                                notify(
+                                    Category::Space,
+                                    "Varsto GoPro",
+                                    &format!("{} waits for disk space: {}", now.ssid, now.text),
+                                );
+                            }
+                        } else {
+                            self.gopro_notified.remove(&now.id);
+                        }
+                        log::info!("gopro job {}: {}", now.short(), now.line());
+                    }
+                    if now.state == varsto_core::engine::GoproState::Confirmed && !now.announced {
+                        notify(
+                            Category::Other,
+                            "Varsto GoPro",
+                            &format!("{}: {}", now.ssid, now.text),
+                        );
+                        if let Err(e) = engine.gopro_mark_announced(&now.id) {
+                            log::warn!("gopro job {}: {e:#}", now.short());
+                        }
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => log::warn!("gopro job {}: {e:#}", j.short()),
+            }
         }
     }
     /// Take the scheduled backup snapshots that are due and, at most every
@@ -3146,6 +3186,7 @@ const UPKEEP_STEPS: &[Upkeep] = &[
     always("restic", |s, e| s.restic_if_due(e)),
     // Imports only add, on this device: they run after a failed round too.
     always("youtube", |s, e| s.youtube_if_due(e)),
+    always("gopro", |s, e| s.gopro_if_due(e)),
     always("moves", |s, e| {
         let _ = e.sync_round(|e| {
             s.moves_if_due(e, true);
@@ -3913,6 +3954,7 @@ mod tests {
                 "restic",
                 // Imports only add, on this device.
                 "youtube",
+                "gopro",
                 "moves",
                 "torrents",
                 // Makes jobs and writes this device's own record: it adds.
@@ -3933,6 +3975,7 @@ mod tests {
             "trash",
             "restic",
             "youtube",
+            "gopro",
             "moves",
             "torrents",
             "import requests",

@@ -113,6 +113,7 @@ class VarstoService : Service() {
         AppLog.i("service", "VarstoService destroyed: stopping the service process")
         camera?.stop()
         videoThumbs.stop()
+        GoproLink.disconnect(this)
         process?.destroy()
         super.onDestroy()
     }

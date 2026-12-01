@@ -1027,7 +1027,7 @@ impl Engine {
                 }
             }
         }
-        if opts.remove_source && info.kind != import::KIND_DIR && info.kind != import::KIND_YOUTUBE
+        if opts.remove_source && info.kind != import::KIND_DIR && !import::is_spool_kind(info.kind)
         {
             bail!("only local directories can be removed after an import");
         }
@@ -1320,8 +1320,8 @@ impl Engine {
         }
         let (rec, root) = rec_root.expect("attached above");
         let root_path = root.clone();
-        if info.kind == import::KIND_YOUTUBE {
-            // A YouTube job lists only what is in its spool now: the book
+        if import::is_spool_kind(info.kind) {
+            // A YouTube or GoPro job lists only what is in its spool now: the book
             // keeps every video file it ever imported, nothing is gone.
             let mut all = std::mem::take(&mut book.tree);
             all.extend(new_tree);
@@ -2270,8 +2270,11 @@ impl Engine {
             .expect("one folder");
         let (src, tree) = match spool {
             Some((dir, entries)) => {
-                if b.kind != import::KIND_YOUTUBE {
-                    bail!("folder {} is not filled by a YouTube job", rec.name);
+                if !import::is_spool_kind(&b.kind) {
+                    bail!(
+                        "folder {} is not filled by a YouTube or GoPro job",
+                        rec.name
+                    );
                 }
                 let src = dir.canonicalize().with_context(|| {
                     format!("the download directory {} is not here", dir.display())

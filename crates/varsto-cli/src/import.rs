@@ -98,9 +98,17 @@ pub enum ImportCmd {
     /// again. The background service carries on (`import jobs`). Only for
     /// content you may keep a copy of.
     Youtube(Box<crate::youtube::AddArgs>),
-    /// The import jobs of this device, torrents and YouTube alike: list,
+    /// Copy the media of a GoPro camera over its own Wi-Fi (join the
+    /// camera's network first) into a folder: batch by batch if the disk is
+    /// small, each file stored encrypted and removed from the download
+    /// directory once the folder's policy holds. The job says when it is
+    /// safe to erase the camera; nothing is deleted on the camera unless you
+    /// ask. The background service carries on (`import jobs`).
+    Gopro(Box<crate::gopro::AddArgs>),
+    /// The import jobs of this device, torrents, YouTube and GoPro alike: list,
     /// status, run in the terminal, pause, resume, remove. A job is named
-    /// `torrent:<hash>` or `youtube:<id>` (or by its id, folder or name).
+    /// `torrent:<hash>`, `youtube:<id>` or `gopro:<id>` (or by its id, folder
+    /// or name).
     Jobs {
         #[command(subcommand)]
         cmd: crate::import_jobs_cmd::JobsCmd,
@@ -230,6 +238,7 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ImportCmd) -> Result<()> {
     match cmd {
         ImportCmd::Torrent(a) => return crate::torrent::add(cli, home, a),
         ImportCmd::Youtube(a) => return crate::youtube::add(cli, home, a),
+        ImportCmd::Gopro(a) => return crate::gopro::add(cli, home, a),
         ImportCmd::Jobs { cmd } => return crate::import_jobs_cmd::jobs(cli, home, cmd),
         ImportCmd::YoutubeScan { target } => return crate::youtube::scan(cli, home, target),
         _ => {}
@@ -321,6 +330,7 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ImportCmd) -> Result<()> {
         }
         ImportCmd::Torrent(_)
         | ImportCmd::Youtube(_)
+        | ImportCmd::Gopro(_)
         | ImportCmd::Jobs { .. }
         | ImportCmd::YoutubeScan { .. } => unreachable!("handled above"),
         ImportCmd::Cleanup {
