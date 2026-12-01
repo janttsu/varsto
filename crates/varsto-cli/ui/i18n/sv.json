@@ -2101,8 +2101,8 @@
    "Väntar på att $1 ska ta emot den"
   ],
   [
-   "^(.+) has it$",
-   "$1 har den"
+   "^Started on (.+)$",
+   "Startad på $1"
   ],
   [
    "^Import queued on (.+)$",

@@ -239,8 +239,8 @@
    "Warten, bis $1 die Anfrage übernimmt"
   ],
   [
-   "^(.+) has it$",
-   "$1 hat es übernommen"
+   "^Started on (.+)$",
+   "Auf $1 gestartet"
   ],
   [
    "^Import queued on (.+)$",

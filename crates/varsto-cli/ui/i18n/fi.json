@@ -2101,8 +2101,8 @@
    "Odotetaan, että $1 ottaa tämän hoitaakseen"
   ],
   [
-   "^(.+) has it$",
-   "$1 hoitaa tämän"
+   "^Started on (.+)$",
+   "Käynnistetty laitteella $1"
   ],
   [
    "^Import queued on (.+)$",

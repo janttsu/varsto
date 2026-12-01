@@ -2115,7 +2115,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     sel.innerHTML = "";
     function opt(v, text, raw) { var o = el("option", null, text); o.value = v; if (raw) { o.setAttribute("data-no-i18n", ""); } sel.appendChild(o); }
     if (here && !p.mobile) { opt("", "This device"); }
-    runners.forEach(function (r) { opt(r.name, r.name, true); });
+    runners.forEach(function (r) { opt(r.device_id, r.name, true); });
     if (Array.prototype.some.call(sel.options, function (o) { return o.value === prev; })) { sel.value = prev; }
     box.classList.toggle("hidden", !runners.length);
     $("import-runon-phone").classList.toggle("hidden", !(runners.length && p.mobile));
@@ -2310,7 +2310,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }
     busy(true);
     api("POST", "/api/import/start", body).then(function () {
-      log(runOn ? "Import queued on " + runOn : "Import started: " + (d.folder || body.source || body.url || "torrent"));
+      log(runOn ? "Import queued on " + ($("import-run-on").selectedOptions[0] || {}).text : "Import started: " + (d.folder || body.source || body.url || "torrent"));
       importJobsLast = null;
       return loadImportJobs().then(function () { $("importjobs-card").scrollIntoView({ block: "start", behavior: "smooth" }); });
     }).catch(function (e) { alertBox(e.message); }).then(function () { busy(false); });

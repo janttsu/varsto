@@ -203,8 +203,8 @@
    "Esperando a que $1 recoja la solicitud"
   ],
   [
-   "^(.+) has it$",
-   "$1 lo tiene"
+   "^Started on (.+)$",
+   "Iniciado en $1"
   ],
   [
    "^Import queued on (.+)$",
