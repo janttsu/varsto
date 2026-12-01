@@ -32,11 +32,15 @@ import java.util.Calendar
  * Camera upload: new photos and videos in MediaStore go into one Varsto folder,
  * in YYYY/MM subfolders named after the capture date, through the local service
  * (`POST /api/upload`), so they are encrypted and pushed like any other file.
+ * When the blocks go to the storages is the folder's network rule ("Sync on",
+ * Wi-Fi only by default on a phone; [Conditions]): on mobile data the photos
+ * are taken into the folder at once and uploaded on the next Wi-Fi.
  *
  * It runs inside [VarstoService], which is a foreground service anyway: a
  * ContentObserver on the image and video collections reacts to new items at
  * once, and power, network and a 30-minute timer retry what had to wait (vault
- * locked, not on Wi-Fi, not charging). WorkManager would add a second
+ * locked, not charging when asked to wait for the charger, blocks not yet
+ * stored to free). WorkManager would add a second
  * scheduler next to a process that already runs for as long as Varsto syncs.
  *
  * Every uploaded item is remembered by its MediaStore id and date added in
@@ -47,6 +51,9 @@ class CameraUpload(private val context: Context, private val progress: (String?)
     private val thread = HandlerThread("camera-upload").apply { start() }
     private val worker = Handler(thread.looper)
     private val doneFile = File(context.filesDir, "camera-upload-done.txt")
+    /** Uploads of a folder kept encrypted on the phone whose blocks could not
+     *  be freed yet (not stored on a storage: waiting for Wi-Fi), "folder\tpath". */
+    private val freeFile = File(context.filesDir, "camera-upload-free.txt")
     private var done: MutableSet<String>? = null
     private var started = false
     private val scanTask = Runnable { scanSafely() }
@@ -112,9 +119,11 @@ class CameraUpload(private val context: Context, private val progress: (String?)
 
     private fun scan() {
         val s = Settings.load(context)
+        Settings.migrate(context)
+        // Uploads whose blocks could not be freed before: tried once per scan.
+        if (freeFile.exists()) freeLater(null, emptyList())
         if (!s.enabled || s.folder.isEmpty()) return AppLog.t("camera", "scan: camera upload off")
         if (!hasPermission(context)) return setStatus("waiting", "Allow access to photos and videos")
-        if (s.wifiOnly && !onWifi()) return setStatus("waiting", "Waiting for Wi-Fi")
         if (s.chargingOnly && !charging()) return setStatus("waiting", "Waiting for the charger")
         val items = newItems(s)
         var oldLeft = items.count { it.old }
@@ -144,9 +153,12 @@ class CameraUpload(private val context: Context, private val progress: (String?)
         }
         var uploaded = 0
         var skipped: String? = null
+        val toFree = ArrayList<String>()
         for ((n, item) in items.withIndex()) {
-            if (s.wifiOnly && !onWifi()) return setStatus("waiting", "Waiting for Wi-Fi")
-            if (s.chargingOnly && !charging()) return setStatus("waiting", "Waiting for the charger")
+            if (s.chargingOnly && !charging()) {
+                freeLater(api, toFree)
+                return setStatus("waiting", "Waiting for the charger")
+            }
             progress(VarstoService.localized(context).getString(R.string.camera_uploading, n + 1, items.size, s.folder))
             if (item.old) { oldLeft--; Settings.backfillPending(context, oldLeft) }
             if (item.size > MAX_UPLOAD) {
@@ -193,15 +205,14 @@ class CameraUpload(private val context: Context, private val progress: (String?)
             }
             if (encrypted) {
                 // Folders kept encrypted on the phone need not keep the uploaded blocks
-                // once a storage has them (the service refuses otherwise); the original
-                // is still in the gallery.
-                try {
-                    api.post("/api/free", JSONObject().put("folder", s.folder).put("path", path).toString())
-                } catch (e: Exception) {
-                    AppLog.d("camera", "free $path refused", e)
-                }
+                // once a storage has them (the service refuses otherwise, e.g. while they
+                // wait for Wi-Fi: then they are freed by a later scan); the original is
+                // still in the gallery.
+                toFree += s.folder + "\t" + path
             }
         }
+        // Once for the whole batch, not per photo.
+        freeLater(api, toFree)
         Settings.recordUploads(context, uploaded)
         AppLog.i("camera", "scan done: $uploaded uploaded of ${items.size}")
         if (skipped != null) setStatus("error", skipped) else setStatus("idle", null)
@@ -264,6 +275,44 @@ class CameraUpload(private val context: Context, private val progress: (String?)
         return location.startsWith("DCIM/") || location.contains("/DCIM/")
     }
 
+    /**
+     * Free the blocks of uploads kept encrypted on the phone once a storage
+     * holds them: the queue in [freeFile] and [add] ("folder\tpath" each),
+     * each asked once. Kept for the next scan only when the service could not
+     * be asked or said the blocks are not stored elsewhere yet (they wait
+     * for Wi-Fi); any other answer (gone, deleted, no such folder) drops it.
+     * At most [FREE_QUEUE_MAX] wait.
+     */
+    private fun freeLater(given: Api?, add: List<String>) {
+        val waiting = LinkedHashSet<String>()
+        if (freeFile.exists()) freeFile.forEachLine { if (it.isNotBlank()) waiting += it }
+        waiting += add
+        if (waiting.isEmpty()) return
+        val api = given ?: Api.connect(context)
+        val left = ArrayList<String>()
+        for (line in waiting) {
+            val parts = line.split('\t', limit = 2)
+            if (parts.size != 2) continue
+            if (api == null) { left += line; continue }
+            try {
+                api.post("/api/free", JSONObject().put("folder", parts[0]).put("path", parts[1]).toString())
+            } catch (e: java.io.IOException) {
+                left += line // the service did not answer: later
+            } catch (e: Exception) {
+                val msg = e.message ?: ""
+                if (msg.contains("stored elsewhere") || msg.contains("busy") || msg.contains("locked")) left += line
+                else AppLog.d("camera", "free ${parts[1]} dropped: $msg")
+            }
+        }
+        val keep = left.takeLast(FREE_QUEUE_MAX)
+        if (keep.isEmpty()) freeFile.delete() else freeFile.writeText(keep.joinToString("\n", postfix = "\n"))
+    }
+
+    private fun charging(): Boolean {
+        val b = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
+        return b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
+
     private fun loadDone(): MutableSet<String> {
         done?.let { return it }
         val set = HashSet<String>()
@@ -282,22 +331,12 @@ class CameraUpload(private val context: Context, private val progress: (String?)
         Settings.status(context, state, message)
     }
 
-    private fun onWifi(): Boolean {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-    }
-
-    private fun charging(): Boolean {
-        val b = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
-        return b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-    }
-
     /** What the user chose in the interface, kept in the app's preferences. */
     data class Settings(
         val enabled: Boolean,
         val folder: String,
-        val wifiOnly: Boolean,
+        /** Upload only while charging (kept from earlier versions; the
+         *  network is the folder's "Sync on" setting now). */
         val chargingOnly: Boolean,
         val screenshots: Boolean,
         /** Items added before this moment (seconds) are not "new". */
@@ -315,7 +354,7 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                 val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 return Settings(
                     p.getBoolean("enabled", false), p.getString("folder", "") ?: "",
-                    p.getBoolean("wifi_only", false), p.getBoolean("charging_only", false),
+                    p.getBoolean("charging_only", false),
                     p.getBoolean("screenshots", false), p.getLong("since", 0),
                     p.getBoolean("backfill", false), p.getBoolean("backfill_videos", false), p.getLong("backfill_since", 0),
                 )
@@ -329,7 +368,6 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                 if (enable && !p.getBoolean("enabled", false)) e.putLong("since", System.currentTimeMillis() / 1000)
                 e.putBoolean("enabled", enable)
                     .putString("folder", json.optString("folder").trim())
-                    .putBoolean("wifi_only", json.optBoolean("wifi_only"))
                     .putBoolean("charging_only", json.optBoolean("charging_only"))
                     .putBoolean("screenshots", json.optBoolean("screenshots"))
                     .putBoolean("backfill", json.optBoolean("backfill"))
@@ -337,6 +375,18 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                     .putLong("backfill_since", json.optLong("backfill_since"))
                     .putString("backfill_range", json.optString("backfill_range", "all"))
                     .apply()
+            }
+
+            /**
+             * "Only on Wi-Fi" of earlier versions: the folder's network rule decides now
+             * ("Sync on", Wi-Fi only by default on a phone, which is what it asked for), so
+             * the switch goes. "Only while charging" stays.
+             */
+            fun migrate(c: Context) {
+                val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                if (!p.contains("wifi_only")) return
+                AppLog.i("camera", "camera upload: the Wi-Fi switch is replaced by the folder's network rule (was wifi_only=${p.getBoolean("wifi_only", false)})")
+                p.edit().remove("wifi_only").apply()
             }
 
             fun status(c: Context, state: String, message: String?) {
@@ -363,7 +413,7 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                 val s = load(c)
                 return JSONObject()
                     .put("enabled", s.enabled).put("folder", s.folder)
-                    .put("wifi_only", s.wifiOnly).put("charging_only", s.chargingOnly)
+                    .put("charging_only", s.chargingOnly)
                     .put("screenshots", s.screenshots).put("since", s.since)
                     .put("backfill", s.backfill).put("backfill_videos", s.backfillVideos)
                     .put("backfill_since", s.backfillSince).put("backfill_range", p.getString("backfill_range", "all"))
@@ -432,6 +482,9 @@ class CameraUpload(private val context: Context, private val progress: (String?)
     companion object {
         /** Same limit as the service's /api/upload (which streams, nothing is held in memory). */
         const val MAX_UPLOAD = 16L shl 30
+
+        /** Uploads at most remembered for freeing later. */
+        const val FREE_QUEUE_MAX = 5000
 
         private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 

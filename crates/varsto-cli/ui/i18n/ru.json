@@ -199,6 +199,14 @@
   ],
   "patterns": [
   [
+   "^Files to upload: (\\d+)$",
+   "Файлов к отправке: $1"
+  ],
+  [
+   "^Files to download: (\\d+)$",
+   "Файлов к загрузке: $1"
+  ],
+  [
    "^Waiting for (.+) to pick it up$",
    "Ожидание, пока $1 подхватит запрос"
   ],
@@ -1112,6 +1120,17 @@
     ]
   ],
   "strings": {
+  "Upload over mobile data for this import": "Отправлять через мобильные данные для этого импорта",
+  "Do it now": "Выполнить сейчас",
+  "Waiting for more battery": "Ожидание заряда батареи",
+  "Waiting for the device to cool down": "Ожидание, пока устройство остынет",
+  "Waiting for one of the folder's Wi-Fi networks": "Ожидание одной из сетей Wi-Fi папки",
+  "Verification and other upkeep": "Проверка и другое обслуживание",
+  "Sync on": "Синхронизировать через",
+  "Any network": "Любая сеть",
+  "Wi-Fi only": "Только Wi-Fi",
+  "Only on chosen Wi-Fi networks": "Только в выбранных сетях Wi-Fi",
+  "File names and changes still sync on mobile data.": "Имена файлов и изменения синхронизируются и через мобильные данные.",
   "The letter is longer than 60 KiB. Shorten it first.": "Письмо длиннее 60 KiB. Сначала сократите его.",
   "Only the recipient can read a letter.": "Только получатель может прочитать письмо.",
   "New letter": "Новое письмо",

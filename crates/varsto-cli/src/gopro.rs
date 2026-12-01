@@ -45,6 +45,10 @@ pub struct AddArgs {
     /// Also copy the low-resolution .LRV videos (thumbnails are never copied).
     #[arg(long)]
     lrv: bool,
+    /// Upload over mobile data for this import, even when the folder syncs
+    /// on Wi-Fi only on this device.
+    #[arg(long)]
+    mobile_data: bool,
     /// The policy a new folder gets: every block on this many storages
     /// before a file leaves the download directory.
     #[arg(long, default_value_t = 1)]
@@ -171,6 +175,7 @@ pub fn add(cli: &Cli, home: &Path, a: &AddArgs) -> Result<()> {
         min_copies: (!a.keep_policy).then_some(a.min_copies.max(1)),
         include_lrv: a.lrv,
         delete_after: a.delete_after_confirmed,
+        mobile_data: a.mobile_data,
     };
     let job = {
         let _pause = crate::drives::ServicePause::new(home);

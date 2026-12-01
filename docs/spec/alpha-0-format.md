@@ -2879,3 +2879,99 @@ Code: `crates/varsto-core/src/import_remote.rs` (record body, state file, space 
 
 Tests: `import_remote::tests` (the space check and the reserve), `crates/varsto-core/tests/import_remote.rs` (request, claim, exactly one job over repeated rounds and two engines on one home, refusal, retries, publishing only changes), `crates/varsto-cli/tests/import_remote_cli.rs` (through the binary), `scripts/test/import-ui.test.js`.
 
+## 87. Device conditions: mobile data, battery and heat
+
+A device decides before each kind of work whether its network, battery and
+temperature allow it now (`varsto_core::conditions`, user guide
+[docs/battery-and-mobile-data.md](../battery-and-mobile-data.md)). Nothing of
+it is synced; no record format changes.
+
+**Conditions.** `DeviceConditions {network: none|wifi|ethernet|cellular|unknown,
+metered, ssid?, roaming, data_saver, charging, battery_pct?, power_save,
+thermal?: none|light|moderate|severe|critical|emergency|shutdown, updated_utc}`.
+The Android app posts them (`POST /api/device/conditions`); the Linux service
+reads `/sys/class/power_supply` (mains or no battery: charging; peripheral
+batteries ignored) and NetworkManager's `GENERAL.METERED` every minute
+(`nmcli` given three seconds, its answer kept a minute;
+`VARSTO_CONDITIONS=off`: not). The last posted conditions are kept in
+`<home>/state/device-conditions.json` with the time each folder's uploads have
+been held (`held_since`). Nothing posted or probed: everything goes, as before.
+Conditions older than 20 minutes, and those read back from the file at start,
+are stale: on a phone (`VARSTO_MOBILE`) the worst case (cellular, metered, on
+battery), elsewhere no limits. "Mobile data" is cellular, or any metered
+network, or on a phone a network of unknown kind.
+
+**Classes and rules** (`decide`, in this order): Interactive always goes. On
+a phone: thermal severe or worse waits (`hot`); roaming or the data saver on
+mobile data waits (`wifi`). Metadata (ledger, manifests, membership; not
+thumbnails, not packs) then goes. On a phone, battery under 15 % on battery,
+or power saving, makes the rest wait (`battery`) except an upload of a folder
+held for 24 hours (`held_since`, started by the first push that held it,
+cleared by one that held nothing); the escape never overrides the folder's
+network rule. Upload and Download
+follow the folder's rule `FolderMount.network` (`config.json`, absent: `wifi-only`
+on a phone, `any` elsewhere; JSON `"any"`, `"wifi-only"`, `{"ssids": [..]}`):
+`wifi-only` waits on mobile data (`wifi`), `ssids` waits unless on one of the
+named Wi-Fi networks (`ssid`; no provider reports the name yet, so the
+command line and the API refuse to set it); an upload on a phone on battery under 30 % waits
+(`battery`) unless held for 24 hours. P2p (serving blocks) waits on a phone on
+mobile data. Upkeep and Check (verify, scrub, repair) on a phone need an
+unmetered network (`wifi`) and the charger (`charger`); Check also goes on a
+battery of 50 % or more while a policy is not fully met. A computer on
+battery defers Check only. "Do it now" (`POST
+/api/sync {"now": true}`) makes every class go for six hours or until the
+network changes.
+
+**Push.** With uploads held, the push publishes the file list (the manifest
+lists the files as `held` by this device), the trash record and the batch, and
+writes no pack, no map record and no thumbnail; `PushReport.held_by_conditions`
+counts the files whose blocks wait and `held_for` names the reason (both left
+out when nothing waits). When the conditions change during an upload, the
+files not started wait; what the uploaders took is stored and claimed by the
+push's map record as usual. The next push the conditions allow finds the same
+blocks missing on the storages and uploads them, whether or not anything
+changed. Nothing claims a block no storage took, so `free` of a file in a
+folder kept encrypted on the device is refused until then.
+
+**Pull.** With downloads held, the pull reads the ledger and the map and
+manifest records and applies every change that needs no block from elsewhere
+(deletions, links, placeholders, files whose blocks are on this device). A
+file that needs blocks fails with `conditions::Held` before any temporary file
+is made and waits in `pending_remote` exactly like a file whose storage is out
+of reach (the local file stays; a local edit meets it as a conflict later);
+`PullReport.held_by_conditions` and `held_for` count it instead of
+`files_unavailable`. Small files are not fetched ahead. Fetching a file by hand
+(`fetch_file`) is not held. The map and manifest records are now read before
+the files that waited are tried again, so a device that uploads blocks it held
+(or that a full storage held) is fetched from at the other devices' next pull.
+
+**Service.** Upkeep steps have a class by name (ledger, folder requests,
+device details, disk suggestions: metadata; verify, scrub, repair: check; the
+rest: upkeep) and a step that
+waits is skipped for the round. On a phone the timer and file-change rounds
+wait while metadata waits (too hot, roaming, the data saver); a requested
+round runs. The fill of placeholders after selective sync is turned off is
+held with downloads. On a phone on battery the
+interval is at least 30 minutes. A post that lets waiting work go starts a
+round at once. The peer server answers object requests with 503 "later" while
+P2p waits. `GET /api/status` and `/api/service` carry `waiting {reason, text,
+uploads, downloads, upkeep, upkeep_steps}`; `/api/status` carries
+`device_conditions` when conditions were posted, and every folder row
+`network` and `network_text` (the default rule only where conditions are
+known; a device without them shows `any`).
+
+**GoPro jobs** (section 85) import their spool only when an upload to the
+folder may run now; otherwise the files stay in the spool and the job is
+`waiting_network`. `GoproJob.mobile_data` (`--mobile-data`, `mobile_data` in
+`POST /api/import/start`; left out when false) decides by `any` instead of the
+folder's rule. `POST /api/folder/network {folder, network:
+any|wifi|ssid:<names>|default}`; `varsto folder network <folder> <rule>`.
+
+Tests: `conditions::tests` (the decision table, the escapes, stale and missing
+conditions, saved conditions, Linux power supplies), `crates/varsto-core/tests/conditions.rs`
+(records pushed and zero blocks on mobile data, all blocks after Wi-Fi with no
+new change; a held pull keeps files and edits; leaving the Wi-Fi during an
+upload; an encrypted folder's blocks not freed; `any` and "Do it now"), the
+CLI's `folder_network_rule_waiting_line_and_do_it_now` and
+`upkeep_steps_have_classes_and_wait_for_the_charger`; the day's escape under
+power saving with the conditions' test clock (`advance_clock_for_tests`).

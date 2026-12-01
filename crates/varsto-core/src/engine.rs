@@ -23,6 +23,7 @@
 
 use crate::activity;
 use crate::chunking::{Chunker, ChunkerParams};
+use crate::conditions::WorkClass;
 use crate::crypto::{self, KeyedHasher, SecretKey};
 use crate::fsmeta;
 use crate::ids::{ChunkId, DeviceId, FolderId, ObjectName, VaultId};
@@ -374,6 +375,14 @@ pub struct PushReport {
     /// reached): why. The next sync or push uploads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upload_pending: Option<String>,
+    /// Files whose blocks wait on this device because of its conditions
+    /// (mobile data, battery; `conditions`). Their records went out; the
+    /// blocks go with the first push the conditions allow.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub held_by_conditions: u64,
+    /// Why they wait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_for: Option<crate::conditions::Reason>,
 }
 
 #[derive(Clone, Debug, Serialize, Default)]
@@ -450,6 +459,18 @@ pub struct PullReport {
     /// says more).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub storages_down: Vec<String>,
+    /// Files whose blocks were not fetched because of this device's
+    /// conditions (mobile data, battery; `conditions`). They wait as files
+    /// out of reach do, and come with the first sync the conditions allow.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub held_by_conditions: u64,
+    /// Why they wait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_for: Option<crate::conditions::Reason>,
+}
+
+fn is_zero_u64(v: &u64) -> bool {
+    *v == 0
 }
 
 impl PullReport {
@@ -459,6 +480,18 @@ impl PullReport {
         self.files_waiting_for_space += 1;
         if !self.low_space.contains(&low.text) {
             self.low_space.push(low.text.clone());
+        }
+    }
+
+    /// A file of a pull that was not fetched now: held by the conditions
+    /// (counted, `held_by_conditions`) or out of reach (`files_unavailable`).
+    pub(crate) fn not_fetched(&mut self, path: &str, e: &anyhow::Error) {
+        match crate::conditions::held_reason(e) {
+            Some(r) => {
+                self.held_by_conditions += 1;
+                self.held_for = Some(r);
+            }
+            None => self.files_unavailable.push(format!("{path}: {e}")),
         }
     }
 }
@@ -536,6 +569,13 @@ pub struct FolderStatus {
     pub min_free: Option<String>,
     #[serde(default)]
     pub min_free_text: String,
+    /// On which networks the folder's blocks move here (`conditions`): its
+    /// rule ("any", "wifi", "ssid:<names>") or the device's default; and as
+    /// text.
+    #[serde(default)]
+    pub network: String,
+    #[serde(default)]
+    pub network_text: String,
 }
 
 /// See `Engine::plan_storage_removal`.
@@ -899,6 +939,13 @@ pub struct Engine {
     /// The write counter of the device directory as of this engine's last
     /// read of it (`home_lock`).
     home_generation: u64,
+    /// The device's network, battery and temperature (`conditions`): the
+    /// process's own unless a test sets others (`set_conditions`).
+    conditions: std::sync::Arc<crate::conditions::Conditions>,
+    /// The folder whose pull runs now: its block fetches ask the
+    /// conditions first (`blocks_held`). Outside a pull (a file opened by
+    /// hand) blocks are fetched whatever the conditions.
+    pull_gate: Option<FolderId>,
 }
 
 /// What the peer-to-peer server serves from (see `Engine::set_snapshot_sink`).
@@ -2156,6 +2203,8 @@ impl Engine {
             version_override: None,
             home_held: false,
             home_generation,
+            conditions: crate::conditions::process(),
+            pull_gate: None,
         };
         engine.config.save(home)?;
         if !engine.vault.member {
@@ -2271,6 +2320,8 @@ impl Engine {
             version_override: None,
             home_held: false,
             home_generation,
+            conditions: crate::conditions::process(),
+            pull_gate: None,
         };
         // The membership as this device last read it (no storage is read).
         if let Err(e) = engine.load_members3_local() {
@@ -3036,6 +3087,7 @@ impl Engine {
             ignore_local: Vec::new(),
             meta: Default::default(),
             min_free: None,
+            network: None,
         });
         self.config.save(&self.home)?;
         self.pending.push(Event::FolderAdded { folder: id.clone() });
@@ -3112,6 +3164,7 @@ impl Engine {
             ignore_local: Vec::new(),
             meta: Default::default(),
             min_free: None,
+            network: None,
         });
         self.config.save(&self.home)?;
         folder_safety::write_marker(path, &rec)?;
@@ -3364,6 +3417,85 @@ impl Engine {
         self.config.save(&self.home)?;
         crate::freespace::forget(&crate::freespace::Place::folder(&rec.name).key);
         Ok(())
+    }
+
+    /// Set (or reset, `None`) on which networks a folder's blocks move on
+    /// this device (`conditions`). Records move on any network.
+    pub fn set_folder_network(
+        &mut self,
+        name_or_id: &str,
+        rule: Option<crate::conditions::FolderNetwork>,
+    ) -> Result<crate::conditions::FolderNetwork> {
+        let (rec, _) = self.resolve_folder(name_or_id)?;
+        let m = self
+            .config
+            .folders
+            .iter_mut()
+            .find(|m| m.folder_id == rec.folder_id)
+            .ok_or_else(|| anyhow!("folder {} is not attached on this device", rec.name))?;
+        m.network = rule;
+        self.config.save(&self.home)?;
+        Ok(self.folder_network(&rec.folder_id))
+    }
+
+    /// The network rule of a folder here: its own, or the device's default
+    /// (Wi-Fi only on a phone).
+    pub fn folder_network(&self, folder: &FolderId) -> crate::conditions::FolderNetwork {
+        self.config
+            .folders
+            .iter()
+            .find(|m| &m.folder_id == folder)
+            .and_then(|m| m.network.clone())
+            .unwrap_or_else(|| self.conditions.default_rule())
+    }
+
+    /// The rule the status shows: the folder's own, else the default only
+    /// where conditions are known (a device that reports no network, iOS
+    /// today, enforces nothing: "any network").
+    fn folder_network_shown(&self, folder: &FolderId) -> crate::conditions::FolderNetwork {
+        let own = self
+            .config
+            .folders
+            .iter()
+            .find(|m| &m.folder_id == folder)
+            .and_then(|m| m.network.clone());
+        match own {
+            Some(r) => r,
+            None if self.conditions.known() => self.conditions.default_rule(),
+            None => crate::conditions::FolderNetwork::Any,
+        }
+    }
+
+    /// Use these conditions instead of the process's (tests; a service
+    /// that keeps its own).
+    pub fn set_conditions(&mut self, c: std::sync::Arc<crate::conditions::Conditions>) {
+        self.conditions = c;
+    }
+
+    /// The conditions this engine decides by.
+    pub fn conditions(&self) -> std::sync::Arc<crate::conditions::Conditions> {
+        self.conditions.clone()
+    }
+
+    /// Whether the blocks of `folder` may move now (`class`: upload or
+    /// download), by the device's conditions and the folder's rule.
+    fn blocks_held(
+        &self,
+        folder: &FolderId,
+        class: WorkClass,
+    ) -> Option<crate::conditions::Reason> {
+        let rule = self.folder_network(folder);
+        self.conditions
+            .decide(class, &rule, Some(folder.as_str()))
+            .reason()
+    }
+
+    /// In a pull of `folder`: whether its blocks are not to be fetched now.
+    fn fetch_held(&self, folder: &FolderId) -> Option<crate::conditions::Reason> {
+        if self.pull_gate.as_ref() != Some(folder) {
+            return None;
+        }
+        self.blocks_held(folder, WorkClass::Download)
     }
 
     /// Set (or reset) the free space kept on a local-directory storage's disk.
@@ -4396,22 +4528,30 @@ impl Engine {
                 log::debug!("push {}: file list published before the upload", rec.name);
             }
         }
+        // The device's conditions (`conditions`): on mobile data in a
+        // Wi-Fi-only folder, or on a low battery, the records still go
+        // (the file list below, the trash, the batch) and the blocks stay
+        // here, as they do when a storage is full or out of reach: nothing
+        // claims a block that no storage took. Thumbnails are blocks too.
+        report.held_for = self.blocks_held(&rec.folder_id, WorkClass::Upload);
         // A folder added with many pictures shows its first thumbnails
         // before the (possibly hours long) upload, not only after it. Best
         // effort: a storage that cannot take the thumbnail record never
         // holds back the upload (the pictures are tried again next push).
-        report.thumbnails = self
-            .make_thumbnails(
-                &rec,
-                &root,
-                &mut state,
-                THUMBS_EARLY_PER_PASS,
-                THUMBS_EARLY_TIME,
-            )
-            .unwrap_or_else(|e| {
-                log::warn!("push {}: thumbnails not published: {e:#}", rec.name);
-                0
-            });
+        if report.held_for.is_none() {
+            report.thumbnails = self
+                .make_thumbnails(
+                    &rec,
+                    &root,
+                    &mut state,
+                    THUMBS_EARLY_PER_PASS,
+                    THUMBS_EARLY_TIME,
+                )
+                .unwrap_or_else(|e| {
+                    log::warn!("push {}: thumbnails not published: {e:#}", rec.name);
+                    0
+                });
+        }
         // One action (design section 3, "Writer"): packs, then one map
         // delta listing their members, then the manifest delta and the trash
         // record, then one batch with `pack_stored` for every (pack,
@@ -4424,12 +4564,14 @@ impl Engine {
             self.delete_unsealed_packs(&written);
             return Err(e);
         }
-        report.thumbnails += self
-            .make_thumbnails(&rec, &root, &mut state, THUMBS_PER_PASS, THUMBS_PASS_TIME)
-            .unwrap_or_else(|e| {
-                log::warn!("push {}: thumbnails not published: {e:#}", rec.name);
-                0
-            });
+        if report.held_for.is_none() {
+            report.thumbnails += self
+                .make_thumbnails(&rec, &root, &mut state, THUMBS_PER_PASS, THUMBS_PASS_TIME)
+                .unwrap_or_else(|e| {
+                    log::warn!("push {}: thumbnails not published: {e:#}", rec.name);
+                    0
+                });
+        }
         if let Some(seq) = self.publish_manifest(&folder, epoch, &state)? {
             report.manifest_seq = Some(seq);
             state.published_seq = seq;
@@ -4450,6 +4592,13 @@ impl Engine {
             }
         }
         self.save_state(&rec.folder_id, &state)?;
+        if report.held_by_conditions == 0 {
+            report.held_for = None;
+        }
+        // How long this folder's uploads wait counts for the escape after a
+        // day (`conditions::UPLOAD_ESCAPE_SECS`).
+        self.conditions
+            .note_upload_held(rec.folder_id.as_str(), report.held_by_conditions > 0);
         Ok(report)
     }
 
@@ -4557,12 +4706,18 @@ impl Engine {
         };
         let encrypted_here = self.mount_is_encrypted(&folder_id);
         // Counted by the files' transfers (`progress`) on this thread.
-        let to_upload: u64 = state
+        let (to_upload, mut files_left) = state
             .files
             .values()
             .filter(|f| !f.deleted && !f.chunks.iter().all(|c| missing_on(c).is_empty()))
-            .map(|f| f.size)
-            .sum();
+            .fold((0u64, 0u64), |(b, n), f| (b + f.size, n + 1));
+        if report.held_for.is_some() {
+            // Held by the device's conditions: nothing is read or written;
+            // the next push the conditions allow finds the same blocks
+            // missing on the storages and uploads them.
+            report.held_by_conditions = files_left;
+            return Ok(Vec::new());
+        }
         let _task = (to_upload > 0).then(|| {
             activity::start(
                 activity::UPLOAD,
@@ -4721,6 +4876,15 @@ impl Engine {
                 if file.chunks.iter().all(|c| missing_on(c).is_empty()) {
                     continue;
                 }
+                // The conditions changed during the upload (the phone left
+                // the Wi-Fi): the files not started wait. What was handed
+                // to the uploaders is stored and claimed as usual below.
+                if let Some(r) = self.blocks_held(&folder_id, WorkClass::Upload) {
+                    report.held_for = Some(r);
+                    report.held_by_conditions = files_left;
+                    break 'files;
+                }
+                files_left = files_left.saturating_sub(1);
                 if encrypted_here {
                     // Kept encrypted here: the objects come from the block cache.
                     let progress =
@@ -4899,6 +5063,8 @@ impl Engine {
         // The index of local blocks lives for one pull.
         self.local_blocks = None;
         self.local_blocks_for = None;
+        // So does the conditions' gate on block fetches.
+        self.pull_gate = None;
         out
     }
 
@@ -4944,6 +5110,10 @@ impl Engine {
             folder: rec.name.clone(),
             ..Default::default()
         };
+        // The device's conditions decide whether this pull fetches blocks
+        // (`fetch_held`): records are read and applied either way, and a
+        // file whose blocks are not here waits as a file out of reach does.
+        self.pull_gate = Some(rec.folder_id.clone());
         self.last_scan = None;
         if let Some(msg) = self.pull_fault.take() {
             // A pull that fails here must still let the following push run.
@@ -4982,6 +5152,17 @@ impl Engine {
         // A read-only shared folder takes every change (`share_roles`).
         let send_only = self.mount_mode(&rec.folder_id) == crate::vault::FolderMode::SendOnly
             && !self.share_read_only(&rec);
+
+        // Format 3: the map and manifest records the ledger announced past
+        // what was applied, accepted by the record rule (a viewer's or an
+        // untrusted device's manifests never count); the paths each writer
+        // changed are merged below. Read before the files that waited are
+        // tried again: a map record read now may be what places their
+        // blocks (a device that kept its blocks for a later upload, on
+        // mobile data or with a full storage, publishes them in one).
+        let folder3 = members3::bin(&rec.folder_id)?;
+        let view3 = self.view3()?;
+        let (manifests, mut changed) = self.pull_folder_records(&folder3, &view3)?;
 
         // Files whose copies were unreachable last time: a storage or a peer
         // may have them now. Newest first, like every download.
@@ -5035,7 +5216,7 @@ impl Engine {
                     &mut report,
                 ) {
                     log::warn!("{path} was not restored: {e}");
-                    report.files_unavailable.push(format!("{path}: {e}"));
+                    report.not_fetched(&path, &e);
                     state.pending_remote.entry(path.clone()).or_insert(remote);
                 }
                 Self::settle_download(&mut plan, &path, before);
@@ -5123,7 +5304,7 @@ impl Engine {
                     &storages,
                     &mut report,
                 ) {
-                    report.files_unavailable.push(format!("{path}: {e}"));
+                    report.not_fetched(&path, &e);
                     state.pending_remote.entry(path.clone()).or_insert(remote);
                 }
                 Self::settle_download(&mut plan, &path, before);
@@ -5131,13 +5312,6 @@ impl Engine {
         }
         Self::settle_rest(plan);
 
-        // Format 3: the map and manifest records the ledger announced past
-        // what was applied, accepted by the record rule (a viewer's or an
-        // untrusted device's manifests never count); the paths each writer
-        // changed are merged.
-        let folder3 = members3::bin(&rec.folder_id)?;
-        let view3 = self.view3()?;
-        let (manifests, mut changed) = self.pull_folder_records(&folder3, &view3)?;
         let me3 = self.me3();
         // A writer whose view is past what this folder state applied (a
         // state that starts clean after `folder detach`, while the views
@@ -5367,7 +5541,7 @@ impl Engine {
                 self.apply_remote(rec, fk, root, state, remote.clone(), storages, report)
             {
                 log::warn!("{path} was not fetched after the failed pull: {e}");
-                report.files_unavailable.push(format!("{path}: {e}"));
+                report.not_fetched(&path, &e);
                 state.pending_remote.entry(path.clone()).or_insert(remote);
                 still = true;
             }
@@ -5452,8 +5626,12 @@ impl Engine {
         report: &mut PullReport,
     ) {
         if let Err(e) = self.merge_one(rec, fk, root, state, path, remote, storages, report) {
-            log::warn!("{path} was not merged: {e}");
-            report.files_unavailable.push(format!("{path}: {e}"));
+            if crate::conditions::held_reason(&e).is_some() {
+                log::debug!("{path} waits: {e}");
+            } else {
+                log::warn!("{path} was not merged: {e}");
+            }
+            report.not_fetched(path, &e);
             state
                 .pending_remote
                 .entry(path.to_string())
@@ -5529,7 +5707,7 @@ impl Engine {
                             // The losing version could not be fetched. That
                             // must not drop the winner or the rest of the
                             // pull; the copy is retried from pending.
-                            report.files_unavailable.push(format!("{cpath}: {e}"));
+                            report.not_fetched(&cpath, &e);
                             let mut pending = loser.clone();
                             pending.path = cpath.clone();
                             state.pending_remote.insert(cpath.clone(), pending);
@@ -5993,9 +6171,7 @@ impl Engine {
                         report.disks_needed.push(d);
                     }
                 }
-                report
-                    .files_unavailable
-                    .push(format!("{}: {e}", remote.path));
+                report.not_fetched(&remote.path, &e);
                 state.pending_remote.insert(remote.path.clone(), remote);
             }
         }
@@ -6144,6 +6320,20 @@ impl Engine {
         // Nothing new is written where the disk would keep less free space
         // than its limit; the caller keeps the file for a later sync.
         self.space_for(rec, disk, file.size)?;
+        // A pull the device's conditions hold fetches nothing; a file made
+        // of blocks this device has (a rename, a copy) is still written.
+        if let Some(r) = self.fetch_held(&rec.folder_id) {
+            let staging = self.staging_roots();
+            let here = |c: &ChunkRef| {
+                self.prefetched.contains_key(&c.object)
+                    || local.has(c)
+                    || (!staging.is_empty()
+                        && disk_fetch::staged_object(&staging, &c.object).is_some())
+            };
+            if !file.chunks.iter().all(here) {
+                return Err(anyhow::Error::new(crate::conditions::Held(r)));
+            }
+        }
         if let Some(parent) = disk.parent() {
             fs::create_dir_all(parent)?;
             if fs::symlink_metadata(parent).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -6433,6 +6623,9 @@ impl Engine {
         state: &FolderState,
         storages: &[(StorageSpec, Box<dyn Storage>)],
     ) -> usize {
+        if self.fetch_held(&rec.folder_id).is_some() {
+            return entries.len();
+        }
         let mut wanted: Vec<ChunkRef> = Vec::new();
         let mut seen: HashSet<ObjectName> = HashSet::new();
         let mut next = from;
@@ -6514,6 +6707,14 @@ impl Engine {
         // Newest first.
         wanted.sort_by(|a, b| b.mtime.cmp(&a.mtime).then(a.path.cmp(&b.path)));
         let wanted: Vec<String> = wanted.into_iter().map(|f| f.path.clone()).collect();
+        if !wanted.is_empty()
+            && self
+                .blocks_held(&rec.folder_id, WorkClass::Download)
+                .is_some()
+        {
+            // Part of a sync: the device's conditions hold its downloads.
+            return Ok(0);
+        }
         let mut done = 0;
         for path in wanted {
             match self.fetch_file(folder, &path) {
@@ -7025,6 +7226,7 @@ impl Engine {
             ignore_local: Vec::new(),
             meta: Default::default(),
             min_free: None,
+            network: None,
         });
         self.config.save(&self.home)?;
         self.unlocked.insert(
@@ -8153,6 +8355,8 @@ impl Engine {
                     .and_then(|m| m.min_free)
                     .map(|m| m.setting()),
                 min_free_text: self.folder_min_free(&rec.folder_id).describe(),
+                network: self.folder_network_shown(&rec.folder_id).setting(),
+                network_text: self.folder_network_shown(&rec.folder_id).describe(),
             });
         }
         Ok(StatusReport {

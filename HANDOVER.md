@@ -4,6 +4,56 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/conditions` (2026-12-01)
+
+Section C of the GoPro/YouTube/power plan: device conditions. User guide
+`docs/battery-and-mobile-data.md`, spec section 87.
+
+- Core: `crates/varsto-core/src/conditions.rs` (`DeviceConditions`,
+  `WorkClass`, `FolderNetwork`, `decide`, the shared `Conditions` with
+  `process()` for every engine of a process, `Held` error, `probe_linux`).
+  `FolderMount.network` (serde default, skipped when absent: every struct
+  literal of `FolderMount` needs `network: None`; branches made before this
+  one will need that line in their new literals).
+- Push (`push_inner`/`upload_missing`): with uploads held, records go and no
+  pack, map record or thumbnail is written; a flip mid-upload breaks out of
+  the files loop through the normal tail. Pull: `pull_gate` marks the folder
+  being pulled; `download_with` (before the temporary file), `cache_file` and
+  `prefetch_small` refuse network fetches with `conditions::Held`, and every
+  existing "file out of reach" path keeps the file in `pending_remote`
+  (`PullReport::not_fetched` counts it as held). `fetch_file` is never held.
+  The pull now reads map and manifest records before retrying pending files
+  (was after): otherwise a file held on the uploader took two pulls.
+- Service: `upkeep_class` by step name (no change to `UPKEEP_STEPS` or its
+  constructors; an unknown step is upkeep, verify/scrub/repair are checks
+  (the at-risk escape on a phone, the only steps a laptop on battery
+  defers), "gopro" is interactive, "import requests" metadata). Metadata
+  goes under the battery floor, so rounds run and a held upload's 24 h
+  escape is reached (test with the conditions' test clock,
+  `advance_clock_for_tests`), skipped steps recorded in `ServiceState.waiting`;
+  timer and change rounds wait while metadata waits on a phone; interval
+  stretched on battery; `p2p::set_objects_later` answers 503 "later" to
+  object requests; `POST /api/device/conditions` is engine- and lock-free.
+- Android: `Conditions.kt` (default network, VPN underlying network, battery,
+  power save, thermal, data saver; posts on change, every 5 min, every 15 s
+  while the service does not answer). `CameraUpload.kt` lost its Wi-Fi and
+  "Only on Wi-Fi" switch (pref removed once, `Settings.migrate`; "Only while
+  charging" stays), and remembers
+  frees refused while blocks wait (`camera-upload-free.txt`, retried once per
+  scan). Behind a VPN the network underneath is the best validated non-VPN
+  network (Android 12+: `registerBestMatchingNetworkCallback`). Not built
+  locally; CI builds it. Not tried on a real phone.
+- GoPro (merged from main): a GoPro job takes its spool into a Wi-Fi-only
+  folder only when the conditions allow uploads (`gopro_import_ready`;
+  otherwise `waiting_network`, files stay in the spool). The per-job
+  "Upload over mobile data for this import" (`mobile_data`, `--mobile-data`,
+  the Advanced checkbox) lifts the folder's network rule for that job.
+- Open: the SSID allow-list (the enum exists; the CLI and API refuse
+  `ssid:` until a provider reports SSIDs); iOS/macOS/Windows providers; Linux reads no SSID; the camera
+  upload's old "Only on Wi-Fi" choice is not carried into the folder rule
+  (the phone default is Wi-Fi only, which is what it asked for; a user who
+  had it off gets Wi-Fi only too, by the owner's decision).
+
 ## Branch `feat/gopro-import` (2026-12-01)
 
 GoPro import: a third job type next to torrent and YouTube jobs. User guide

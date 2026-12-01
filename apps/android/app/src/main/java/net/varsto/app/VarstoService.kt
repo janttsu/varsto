@@ -19,6 +19,7 @@ import java.util.Locale
 class VarstoService : Service() {
     private var process: Process? = null
     private var camera: CameraUpload? = null
+    private var conditions: Conditions? = null
     private val videoThumbs by lazy { VideoThumbs(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -39,6 +40,9 @@ class VarstoService : Service() {
         AppLog.d("service", "onStartCommand action=${intent?.action ?: "none"} startId=$startId")
         startForeground(1, notification(null))
         ensureRunning()
+        // Network and battery for the service, which decides what may run now.
+        val cond = conditions ?: Conditions(this).also { conditions = it }
+        cond.start()
         // Camera upload lives as long as this service; the interface pokes it after a settings change.
         val cam = camera ?: CameraUpload(this) { text ->
             getSystemService(NotificationManager::class.java).notify(1, notification(text))
@@ -81,6 +85,8 @@ class VarstoService : Service() {
             AppLog.e("service", "could not start the service binary", e)
             throw e
         }
+        // A new service process knows nothing of the phone's conditions yet.
+        conditions?.requestPost(3000)
         Thread {
             val rc = process?.waitFor() ?: -1
             val secs = (System.currentTimeMillis() - started) / 1000
@@ -112,6 +118,7 @@ class VarstoService : Service() {
     override fun onDestroy() {
         AppLog.i("service", "VarstoService destroyed: stopping the service process")
         camera?.stop()
+        conditions?.stop()
         videoThumbs.stop()
         GoproLink.disconnect(this)
         process?.destroy()

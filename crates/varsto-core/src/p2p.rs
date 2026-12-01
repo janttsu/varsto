@@ -877,6 +877,28 @@ pub(crate) fn note_change_heard() {
     CHANGE_HEARD.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// Set while this device's conditions hold block transfers back (a phone
+/// on mobile data, `conditions`): object requests are answered "later"
+/// (503, which the asker takes as a miss and goes to the storages); info,
+/// heads, ledger and change notices still go.
+static OBJECTS_LATER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Hold (or serve again) the objects this device serves to peers.
+pub fn set_objects_later(later: bool) {
+    let was = OBJECTS_LATER.swap(later, std::sync::atomic::Ordering::SeqCst);
+    if was != later {
+        log::info!(
+            "p2p: {} blocks to other devices",
+            if later { "holding back" } else { "serving" }
+        );
+    }
+}
+
+/// Whether objects are answered "later" now.
+pub fn objects_later() -> bool {
+    OBJECTS_LATER.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 fn answer(snap: &Snapshot, path: &str) -> (u16, Vec<u8>) {
     if path == "/p2p/info" {
         let body = serde_json::json!({
@@ -890,6 +912,9 @@ fn answer(snap: &Snapshot, path: &str) -> (u16, Vec<u8>) {
         let Ok(name) = ObjectName::from_hex(name) else {
             return (400, b"bad name".to_vec());
         };
+        if objects_later() {
+            return (503, b"later".to_vec());
+        }
         return match snap.object(&name) {
             Ok(Some(bytes)) => (200, bytes),
             Ok(None) => (404, b"not here".to_vec()),

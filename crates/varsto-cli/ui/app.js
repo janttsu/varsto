@@ -1450,6 +1450,13 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     "send-only": "This device publishes its changes but never applies other devices' changes to its files (for a camera phone, say). Differences are listed; an override makes everyone match this device.",
     "receive-only": "This device applies other devices' changes but never publishes its own. Local changes are listed; a revert restores the vault's versions."
   };
+  // The choices of "Sync on" (blocks; records go on any network). A rule of
+  // chosen Wi-Fi networks, set elsewhere, stays a choice while it is set.
+  function networkOptions(current) {
+    var o = [["any", "Any network"], ["wifi", "Wi-Fi only"]];
+    if (current && current.indexOf("ssid:") === 0) { o.push([current, "Only on chosen Wi-Fi networks"]); }
+    return o;
+  }
   function folderSettings(f) {
     folderAction(f, "pending").then(function (c) {
       var g = c.deletion_guard || {};
@@ -1461,7 +1468,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           { name: "guard", label: "Hold mass deletions for confirmation", options: [["on", "Yes"], ["off", "No"]], value: g.enabled === false ? "off" : "on", hint: "Deletions are held when more than the share and more than the files below are deleted at once, or more than the limit." },
           { name: "percent", label: "Share of the folder's files (%)", type: "number", value: g.percent },
           { name: "min_files", label: "and more than this many files", type: "number", value: g.min_files },
-          { name: "max_files", label: "or more than this many files (0: no limit)", type: "number", value: g.max_files }
+          { name: "max_files", label: "or more than this many files (0: no limit)", type: "number", value: g.max_files },
+          { name: "network", label: "Sync on", options: networkOptions(f.network), value: f.network || "any", hint: "File names and changes still sync on mobile data." }
         ],
         ok: "Save"
       }).then(function (r) {
@@ -1469,6 +1477,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         var v = r.values;
         var guard = { enabled: v.guard !== "off", percent: Math.max(0, Math.floor(+v.percent) || 0), min_files: Math.max(0, Math.floor(+v.min_files) || 0), max_files: Math.max(0, Math.floor(+v.max_files) || 0) };
         var chain = Promise.resolve();
+        if (v.network && v.network !== (f.network || "any")) { chain = chain.then(function () { return api("POST", "/api/folder/network", { folder: f.name, network: v.network }); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
         if (v.mode !== (c.mode || "normal")) { chain = chain.then(function () { return folderAction(f, "mode", { mode: v.mode }); }).then(function () { log(f.name + ": mode " + v.mode); }); }
         if (guard.enabled !== (g.enabled !== false) || guard.percent !== g.percent || guard.min_files !== g.min_files || guard.max_files !== g.max_files) {
           chain = chain.then(function () { return folderAction(f, "deletion-guard", { guard: guard }); }).then(function (x) { log(f.name + ": deletions are held when " + x.text); });
@@ -2360,7 +2369,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     } else if (kind === "gopro") {
       if (!d.gopro_ssid) { alertBox("Name the camera's Wi-Fi network (the GoPro name it shows)."); return; }
       body.ssid = d.gopro_ssid.trim(); importShared(body, d);
-      body.include_lrv = !!d.include_lrv; body.delete_after = !!d.delete_after; body.base_url = (d.gopro_base_url || "").trim();
+      body.include_lrv = !!d.include_lrv; body.delete_after = !!d.delete_after; body.mobile_data = !!d.mobile_data; body.base_url = (d.gopro_base_url || "").trim();
       delete body.download_dir; if (d.download_dir) { body.download_dir = d.download_dir; }
       busy(true);
       var prep;
@@ -3318,8 +3327,29 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     $("pause").textContent = sv.paused ? "Resume" : "Pause";
     $("pause").dataset.paused = sv.paused ? "1" : "0";
     renderSpace(sv.low_space || []);
+    renderConditions(sv.waiting || null);
     renderMoveJobs(sv.move_jobs || []);
   }
+  // Work that waits for Wi-Fi, the charger or the battery (the device's
+  // conditions): one line, each part translated on its own, and "Do it now".
+  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for one of the folder's Wi-Fi networks" };
+  function renderConditions(w) {
+    var b = $("condbanner"), t = $("condbanner-text"); if (!b || !t) { return; }
+    t.innerHTML = "";
+    var show = !!(w && CONDITION_WAIT[w.reason] && (w.uploads || w.downloads || w.upkeep));
+    if (show) {
+      t.appendChild(el("span", "", CONDITION_WAIT[w.reason]));
+      var parts = [];
+      if (w.uploads) { parts.push("Files to upload: " + w.uploads); }
+      if (w.downloads) { parts.push("Files to download: " + w.downloads); }
+      if (w.upkeep) { parts.push("Verification and other upkeep"); }
+      parts.forEach(function (p, i) { t.appendChild(document.createTextNode(i === 0 ? " \u2014 " : "; ")); t.appendChild(el("span", "", p)); });
+    }
+    b.classList.toggle("hidden", !show);
+  }
+  $("condbanner-now").onclick = function () {
+    api("POST", "/api/sync", { background: true, now: true }).then(function () { log("syncing now, whatever the network and the battery"); $("condbanner").classList.add("hidden"); }).catch(function (e) { alertBox(e.message); });
+  };
   // Open move jobs (staged moves to disk pools): one line each, with the
   // disk to attach when the job waits for room.
   function moveLine(j, sugg) {
@@ -6197,7 +6227,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (cs.folder && names.indexOf(cs.folder) < 0) { var o2 = document.createElement("option"); o2.value = cs.folder; o2.textContent = cs.folder + " (not on this phone)"; sel.appendChild(o2); }
     var nw = document.createElement("option"); nw.value = camNew; nw.textContent = "New folder…"; sel.appendChild(nw);
     sel.value = cs.folder || (names.indexOf("Camera") >= 0 ? "Camera" : camNew);
-    $("cam-on").checked = cs.enabled; $("cam-wifi").checked = cs.wifi_only; $("cam-charging").checked = cs.charging_only; $("cam-shots").checked = cs.screenshots;
+    $("cam-on").checked = cs.enabled; $("cam-charging").checked = !!cs.charging_only; $("cam-shots").checked = cs.screenshots;
     $("cam-old-photos").checked = !!cs.backfill; $("cam-old-videos").checked = !!cs.backfill_videos;
     $("cam-range-row").classList.toggle("hidden", !(cs.backfill || cs.backfill_videos));
     $("cam-range").value = cs.backfill_range || "all";
@@ -6217,7 +6247,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     return 0;
   }
   function saveCamera(enabled) {
-    droid.setCameraUpload(JSON.stringify({ enabled: enabled, folder: $("cam-folder").value === camNew ? "" : $("cam-folder").value, wifi_only: $("cam-wifi").checked, charging_only: $("cam-charging").checked, screenshots: $("cam-shots").checked, backfill: $("cam-old-photos").checked, backfill_videos: $("cam-old-videos").checked, backfill_range: $("cam-range").value, backfill_since: camBackfillSince() }));
+    droid.setCameraUpload(JSON.stringify({ enabled: enabled, folder: $("cam-folder").value === camNew ? "" : $("cam-folder").value, charging_only: $("cam-charging").checked, screenshots: $("cam-shots").checked, backfill: $("cam-old-photos").checked, backfill_videos: $("cam-old-videos").checked, backfill_range: $("cam-range").value, backfill_since: camBackfillSince() }));
     refreshCamera();
   }
   // A new folder for the uploads. It only sends: this phone never receives other devices' changes into
@@ -6266,7 +6296,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     saveCamera($("cam-on").checked);
   };
   ["cam-old-photos", "cam-old-videos", "cam-range", "cam-since"].forEach(function (id) { $(id).onchange = function () { saveCamera($("cam-on").checked); }; });
-  ["cam-wifi", "cam-charging", "cam-shots"].forEach(function (id) { $(id).onchange = function () { saveCamera($("cam-on").checked); }; });
+  ["cam-charging", "cam-shots"].forEach(function (id) { $(id).onchange = function () { saveCamera($("cam-on").checked); }; });
   $("allfilesbtn").onclick = function () { if (droid) { try { droid.requestAllFilesAccess(); } catch (e) { alertBox(e.message); } } else { alertBox("Only the Android app can ask for this permission."); } };
   // The shell calls this when the activity resumes (back from the settings screen); browsers get visibilitychange.
   // Android: back in the app with the keyboard open on a number field (the

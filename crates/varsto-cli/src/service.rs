@@ -147,6 +147,58 @@ pub struct ServiceState {
     /// Open and paused move jobs (staged moves to disk pools), as of the
     /// last time the service looked at them.
     pub move_jobs: Vec<varsto_core::staged_move::MoveJob>,
+    /// What waits for Wi-Fi, the charger or the battery (`conditions`), as
+    /// of the last sync round and its upkeep.
+    pub waiting: Waiting,
+}
+
+/// Work held back by the device's conditions (`conditions`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Waiting {
+    /// Why (the first reason met: the round's blocks, else the upkeep).
+    pub reason: Option<varsto_core::conditions::Reason>,
+    /// Files whose blocks wait to go to the storages.
+    pub uploads: u64,
+    /// Files whose blocks wait to be fetched.
+    pub downloads: u64,
+    /// Upkeep steps that waited (verify, repair, backups, ...).
+    pub upkeep: Vec<&'static str>,
+}
+
+/// The class of an upkeep step (`conditions::WorkClass`), by its name in
+/// [`UPKEEP_STEPS`]. Records and the device's own bookkeeping go on any
+/// network; what reads or writes blocks in bulk waits for the charger and
+/// an unmetered network on a phone. Verification, the bit-rot check and
+/// repair are checks: a folder short of its policy lets them run on a well
+/// charged phone battery, and they are what a laptop on battery defers.
+/// A step not named here is upkeep.
+fn upkeep_class(step: &str) -> varsto_core::conditions::WorkClass {
+    use varsto_core::conditions::WorkClass;
+    match step {
+        "ledger" | "folder requests" | "device details" | "disk suggestions"
+        | "import requests" => WorkClass::Metadata,
+        // A user's own import over the camera's Wi-Fi: it decides itself.
+        "gopro" => WorkClass::Interactive,
+        "verify" | "scrub" | "repair" => WorkClass::Check,
+        _ => WorkClass::Upkeep,
+    }
+}
+
+impl Waiting {
+    fn json(&self) -> Option<Value> {
+        let reason = self.reason?;
+        if self.uploads == 0 && self.downloads == 0 && self.upkeep.is_empty() {
+            return None;
+        }
+        Some(json!({
+            "reason": reason.as_str(),
+            "text": reason.describe(),
+            "uploads": self.uploads,
+            "downloads": self.downloads,
+            "upkeep": !self.upkeep.is_empty(),
+            "upkeep_steps": self.upkeep,
+        }))
+    }
 }
 
 /// The storages are asked this often whether they hold newer ledger
@@ -173,6 +225,9 @@ impl ServiceState {
         v["p2p_rendezvous_text"] = json!(self.p2p_rendezvous.describe());
         v["forward_text"] = json!(self.forward.as_ref().map(|f| f.describe()));
         v["mailbox"] = json!(self.mailbox);
+        if let Some(w) = self.waiting_json() {
+            v["waiting"] = w;
+        }
         v["mailbox_text"] = json!(self
             .mailbox
             .as_ref()
@@ -1010,6 +1065,10 @@ impl ServiceState {
     pub fn request_sync(&mut self) {
         self.sync_requested = true;
     }
+    /// What waits for Wi-Fi, the charger or the battery, for the page.
+    pub fn waiting_json(&self) -> Option<Value> {
+        self.waiting.json()
+    }
     /// Measure the places short of disk space again: tell the user once
     /// about each new one ("disk of folder X has 3 % free, below the 5 %
     /// limit; downloads paused"), and when one has room again, say so and
@@ -1045,6 +1104,15 @@ impl ServiceState {
     pub fn record_sync(&mut self, reports: &[(PullReport, PushReport)]) {
         self.last_sync_utc = Some(varsto_core::util::now_utc());
         self.syncs += 1;
+        // Blocks held by the device's conditions; the upkeep adds its own.
+        self.waiting = Waiting {
+            reason: reports
+                .iter()
+                .find_map(|(pl, ps)| ps.held_for.or(pl.held_for)),
+            uploads: reports.iter().map(|(_, ps)| ps.held_by_conditions).sum(),
+            downloads: reports.iter().map(|(pl, _)| pl.held_by_conditions).sum(),
+            upkeep: Vec::new(),
+        };
         let mut updated = 0;
         let mut deleted = 0;
         let mut conflicts = 0;
@@ -2546,6 +2614,12 @@ pub fn run(opts: Options) -> Result<()> {
     let mut next_watch = Instant::now() + WATCH_MIN;
     let mut was_unlocked = false;
     let mut paired_seen: Option<String> = None;
+    // The device's network and battery (`conditions`): posted by the phone
+    // app, read here on Linux. The engines of this process decide by them.
+    let mobile = std::env::var_os("VARSTO_MOBILE").is_some();
+    let conditions = varsto_core::conditions::process();
+    conditions.attach(&opts.home, mobile);
+    let mut next_probe = Instant::now();
 
     while !QUIT.load(Ordering::SeqCst) {
         // Removable disks: notice what was attached or taken away.
@@ -2756,6 +2830,30 @@ pub fn run(opts: Options) -> Result<()> {
             std::thread::sleep(Duration::from_millis(300));
             break;
         }
+        // A Linux computer reads its own conditions now and then (a phone
+        // posts them). Work that waited may go: a round at once. A phone on
+        // mobile data serves no blocks to other devices.
+        if Instant::now() >= next_probe {
+            next_probe = Instant::now() + Duration::from_secs(60);
+            #[cfg(target_os = "linux")]
+            if !mobile {
+                if let Some(c) = varsto_core::conditions::probe_linux() {
+                    conditions.post(c);
+                }
+            }
+        }
+        if conditions.take_round_due() {
+            state.lock().unwrap().service.sync_requested = true;
+        }
+        varsto_core::p2p::set_objects_later(
+            !conditions
+                .decide(
+                    varsto_core::conditions::WorkClass::P2p,
+                    &varsto_core::conditions::FolderNetwork::Any,
+                    None,
+                )
+                .is_go(),
+        );
         // Another device published something (a folder, files, itself): sync
         // now, and look for new devices soon.
         if varsto_core::p2p::take_change_heard() {
@@ -2847,7 +2945,31 @@ pub fn run(opts: Options) -> Result<()> {
                 st.engine.is_some(),
             )
         };
-        if unlocked && !paused && (due_change || due_timer || requested) {
+        // On a battery under 15 %, power saving, roaming or too hot, a phone
+        // does only what a person asks for: the timer and file changes wait.
+        let records_wait = if requested {
+            None
+        } else {
+            conditions
+                .decide(
+                    varsto_core::conditions::WorkClass::Metadata,
+                    &varsto_core::conditions::FolderNetwork::Any,
+                    None,
+                )
+                .reason()
+        };
+        if unlocked && !paused && records_wait.is_some() && (due_change || due_timer) {
+            last_change = None;
+            let mut st = desktop::lock_idle(&state);
+            let interval = conditions.sync_interval(st.service.interval_secs);
+            next_sync = Instant::now() + Duration::from_secs(interval);
+            st.service.next_sync_utc = Some(varsto_core::util::now_utc() + interval as i64);
+            st.service.waiting.reason = records_wait;
+            log::debug!(
+                "sync round left out: {}",
+                records_wait.map(|r| r.describe()).unwrap_or_default()
+            );
+        } else if unlocked && !paused && (due_change || due_timer || requested) {
             last_change = None;
             // The whole round (peer records, ledger, the sync itself, the
             // upkeep) runs with the engine and the service's state taken out
@@ -2856,7 +2978,8 @@ pub fn run(opts: Options) -> Result<()> {
             // the cached reads, and pause, lock and quit answer at once.
             let mut st = desktop::checkout(&state, "sync");
             st.service.sync_requested = false;
-            let interval = st.service.interval_secs;
+            // On a phone on battery the timer waits longer (`conditions`).
+            let interval = conditions.sync_interval(st.service.interval_secs);
             if let Some(p) = &p2p {
                 p.refresh_before_sync(&mut st);
                 // A device that has just joined may sync for a long time
@@ -2964,7 +3087,12 @@ pub fn run(opts: Options) -> Result<()> {
                     log::debug!(ms = upkeep.ms(); "service upkeep after sync (ledger, verify, scrub, repair, forwarding, mailbox, drains, backups, trash, restic, YouTube, moves, torrents, disk suggestions, device details)");
                     let checked = st.engine.as_ref().map(|e| e.policy_check());
                     match checked {
-                        Some(Ok(reps)) => st.service.record_policies(reps),
+                        Some(Ok(reps)) => {
+                            // A folder short of its policy lets a phone verify
+                            // and repair on a well charged battery.
+                            conditions.set_at_risk(reps.iter().any(|r| !r.fully_met()));
+                            st.service.record_policies(reps)
+                        }
                         Some(Err(e)) => log::warn!("policy check failed: {e:#}"),
                         None => {}
                     }
@@ -3219,10 +3347,24 @@ fn upkeep_steps(failed: bool) -> impl Iterator<Item = &'static Upkeep> {
 /// Run the upkeep steps on the engine out of the state; between them the
 /// engine goes back for a moment, so a request waiting for it gets it first.
 fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
+    st.service.waiting.upkeep.clear();
     for step in upkeep_steps(failed) {
         st = desktop::requeue(st, step.name);
         let st = &mut *st;
         if let Some(e) = st.engine.as_mut() {
+            // A phone on battery or mobile data (a laptop on battery) leaves
+            // its upkeep for the charger (`conditions`).
+            let any = varsto_core::conditions::FolderNetwork::Any;
+            if let Some(r) = e
+                .conditions()
+                .decide(upkeep_class(step.name), &any, None)
+                .reason()
+            {
+                log::debug!("upkeep step {} waits: {}", step.name, r.describe());
+                st.service.waiting.upkeep.push(step.name);
+                st.service.waiting.reason.get_or_insert(r);
+                continue;
+            }
             (step.run)(&mut st.service, e);
         }
     }
@@ -3896,6 +4038,110 @@ mod tests {
 
     /// A pause survives a restart of the service and ends only when the
     /// user resumes; resuming twice is no error.
+    /// Upkeep on a phone waits for the charger; records and the device's
+    /// own bookkeeping do not (`conditions`).
+    #[test]
+    fn upkeep_steps_have_classes_and_wait_for_the_charger() {
+        use varsto_core::conditions::{
+            Conditions, DeviceConditions, FolderNetwork, Network, WorkClass,
+        };
+        let phone = Conditions::new(true);
+        phone.post(DeviceConditions {
+            network: Network::Wifi,
+            charging: false,
+            battery_pct: Some(80),
+            ..Default::default()
+        });
+        let run: Vec<&str> = UPKEEP_STEPS
+            .iter()
+            .filter(|u| {
+                phone
+                    .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
+                    .is_go()
+            })
+            .map(|u| u.name)
+            .collect();
+        assert_eq!(
+            run,
+            [
+                "ledger",
+                "gopro",
+                "import requests",
+                "disk suggestions",
+                "folder requests",
+                "device details"
+            ]
+        );
+        for check in ["verify", "scrub", "repair"] {
+            assert_eq!(upkeep_class(check), WorkClass::Check, "{check}");
+        }
+        for heavy in [
+            "forward",
+            "drains",
+            "backups",
+            "restic",
+            "youtube",
+            "torrents",
+            "moves",
+            "trash",
+            "mailbox",
+            "backup snapshots",
+        ] {
+            assert_eq!(upkeep_class(heavy), WorkClass::Upkeep, "{heavy}");
+            assert!(
+                UPKEEP_STEPS.iter().any(|u| u.name == heavy),
+                "{heavy} is a step"
+            );
+        }
+        // On the charger, everything runs; with nothing posted too.
+        phone.post(DeviceConditions {
+            network: Network::Wifi,
+            charging: true,
+            ..Default::default()
+        });
+        assert!(UPKEEP_STEPS.iter().all(|u| phone
+            .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
+            .is_go()));
+        let desk = Conditions::new(false);
+        assert!(UPKEEP_STEPS.iter().all(|u| desk
+            .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
+            .is_go()));
+        // A laptop on battery defers its checks only.
+        desk.post(DeviceConditions {
+            network: Network::Wifi,
+            charging: false,
+            battery_pct: Some(60),
+            ..Default::default()
+        });
+        let waits: Vec<&str> = UPKEEP_STEPS
+            .iter()
+            .filter(|u| {
+                !desk
+                    .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
+                    .is_go()
+            })
+            .map(|u| u.name)
+            .collect();
+        assert_eq!(waits, ["verify", "scrub", "repair"]);
+        // The waiting line.
+        let w = Waiting {
+            reason: Some(varsto_core::conditions::Reason::Charger),
+            uploads: 0,
+            downloads: 2,
+            upkeep: vec!["verify"],
+        };
+        let j = w.json().unwrap();
+        assert_eq!(
+            (
+                j["reason"].as_str(),
+                j["downloads"].as_u64(),
+                j["upkeep"].as_bool()
+            ),
+            (Some("charger"), Some(2), Some(true))
+        );
+        assert!(Waiting::default().json().is_none());
+    }
+
     #[test]
     fn the_pause_outlives_a_restart() {
         let dir = tempfile::tempdir().unwrap();

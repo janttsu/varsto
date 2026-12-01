@@ -1060,6 +1060,7 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
                     .then(|| num(&input, "min_copies", 1).clamp(1, 16) as u32),
                 include_lrv: yes(&input, "include_lrv"),
                 delete_after: yes(&input, "delete_after"),
+                mobile_data: yes(&input, "mobile_data"),
             };
             let ri = RunInfo {
                 kind: "gopro".into(),

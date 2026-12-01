@@ -198,6 +198,10 @@ pub struct GoproJob {
     /// Delete from the camera once confirmed, without being asked again.
     #[serde(default)]
     pub delete_after: bool,
+    /// Upload over mobile data for this import: the folder's "Wi-Fi only"
+    /// rule (`conditions`) does not hold this job's blocks back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mobile_data: bool,
     pub created_utc: i64,
     pub updated_utc: i64,
     pub state: GoproState,
@@ -420,6 +424,8 @@ pub struct GoproAddOptions {
     pub min_copies: Option<u32>,
     pub include_lrv: bool,
     pub delete_after: bool,
+    /// Upload over mobile data for this import (see `GoproJob::mobile_data`).
+    pub mobile_data: bool,
 }
 
 /// This device's GoPro settings (`state/gopro/settings.json`); the Wi-Fi
@@ -1172,6 +1178,7 @@ impl Engine {
             folder_parent: opts.folder_parent.clone(),
             include_lrv: opts.include_lrv,
             delete_after: opts.delete_after,
+            mobile_data: opts.mobile_data,
             created_utc: now,
             updated_utc: now,
             state: GoproState::Connecting,
@@ -1762,6 +1769,28 @@ impl Engine {
             }
         }
         let mut wait = ImportWait::Nothing;
+        // The device's conditions (`conditions`): on mobile data a Wi-Fi-only
+        // folder takes nothing in; the files stay in the spool and the job
+        // waits for the network, unless this import may use mobile data. A
+        // phone joined to the camera usually has mobile data as its network.
+        let rule = if job.mobile_data {
+            crate::conditions::FolderNetwork::Any
+        } else {
+            self.folder_network(&rec.folder_id)
+        };
+        if !ids.is_empty()
+            && !self
+                .conditions()
+                .decide(
+                    crate::conditions::WorkClass::Upload,
+                    &rule,
+                    Some(rec.folder_id.as_str()),
+                )
+                .is_go()
+        {
+            wait = ImportWait::Network;
+            ids.clear();
+        }
         if !ids.is_empty() {
             let before = job.state;
             job.state = GoproState::Importing;

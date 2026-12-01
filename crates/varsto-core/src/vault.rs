@@ -1097,6 +1097,11 @@ pub struct FolderMount {
     /// stop below it (`freespace`; default 5 %).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_free: Option<crate::freespace::MinFree>,
+    /// On which networks the folder's blocks move on this device
+    /// (`conditions`). Absent: Wi-Fi only on a phone, any network elsewhere.
+    /// Records (file names, changes) move on any network.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<crate::conditions::FolderNetwork>,
 }
 
 /// How a folder takes part in syncing on this device (a local setting: the

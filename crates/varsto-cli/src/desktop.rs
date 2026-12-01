@@ -1504,6 +1504,16 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
             Err(e) => Ok(request.respond(json_response(400, &json!({"error": format!("{e:#}")})))?),
         };
     }
+    if path == "/api/device/conditions" {
+        // The device's network and battery, posted by the phone app (or
+        // read here): no engine and no state lock, so a post during a long
+        // sync takes effect at once (the engine reads the same conditions).
+        let result = device_conditions(&method, &input);
+        return match result {
+            Ok(v) => Ok(request.respond(json_response(200, &v))?),
+            Err(e) => Ok(request.respond(json_response(400, &json!({"error": format!("{e:#}")})))?),
+        };
+    }
     let post = method == Method::Post;
     let result = match run_api(fixed, method, &path, &query, &input) {
         Ok(r) => r,
@@ -1705,6 +1715,27 @@ fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -
         }
     };
     Ok(json!({"ok": true, "folder": folder, "path": path, "bytes": body.read, "push": push}))
+}
+
+/// `GET /api/device/conditions`: what is known of this device's network and
+/// battery; `POST`: new conditions from the phone app (`{"clear": true}`
+/// forgets them). Answers with the view and, for a post, whether waiting
+/// work may go now (a sync round follows by itself).
+fn device_conditions(method: &Method, input: &Value) -> Result<Value> {
+    let c = varsto_core::conditions::process();
+    let mut freed = false;
+    if *method == Method::Post {
+        if input.get("clear").and_then(|v| v.as_bool()) == Some(true) {
+            c.clear();
+        } else {
+            let posted: varsto_core::conditions::DeviceConditions =
+                serde_json::from_value(input.clone()).context("device conditions")?;
+            freed = c.post(posted).freed;
+        }
+    }
+    let mut v = serde_json::to_value(c.view())?;
+    v["freed"] = json!(freed);
+    Ok(v)
 }
 
 /// What `pair_join` is doing now, for `GET /api/pair/join-status`.
@@ -2828,6 +2859,17 @@ fn logs_info(home: &std::path::Path) -> Value {
     })
 }
 
+/// "Do it now" (`"now": true`): what waits for Wi-Fi or the charger goes,
+/// on this network, for at most `DO_IT_NOW_SECS` (`conditions`).
+fn do_it_now(engine: &Engine, input: &Value) {
+    if input.get("now").and_then(|v| v.as_bool()) == Some(true) {
+        engine.conditions().force_for(DO_IT_NOW_SECS);
+    }
+}
+
+/// How long "Do it now" lasts at most (it ends sooner when the network changes).
+const DO_IT_NOW_SECS: i64 = 6 * 3600;
+
 fn background(input: &Value) -> bool {
     input
         .get("background")
@@ -2895,6 +2937,14 @@ fn api_unlocked(
                 Err(e) => log::debug!("recovery copies not checked: {e:#}"),
             }
             add_folder_access(&mut v, engine);
+            // Work that waits for Wi-Fi or the charger (`conditions`).
+            if let Some(w) = service.waiting_json() {
+                v["waiting"] = w;
+            }
+            let cv = engine.conditions().view();
+            if cv.conditions.is_some() {
+                v["device_conditions"] = serde_json::to_value(cv)?;
+            }
             let waiting = engine.records_waiting3();
             if waiting > 0 {
                 v["records_waiting"] = json!(waiting);
@@ -3473,6 +3523,7 @@ fn api_unlocked(
             // Queued for the service's own sync round, which runs with the
             // engine out of the state: the answer comes at once. Asked for
             // by hand: storages resting after failures are tried again.
+            do_it_now(engine, input);
             engine.retry_storages_now();
             engine.retry_peers_now();
             service.request_sync();
@@ -3482,6 +3533,7 @@ fn api_unlocked(
             // Runs with the engine taken out of the state (`run_api`):
             // status, pause, lock and quit answer meanwhile. "Sync now": a
             // storage or peer resting after failures is tried again at once.
+            do_it_now(engine, input);
             engine.retry_storages_now();
             engine.retry_peers_now();
             let folder = opt(input, "folder");
@@ -4267,6 +4319,15 @@ fn api_unlocked(
                 service.request_sync();
             }
             Ok(out)
+        }
+        (Method::Post, "/api/folder/network") => {
+            let rule = match opt(input, "network").as_deref() {
+                None | Some("default") => None,
+                Some(r) => Some(varsto_core::conditions::FolderNetwork::parse_setting(r)?),
+            };
+            let now = engine.set_folder_network(&s(input, "folder")?, rule)?;
+            service.request_sync();
+            Ok(json!({"ok": true, "network": now.setting(), "text": now.describe()}))
         }
         (Method::Post, "/api/folder/min-free") => {
             let m = min_free_input(input)?;
@@ -5942,6 +6003,115 @@ mod tests {
     /// Every sentence the Help page can show has a Finnish and a Swedish
     /// translation (the templates are the English string literals of
     /// `help.rs` given to `t0`/`tx` and the buttons' labels).
+    /// A phone on mobile data (`conditions`): "Sync on" per folder, the
+    /// blocks of a Wi-Fi-only folder wait and the status says so, and "Do it
+    /// now" sends them.
+    #[test]
+    fn folder_network_rule_waiting_line_and_do_it_now() {
+        use varsto_core::conditions::{Conditions, DeviceConditions, Network};
+        use varsto_core::storage::StorageSpec;
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let (mut engine, _) = Engine::init(&home, "phone", "pass phrase 123").unwrap();
+        let phone = Arc::new(Conditions::new(true));
+        phone.post(DeviceConditions {
+            network: Network::Cellular,
+            metered: true,
+            charging: true,
+            ..Default::default()
+        });
+        engine.set_conditions(phone.clone());
+        engine
+            .add_storage(StorageSpec::LocalDir {
+                name: "box".into(),
+                path: tmp.path().join("box"),
+                cold: false,
+                carrier: false,
+                place: String::new(),
+                min_free: None,
+            })
+            .unwrap();
+        let docs = tmp.path().join("docs");
+        std::fs::create_dir_all(&docs).unwrap();
+        engine.add_folder("docs", &docs).unwrap();
+        let mut st = State {
+            home,
+            engine: Some(engine),
+            token: "t".into(),
+            bound: "127.0.0.1:0".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        let status = |st: &mut State| api(st, Method::Get, "/api/status", "", &json!({})).unwrap();
+        let v = status(&mut st);
+        assert_eq!(v["folders"][0]["network"], "wifi", "a phone's default");
+        assert!(v.get("waiting").is_none());
+        // Any network: the blocks go on mobile data.
+        let r = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "any"}),
+        )
+        .unwrap();
+        assert_eq!(r["network"], "any");
+        std::fs::write(docs.join("a.bin"), vec![7u8; 50_000]).unwrap();
+        let r = api(&mut st, Method::Post, "/api/sync", "", &json!({})).unwrap();
+        assert!(r[0]["push"]["chunks_uploaded"].as_u64().unwrap() > 0, "{r}");
+        // Back to the default: they wait, and the status says so.
+        api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "default"}),
+        )
+        .unwrap();
+        assert!(api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "cellular"})
+        )
+        .is_err());
+        let e = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "ssid:home"}),
+        )
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("not supported yet"), "{e:#}");
+        std::fs::write(docs.join("b.bin"), vec![8u8; 50_000]).unwrap();
+        let r = api(&mut st, Method::Post, "/api/sync", "", &json!({})).unwrap();
+        assert_eq!(r[0]["push"]["held_by_conditions"], 1, "{r}");
+        assert_eq!(r[0]["push"]["held_for"], "wifi");
+        let v = status(&mut st);
+        assert_eq!(v["waiting"]["reason"], "wifi");
+        assert_eq!(v["waiting"]["uploads"], 1);
+        assert_eq!(v["device_conditions"]["conditions"]["network"], "cellular");
+        assert_eq!(st.service.summary()["waiting"]["uploads"], 1);
+        // "Do it now".
+        let r = api(
+            &mut st,
+            Method::Post,
+            "/api/sync",
+            "",
+            &json!({"now": true}),
+        )
+        .unwrap();
+        assert!(r[0]["push"]["chunks_uploaded"].as_u64().unwrap() > 0, "{r}");
+        assert!(r[0]["push"].get("held_by_conditions").is_none());
+        assert!(status(&mut st).get("waiting").is_none());
+        assert!(phone.view().forced_until_utc.is_some());
+    }
+
     #[test]
     fn status_carries_the_protection_of_each_folder() {
         use varsto_core::storage::StorageSpec;

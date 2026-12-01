@@ -118,6 +118,7 @@ fn options(lab: &Lab, min_copies: u32) -> GoproAddOptions {
         min_copies: Some(min_copies),
         include_lrv: false,
         delete_after: false,
+        mobile_data: false,
     }
 }
 
@@ -492,4 +493,49 @@ fn a_camera_that_does_not_answer_is_waited_for() {
     assert!(lab.a.gopro_to_run().is_empty());
     lab.a.gopro_remove(&job.id).unwrap();
     assert!(!job.spool_dir.exists());
+}
+
+/// A phone on mobile data (`conditions`): the camera folder is Wi-Fi only,
+/// so the files wait in the spool; on Wi-Fi they are stored and confirmed.
+/// A job told to upload over mobile data does so at once.
+#[test]
+fn on_mobile_data_the_files_wait_unless_the_job_may_use_it() {
+    use varsto_core::conditions::{Conditions, DeviceConditions, Network};
+    let cellular = || DeviceConditions {
+        network: Network::Cellular,
+        metered: true,
+        charging: true,
+        ..Default::default()
+    };
+    let mut lab1 = lab();
+    let phone = std::sync::Arc::new(Conditions::new(true));
+    phone.post(cellular());
+    lab1.a.set_conditions(phone.clone());
+    let job = add(&mut lab1);
+    let id = job.id.clone();
+    let mut env1 = env();
+    let j = run(&mut lab1, &id, &mut env1);
+    assert_eq!(j.state, GoproState::WaitingNetwork, "{j:#?}");
+    assert_eq!(spool_files(&j).len(), 3);
+    assert!(j.confirmed_utc.is_none());
+    phone.post(DeviceConditions {
+        network: Network::Wifi,
+        metered: false,
+        ..cellular()
+    });
+    let j = run(&mut lab1, &id, &mut env1);
+    assert_eq!(j.state, GoproState::Confirmed, "{j:#?}");
+    assert!(spool_files(&j).is_empty());
+
+    // Another card, another job that may use mobile data.
+    let mut lab = lab();
+    let phone = std::sync::Arc::new(Conditions::new(true));
+    phone.post(cellular());
+    lab.a.set_conditions(phone);
+    let mut o = options(&lab, 1);
+    o.mobile_data = true;
+    let job = lab.a.gopro_add(&o).unwrap();
+    assert!(job.mobile_data);
+    let j = run(&mut lab, &job.id, &mut env());
+    assert_eq!(j.state, GoproState::Confirmed, "{j:#?}");
 }

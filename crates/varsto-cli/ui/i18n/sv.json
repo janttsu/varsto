@@ -1,5 +1,16 @@
 {
  "strings": {
+  "Upload over mobile data for this import": "Ladda upp via mobildata för den här importen",
+  "Do it now": "Gör det nu",
+  "Waiting for more battery": "Väntar på mer batteri",
+  "Waiting for the device to cool down": "Väntar på att enheten ska svalna",
+  "Waiting for one of the folder's Wi-Fi networks": "Väntar på ett av mappens Wi-Fi-nätverk",
+  "Verification and other upkeep": "Kontroller och annat underhåll",
+  "Sync on": "Synka via",
+  "Any network": "Alla nätverk",
+  "Wi-Fi only": "Endast Wi-Fi",
+  "Only on chosen Wi-Fi networks": "Endast i valda Wi-Fi-nätverk",
+  "File names and changes still sync on mobile data.": "Filnamn och ändringar synkas ändå även via mobildata.",
   "The letter is longer than 60 KiB. Shorten it first.": "Brevet är större än 60 KiB. Korta ned det först.",
   "Only the recipient can read a letter.": "Bara mottagaren kan läsa ett brev.",
   "New letter": "Nytt brev",
@@ -2129,6 +2140,14 @@
   "waiting for the first listing": "väntar på första listan"
  },
  "patterns": [
+  [
+   "^Files to upload: (\\d+)$",
+   "Filer att ladda upp: $1"
+  ],
+  [
+   "^Files to download: (\\d+)$",
+   "Filer att hämta: $1"
+  ],
   [
    "^Waiting for (.+) to pick it up$",
    "Väntar på att $1 ska ta emot den"

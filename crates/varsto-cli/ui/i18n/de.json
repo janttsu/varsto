@@ -235,6 +235,14 @@
   ],
   "patterns": [
   [
+   "^Files to upload: (\\d+)$",
+   "Hochzuladende Dateien: $1"
+  ],
+  [
+   "^Files to download: (\\d+)$",
+   "Herunterzuladende Dateien: $1"
+  ],
+  [
    "^Waiting for (.+) to pick it up$",
    "Warten, bis $1 die Anfrage übernimmt"
   ],
@@ -1152,6 +1160,17 @@
     ]
   ],
   "strings": {
+  "Upload over mobile data for this import": "Für diesen Import auch über mobile Daten hochladen",
+  "Do it now": "Jetzt ausführen",
+  "Waiting for more battery": "Warten auf mehr Akkuladung",
+  "Waiting for the device to cool down": "Warten, bis das Gerät abgekühlt ist",
+  "Waiting for one of the folder's Wi-Fi networks": "Warten auf eines der WLANs des Ordners",
+  "Verification and other upkeep": "Prüfungen und andere Wartung",
+  "Sync on": "Synchronisieren über",
+  "Any network": "Jedes Netzwerk",
+  "Wi-Fi only": "Nur WLAN",
+  "Only on chosen Wi-Fi networks": "Nur in ausgewählten WLANs",
+  "File names and changes still sync on mobile data.": "Dateinamen und Änderungen werden auch über mobile Daten synchronisiert.",
   "The letter is longer than 60 KiB. Shorten it first.": "Der Brief ist länger als 60 KiB. Kürze ihn zuerst.",
   "Only the recipient can read a letter.": "Nur der Empfänger kann einen Brief lesen.",
   "New letter": "Neuer Brief",
