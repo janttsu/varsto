@@ -83,10 +83,9 @@ fn gopro_commands() {
             "box",
             "--download-dir",
             root.join("dl").to_str().unwrap(),
-            // The default reserve (15% of the disk) depends on how full the
-            // machine running the test is.
+            // A small reserve, independent of the runner's disk.
             "--free-min",
-            "1%",
+            "1MB",
         ],
     );
     assert_eq!(job["state"], "confirmed", "{job:#}");

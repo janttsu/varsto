@@ -11,9 +11,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use varsto_core::chunking::ChunkerParams;
-use varsto_core::engine::{
-    GoproAddOptions, GoproEnv, GoproFileStatus, GoproJob, GoproState, DEFAULT_GOPRO_FREE_MIN,
-};
+use varsto_core::engine::{GoproAddOptions, GoproEnv, GoproFileStatus, GoproJob, GoproState};
 use varsto_core::gopro::fake::{FakeCamera, ListMode};
 use varsto_core::pool::DiskSpace;
 use varsto_core::storage::StorageSpec;
@@ -113,7 +111,8 @@ fn options(lab: &Lab, min_copies: u32) -> GoproAddOptions {
         base_url: Some(lab.camera.url()),
         folder: Some("camera".into()),
         storages: vec!["box".into()],
-        free_min: DEFAULT_GOPRO_FREE_MIN,
+        // A small reserve, independent of the disk the test runs on.
+        free_min: varsto_core::freespace::MinFree::parse("1MB").unwrap(),
         spool_parent: lab.root.join("spool"),
         folder_parent: lab.root.join("folders"),
         min_copies: Some(min_copies),
@@ -310,7 +309,10 @@ fn a_crash_between_download_and_import_loses_nothing() {
 #[test]
 fn a_small_disk_is_filled_one_batch_at_a_time() {
     let mut lab = lab();
-    let job = add(&mut lab);
+    // The reserve is 15 % of the (injected) disk size, not of the real disk.
+    let mut o = options(&lab, 1);
+    o.free_min = varsto_core::freespace::MinFree::parse("15%").unwrap();
+    let job = lab.a.gopro_add(&o).unwrap();
     let id = job.id.clone();
     // The reserve is 15 % of 10 MB; room for about one video above it.
     let total = 10_000_000u64;
