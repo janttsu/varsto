@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chiffrement post-quantique : pourquoi maintenant, ce que Varsto utilise, et est-ce toujours sûr</title>
+<meta name="description" content="Pourquoi les fichiers conservés pendant des décennies devraient déjà être protégés contre les ordinateurs quantiques, quels algorithmes Varsto utilise, et ce que les résultats sur les réseaux euclidiens publiés hier par Anthropic signifient pour eux.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Chiffrement post-quantique : pourquoi maintenant, ce que Varsto utilise, et est-ce toujours sûr">
+<meta property="og:description" content="Pourquoi les fichiers conservés pendant des décennies devraient déjà être protégés contre les ordinateurs quantiques, quels algorithmes Varsto utilise, et ce que les résultats sur les réseaux euclidiens publiés hier par Anthropic signifient pour eux.">
+<meta property="og:url" content="https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-01-post-quantum-encryption.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-01-post-quantum-encryption.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Chiffrement post-quantique : pourquoi maintenant, ce que Varsto utilise, et est-ce toujours sûr","description":"Pourquoi les fichiers conservés pendant des décennies devraient déjà être protégés contre les ordinateurs quantiques, quels algorithmes Varsto utilise, et ce que les résultats sur les réseaux euclidiens publiés hier par Anthropic signifient pour eux.","datePublished":"2026-12-01","url":"https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html","inLanguage":"fr","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fr/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=3886a51cdd">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Logiciel alpha, pas pour des données de production.</strong> Des erreurs peuvent entraîner une perte de données, le format de stockage peut changer sans outil de migration et le chiffrement n'a pas encore été audité. Conservez vos propres sauvegardes et vérifiez que vous pouvez en restaurer.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../fr/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../fr/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <nav class="main" aria-label="Menu principal">
+      <a href="../../fr/features/">Fonctionnalités</a>
+      <a href="../../fr/how-it-works/">Fonctionnement</a>
+      <a href="../../fr/compare/">Comparaison</a>
+      <a href="../../docs/">Documentation (en)</a>
+      <a href="../../fr/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Langue">FR</summary>
+        <nav class="pop-body langs" aria-label="Langue"><a href="../../blog/2026-12-01-post-quantum-encryption.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-01-post-quantum-encryption.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-12-01-post-quantum-encryption.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-01-post-quantum-encryption.html" hreflang="fr" lang="fr" aria-current="true">Français</a><a href="../../de/blog/2026-12-01-post-quantum-encryption.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-01-post-quantum-encryption.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-01-post-quantum-encryption.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../fr/downloads/">Télécharger</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../fr/">Projet</a><a href="../../fr/features/">Fonctionnalités</a><a href="../../fr/use-cases/">Cas d’usage</a><a href="../../fr/compare/">Comparaison</a><a href="../../fr/how-it-works/">Fonctionnement</a><a href="../../fr/screenshots/">Captures d’écran</a><a href="../../docs/">Documentation (en)</a><a href="../../fr/downloads/">Téléchargements</a><a href="../../fr/blog/" aria-current="page">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../fr/contribute/">Contribuer</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Chiffrement post-quantique : pourquoi maintenant, ce que Varsto utilise, et est-ce toujours sûr</h1><p class="note"><time datetime="2026-12-01">2026-12-01</time></p>
+<p>Hier, Anthropic a publié quatre articles de recherche sur la cryptographie fondée sur les réseaux euclidiens, les mathématiques qui sous-tendent les nouveaux standards de chiffrement post-quantique. L’un d’eux décrit un algorithme quantique contre ces mathématiques. Varsto utilise ces standards, alors c’est le bon jour pour expliquer ce que fait Varsto, pourquoi, et si quelque chose a changé.</p>
+<p>La réponse courte : d’après ce que l’on sait aujourd’hui, les données chiffrées avec Varsto sont sûres, et Varsto ne repose pas uniquement sur les réseaux euclidiens.</p>
+<h2 id="pourquoi-passer-dès-maintenant-au-chiffrement-post-quantique">Pourquoi passer dès maintenant au chiffrement post-quantique</h2>
+<p>Un ordinateur quantique assez puissant casserait les algorithmes à clé publique que presque tout le monde utilise aujourd’hui : RSA et les courbes elliptiques, dont X25519 et Ed25519. Personne n’a encore une telle machine, et personne ne sait quand elle existera. Il y a pourtant trois raisons de ne pas attendre.</p>
+<ul>
+<li><strong>Collecter maintenant, déchiffrer plus tard (harvest now, decrypt later).</strong> Des données chiffrées peuvent être copiées aujourd’hui et conservées jusqu’au moment où l’on pourra les ouvrir. Ce que vous stockez sur le disque ou le cloud de quelqu’un d’autre est exactement le genre de données qui peut être copié.</li>
+<li><strong>Les archives vivent longtemps.</strong> Les photos, les documents et les sauvegardes sont conservés pendant des décennies. Le chiffrement doit tenir aussi longtemps que les données comptent, pas seulement jusqu’à l’an prochain.</li>
+<li><strong>La migration est lente.</strong> Changer les algorithmes dans les formats, les appareils et les logiciels prend des années. Commencer quand la menace est devenue réelle est trop tard.</li>
+</ul>
+<p>Les standards sont prêts. En août 2024, le NIST a finalisé ML-KEM (<a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>) pour l’échange de clés, ainsi que ML-DSA (<a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>) et SLH-DSA (<a href="https://csrc.nist.gov/pubs/fips/205/final">FIPS 205</a>) pour les signatures.</p>
+<h2 id="ce-que-varsto-utilise">Ce que Varsto utilise</h2>
+<p>Varsto a trois couches de cryptographie. Les détails se trouvent dans la <a href="../../docs/alpha-0-format.html">spécification du format</a> et la <a href="../../docs/key-hierarchy.html">hiérarchie des clés</a>.</p>
+<ul>
+<li><strong>Le contenu des fichiers, les noms de fichiers et les métadonnées</strong> sont chiffrés avec XChaCha20-Poly1305 sous des clés de 256 bits. Les clés sont dérivées les unes des autres avec BLAKE3, et une phrase secrète est renforcée avec Argon2id. Cette couche est symétrique. Les ordinateurs quantiques affaiblissent bien moins le chiffrement symétrique que le chiffrement à clé publique, et des clés de 256 bits laissent une large marge.</li>
+<li><strong>Les clés qui voyagent vers un autre appareil</strong>, quand vous associez un nouvel appareil ou donnez à quelqu’un l’accès à un dossier, sont scellées avec un hybride de X25519 et ML-KEM-768. Les deux produisent un secret, et les deux secrets sont hachés ensemble pour donner la clé utilisée.</li>
+<li><strong>Les signatures</strong> sur les enregistrements d’appareils et sur les enregistrements signés du coffre sont un hybride de Ed25519 et ML-DSA-65. Une signature n’est acceptée que si les deux parties sont valides.</li>
+</ul>
+<p>La raison des hybrides est simple. ML-KEM et ML-DSA sont nouveaux, et X25519 et Ed25519 sont attaqués sans succès depuis longtemps, mais un ordinateur quantique les casserait. Avec les deux ensemble, un attaquant doit casser les deux : la partie classique, ce qui demande un grand ordinateur quantique, et la partie post-quantique, ce qui demande une attaque sur les réseaux euclidiens que personne ne possède.</p>
+<p>Tout n’est pas encore hybride. Par exemple, les connexions directes entre vos appareils utilisent TLS 1.3 avec un échange de clés classique, et les téléchargements des versions sont signés avec Ed25519. Le contenu des fichiers circule dans ces connexions sous la forme des mêmes blocs chiffrés que ceux qui se trouvent sur vos stockages, donc une connexion enregistrée aujourd’hui ne révélera pas le contenu des fichiers plus tard.</p>
+<h2 id="ce-quanthropic-a-publié">Ce qu’Anthropic a publié</h2>
+<p>D’après les comptes rendus (<a href="https://thenextweb.com/news/anthropic-claude-theoretical-attack-post-quantum-encryption">The Next Web</a>, <a href="https://pasqualepillitteri.it/en/news/38170/anthropic-lattice-attack-ml-kem">Pasquale Pillitteri</a>), l’un des quatre articles donne un algorithme quantique qui résout certains problèmes sur les réseaux structurés, ceux sur lesquels reposent ML-KEM et ML-DSA, plus vite que toute méthode connue jusque-là. Les trois autres renforcent l’argument théorique en faveur des réseaux non structurés.</p>
+<p>Le gain de vitesse est théorique. Il n’apparaît que lorsque la dimension du réseau dépasse de très loin les tailles utilisées en pratique. Aux tailles qu’utilisent ML-KEM et ML-DSA, le nouvel algorithme coûte bien plus cher que les attaques déjà connues, et celles-ci étaient hors de portée. Les cryptographes qui ont relu le travail avant sa publication ont qualifié l’attaque de "galactique". Cela vaut même pour les plus petits jeux de paramètres, ML-KEM-512 et ML-DSA-44. Varsto utilise les jeux intermédiaires, ML-KEM-768 et ML-DSA-65.</p>
+<p>Anthropic dit elle-même que ces résultats n’ont aucune conséquence pratique pour les systèmes de sécurité actuels, et elle continue de compter ces deux standards parmi les algorithmes à clé publique les plus solides disponibles. Elle dit aussi que sa confiance à long terme dans les réseaux structurés est plus faible qu’avant. C’est un résumé juste : rien n’est cassé, mais un nouveau type d’attaque existe là où il n’y en avait pas, et les attaques ont tendance à s’améliorer. Les preuves sont nouvelles et doivent encore être vérifiées par d’autres cryptographes.</p>
+<h2 id="les-données-chiffrées-avec-varsto-sont-elles-sûres-">Les données chiffrées avec Varsto sont-elles sûres ?</h2>
+<p>D’après ce que l’on sait aujourd’hui, oui.</p>
+<ul>
+<li><strong>Les données des fichiers ne sont pas du tout concernées.</strong> Le résultat porte sur les réseaux euclidiens. XChaCha20-Poly1305, BLAKE3 et Argon2id n’ont rien à voir avec eux.</li>
+<li><strong>ML-KEM-768 et ML-DSA-65 ne sont pas cassés</strong>, et le nouvel algorithme est loin de les casser.</li>
+<li><strong>Même des réseaux euclidiens entièrement cassés ne suffiraient pas.</strong> Un attaquant devrait encore casser X25519 ou Ed25519, et cela demande un grand ordinateur quantique qui n’existe pas. C’est le cas pour lequel les hybrides sont conçus.</li>
+</ul>
+<p>Deux limites honnêtes. Varsto est un logiciel alpha et sa conception cryptographique n’a pas encore été relue par un tiers, donc cet article porte sur le choix des algorithmes, pas sur une garantie concernant l’implémentation. Et personne ne peut promettre ce que les mathématiques découvriront dans dix ans.</p>
+<h2 id="ce-que-nous-ferons">Ce que nous ferons</h2>
+<p>Nous suivons la relecture des articles et ce que recommande le NIST. Si le conseil devient d’utiliser des paramètres plus grands ou d’autres fondements, comme HQC, l’échange de clés fondé sur les codes que le NIST a choisi en 2025, ou SLH-DSA, fondé sur les fonctions de hachage, pour les signatures, Varsto changera.</p>
+<p>Le format est conçu avec cela en tête : chaque coffre a une version de format, et les objets chiffrés, les signatures et les clés scellées sont liés aux algorithmes qu’ils utilisent, de sorte qu’un format ultérieur peut en utiliser d’autres. Varsto ne peut pas aujourd’hui changer d’algorithmes dans un coffre existant. Un changement viendrait sous la forme d’une nouvelle version de format, et pendant l’alpha, une nouvelle version de format a voulu dire recréer le coffre.</p>
+<p>Le conseil des cryptographes est le même qu’avant la publication d’hier : continuer à passer au chiffrement post-quantique, utiliser des hybrides, et être prêt à changer d’algorithmes. Un ordinateur quantique casse RSA et les courbes elliptiques bien plus facilement qu’il ne casse les réseaux euclidiens.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../fr/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Synchronisation et sauvegarde de fichiers chiffrées sur votre propre stockage.</p></div>
+    <div><h2>Produit</h2><nav aria-label="Produit"><a href="../../fr/">Projet</a><a href="../../fr/features/">Fonctionnalités</a><a href="../../fr/use-cases/">Cas d’usage</a><a href="../../fr/screenshots/">Captures d’écran</a><a href="../../fr/downloads/">Téléchargements</a></nav></div>
+    <div><h2>Découvrir</h2><nav aria-label="Découvrir"><a href="../../fr/how-it-works/">Fonctionnement</a><a href="../../fr/compare/">Comparaison</a><a href="../../docs/">Documentation (en)</a><a href="../../fr/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Communauté</h2><nav aria-label="Communauté"><a href="../../forum/">Forum (en)</a><a href="../../fr/contribute/">Contribuer</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto est un nom de travail. Code source : <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source sous licence GNU AGPL-3.0 avec des conditions supplémentaires.</span>
+    <span>Pas de cookies, pas de suivi. Le serveur web conserve un journal d’accès ordinaire pendant sept jours au plus.</span>
+    <span><a href="../../docs/security-policy.html">Politique de sécurité</a> · <a href="../../docs/licence.html">Licence</a> · <a href="../../docs/trademark.html">Marque</a> (en anglais)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>
