@@ -122,7 +122,7 @@ class SyncTest(unittest.TestCase):
         self.assertIn("screenshots-fi/desktop-overview-light.png?v=", fi)
         self.assertIn('alt="a" width="64" height="41"', fi)
         self.assertIn('alt="b" width="30" height="60"', fi)  # shared native shot, English set
-        self.assertIn("Kuvattu automaattisesti versiosta 9.9.9-test (commit 0123456) 2026-01-02, GitHub Actions -ajo 7.", fi)
+        self.assertIn("Kuvattu automaattisesti versiosta 9.9.9-test (commit 0123456), 2026-01-02, GitHub Actions -ajo 7.", fi)
         sv = (self.site / "sv/screenshots/index.html").read_text()
         self.assertIn('alt="a" width="64" height="42"', sv)
         fr = (self.site / "fr/screenshots/index.html").read_text()
