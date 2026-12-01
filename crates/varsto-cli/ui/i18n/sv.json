@@ -1926,6 +1926,17 @@
   "Start import": "Starta importen",
   "Finished": "Klara",
   "This device imports its own folders only. Import other sources on a computer of the vault: the folder then reaches this device like any other.": "Den här enheten importerar bara sina egna mappar. Importera andra källor på en dator i valvet: mappen når sedan den här enheten som vilken annan som helst.",
+  "Run on": "Kör på",
+  "This phone cannot download torrents or YouTube itself; a computer of your vault does it.": "Den här telefonen kan inte ladda ner torrenter eller YouTube själv; en dator i ditt valv gör det.",
+  "This phone cannot download YouTube videos itself; a computer of your vault does it. None can yet: open Varsto on a computer that has yt-dlp installed, and it appears here.": "Den här telefonen kan inte ladda ner YouTube-videor själv; en dator i ditt valv gör det. Ingen kan än: öppna Varsto på en dator där yt-dlp är installerat, så dyker den upp här.",
+  "This phone cannot download torrents itself; a computer of your vault does it. None can yet: open Varsto on a computer that has transmission-daemon installed, and it appears here.": "Den här telefonen kan inte ladda ner torrenter själv; en dator i ditt valv gör det. Ingen kan än: öppna Varsto på en dator där transmission-daemon är installerat, så dyker den upp här.",
+  "That computer downloads with its own download directory and settings, and picks the request up at its next sync.": "Den datorn laddar ner till sin egen nedladdningsmapp och med sina egna inställningar, och tar upp begäran vid nästa synkronisering.",
+  "Waiting for the other device": "Väntar på den andra enheten",
+  "Started on the other device": "Startad på den andra enheten",
+  "Refused": "Avvisad",
+  "Removed on the other device": "Borttagen på den andra enheten",
+  "Runs on": "Körs på",
+  "The job was removed on this device": "Jobbet togs bort på den här enheten",
   "Torrents are imported on Linux only: Varsto drives a transmission-daemon on the same computer.": "Torrenter importeras bara på Linux: Varsto styr en transmission-daemon på samma dator.",
   "YouTube imports run on computers only (Linux, macOS, Windows), with yt-dlp.": "YouTube-importer körs bara på datorer (Linux, macOS, Windows) med yt-dlp.",
   "yt-dlp was not found on this computer. Install it (pacman -S yt-dlp, apt install yt-dlp or brew install yt-dlp), keep it up to date, then start the import.": "yt-dlp hittades inte på den här datorn. Installera det (pacman -S yt-dlp, apt install yt-dlp eller brew install yt-dlp), håll det uppdaterat och starta sedan importen.",
@@ -2085,6 +2096,50 @@
   "No analysis yet. Write one yourself.": "Ingen analys ännu. Skriv en själv."
  },
  "patterns": [
+  [
+   "^Waiting for (.+) to pick it up$",
+   "Väntar på att $1 ska ta emot den"
+  ],
+  [
+   "^(.+) has it$",
+   "$1 har den"
+  ],
+  [
+   "^Import queued on (.+)$",
+   "Import köad på $1"
+  ],
+  [
+   "^(.+) free on the download disk, (.+) of it is kept free; the size is known once the job has listed what it downloads$",
+   "$1 ledigt på nedladdningsdisken, varav $2 hålls ledigt; storleken blir känd när jobbet har listat vad det laddar ner"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it fits in one go$",
+   "Totalt $1; $2 ledigt på nedladdningsdisken, varav $3 hålls ledigt; det ryms på en gång"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; it is downloaded in (\\d+) batches$",
+   "Totalt $1; $2 ledigt på nedladdningsdisken, varav $3 hålls ledigt; det laddas ner i $4 omgångar"
+  ],
+  [
+   "^(.+) in all; (.+) free on the download disk, (.+) of it is kept free; the largest file \\((.+)\\) does not fit in the (.+) left: free space before starting$",
+   "Totalt $1; $2 ledigt på nedladdningsdisken, varav $3 hålls ledigt; den största filen ($4) ryms inte i de $5 som finns kvar: frigör utrymme innan du startar"
+  ],
+  [
+   "^this device cannot run YouTube imports \\(yt-dlp was not found\\)$",
+   "den här enheten kan inte köra YouTube-importer (yt-dlp hittades inte)"
+  ],
+  [
+   "^this device cannot run torrent imports \\(transmission-daemon was not found\\)$",
+   "den här enheten kan inte köra torrent-importer (transmission-daemon hittades inte)"
+  ],
+  [
+   "^this device cannot run YouTube imports$",
+   "den här enheten kan inte köra YouTube-importer"
+  ],
+  [
+   "^this device cannot run torrent imports$",
+   "den här enheten kan inte köra torrent-importer"
+  ],
   [
    "^Is this (.+)'s request\\?$",
    "Är det här begäran från $1?"

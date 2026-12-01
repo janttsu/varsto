@@ -1180,6 +1180,7 @@ html[data-density="compact"] body:not([data-mobile="1"]) #files tbody tr, html[d
 .f3-words { background: var(--surface-2, rgba(127, 127, 127, 0.12)); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
 
 /* Import page: the sources as cards (step 1), the imports in progress. */
+.ij-local-only.remote-off { display: none !important; }
 .ij-step { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: var(--text-2); }
 .ij-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0 0 8px; }
 button.ij-source { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; height: auto; min-height: 104px; padding: 12px 14px; text-align: left; white-space: normal; font-weight: 400; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }

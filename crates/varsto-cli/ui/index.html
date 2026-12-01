@@ -704,15 +704,21 @@
             <p class="muted small">A file is removed from the source only when it has not changed since it was imported, Varsto still has the same file, every block of it is on a storage that reads it back intact, and the folder's durability policy is met for it (for example, checked by another of your devices). Files that do not qualify yet stay; import again later, or use Remove safe files below. Varsto's own folders and git-annex repositories are never emptied, and nothing outside the source is touched.</p>
           </div>
           <div data-kinds="torrent youtube">
+            <div id="import-runon" class="hidden">
+              <label>Run on <select name="run_on" id="import-run-on"></select></label>
+              <p class="muted small hidden" id="import-runon-phone">This phone cannot download torrents or YouTube itself; a computer of your vault does it.</p>
+              <p class="muted small hidden" id="import-runon-note">That computer downloads with its own download directory and settings, and picks the request up at its next sync.</p>
+            </div>
+            <p class="muted small hidden" id="import-preflight"></p>
             <label>Storage <select name="storage" id="import-storage"></select><span class="hint muted">where the folder's files are kept</span></label>
             <label>Keep free on the download disk <input name="free_min" value="15%" autocomplete="off"><span class="hint muted">a share (15%) or an amount (20GB); never less than Varsto's own minimum</span></label>
-            <label>Download directory <input name="download_dir" id="import-download-dir" placeholder="transmission's own download directory" autocomplete="off"><span class="hint muted">not inside a Varsto folder</span></label>
+            <label class="ij-local-only">Download directory <input name="download_dir" id="import-download-dir" placeholder="transmission's own download directory" autocomplete="off"><span class="hint muted">not inside a Varsto folder</span></label>
             <label>Copies on storages before a file leaves the download disk <input name="min_copies" type="number" min="1" max="16" step="1" value="1" inputmode="numeric"></label>
           </div>
-          <div data-kinds="torrent">
+          <div data-kinds="torrent" class="ij-local-only">
             <label class="inline"><input type="checkbox" name="verify_existing"> Download files the folder has already and compare them</label>
           </div>
-          <details data-kinds="youtube" class="ij-advanced">
+          <details data-kinds="youtube" class="ij-advanced ij-local-only">
             <summary>Advanced</summary>
             <label>Pause between videos (seconds) <input name="sleep" value="25-65" autocomplete="off"><span class="hint muted">chosen at random in this range</span></label>
             <label>Pause between requests (seconds) <input name="sleep_requests" type="number" min="0" step="1" value="2" inputmode="numeric"></label>
