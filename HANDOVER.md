@@ -4,6 +4,44 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/conditions` (2026-12-01)
+
+Section C of the GoPro/YouTube/power plan: device conditions. User guide
+`docs/battery-and-mobile-data.md`, spec section 85.
+
+- Core: `crates/varsto-core/src/conditions.rs` (`DeviceConditions`,
+  `WorkClass`, `FolderNetwork`, `decide`, the shared `Conditions` with
+  `process()` for every engine of a process, `Held` error, `probe_linux`).
+  `FolderMount.network` (serde default, skipped when absent: every struct
+  literal of `FolderMount` needs `network: None`; branches made before this
+  one will need that line in their new literals).
+- Push (`push_inner`/`upload_missing`): with uploads held, records go and no
+  pack, map record or thumbnail is written; a flip mid-upload breaks out of
+  the files loop through the normal tail. Pull: `pull_gate` marks the folder
+  being pulled; `download_with` (before the temporary file), `cache_file` and
+  `prefetch_small` refuse network fetches with `conditions::Held`, and every
+  existing "file out of reach" path keeps the file in `pending_remote`
+  (`PullReport::not_fetched` counts it as held). `fetch_file` is never held.
+  The pull now reads map and manifest records before retrying pending files
+  (was after): otherwise a file held on the uploader took two pulls.
+- Service: `upkeep_class` by step name (no change to `UPKEEP_STEPS` or its
+  constructors; an unknown step is upkeep, "gopro" is interactive, "import
+  requests" metadata), skipped steps recorded in `ServiceState.waiting`;
+  timer and change rounds wait while metadata waits on a phone; interval
+  stretched on battery; `p2p::set_objects_later` answers 503 "later" to
+  object requests; `POST /api/device/conditions` is engine- and lock-free.
+- Android: `Conditions.kt` (default network, VPN underlying network, battery,
+  power save, thermal, data saver; posts on change, every 5 min, every 15 s
+  while the service does not answer). `CameraUpload.kt` lost its Wi-Fi and
+  charger switches (prefs removed once, `Settings.migrate`), and remembers
+  frees refused while blocks wait (`camera-upload-free.txt`). Not built
+  locally; CI builds it. Not tried on a real phone.
+- Open: the SSID allow-list in the interface (the rule exists in the core and
+  the CLI); iOS/macOS/Windows providers; Linux reads no SSID; the camera
+  upload's old "Only on Wi-Fi" choice is not carried into the folder rule
+  (the phone default is Wi-Fi only, which is what it asked for; a user who
+  had it off gets Wi-Fi only too, by the owner's decision).
+
 ## Branch `fix/download-progress` (2026-11-30)
 
 A phone downloading a 6.9 GB folder reported `total` 0, so no bar and no

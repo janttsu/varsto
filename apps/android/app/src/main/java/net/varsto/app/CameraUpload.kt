@@ -271,7 +271,7 @@ class CameraUpload(private val context: Context, private val progress: (String?)
      */
     private fun freeLater(given: Api?, add: String?) {
         val waiting = LinkedHashSet<String>()
-        if (freeFile.exists()) freeFile.forEachLine { if (it.isNotBlank()) waiting += it.trim() }
+        if (freeFile.exists()) freeFile.forEachLine { if (it.isNotBlank()) waiting += it }
         if (add != null) waiting += add
         if (waiting.isEmpty()) return
         val api = given ?: Api.connect(context)
