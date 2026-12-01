@@ -267,3 +267,13 @@ pub(crate) fn describe_jobs(list: &[GoproJob], files: bool) -> String {
     }
     out.join("\n")
 }
+
+/// Lines for `varsto status` (read without the passphrase): the jobs that are
+/// not confirmed yet.
+pub fn status_lines(home: &Path) -> Vec<String> {
+    varsto_core::engine::gopro_jobs_at(home)
+        .into_iter()
+        .filter(|j| j.state != GoproState::Confirmed)
+        .map(|j| j.line())
+        .collect()
+}

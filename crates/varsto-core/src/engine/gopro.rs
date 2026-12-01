@@ -1574,6 +1574,7 @@ impl Engine {
                 skipped,
                 error,
             } => {
+                let deleted_none = deleted.is_empty();
                 for (i, t) in deleted {
                     if let Some(f) = job.files.get_mut(i) {
                         f.deleted_utc = Some(t);
@@ -1581,6 +1582,14 @@ impl Engine {
                 }
                 job.delete_requested = false;
                 if let Some(e) = error {
+                    // Nothing could be done (the camera is away): asked for
+                    // again at the next try, so that a deletion the owner
+                    // wanted is not dropped.
+                    if deleted_none && job.delete_after {
+                        job.delete_requested = true;
+                        job.camera_failures += 1;
+                        job.next_try_utc = now + camera_backoff(job.camera_failures);
+                    }
                     job.push_error(now, format!("deleting from the camera: {e}"));
                 }
                 for s in skipped {
