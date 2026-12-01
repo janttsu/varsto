@@ -1587,6 +1587,14 @@ enum FolderCmd {
         #[arg(action = clap::ArgAction::Set, value_parser = clap::value_parser!(bool))]
         on: bool,
     },
+    /// On which networks the folder's blocks move on this device: `any`,
+    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot),
+    /// `ssid:<name>[,<name>...]`, or `default` (Wi-Fi only on a phone, any
+    /// network elsewhere). File names and changes sync on any network.
+    Network {
+        folder: String,
+        rule: String,
+    },
     /// Download one placeholder file and keep it on this device.
     /// Give FOLDER PATH, or only the file's path on disk (the placeholder works too).
     Fetch {
@@ -1759,6 +1767,15 @@ fn min_free_arg(v: &str) -> Result<Option<varsto_core::freespace::MinFree>> {
         return Ok(None);
     }
     Ok(Some(varsto_core::freespace::MinFree::parse(t)?))
+}
+
+/// A folder's network rule from the command line or the API (`default`
+/// or empty: none of its own).
+fn network_rule_arg(rule: &str) -> Result<Option<varsto_core::conditions::FolderNetwork>> {
+    match rule.trim() {
+        "" | "default" => Ok(None),
+        r => Ok(Some(varsto_core::conditions::FolderNetwork::parse(r)?)),
+    }
 }
 
 fn min_free_text(v: Option<varsto_core::freespace::MinFree>) -> String {
@@ -4232,6 +4249,17 @@ fn run(cli: &Cli) -> Result<()> {
                         engine.set_folder_mode(name_or_id, m)?;
                     }
                     println!("folder {} attached at {}", id.short(), path.display());
+                }
+                FolderCmd::Network { folder, rule } => {
+                    let r = engine.set_folder_network(folder, network_rule_arg(rule)?)?;
+                    if cli.json {
+                        println!(
+                            "{}",
+                            serde_json::json!({"ok": true, "network": r.setting(), "text": r.describe()})
+                        );
+                    } else {
+                        println!("{folder}: blocks move on {} here", r.describe());
+                    }
                 }
                 FolderCmd::Selective { name_or_id, on } => {
                     engine.set_selective(name_or_id, *on)?;
@@ -7330,6 +7358,13 @@ fn folder_via_service(home: &std::path::Path, cmd: &FolderCmd) -> Result<Option<
                 serde_json::json!({"name": name, "purge": purge}),
             )
         }
+        FolderCmd::Network { folder, rule } => {
+            network_rule_arg(rule)?;
+            (
+                "/api/folder/network",
+                serde_json::json!({"folder": folder, "network": rule}),
+            )
+        }
         FolderCmd::Selective { name_or_id, on } => (
             "/api/selective",
             serde_json::json!({"folder": name_or_id, "on": on}),
@@ -7379,6 +7414,10 @@ fn folder_via_service(home: &std::path::Path, cmd: &FolderCmd) -> Result<Option<
             } else {
                 String::new()
             }
+        ),
+        FolderCmd::Network { folder, .. } => format!(
+            "{folder}: blocks move on {} here",
+            r["text"].as_str().unwrap_or("?")
         ),
         FolderCmd::Selective { name_or_id, on } => format!(
             "selective sync {} for {name_or_id}",

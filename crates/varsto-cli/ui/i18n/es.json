@@ -199,6 +199,14 @@
   ],
   "patterns": [
   [
+   "^Files to upload: (\\d+)$",
+   "Archivos por subir: $1"
+  ],
+  [
+   "^Files to download: (\\d+)$",
+   "Archivos por descargar: $1"
+  ],
+  [
    "^(\\d+) bytes left$",
    "Quedan $1 bytes"
   ],
@@ -1028,6 +1036,16 @@
     ]
   ],
   "strings": {
+  "Do it now": "Hacerlo ahora",
+  "Waiting for more battery": "Esperando a tener más batería",
+  "Waiting for the device to cool down": "Esperando a que el dispositivo se enfríe",
+  "Waiting for one of the folder's Wi-Fi networks": "Esperando a una de las redes Wi-Fi de la carpeta",
+  "Verification and other upkeep": "Verificación y otro mantenimiento",
+  "Sync on": "Sincronizar con",
+  "Any network": "Cualquier red",
+  "Wi-Fi only": "Solo Wi-Fi",
+  "Only on chosen Wi-Fi networks": "Solo en las redes Wi-Fi elegidas",
+  "File names and changes still sync on mobile data.": "Los nombres de los archivos y los cambios se sincronizan igualmente con datos móviles.",
   "The letter is longer than 60 KiB. Shorten it first.": "La carta supera los 60 KiB. Acórtala primero.",
   "Only the recipient can read a letter.": "Solo quien recibe la carta puede leerla.",
   "New letter": "Carta nueva",

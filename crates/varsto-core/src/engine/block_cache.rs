@@ -469,6 +469,12 @@ impl Engine {
             .filter(|c| !self.cache_has(&c.object))
             .map(|c| c.size)
             .sum();
+        // A pull the device's conditions hold fetches nothing.
+        if needed > 0 {
+            if let Some(r) = self.fetch_held(&rec.folder_id) {
+                return Err(anyhow::Error::new(crate::conditions::Held(r)));
+            }
+        }
         if needed > 0 {
             crate::freespace::check(
                 &crate::freespace::Place::folder(&rec.name),
@@ -556,7 +562,7 @@ impl Engine {
                         report.disks_needed.push(d);
                     }
                 }
-                report.files_unavailable.push(format!("{path}: {e}"));
+                report.not_fetched(&path, &e);
                 state.pending_remote.insert(path, remote);
             }
         }
@@ -636,7 +642,7 @@ impl Engine {
                 }
                 Err(e) => match crate::freespace::low_space(&e) {
                     Some(low) => report.waiting_for_space(low),
-                    None => report.files_unavailable.push(format!("{}: {e}", f.path)),
+                    None => report.not_fetched(&f.path, &e),
                 },
             }
             let moved = crate::activity::current_done().saturating_sub(before);

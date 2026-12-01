@@ -1,5 +1,15 @@
 {
  "strings": {
+  "Do it now": "Tee se nyt",
+  "Waiting for more battery": "Odotetaan, että akussa on enemmän virtaa",
+  "Waiting for the device to cool down": "Odotetaan, että laite jäähtyy",
+  "Waiting for one of the folder's Wi-Fi networks": "Odotetaan jotakin kansion Wi-Fi-verkoista",
+  "Verification and other upkeep": "Tarkistukset ja muu ylläpito",
+  "Sync on": "Synkronoi",
+  "Any network": "Missä tahansa verkossa",
+  "Wi-Fi only": "Vain Wi-Fi-yhteydellä",
+  "Only on chosen Wi-Fi networks": "Vain valituissa Wi-Fi-verkoissa",
+  "File names and changes still sync on mobile data.": "Tiedostojen nimet ja muutokset synkronoituvat silti myös mobiilidatalla.",
   "The letter is longer than 60 KiB. Shorten it first.": "Kirje on yli 60 KiB:n kokoinen. Lyhennä sitä ensin.",
   "Only the recipient can read a letter.": "Vain vastaanottaja voi lukea kirjeen.",
   "New letter": "Uusi kirje",
@@ -2085,6 +2095,14 @@
   "No analysis yet. Write one yourself.": "Ei vielä analyysia. Kirjoita se itse."
  },
  "patterns": [
+  [
+   "^Files to upload: (\\d+)$",
+   "Lähetettäviä tiedostoja: $1"
+  ],
+  [
+   "^Files to download: (\\d+)$",
+   "Ladattavia tiedostoja: $1"
+  ],
   [
    "^Is this (.+)'s request\\?$",
    "Onko tämä pyyntö henkilöltä $1?"
