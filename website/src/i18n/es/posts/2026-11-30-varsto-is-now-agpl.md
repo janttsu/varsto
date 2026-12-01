@@ -29,7 +29,7 @@ La AGPL permite a un proyecto añadir algunos tipos de condiciones propias (secc
 - **La App Store.** Las condiciones de la App Store de Apple son difíciles de conciliar con la familia GPL. Siguiendo el ejemplo que Signal dio en 2016, Varsto concede un permiso explícito para distribuirlo a través de la App Store, siempre que se cumpla todo lo demás de la AGPL, incluido el código fuente. Eso permite que la app de iOS salga allí, y los forks también.
 - **Sin derechos de marca.** La licencia cubre el código, no el nombre ni el logotipo. La [política de marca](../../docs/trademark.html) explica cómo se puede usar el nombre.
 
-Estas condiciones las escribió el proyecto, no un abogado. Todavía no las ha revisado ninguno y aún pueden perfilarse.
+Estas condiciones las escribió el proyecto, no un abogado. Aún pueden perfilarse.
 
 ## Contribuciones
 
