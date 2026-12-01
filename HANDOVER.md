@@ -7,7 +7,7 @@ English only, no personal data, no secrets.
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide
-`docs/battery-and-mobile-data.md`, spec section 85.
+`docs/battery-and-mobile-data.md`, spec section 87.
 
 - Core: `crates/varsto-core/src/conditions.rs` (`DeviceConditions`,
   `WorkClass`, `FolderNetwork`, `decide`, the shared `Conditions` with
@@ -25,19 +25,26 @@ Section C of the GoPro/YouTube/power plan: device conditions. User guide
   The pull now reads map and manifest records before retrying pending files
   (was after): otherwise a file held on the uploader took two pulls.
 - Service: `upkeep_class` by step name (no change to `UPKEEP_STEPS` or its
-  constructors; an unknown step is upkeep, "gopro" is interactive, "import
-  requests" metadata), skipped steps recorded in `ServiceState.waiting`;
+  constructors; an unknown step is upkeep, verify/scrub/repair are checks
+  (the at-risk escape on a phone, the only steps a laptop on battery
+  defers), "gopro" is interactive, "import requests" metadata). Metadata
+  goes under the battery floor, so rounds run and a held upload's 24 h
+  escape is reached (test with the conditions' test clock,
+  `advance_clock_for_tests`), skipped steps recorded in `ServiceState.waiting`;
   timer and change rounds wait while metadata waits on a phone; interval
   stretched on battery; `p2p::set_objects_later` answers 503 "later" to
   object requests; `POST /api/device/conditions` is engine- and lock-free.
 - Android: `Conditions.kt` (default network, VPN underlying network, battery,
   power save, thermal, data saver; posts on change, every 5 min, every 15 s
   while the service does not answer). `CameraUpload.kt` lost its Wi-Fi and
-  charger switches (prefs removed once, `Settings.migrate`), and remembers
-  frees refused while blocks wait (`camera-upload-free.txt`). Not built
+  "Only on Wi-Fi" switch (pref removed once, `Settings.migrate`; "Only while
+  charging" stays), and remembers
+  frees refused while blocks wait (`camera-upload-free.txt`, retried once per
+  scan). Behind a VPN the network underneath is the best validated non-VPN
+  network (Android 12+: `registerBestMatchingNetworkCallback`). Not built
   locally; CI builds it. Not tried on a real phone.
-- Open: the SSID allow-list in the interface (the rule exists in the core and
-  the CLI); iOS/macOS/Windows providers; Linux reads no SSID; the camera
+- Open: the SSID allow-list (the enum exists; the CLI and API refuse
+  `ssid:` until a provider reports SSIDs); iOS/macOS/Windows providers; Linux reads no SSID; the camera
   upload's old "Only on Wi-Fi" choice is not carried into the folder rule
   (the phone default is Wi-Fi only, which is what it asked for; a user who
   had it off gets Wi-Fi only too, by the owner's decision).

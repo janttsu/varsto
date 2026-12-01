@@ -138,8 +138,13 @@ pub enum WorkClass {
     Upload,
     /// Blocks of other devices' files to this device.
     Download,
-    /// Verify, scrub, repair, forwarding, drains, backups, restic, imports.
+    /// Forwarding, drains, backups, restic, the mailbox, the trash, moves,
+    /// imports: work in bulk that can wait for the charger.
     Upkeep,
+    /// Verification, the bit-rot check and repair: upkeep that a folder
+    /// short of its policy lets run on a well charged battery, and the only
+    /// upkeep a laptop on battery defers.
+    Check,
     /// Serving blocks to other devices.
     P2p,
 }
@@ -185,6 +190,19 @@ impl FolderNetwork {
             }
         }
         anyhow::bail!("network rule must be any, wifi or ssid:<name>, not {s:?}")
+    }
+
+    /// `parse` for a setting made by a person (command line, interface):
+    /// a rule of Wi-Fi network names is refused while no device reports
+    /// the name of its Wi-Fi (it could never be met).
+    pub fn parse_setting(s: &str) -> anyhow::Result<Self> {
+        let r = Self::parse(s)?;
+        if matches!(r, FolderNetwork::Ssids(_)) {
+            anyhow::bail!(
+                "rules by Wi-Fi network name (ssid:) are not supported yet: no device reports the name of its Wi-Fi; use any or wifi"
+            );
+        }
+        Ok(r)
     }
 
     /// The setting as `parse` takes it.
@@ -289,10 +307,12 @@ pub const STALE_SECS: i64 = 20 * 60;
 pub const BATTERY_INTERVAL_SECS: u64 = 30 * 60;
 
 /// What may run now. The order: a person's request always; then the hard
-/// floors of a phone (too hot; roaming or the data saver on mobile data; a
-/// battery under 15 % or power saving), then records, then the folder's
-/// network rule for blocks, then the battery for uploads and downloads,
-/// then the charger for upkeep.
+/// floors of a phone (too hot; roaming or the data saver on mobile data),
+/// then records; then the battery floor (under 15 % or power saving) for
+/// everything else except an upload held for a day; then the folder's
+/// network rule for blocks, the battery for uploads, the charger for
+/// upkeep. Records go under the battery floor, so the service keeps
+/// syncing them and a held upload's day can pass and end.
 pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &Facts) -> Decision {
     use Decision::{Go, Wait};
     if class == WorkClass::Interactive {
@@ -306,6 +326,9 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
         }
         if mobile_data && (c.roaming || c.data_saver) {
             return Wait(Reason::Wifi);
+        }
+        if class == WorkClass::Metadata {
+            return Go;
         }
         if (c.battery_below(BATTERY_FLOOR) || c.power_save) && !escaped {
             return Wait(Reason::Battery);
@@ -349,21 +372,21 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
                 Go
             }
         }
-        WorkClass::Upkeep => {
+        WorkClass::Upkeep | WorkClass::Check => {
             if f.mobile {
                 if mobile_data {
                     return Wait(Reason::Wifi);
                 }
                 if c.on_battery() {
                     let well_charged = c.battery_pct.is_some_and(|b| b >= BATTERY_AT_RISK);
-                    if f.at_risk && well_charged {
+                    if class == WorkClass::Check && f.at_risk && well_charged {
                         return Go;
                     }
                     return Wait(Reason::Charger);
                 }
                 Go
-            } else if c.on_battery() {
-                // A laptop on battery defers its upkeep only.
+            } else if class == WorkClass::Check && c.on_battery() {
+                // A laptop on battery defers verification and repair only.
                 Wait(Reason::Charger)
             } else {
                 Go
@@ -409,6 +432,8 @@ struct Saved {
 pub struct Conditions {
     inner: Mutex<Inner>,
     round_due: std::sync::atomic::AtomicBool,
+    /// Tests: seconds added to the wall clock (`advance_clock_for_tests`).
+    clock_offset: std::sync::atomic::AtomicI64,
 }
 
 /// The conditions every engine of this process starts with.
@@ -440,6 +465,18 @@ impl Conditions {
         let c = Conditions::default();
         c.lock().mobile = mobile;
         c
+    }
+
+    /// The time the rules go by (UTC seconds).
+    pub fn now(&self) -> i64 {
+        crate::util::now_utc() + self.clock_offset.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Tests: move this device's clock forward (the day an upload is held,
+    /// stale conditions) without waiting.
+    pub fn advance_clock_for_tests(&self, secs: i64) {
+        self.clock_offset
+            .fetch_add(secs, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -525,7 +562,7 @@ impl Conditions {
     /// with the folder's rule.
     pub fn decide(&self, class: WorkClass, rule: &FolderNetwork, folder: Option<&str>) -> Decision {
         let g = self.lock();
-        Self::decide_in(&g, crate::util::now_utc(), class, rule, folder)
+        Self::decide_in(&g, self.now(), class, rule, folder)
     }
 
     /// The rule of a folder whose mount sets none.
@@ -533,9 +570,15 @@ impl Conditions {
         FolderNetwork::default_for(self.mobile())
     }
 
+    /// Whether this device has ever had conditions to go by (posted, read
+    /// here or saved): without them no network rule is enforced.
+    pub fn known(&self) -> bool {
+        self.lock().posted.is_some()
+    }
+
     /// New conditions from the device's provider.
     pub fn post(&self, mut c: DeviceConditions) -> Posted {
-        let now = crate::util::now_utc();
+        let now = self.now();
         if c.updated_utc <= 0 || c.updated_utc > now + 60 {
             c.updated_utc = now;
         }
@@ -544,6 +587,7 @@ impl Conditions {
             (WorkClass::Upload, FolderNetwork::WifiOnly),
             (WorkClass::Download, FolderNetwork::WifiOnly),
             (WorkClass::Upkeep, FolderNetwork::Any),
+            (WorkClass::Check, FolderNetwork::Any),
             (WorkClass::P2p, FolderNetwork::Any),
             (WorkClass::Metadata, FolderNetwork::Any),
         ];
@@ -594,7 +638,7 @@ impl Conditions {
     /// "Do it now": everything goes for `secs`, or until the network changes.
     pub fn force_for(&self, secs: i64) {
         let mut g = self.lock();
-        g.forced_until = crate::util::now_utc() + secs;
+        g.forced_until = self.now() + secs;
         self.round_due
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
@@ -618,8 +662,7 @@ impl Conditions {
             if g.held_since.contains_key(folder) {
                 false
             } else {
-                g.held_since
-                    .insert(folder.to_string(), crate::util::now_utc());
+                g.held_since.insert(folder.to_string(), self.now());
                 true
             }
         } else {
@@ -634,7 +677,7 @@ impl Conditions {
     /// [`BATTERY_INTERVAL_SECS`], otherwise `base`.
     pub fn sync_interval(&self, base: u64) -> u64 {
         let g = self.lock();
-        let now = crate::util::now_utc();
+        let now = self.now();
         if !g.mobile || g.posted.is_none() || g.forced_until > now {
             return base;
         }
@@ -647,7 +690,7 @@ impl Conditions {
 
     pub fn view(&self) -> View {
         let g = self.lock();
-        let now = crate::util::now_utc();
+        let now = self.now();
         let stale = g
             .posted
             .as_ref()
@@ -691,7 +734,19 @@ pub fn probe_linux() -> Option<DeviceConditions> {
         return None;
     }
     let (charging, battery_pct) = linux_power(Path::new("/sys/class/power_supply"));
-    let (network, metered) = linux_network().unwrap_or((Network::Unknown, false));
+    // NetworkManager is asked at most once a minute.
+    static NET: Mutex<Option<(std::time::Instant, (Network, bool))>> = Mutex::new(None);
+    let (network, metered) = {
+        let mut cached = NET.lock().unwrap_or_else(|e| e.into_inner());
+        match *cached {
+            Some((at, v)) if at.elapsed() < std::time::Duration::from_secs(60) => v,
+            _ => {
+                let v = linux_network().unwrap_or((Network::Unknown, false));
+                *cached = Some((std::time::Instant::now(), v));
+                v
+            }
+        }
+    };
     Some(DeviceConditions {
         network,
         metered,
@@ -747,20 +802,42 @@ fn linux_power(dir: &Path) -> (bool, Option<u8>) {
     (mains_online || battery_charging, pct)
 }
 
+/// `nmcli` with `args`, given at most three seconds: its standard output
+/// when it succeeded.
+#[cfg(target_os = "linux")]
+fn nmcli(args: &[&str]) -> Option<String> {
+    use std::io::Read;
+    let mut child = std::process::Command::new("nmcli")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if std::time::Instant::now() < until => {
+                std::thread::sleep(std::time::Duration::from_millis(50))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let mut out = String::new();
+    child.stdout.take()?.read_to_string(&mut out).ok()?;
+    status.success().then_some(out)
+}
+
 /// NetworkManager: the kind of the first connected device and whether it
 /// is metered (`yes`, `yes (guessed)`).
 #[cfg(target_os = "linux")]
 fn linux_network() -> Option<(Network, bool)> {
-    let out = std::process::Command::new("nmcli")
-        .args(["-t", "-f", "DEVICE,TYPE,STATE", "device"])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
+    let text = nmcli(&["-t", "-f", "DEVICE,TYPE,STATE", "device"])?;
     let (dev, kind) = text.lines().find_map(|l| {
         let mut p = l.split(':');
         let (d, t, s) = (p.next()?, p.next()?, p.next()?);
@@ -773,13 +850,7 @@ fn linux_network() -> Option<(Network, bool)> {
         "gsm" | "cdma" => Network::Cellular,
         _ => Network::Unknown,
     };
-    let out = std::process::Command::new("nmcli")
-        .args(["-t", "-g", "GENERAL.METERED", "device", "show", &dev])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    let metered = String::from_utf8_lossy(&out.stdout)
+    let metered = nmcli(&["-t", "-g", "GENERAL.METERED", "device", "show", &dev])?
         .trim()
         .starts_with("yes");
     Some((network, metered))
@@ -885,11 +956,13 @@ mod tests {
             (
                 "battery under 15",
                 &low,
-                Metadata,
+                Download,
                 &any,
                 PHONE,
                 Wait(Reason::Battery),
             ),
+            ("records under 15", &low, Metadata, &any, PHONE, Go),
+            ("records in power save", &saver, Metadata, &any, PHONE, Go),
             (
                 "power save",
                 &saver,
@@ -968,12 +1041,20 @@ mod tests {
             ("desktop on mobile data, any", &cell, Upload, &any, DESK, Go),
             ("desktop: no floors", &low, Download, &any, DESK, Go),
             (
-                "laptop on battery: upkeep waits",
+                "laptop on battery: checks wait",
+                &wlan,
+                Check,
+                &any,
+                DESK,
+                Wait(Reason::Charger),
+            ),
+            (
+                "laptop on battery: backups go",
                 &wlan,
                 Upkeep,
                 &any,
                 DESK,
-                Wait(Reason::Charger),
+                Go,
             ),
             (
                 "laptop on battery: uploads go",
@@ -1020,9 +1101,10 @@ mod tests {
         let full = phone(Network::Wifi, false, false, 60);
         let half = phone(Network::Wifi, false, false, 40);
         let any = FolderNetwork::Any;
-        assert_eq!(decide(&full, Upkeep, &any, &at_risk), Go);
-        assert_eq!(decide(&half, Upkeep, &any, &at_risk), Wait(Reason::Charger));
-        assert_eq!(decide(&cell, Upkeep, &any, &at_risk), Wait(Reason::Wifi));
+        assert_eq!(decide(&full, Check, &any, &at_risk), Go);
+        assert_eq!(decide(&full, Upkeep, &any, &at_risk), Wait(Reason::Charger));
+        assert_eq!(decide(&half, Check, &any, &at_risk), Wait(Reason::Charger));
+        assert_eq!(decide(&cell, Check, &any, &at_risk), Wait(Reason::Wifi));
     }
 
     #[test]
@@ -1107,6 +1189,11 @@ mod tests {
             assert_eq!(FolderNetwork::parse(&r.setting()).unwrap(), want);
         }
         assert!(FolderNetwork::parse("ssid:").is_err());
+        assert!(FolderNetwork::parse_setting("ssid:home").is_err());
+        assert_eq!(
+            FolderNetwork::parse_setting("wifi").unwrap(),
+            FolderNetwork::WifiOnly
+        );
         assert!(FolderNetwork::parse("cellular").is_err());
         let json = serde_json::to_string(&FolderNetwork::WifiOnly).unwrap();
         assert_eq!(json, "\"wifi-only\"");

@@ -6057,7 +6057,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (cs.folder && names.indexOf(cs.folder) < 0) { var o2 = document.createElement("option"); o2.value = cs.folder; o2.textContent = cs.folder + " (not on this phone)"; sel.appendChild(o2); }
     var nw = document.createElement("option"); nw.value = camNew; nw.textContent = "New folder…"; sel.appendChild(nw);
     sel.value = cs.folder || (names.indexOf("Camera") >= 0 ? "Camera" : camNew);
-    $("cam-on").checked = cs.enabled; $("cam-shots").checked = cs.screenshots;
+    $("cam-on").checked = cs.enabled; $("cam-charging").checked = !!cs.charging_only; $("cam-shots").checked = cs.screenshots;
     $("cam-old-photos").checked = !!cs.backfill; $("cam-old-videos").checked = !!cs.backfill_videos;
     $("cam-range-row").classList.toggle("hidden", !(cs.backfill || cs.backfill_videos));
     $("cam-range").value = cs.backfill_range || "all";
@@ -6077,7 +6077,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     return 0;
   }
   function saveCamera(enabled) {
-    droid.setCameraUpload(JSON.stringify({ enabled: enabled, folder: $("cam-folder").value === camNew ? "" : $("cam-folder").value, screenshots: $("cam-shots").checked, backfill: $("cam-old-photos").checked, backfill_videos: $("cam-old-videos").checked, backfill_range: $("cam-range").value, backfill_since: camBackfillSince() }));
+    droid.setCameraUpload(JSON.stringify({ enabled: enabled, folder: $("cam-folder").value === camNew ? "" : $("cam-folder").value, charging_only: $("cam-charging").checked, screenshots: $("cam-shots").checked, backfill: $("cam-old-photos").checked, backfill_videos: $("cam-old-videos").checked, backfill_range: $("cam-range").value, backfill_since: camBackfillSince() }));
     refreshCamera();
   }
   // A new folder for the uploads. It only sends: this phone never receives other devices' changes into
@@ -6126,7 +6126,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     saveCamera($("cam-on").checked);
   };
   ["cam-old-photos", "cam-old-videos", "cam-range", "cam-since"].forEach(function (id) { $(id).onchange = function () { saveCamera($("cam-on").checked); }; });
-  ["cam-shots"].forEach(function (id) { $(id).onchange = function () { saveCamera($("cam-on").checked); }; });
+  ["cam-charging", "cam-shots"].forEach(function (id) { $(id).onchange = function () { saveCamera($("cam-on").checked); }; });
   $("allfilesbtn").onclick = function () { if (droid) { try { droid.requestAllFilesAccess(); } catch (e) { alertBox(e.message); } } else { alertBox("Only the Android app can ask for this permission."); } };
   // The shell calls this when the activity resumes (back from the settings screen); browsers get visibilitychange.
   // Android: back in the app with the keyboard open on a number field (the

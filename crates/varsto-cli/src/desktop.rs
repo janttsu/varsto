@@ -4322,7 +4322,7 @@ fn api_unlocked(
         (Method::Post, "/api/folder/network") => {
             let rule = match opt(input, "network").as_deref() {
                 None | Some("default") => None,
-                Some(r) => Some(varsto_core::conditions::FolderNetwork::parse(r)?),
+                Some(r) => Some(varsto_core::conditions::FolderNetwork::parse_setting(r)?),
             };
             let now = engine.set_folder_network(&s(input, "folder")?, rule)?;
             service.request_sync();
@@ -6002,6 +6002,15 @@ mod tests {
             &json!({"folder": "docs", "network": "cellular"})
         )
         .is_err());
+        let e = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "ssid:home"}),
+        )
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("not supported yet"), "{e:#}");
         std::fs::write(docs.join("b.bin"), vec![8u8; 50_000]).unwrap();
         let r = api(&mut st, Method::Post, "/api/sync", "", &json!({})).unwrap();
         assert_eq!(r[0]["push"]["held_by_conditions"], 1, "{r}");

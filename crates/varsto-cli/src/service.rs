@@ -166,7 +166,9 @@ pub struct Waiting {
 /// The class of an upkeep step (`conditions::WorkClass`), by its name in
 /// [`UPKEEP_STEPS`]. Records and the device's own bookkeeping go on any
 /// network; what reads or writes blocks in bulk waits for the charger and
-/// an unmetered network on a phone (a laptop on battery: for the charger).
+/// an unmetered network on a phone. Verification, the bit-rot check and
+/// repair are checks: a folder short of its policy lets them run on a well
+/// charged phone battery, and they are what a laptop on battery defers.
 /// A step not named here is upkeep.
 fn upkeep_class(step: &str) -> varsto_core::conditions::WorkClass {
     use varsto_core::conditions::WorkClass;
@@ -175,6 +177,7 @@ fn upkeep_class(step: &str) -> varsto_core::conditions::WorkClass {
         | "import requests" => WorkClass::Metadata,
         // A user's own import over the camera's Wi-Fi: it decides itself.
         "gopro" => WorkClass::Interactive,
+        "verify" | "scrub" | "repair" => WorkClass::Check,
         _ => WorkClass::Upkeep,
     }
 }
@@ -4006,10 +4009,10 @@ mod tests {
                 "device details"
             ]
         );
+        for check in ["verify", "scrub", "repair"] {
+            assert_eq!(upkeep_class(check), WorkClass::Check, "{check}");
+        }
         for heavy in [
-            "verify",
-            "scrub",
-            "repair",
             "forward",
             "drains",
             "backups",
@@ -4040,6 +4043,23 @@ mod tests {
         assert!(UPKEEP_STEPS.iter().all(|u| desk
             .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
             .is_go()));
+        // A laptop on battery defers its checks only.
+        desk.post(DeviceConditions {
+            network: Network::Wifi,
+            charging: false,
+            battery_pct: Some(60),
+            ..Default::default()
+        });
+        let waits: Vec<&str> = UPKEEP_STEPS
+            .iter()
+            .filter(|u| {
+                !desk
+                    .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
+                    .is_go()
+            })
+            .map(|u| u.name)
+            .collect();
+        assert_eq!(waits, ["verify", "scrub", "repair"]);
         // The waiting line.
         let w = Waiting {
             reason: Some(varsto_core::conditions::Reason::Charger),

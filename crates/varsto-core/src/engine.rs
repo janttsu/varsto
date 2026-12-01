@@ -3441,6 +3441,23 @@ impl Engine {
             .unwrap_or_else(|| self.conditions.default_rule())
     }
 
+    /// The rule the status shows: the folder's own, else the default only
+    /// where conditions are known (a device that reports no network, iOS
+    /// today, enforces nothing: "any network").
+    fn folder_network_shown(&self, folder: &FolderId) -> crate::conditions::FolderNetwork {
+        let own = self
+            .config
+            .folders
+            .iter()
+            .find(|m| &m.folder_id == folder)
+            .and_then(|m| m.network.clone());
+        match own {
+            Some(r) => r,
+            None if self.conditions.known() => self.conditions.default_rule(),
+            None => crate::conditions::FolderNetwork::Any,
+        }
+    }
+
     /// Use these conditions instead of the process's (tests; a service
     /// that keeps its own).
     pub fn set_conditions(&mut self, c: std::sync::Arc<crate::conditions::Conditions>) {
@@ -6682,6 +6699,14 @@ impl Engine {
         // Newest first.
         wanted.sort_by(|a, b| b.mtime.cmp(&a.mtime).then(a.path.cmp(&b.path)));
         let wanted: Vec<String> = wanted.into_iter().map(|f| f.path.clone()).collect();
+        if !wanted.is_empty()
+            && self
+                .blocks_held(&rec.folder_id, WorkClass::Download)
+                .is_some()
+        {
+            // Part of a sync: the device's conditions hold its downloads.
+            return Ok(0);
+        }
         let mut done = 0;
         for path in wanted {
             match self.fetch_file(folder, &path) {
@@ -8322,8 +8347,8 @@ impl Engine {
                     .and_then(|m| m.min_free)
                     .map(|m| m.setting()),
                 min_free_text: self.folder_min_free(&rec.folder_id).describe(),
-                network: self.folder_network(&rec.folder_id).setting(),
-                network_text: self.folder_network(&rec.folder_id).describe(),
+                network: self.folder_network_shown(&rec.folder_id).setting(),
+                network_text: self.folder_network_shown(&rec.folder_id).describe(),
             });
         }
         Ok(StatusReport {

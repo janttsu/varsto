@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -51,6 +52,19 @@ class Conditions(private val context: Context) {
         override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) = requestPost(2000)
     }
     private var thermal: Any? = null
+    /** Android 12+: the system's best network with validated internet that
+     *  is not a VPN, i.e. the one a VPN runs over (`registerBestMatchingNetworkCallback`). */
+    @Volatile private var bestCaps: NetworkCapabilities? = null
+    private val best = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) {
+            bestCaps = caps
+            requestPost(2000)
+        }
+        override fun onLost(n: Network) {
+            bestCaps = null
+            requestPost(1000)
+        }
+    }
 
     fun start() {
         if (started) return
@@ -68,6 +82,18 @@ class Conditions(private val context: Context) {
             context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         } catch (e: Exception) {
             AppLog.w("conditions", "no network callback", e)
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                // A request is for non-VPN networks unless it says otherwise.
+                val req = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    .build()
+                context.getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(req, best, worker)
+            } catch (e: Exception) {
+                AppLog.d("conditions", "no best-network callback", e)
+            }
         }
         if (Build.VERSION.SDK_INT >= 29) {
             try {
@@ -88,6 +114,9 @@ class Conditions(private val context: Context) {
         started = false
         try { context.unregisterReceiver(receiver) } catch (e: Exception) { AppLog.d("conditions", "unregister receiver", e) }
         try { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) } catch (e: Exception) { AppLog.d("conditions", "unregister network callback", e) }
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(best) } catch (e: Exception) { AppLog.d("conditions", "unregister best-network callback", e) }
+        }
         if (Build.VERSION.SDK_INT >= 29) {
             (thermal as? PowerManager.OnThermalStatusChangedListener)?.let {
                 try { context.getSystemService(PowerManager::class.java).removeThermalStatusListener(it) } catch (e: Exception) { AppLog.d("conditions", "remove thermal listener", e) }
@@ -172,16 +201,23 @@ class Conditions(private val context: Context) {
 
     /**
      * The capabilities of the network traffic goes through: the default
-     * network, or behind a VPN the network with internet underneath it (Wi-Fi
-     * or Ethernet before mobile data, as Android routes it).
+     * network, or behind a VPN the network underneath it. Only a network with
+     * validated internet counts, so a camera's own Wi-Fi (no internet) joined
+     * beside mobile data never does: mobile data under a VPN stays mobile data.
+     * Android 12+ names that network itself (the best non-VPN network with
+     * validated internet, which the VPN runs over); before, Wi-Fi or Ethernet
+     * with validated internet is taken first, as Android routes it.
      */
     @Suppress("DEPRECATION")
     private fun underlying(cm: ConnectivityManager): NetworkCapabilities? {
         val active = cm.activeNetwork ?: return null
         val caps = cm.getNetworkCapabilities(active) ?: return null
         if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return caps
+        if (Build.VERSION.SDK_INT >= 31) bestCaps?.let { return it }
         val others = cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }.filter {
-            !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
         return others.firstOrNull { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) }
             ?: others.firstOrNull { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) }

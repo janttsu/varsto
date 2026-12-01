@@ -1588,9 +1588,9 @@ enum FolderCmd {
         on: bool,
     },
     /// On which networks the folder's blocks move on this device: `any`,
-    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot),
-    /// `ssid:<name>[,<name>...]`, or `default` (Wi-Fi only on a phone, any
-    /// network elsewhere). File names and changes sync on any network.
+    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot), or
+    /// `default` (Wi-Fi only on a phone, any network elsewhere). File names
+    /// and changes sync on any network.
     Network {
         folder: String,
         rule: String,
@@ -1774,7 +1774,9 @@ fn min_free_arg(v: &str) -> Result<Option<varsto_core::freespace::MinFree>> {
 fn network_rule_arg(rule: &str) -> Result<Option<varsto_core::conditions::FolderNetwork>> {
     match rule.trim() {
         "" | "default" => Ok(None),
-        r => Ok(Some(varsto_core::conditions::FolderNetwork::parse(r)?)),
+        r => Ok(Some(varsto_core::conditions::FolderNetwork::parse_setting(
+            r,
+        )?)),
     }
 }
 

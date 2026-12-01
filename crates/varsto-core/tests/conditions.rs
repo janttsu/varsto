@@ -314,3 +314,56 @@ fn a_folder_set_to_any_network_moves_blocks_on_mobile_data() {
     assert!(push.chunks_uploaded > 0);
     assert_eq!(push.held_by_conditions, 0);
 }
+
+/// Power saving holds uploads, but a file whose only copy is the phone goes
+/// after a day held, on a network its folder allows (the clock of the
+/// conditions is moved on; spec section 87).
+#[test]
+fn an_upload_held_by_power_saving_goes_after_a_day_on_an_allowed_network() {
+    let mut l = lab(false);
+    let saving = |network, metered| DeviceConditions {
+        power_save: true,
+        charging: false,
+        ..on(network, metered)
+    };
+    l.phone.post(saving(Network::Cellular, true));
+    // Records still go under power saving: the service keeps its rounds.
+    assert!(l
+        .phone
+        .decide(
+            varsto_core::conditions::WorkClass::Metadata,
+            &varsto_core::conditions::FolderNetwork::WifiOnly,
+            None
+        )
+        .is_go());
+    let only_here = pseudo_random(60_000, 51);
+    fs::write(l.b_dir.join("only-here.bin"), &only_here).unwrap();
+    let push = l.b.push("docs").unwrap();
+    assert_eq!(
+        (push.held_by_conditions, push.held_for),
+        (1, Some(Reason::Battery))
+    );
+    // Not yet after 23 hours.
+    l.phone.advance_clock_for_tests(23 * 3600);
+    l.phone.post(saving(Network::Cellular, true));
+    assert_eq!(l.b.push("docs").unwrap().held_by_conditions, 1);
+    // A day held: power saving no longer holds it, the folder's rule does.
+    l.phone.advance_clock_for_tests(2 * 3600);
+    l.phone.post(saving(Network::Cellular, true));
+    let push = l.b.push("docs").unwrap();
+    assert_eq!(
+        (push.held_by_conditions, push.held_for),
+        (1, Some(Reason::Wifi))
+    );
+    assert_eq!(push.chunks_uploaded, 0);
+    // On Wi-Fi, still saving power: it goes.
+    l.phone.post(saving(Network::Wifi, false));
+    let push = l.b.push("docs").unwrap();
+    assert!(push.chunks_uploaded > 0, "{push:?}");
+    assert_eq!(push.held_by_conditions, 0);
+    // The clock starts again for the next file held.
+    fs::write(l.b_dir.join("next.bin"), pseudo_random(9_000, 52)).unwrap();
+    assert_eq!(l.b.push("docs").unwrap().held_for, Some(Reason::Battery));
+    l.a.sync(None).unwrap();
+    assert_eq!(fs::read(l.a_dir.join("only-here.bin")).unwrap(), only_here);
+}

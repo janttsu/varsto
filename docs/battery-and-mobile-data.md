@@ -26,8 +26,11 @@ menu, "Sync settings…"):
   network.
 
 From the command line: `varsto folder network <folder> any|wifi|default`.
-A rule `ssid:<name>[,<name>...]` (only on these Wi-Fi networks) can be set
-there too; the interface does not offer it yet.
+Rules by Wi-Fi network name are not supported yet (no device reports the
+name of its Wi-Fi).
+
+A device that reports no network (iOS, macOS and Windows for now) enforces
+no rule; its folders show "any network".
 
 What waits is not lost and nothing is marked as stored that is not:
 
@@ -45,22 +48,24 @@ What waits is not lost and nothing is marked as stored that is not:
 
 On a phone:
 
-- Checks and repairs, forwarding, drains, backups and restic wait for the
-  charger and an unmetered network. When a
-  folder's durability policy is not met, verification and repair also run on
-  a battery of at least 50 %.
+- Verification, the bit-rot check and repair, forwarding, drains, backups
+  and restic wait for the charger and an unmetered network. When a
+  folder's durability policy is not met, verification, the bit-rot check and
+  repair also run on a battery of at least 50 %.
 - Uploads on battery need at least 30 %. A file held back for a day goes
   anyway (still only on the networks the folder allows).
-- Under 15 % on battery, with power saving on, while roaming or with the data
-  saver on mobile data, or when the phone is too hot, Varsto does only what
-  you ask for (opening a file, "Do it now").
+- Under 15 % on battery or with power saving on, only file names and changes
+  sync, besides what you ask for (opening a file, "Do it now"); a file whose
+  blocks waited a day goes anyway, on a network its folder allows. While
+  roaming or with the data saver on mobile data, or when the phone is too
+  hot, Varsto does only what you ask for.
 - On battery the phone syncs every 30 minutes instead of every 5, and at once
   when files change or another device says it published something.
 - A phone on mobile data serves no blocks to your other devices; they fetch
   them from the storages.
 
-On a Linux laptop on battery, checks, repairs and the other upkeep wait for
-the charger; syncing does not. A computer without a battery behaves as it
+On a Linux laptop on battery, verification, the bit-rot check and repair wait
+for the charger; syncing, backups and the rest do not. A computer without a battery behaves as it
 always has.
 
 ## Do it now
@@ -79,12 +84,12 @@ current network for up to six hours, or until the network changes.
   phone; conditions older than 20 minutes count as the worst case (mobile
   data, on battery) until the app posts again.
 - **Linux:** the service reads `/sys/class/power_supply` and NetworkManager's
-  metered flag (`nmcli`) every minute. `VARSTO_CONDITIONS=off` turns this
+  metered flag (`nmcli`, at most three seconds, once a minute). `VARSTO_CONDITIONS=off` turns this
   off.
 - **iOS, macOS, Windows:** nothing yet; everything runs as before.
 
-The camera upload of earlier versions had "Only on Wi-Fi" and "Only while
-charging" switches. They are gone: the camera folder's "Sync on" decides.
+The camera upload of earlier versions had an "Only on Wi-Fi" switch. It is
+gone: the camera folder's "Sync on" decides. "Only while charging" stays.
 
 ## For developers
 
@@ -94,4 +99,4 @@ thermal, updated_utc}` and answers what is in force; `GET` shows it.
 `POST /api/folder/network {folder, network}`; `POST /api/sync {"now": true}`
 is "Do it now". `GET /api/status` and `GET /api/service` carry `waiting`
 (`reason`, `uploads`, `downloads`, `upkeep`). The rules are
-`varsto_core::conditions::decide`; spec section 85.
+`varsto_core::conditions::decide`; spec section 87.
