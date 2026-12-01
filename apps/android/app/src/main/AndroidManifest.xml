@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- GoPro import: join the camera's own Wi-Fi as a second network (WifiNetworkSpecifier). -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Scanning QR invitations and pairing codes in the page (getUserMedia in the WebView);
          asked for only when the user opens the scanner. -->
     <uses-permission android:name="android.permission.CAMERA" />
