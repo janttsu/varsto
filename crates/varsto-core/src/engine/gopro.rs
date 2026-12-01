@@ -436,6 +436,9 @@ pub struct GoproSettings {
     /// Linux: join the camera's network with `nmcli` when it does not answer.
     #[serde(default)]
     pub connect_for_me: bool,
+    /// A Wi-Fi password is kept in the secret store (the page shows only that).
+    #[serde(default)]
+    pub password_set: bool,
 }
 
 // ----- job files ---------------------------------------------------------------------
@@ -1057,10 +1060,15 @@ impl Engine {
                 &self.vault.device_id,
             )?;
         }
+        let before = gopro_settings_at(&self.home);
         let s = GoproSettings {
             ssid: settings.ssid.trim().to_string(),
             base_url: settings.base_url.trim().trim_end_matches('/').to_string(),
             connect_for_me: settings.connect_for_me,
+            password_set: match password {
+                Some(pw) => !pw.is_empty(),
+                None => before.password_set && before.ssid == settings.ssid.trim(),
+            },
         };
         fs::create_dir_all(jobs_dir(&self.home))?;
         util::write_json(&jobs_dir(&self.home).join(SETTINGS_FILE), &s)?;

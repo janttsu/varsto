@@ -23,6 +23,7 @@ mod drive_mount;
 mod drives;
 mod f3cmd;
 mod filemanager;
+mod gopro;
 mod history;
 mod icon;
 mod import;
