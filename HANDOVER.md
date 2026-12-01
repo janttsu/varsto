@@ -224,6 +224,50 @@ two branches added functions at the same place (both kept).
   (`org.rs`, `org-request.enc`) is sealed the same way on the branch
   `fix/org-request-sealed`.
 
+## Remote-run YouTube and torrent imports (branch `feat/import-remote-run`)
+
+Section B of `/mnt/ssd/varsto-plans/gopro-yt-power.md`: a phone queues, a
+computer runs. Spec section 85, [docs/youtube.md](docs/youtube.md) and
+[docs/torrents.md](docs/torrents.md) ("Run on another device").
+
+- **Carrier.** The mailbox task board (`mailbox.rs` `Task`/`BoardEntry`) was
+  checked and does not fit: its entries are staged pool objects (key, size,
+  pool, target disk) that a reader fetches. A request is a few strings, so
+  there is a record kind of its own: 30 `import-remote`
+  (`vault/import-remote/<device>/`, registry key, newest seq wins, a full
+  device writes it). Letters (kind 29) were not used: they would show up in
+  the Letters inbox. One body per device holds its requests, its claims, its
+  runner capabilities and the rows of the jobs it made (`import_remote.rs`).
+- **Exactly once.** The runner's round (`engine/import_remote.rs`, upkeep step
+  "import requests", `varsto import jobs pickup`) runs under `exclusive()`
+  (the home lock); the claim is saved to `state/import-remote.json` before
+  the record is published, and `RemoteRunner::find` answers a request with
+  the job that already exists for the same address or info hash, so a crash
+  between job and claim, a lost state file or two processes never make a
+  second job. Tests: `crates/varsto-core/tests/import_remote.rs`,
+  `crates/varsto-cli/tests/import_remote_cli.rs`.
+- **What travels.** Only the address or torrent, folder, storage, reserve and
+  copies. The computer uses its own download directory, throttling and RPC.
+  `varsto import ... --on` refuses options that name those.
+- **Engine-free reads.** The page reads the outbox, the tracked rows and the
+  runners from `state/import-remote.json` (`import_remote::remote_rows`,
+  `runners_json`), as it does for the job files. `JobRow` gained `device` and
+  `space`: `gopro_row` (branch `feat/gopro-import`) needs `device: None,
+  space: None` in its literal after the merge.
+- **Space check** (display only): `import_remote::preflight_torrent` runs the
+  batch planner on the whole job; `POST /api/import/preflight`. A phone checks
+  against the free space and floor the computer published.
+- **Not done or uncertain.** Not tried between two real devices or on an
+  Android phone: the Rust and the web page are tested, the WebView is not.
+  The torrent `.torrent` file in a request is limited to about 1 MB. A job
+  that was removed on the computer shows "Removed on the other device". The
+  computer's rows are republished at most every 30 seconds, so progress on a
+  phone lags; a phone gets answers only after its own next sync round
+  (`import jobs pickup` forces one). The runner's free space is measured on
+  `~/Downloads/varsto-youtube`'s disk; a torrent job may download elsewhere
+  (transmission's own directory) so the published figure can differ. YouTube
+  size is unknown before listing, so there is no whole-job estimate for it.
+
 ## Open
 
 - **Branch `feat/mailbox`** (pushed, no pull request): letters between

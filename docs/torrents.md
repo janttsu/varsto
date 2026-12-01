@@ -16,8 +16,10 @@ stored. Then the next batch starts, until the whole torrent is in the
 folder.
 
 Linux only, on the command line or from the Import page of the interface
-(Torrent: a magnet link or a .torrent file). On main and in the daily builds
-(storage format 3), not in a release yet. The details are in
+(Torrent: a magnet link or a .torrent file). In the releases since
+0.0.1-alpha.16 (storage format 3). A phone or another device that cannot run
+transmission queues the torrent for a Linux computer of the vault instead
+(see [Run on another device](#run-on-another-device)). The details are in
 [section 81 of the specification](spec/alpha-0-format.md).
 
 ## Installing transmission-daemon
@@ -269,3 +271,28 @@ disk pool, or anywhere else, use `varsto move` (spec section 23).
 - A new folder made by `import torrent` has no recovery copy yet (as with
   `varsto import`): write it with `varsto recovery escrow`; `varsto status`
   reminds you.
+
+## Run on another device
+
+A device that cannot drive a transmission-daemon (a phone, macOS, Windows)
+queues the torrent for a Linux computer of the same vault that has one:
+on the Import page choose **Run on** under Torrent, or
+
+```sh
+varsto import torrent <file.torrent | magnet:...> --on NAME [--folder NAME] [--storage S]... [--free-min 15%] [--min-copies N | --keep-policy]
+varsto import jobs runners
+varsto import jobs pickup
+```
+
+A `.torrent` file travels inside the request (up to about 1 MB; use the
+magnet link for larger ones). The computer makes the job with its own
+transmission-daemon and download directory, once, and the asking device's
+list shows it with the computer's name and state. The details, the limits and
+what is refused are the same as for YouTube: see
+[youtube.md](youtube.md#run-on-another-device) and section 85 of the
+specification.
+
+With a `.torrent` file the Import page and the computer's job row also show
+the whole-job check of the space: the size of the torrent, the free space of
+the download disk, the reserve, and into how many batches the same planner
+that runs the job will cut it, or that its largest file can never fit.
