@@ -72,7 +72,7 @@
     </ul>
 
     <h2>Cómo funciona Syncthing</h2>
-    <p>Los dispositivos se conectan de par a par por TLS y se identifican con identificadores de dispositivo basados en certificados; no hay cuenta. Servidores públicos de descubrimiento y de relay, gestionados por el proyecto, ayudan a los dispositivos a encontrarse, y puedes alojar los tuyos. Los datos están solo en los dispositivos que participan: no hay backend de S3 ni de rclone, ni una copia en un proveedor. El versionado (papelera, simple, escalonado o externo) se aplica a los cambios que llegan de otros dispositivos. La sincronización selectiva se hace con patrones de exclusión; no hay marcadores de posición. En Android la aplicación oficial se abandonó en 2024 y la continúa una bifurcación de la comunidad; en iOS solo hay un cliente de terceros.</p>
+    <p>Los dispositivos se conectan de par a par por TLS y se identifican con identificadores de dispositivo basados en certificados; no hay cuenta. Servidores públicos de descubrimiento y de relés, gestionados por el proyecto, ayudan a los dispositivos a encontrarse, y puedes alojar los tuyos. Los datos están solo en los dispositivos que participan: no hay backend de S3 ni de rclone, ni una copia en un proveedor. El versionado (papelera, simple, escalonado o externo) se aplica a los cambios que llegan de otros dispositivos. La sincronización selectiva se hace con patrones de exclusión; no hay marcadores de posición. En Android la aplicación oficial se abandonó en 2024 y la continúa una bifurcación de la comunidad; en iOS solo hay un cliente de terceros.</p>
 
     <h2>Lado a lado</h2>
     <table class="compare-table">
@@ -85,14 +85,14 @@
       <tr><th scope="row">Sabe dónde está cada copia</th><td>No hay seguimiento de las copias ni de cuántas hay.</td><td>Sí: un libro mayor firmado registra qué almacenamiento y qué dispositivo conserva cada bloque; las políticas de conservación (por defecto, 1 copia en cualquier sitio, 1 externa y 1 en tus propios discos, comprobada por otro dispositivo en un plazo de 30 días) avisan cuando no se cumple una regla.</td></tr>
       <tr><th scope="row">Discos extraíbles y sin conexión</th><td>No hay un flujo de trabajo para discos extraíbles.</td><td>Sí: los grupos de discos se llenan, se comprueban y se reconocen cuando vuelven; los archivos que están en un disco ausente piden ese disco.</td></tr>
       <tr><th scope="row">Copias de seguridad</th><td>Según su propia FAQ, no es una herramienta de copias de seguridad: las ediciones y los borrados llegan a todos los dispositivos. El versionado de archivos conserva los archivos sustituidos en los dispositivos que reciben.</td><td>Sí: elige una carpeta en cualquier dispositivo. Varsto guarda de ella instantáneas cifradas y de solo lectura solo en tus almacenamientos externos, nunca en tus dispositivos. Las conserva el número de días que elijas (90 por defecto) y borra las caducadas. Puedes restaurar cualquier instantánea en un directorio que nombres, desde la aplicación o la línea de órdenes.</td></tr>
-            <tr><th scope="row">Licencia</th><td>Código abierto (MPL-2.0).</td><td>Código fuente disponible (PolyForm Shield 1.0.0)</td></tr>
+            <tr><th scope="row">Licencia</th><td>Código abierto (MPL-2.0).</td><td>Código abierto (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Precio</th><td>Gratis.</td><td>Gratis; solo pagas a tu proveedor de almacenamiento</td></tr>
       <tr><th scope="row">Madurez</th><td>Maduro, un proyecto de larga trayectoria (2.x).</td><td>Alfa: no para datos de producción, y los formatos aún pueden cambiar.</td></tr>
       </tbody>
     </table>
 
     <h2 id="measured">Medido frente a Syncthing (noviembre de 2026)</h2>
-    <p>Las cifras de Varsto son del 10 de noviembre de 2026. Syncthing se midió de nuevo el 11 de noviembre de 2026. Las dos herramientas movieron los mismos datos entre las mismas tres máquinas alquiladas (un escritor en París, lectores en Ámsterdam y Varsovia, 2 vCPU cada una), una herramienta cada vez. Syncthing 2.1.7 tenía el descubrimiento global, el local y los relés apagados, y los dispositivos se dirigían entre sí directamente. Varsto era la compilación daily 20261109-c1cf5c2; son las mismas ejecuciones de Varsto ya publicadas frente a Resilio Sync, no una medición nueva. Medianas de dos ejecuciones. Los «bytes» son lo que el escritor envió por su interfaz de red. Cada ejecución terminada se comprobó por hash. El método es el mismo que <a href="../../../docs/resilio-vs-varsto.html">la medición de Resilio Sync</a>.</p>
+    <p>Las cifras de Varsto son del 10 de noviembre de 2026. Syncthing se midió de nuevo el 11 de noviembre de 2026. Las dos herramientas movieron los mismos datos entre las mismas tres máquinas alquiladas (un escritor en París, lectores en Ámsterdam y Varsovia, 2 vCPU cada una), una herramienta cada vez. Syncthing 2.1.7 tenía el descubrimiento global, el local y los relés apagados, y los dispositivos se dirigían entre sí directamente. Varsto era la compilación diaria 20261109-c1cf5c2; son las mismas ejecuciones de Varsto ya publicadas frente a Resilio Sync, no una medición nueva. Medianas de dos ejecuciones. Los «bytes» son lo que el escritor envió por su interfaz de red. Cada ejecución terminada se comprobó por hash. El método es el mismo que <a href="../../../docs/resilio-vs-varsto.html">la medición de Resilio Sync</a>.</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Caso</th><th>Varsto</th><th>Syncthing 2.1.7</th></tr></thead>
       <tbody>
@@ -158,7 +158,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Syncthing fue más rápido en el reloj, 7 s frente a 17 s, y envió 547 MB. Varsto envió 169 MB, porque comprime cada bloque antes de cifrarlo. Syncthing envía el texto tal como está guardado, y en este enlace los bytes de más llegaron igual antes.</p>
+      <p class="pace-why">Syncthing fue más rápido en tiempo, 7 s frente a 17 s, y envió 547 MB. Varsto envió 169 MB, porque comprime cada bloque antes de cifrarlo. Syncthing envía el texto tal como está guardado, y en este enlace los bytes de más llegaron igual antes.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="dup" hidden>
     <figure class="pace" data-play="Reproducir" data-pace data-scene="dup" data-resilio="8 s · 615 MB" data-varsto="13 s · 419 MB">
@@ -213,13 +213,13 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">El enlace del lector se mantuvo a 100 Mbit/s, con 40 ms de retraso y un 1 % de paquetes perdidos al azar, y se cortó a propósito 0,3 segundos cada 4 segundos. SSH se dejó en paz. Las dos herramientas movieron unos 300 MB. Varsto fue más rápido, 432 s frente a 489 s, lo que supera el 10 %. En la imagen los cubos que llegan al corte mientras el enlace está cortado se encogen y desaparecen, y luego empiezan otra vez.</p>
+      <p class="pace-why">El enlace del lector se mantuvo a 100 Mbit/s, con 40 ms de retardo y un 1 % de paquetes perdidos al azar, y se cortó a propósito 0,3 segundos cada 4 segundos. SSH no se tocó. Las dos herramientas movieron unos 300 MB. Varsto fue más rápido, 432 s frente a 489 s, lo que supera el 10 %. En la imagen los cubos que llegan al corte mientras el enlace está cortado se encogen y desaparecen, y luego empiezan otra vez.</p>
     </div>
     </div>
     <h2>Cuál te encaja</h2>
     <div class="grid two">
-      <div class="card"><h3>Syncthing</h3><p>Elige Syncthing cuando cada copia deba quedarse en máquinas que tú administras, al menos una está siempre encendida y quieres una herramienta madura y de código abierto, sin cuentas de ningún tipo.</p></div>
-      <div class="card"><h3>Varsto</h3><p>Elige Varsto cuando quieres además una copia cifrada en un bucket o en discos extraíbles, tus dispositivos rara vez están en línea a la vez, quieres un registro de dónde está cada copia, o quieres un teléfono que lea archivos sin guardarlos en claro.</p></div>
+      <div class="card"><h3>Syncthing</h3><p>Elige Syncthing cuando cada copia deba quedarse en máquinas que tú administras, al menos una esté siempre encendida y quieras una herramienta madura y de código abierto, sin cuentas de ningún tipo.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Elige Varsto cuando quieras además una copia cifrada en un bucket o en discos extraíbles, tus dispositivos rara vez estén en línea a la vez, quieras un registro de dónde está cada copia, o quieras un teléfono que lea archivos sin guardarlos en claro.</p></div>
     </div>
     <p class="note">Varsto es software en fase alfa: no le confíes datos de los que no tengas otra copia. Su criptografía tampoco se ha auditado de forma independiente. Los demás productos de aquí son maduros. Los datos sobre ellos se comprobaron en su propia documentación en octubre de 2026; los precios y los planes cambian a menudo, así que mira sus propias páginas para las cifras actuales. Las correcciones son bienvenidas como <a href="https://github.com/janttsu/varsto/issues" rel="noopener">issues de GitHub</a>.</p>
 
@@ -241,7 +241,7 @@
     <div><h2>Comunidad</h2><nav aria-label="Comunidad"><a href="../../../forum/">Foro (en)</a><a href="../../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, bajo la PolyForm Shield License 1.0.0 (código fuente disponible).</span>
+    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.</span>
     <span>Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.</span>
     <span><a href="../../../docs/security-policy.html">Política de seguridad</a> · <a href="../../../docs/licence.html">Licencia</a> · <a href="../../../docs/trademark.html">Marca</a> (en inglés)</span>
   </div>

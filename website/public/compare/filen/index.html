@@ -68,7 +68,7 @@
       <li>Copies on your own disks and with several providers at once, each one counted in the ledger.</li>
       <li>Policies such as "at least one copy outside the house", checked from the ledger with a warning before they break.</li>
       <li>Strongroom folders that open only with a hardware security key.</li>
-      <li>A source-available core with a written storage format (Filen's clients are open source and its plans inexpensive; see below).</li>
+      <li>An open-source core (AGPL-3.0, like Filen's clients) with a written storage format (Filen's plans are inexpensive; see below).</li>
     </ul>
 
     <h2>How Filen works</h2>
@@ -85,7 +85,7 @@
       <tr><th scope="row">Knows where every copy is</th><td>One provider copy; no tracking across your own media.</td><td>Yes: a signed ledger records which storage and device holds every block; durability policies (by default 1 copy anywhere, 1 external, 1 on your own disks, checked by another device within 30 days) warn when a rule is not met.</td></tr>
       <tr><th scope="row">Removable and offline disks</th><td>No removable-disk workflow.</td><td>Yes: disk pools are filled, checked and recognised when they come back; files on a disk that is away ask for that disk.</td></tr>
       <tr><th scope="row">Backups</th><td>The desktop app has a "Local Backup" sync mode that only uploads and never deletes in Filen's cloud.</td><td>Yes: pick a folder on any device and Varsto keeps encrypted, read-only snapshots of it on your external storages only, never on your devices, for the number of days you choose (90 by default), then deletes the expired ones. Restore any snapshot into a directory you name, from the app or the command line.</td></tr>
-            <tr><th scope="row">Licence</th><td>Clients AGPL-3.0.</td><td>Source-available (PolyForm Shield 1.0.0)</td></tr>
+            <tr><th scope="row">Licence</th><td>Clients AGPL-3.0.</td><td>Open source (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Price</th><td>Free 10 GB on an eligible new account. Monthly prices, 12 November 2026: Pro I 200 GiB at €1.99, Pro II 500 GiB at €3.99, Pro III 2 TiB at €8.99, Pro X 10 TiB at €39.99. Plans stack on one account, and those paid plans include unlimited bandwidth.</td><td>Free; you pay only your storage provider</td></tr>
       <tr><th scope="row">Maturity</th><td>Established service.</td><td>Alpha: not for production data, formats may still change.</td></tr>
       </tbody>
@@ -116,7 +116,7 @@
     <div><h2>Community</h2><nav aria-label="Community"><a href="../../forum/">Forum</a><a href="../../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).</span>
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
     <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
     <span><a href="../../docs/security-policy.html">Security policy</a> · <a href="../../docs/licence.html">Licence</a> · <a href="../../docs/trademark.html">Trademark</a></span>
   </div>

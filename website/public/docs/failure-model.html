@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Failure model</h1>
-<p class="note">From <code>docs/failure-model.md</code> in the repository, rendered 2026-11-22. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>docs/failure-model.md</code> in the repository, rendered 2026-12-01. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <blockquote>
 <p><strong>Design-stage model, written before the code.</strong> Much of it is now implemented as 0.0.1-alpha.13; the per-row notes and <a href="alpha-0-format.html">docs/spec/alpha-0-format.md</a> record what is built. This document states what the design is meant to tolerate, what it limits, and what it does not cover. Statements such as "designed to" become claims about the product only after the tests named in <a href="testing.html">TESTING.md</a> show them.</p>
 </blockquote>
@@ -259,7 +259,7 @@
 <td>The maintainer disappears</td>
 <td>Existing data remains readable by anyone holding the keys: the storage format is documented; a standalone reader tool does not exist yet (<a href="format-versions.html">docs/spec/format-versions.md</a>).</td>
 <td>Sync keeps working between installed clients, because there is no project-run server to switch off.</td>
-<td>Open, documented storage format and protocols; source-available code; no account server; restic-compatible backup option; recovery kit independent of the application.</td>
+<td>Open, documented storage format and protocols; open-source code (AGPL-3.0), so anyone may keep it going; no account server; restic-compatible backup option; recovery kit independent of the application.</td>
 <td>Bug fixes, security updates, store releases and OS compatibility stop. Continued development by others is limited by the licence terms. Clients may stop working after operating system changes.</td>
 <td>F-005, F-019, F-020, N-004, F-042</td>
 </tr>
@@ -289,7 +289,7 @@
     <div><h2>Community</h2><nav aria-label="Community"><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).</span>
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
     <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
     <span><a href="../docs/security-policy.html">Security policy</a> · <a href="../docs/licence.html">Licence</a> · <a href="../docs/trademark.html">Trademark</a></span>
   </div>

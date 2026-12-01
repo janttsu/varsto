@@ -64,7 +64,7 @@
 
     <h2>Where Varsto differs</h2>
     <ul>
-      <li>Source-available, with a published storage format: your data stays recoverable without the vendor.</li>
+      <li>Open source, with a published storage format: your data stays recoverable without the vendor.</li>
       <li>Hybrid post-quantum cryptography for every stored signature and every sealed key (designed for; not audited).</li>
       <li>Your storages are the always-available copy, so no always-on peer is needed; devices still exchange blocks directly when they can reach each other.</li>
       <li>A signed ledger counts and verifies every copy, and durability policies warn before a rule breaks.</li>
@@ -85,7 +85,7 @@
       <tr><th scope="row">Knows where every copy is</th><td>No tracking of copies or copy counts.</td><td>Yes: a signed ledger records which storage and device holds every block; durability policies (by default 1 copy anywhere, 1 external, 1 on your own disks, checked by another device within 30 days) warn when a rule is not met.</td></tr>
       <tr><th scope="row">Removable and offline disks</th><td>No removable-disk workflow.</td><td>Yes: disk pools are filled, checked and recognised when they come back; files on a disk that is away ask for that disk.</td></tr>
       <tr><th scope="row">Backups</th><td>An Archive folder on each device keeps deleted and replaced files, 30 days by default on desktops; no separate off-site backup.</td><td>Yes: pick a folder on any device and Varsto keeps encrypted, read-only snapshots of it on your external storages only, never on your devices, for the number of days you choose (90 by default), then deletes the expired ones. Restore any snapshot into a directory you name, from the app or the command line.</td></tr>
-            <tr><th scope="row">Licence</th><td>Proprietary.</td><td>Source-available (PolyForm Shield 1.0.0)</td></tr>
+            <tr><th scope="row">Licence</th><td>Proprietary.</td><td>Open source (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Price</th><td>Sync Home is free.</td><td>Free; you pay only your storage provider</td></tr>
       <tr><th scope="row">Maturity</th><td>Mature commercial product; its future after the 2026 acquisition is not yet stated.</td><td>Alpha: not for production data, formats may still change.</td></tr>
       </tbody>
@@ -240,7 +240,7 @@
     <div><h2>Community</h2><nav aria-label="Community"><a href="../../forum/">Forum</a><a href="../../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).</span>
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
     <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
     <span><a href="../../docs/security-policy.html">Security policy</a> · <a href="../../docs/licence.html">Licence</a> · <a href="../../docs/trademark.html">Trademark</a></span>
   </div>

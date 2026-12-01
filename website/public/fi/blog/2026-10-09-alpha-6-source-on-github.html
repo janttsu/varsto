@@ -60,9 +60,9 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
-<p>Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnitelma kutsuu ytimeksi: S3- ja rclone-tallennuspaikat, jakaminen toiselle ihmiselle sinetöidyllä avaimella, jälkikvanttiset hybridiallekirjoitukset ja avaimenvaihto, säilytyssäännöt jotka varoittavat ajoissa, vertaissiirto omien laitteidesi välillä, pakkaus ennen salausta, Strongroom-kansiot FIDO2-suojausavaimen takana, tulostettava palautuspaketti ja MCP-palvelin, jotta avustaja voi lukea ja järjestellä täsmälleen ne kansiot, joihin annat sille oikeuden. Alpha.6 koskee projektia tuon koodin ympärillä.</p>
+<p>Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnitelma kutsuu ytimeksi: S3- ja rclone-tallennuspaikat, jakaminen toiselle ihmiselle sinetöidyllä avaimella, jälkikvanttiset hybridiallekirjoitukset ja avaimenvaihto, säilytyssäännöt, jotka varoittavat ajoissa, vertaissiirto omien laitteidesi välillä, pakkaus ennen salausta, Strongroom-kansiot FIDO2-turva-avaimen takana, tulostettava palautuspaketti ja MCP-palvelin, jotta avustaja voi lukea ja järjestellä täsmälleen ne kansiot, joihin annat sille oikeuden. Alpha.6 koskee projektia tuon koodin ympärillä.</p>
 <h2 id="lähdekoodi-on-julkinen">Lähdekoodi on julkinen</h2>
-<p>Tietovarasto on osoitteessa <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a> <a href="../docs/licence.html">PolyForm Shield License 1.0.0</a> -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro ongelmaseurannassa mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.</p>
+<p>Tietovarasto on osoitteessa <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a> <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a> -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro ongelmaseurannassa mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.</p>
 <h2 id="jokainen-alusta-käännetään-koneella-jota-ei-ollut-tuntia-aiemmin">Jokainen alusta käännetään koneella, jota ei ollut tuntia aiemmin</h2>
 <ul>
 <li><strong>macOS ja iOS</strong> käännetään GitHub Actionsissa Apple Silicon -ajokoneilla: testisarja, natiivi Varsto.app omalla ikkunallaan, valikkorivin kohteellaan ja mukana tulevalla komentorivillä, sekä iOS-kuori Simulatorille, joka käynnistetään siellä ja kuvataan. Merkitty julkaisu saa macOS-zipin liitteeksi automaattisesti.</li>
@@ -72,20 +72,20 @@
 <h2 id="tiedostonäkymä-ensin">Tiedostonäkymä ensin</h2>
 <p>Käyttöliittymä tehtiin uudelleen: sivupalkki, jossa on kansiopuu, Tiedostot-näkymä murupolulla, tilaruuduilla ja tietoruudulla, sekä puhelintila, jossa taulukoista tulee kortteja ja navigointi siirtyy alareunaan. Puhelimessa kansio lisätään pelkällä nimellä; laite valitsee, missä se sijaitsee, joten hakemistoa ei tarvitse koskaan kirjoittaa. Asetuksissa on alfalle myös vahvistusta vaativa ”Aloita alusta tällä laitteella”, ja yleiskatsaus ehdottaa, missä käyttämättömät tiedostot olisi halvempi säilyttää, Varston omasta viimeksi käytetty -tiedosta ja avoimesta hintadatasta.</p>
 <h2 id="yhä-alfa">Yhä alfa</h2>
-<p>Mikään tässä ei muuta varoitusta, joka on jokaisella sivulla: salausta ei ole auditoitu, muoto voi vielä muuttua, ja virhe voi hävittää dataa. Käytä testidataa, pidä omat varmuuskopiosi ja lue <a href="../docs/failure-model.html">vikamalli</a>, ennen kuin luotat siihen missään muussa.</p>
+<p>Mikään tässä ei muuta varoitusta, joka on jokaisella sivulla: salausta ei ole auditoitu, muoto voi vielä muuttua, ja virhe voi hävittää dataa. Käytä testidataa, pidä omat varmuuskopiosi ja lue <a href="../../docs/failure-model.html">vikamalli</a>, ennen kuin luotat siihen missään muussa.</p>
 
 </article>
   </div>
 </main>
 <footer class="site">
   <div class="wrap foot-grid">
-    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omaan tallennustilaan.</p></div>
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
     <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
     <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
     <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, PolyForm Shield License 1.0.0 -lisenssillä (lähdekoodi saatavilla).</span>
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
     <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
     <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
   </div>

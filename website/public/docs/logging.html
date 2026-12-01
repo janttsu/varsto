@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Logging architecture</h1>
-<p class="note">From <code>docs/architecture/logging.md</code> in the repository, rendered 2026-11-22. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>docs/architecture/logging.md</code> in the repository, rendered 2026-12-01. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <p>Status: implemented; section 45 of <a href="alpha-0-format.html">the specification</a> records what is built.</p>
 <p>Every Varsto program (background service, CLI, tray, desktop app, mobile library, app shells) keeps a <strong>local debug log, on by default at level <code>debug</code></strong>, so that a problem can be investigated after the fact on the device where it happened. The log is for the owner of the device: it stays on that device and is never uploaded. Logging must never weaken the security model: the things that protect the data never appear in it.</p>
 <h2 id="where">Where</h2>
@@ -120,7 +120,7 @@
     <div><h2>Community</h2><nav aria-label="Community"><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, under the PolyForm Shield License 1.0.0 (source-available).</span>
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
     <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
     <span><a href="../docs/security-policy.html">Security policy</a> · <a href="../docs/licence.html">Licence</a> · <a href="../docs/trademark.html">Trademark</a></span>
   </div>

@@ -67,13 +67,13 @@
 varsto backup list
 varsto backup snapshots accounting
 varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
-<p>Schnappschüsse werden standardmäßig täglich genommen, wöchentlich oder nur wenn du sie verlangst (<code>varsto backup take</code>). Blöcke, die sich nicht geändert haben, werden einmal gespeichert, egal wie viele Schnappschüsse sie nutzen.</p>
-<h2 id="schreibgeschützt-und-für-eine-gesetzte-zeit-behalten">Schreibgeschützt und für eine gesetzte Zeit behalten</h2>
-<p>Ein Schnappschuss wird nach dem Aufnehmen nie geändert. Sein Ablaufdatum wird beim Schreiben in ihm versiegelt, sodass eine spätere Änderung der Aufbewahrung nur neue Schnappschüsse betrifft. Sobald ein Schnappschuss abgelaufen ist, löscht das Gerät, das die Sicherung gemacht hat, ihn von den Speichern. Gelöscht werden nur Blöcke, die kein verbleibender Schnappschuss braucht, und ein Tag Schonfrist lässt Uhren zu, die ein wenig danebenliegen. Wenn dieses Gerät weg ist, tut es ein beliebiges anderes Gerät des Tresors etwas später. Eine Sicherung zu stoppen nimmt keine neuen Schnappschüsse, löscht aber nichts vorzeitig.</p>
+<p>Schnappschüsse werden standardmäßig täglich erstellt, auf Wunsch wöchentlich oder nur dann, wenn du es verlangst (<code>varsto backup take</code>). Blöcke, die sich nicht geändert haben, werden einmal gespeichert, egal wie viele Schnappschüsse sie nutzen.</p>
+<h2 id="schreibgeschützt-und-für-eine-festgelegte-zeit-aufbewahrt">Schreibgeschützt und für eine festgelegte Zeit aufbewahrt</h2>
+<p>Ein Schnappschuss wird nach dem Erstellen nie geändert. Sein Ablaufdatum wird beim Schreiben in ihm versiegelt, sodass eine spätere Änderung der Aufbewahrung nur neue Schnappschüsse betrifft. Sobald ein Schnappschuss abgelaufen ist, löscht das Gerät, das die Sicherung gemacht hat, ihn von den Speichern. Gelöscht werden nur Blöcke, die kein verbleibender Schnappschuss braucht, und ein Tag Schonfrist lässt Uhren zu, die ein wenig danebenliegen. Wenn dieses Gerät weg ist, tut es ein beliebiges anderes Gerät des Tresors etwas später. Eine Sicherung zu stoppen nimmt keine neuen Schnappschüsse, löscht aber nichts vorzeitig.</p>
 <h2 id="wiederherstellen">Wiederherstellen</h2>
-<p>Eine Wiederherstellung geht immer in ein Verzeichnis, das du nennst, und dieses Verzeichnis muss leer sein, außer du erlaubst das Überschreiben. Du kannst den neuesten Schnappschuss wählen, einen nummerierten oder den neuesten an oder vor einem Datum, und alles wiederherstellen oder nur einige Pfade. Die App hat eine Seite Sicherungen, die dasselbe tut.</p>
+<p>Eine Wiederherstellung geht immer in ein Verzeichnis, das du nennst, und dieses Verzeichnis muss leer sein, außer du erlaubst das Überschreiben. Du kannst den neuesten Schnappschuss wählen, einen nummerierten oder den neuesten an oder vor einem Datum, und alles wiederherstellen oder nur einige Pfade. Die App hat eine Seite „Sicherungen“, die dasselbe tut.</p>
 <h2 id="einzelheiten-und-grenzen">Einzelheiten und Grenzen</h2>
-<p>Das Format steht in Abschnitt 31 der <a href="../docs/alpha-0-format.html">Spezifikation</a>. In dieser ersten Version folgt das Ablaufen der eigenen Uhr jedes Geräts, Aufbewahrungsregeln decken Sicherungen noch nicht ab, und die Ansicht der Datenorte zeigt sie nicht.</p>
+<p>Das Format steht in Abschnitt 31 der <a href="../../docs/alpha-0-format.html">Spezifikation</a>. In dieser ersten Version richtet sich das Ablaufen nach der eigenen Uhr jedes Geräts, Aufbewahrungsregeln decken Sicherungen noch nicht ab, und die Ansicht der Datenorte zeigt sie nicht.</p>
 <p>Ältere Versionen verstehen Sicherungen nicht: aktualisiere jedes Gerät eines Tresors auf alpha.13, bevor du eine hinzufügst.</p>
 
 </article>
@@ -83,11 +83,11 @@ varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../de/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Verschlüsselte dateisynchronisierung und sicherung auf deinem eigenen speicher.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../de/">Projekt</a><a href="../../de/features/">Funktionen</a><a href="../../de/use-cases/">Anwendungsfälle</a><a href="../../de/screenshots/">Bildschirmfotos</a><a href="../../de/downloads/">Downloads</a></nav></div>
-    <div><h2>Lernen</h2><nav aria-label="Lernen"><a href="../../de/how-it-works/">So funktioniert es</a><a href="../../de/compare/">Vergleich</a><a href="../../docs/">Dokumentation (en)</a><a href="../../de/blog/" aria-current="page">Blog</a></nav></div>
-    <div><h2>Gemeinschaft</h2><nav aria-label="Gemeinschaft"><a href="../../forum/">Forum (en)</a><a href="../../de/contribute/">Mitwirken</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+    <div><h2>Mehr erfahren</h2><nav aria-label="Mehr erfahren"><a href="../../de/how-it-works/">So funktioniert es</a><a href="../../de/compare/">Vergleich</a><a href="../../docs/">Dokumentation (en)</a><a href="../../de/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Community</h2><nav aria-label="Community"><a href="../../forum/">Forum (en)</a><a href="../../de/contribute/">Mitwirken</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
-    <span>Varsto ist ein Arbeitsname. Quellcode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, unter der PolyForm Shield License 1.0.0 (Quellcode verfügbar).</span>
+    <span>Varsto ist ein Arbeitsname. Quellcode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, Open Source unter der GNU AGPL-3.0 mit zusätzlichen Bedingungen.</span>
     <span>Keine Cookies, kein Tracking. Der Webserver behält ein gewöhnliches Zugriffsprotokoll höchstens sieben Tage.</span>
     <span><a href="../../docs/security-policy.html">Sicherheitsrichtlinie</a> · <a href="../../docs/licence.html">Lizenz</a> · <a href="../../docs/trademark.html">Marke</a> (auf Englisch)</span>
   </div>
