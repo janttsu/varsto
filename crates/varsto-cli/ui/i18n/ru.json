@@ -1025,6 +1025,46 @@
     [
       "^(\\d+) kinds of messages$",
       "Видов сообщений: $1"
+    ],
+    [
+      "^Downloading (\\d+) of (\\d+) · (.+)$",
+      "Загрузка $1 из $2 · $3"
+    ],
+    [
+      "^Waiting for Wi-Fi to upload · (.+) kept on this device$",
+      "Ожидание Wi-Fi для загрузки · $1 хранится на этом устройстве"
+    ],
+    [
+      "^Waiting for room: (.+)$",
+      "Ожидание места: $1"
+    ],
+    [
+      "^Waiting for the camera: (.+)$",
+      "Ожидание камеры: $1"
+    ],
+    [
+      "^Not safe to erase yet: (.+)$",
+      "Стирать пока небезопасно: $1"
+    ],
+    [
+      "^listing the camera on (.+)$",
+      "получение списка с камеры в сети $1"
+    ],
+    [
+      "^checking the camera on (.+)$",
+      "проверка камеры в сети $1"
+    ],
+    [
+      "^(\\d+) files deleted from the camera$",
+      "С камеры удалено файлов: $1"
+    ],
+    [
+      "^Delete (\\d+) files from the camera$",
+      "Удалить с камеры файлов: $1"
+    ],
+    [
+      "^Remove the GoPro job (.+)\\? Folder (.+) keeps every file; files in the download directory that were not stored yet stay there; nothing is changed on the camera\\.$",
+      "Удалить задание GoPro $1? Папка $2 сохраняет все файлы; ещё не сохранённые файлы в каталоге загрузки остаются там; на камере ничего не меняется."
     ]
   ],
   "strings": {
@@ -3110,6 +3150,39 @@
     "Daily summary": "Ежедневная сводка",
     "Once a day: Varsto is running, and how many alerts there were. Shows that the device is alive.": "Раз в день: Varsto работает и сколько было оповещений. Так видно, что устройство живо.",
     "Other messages": "Другие сообщения",
-    "Anything else Varsto reports.": "Всё остальное, о чём сообщает Varsto."
+    "Anything else Varsto reports.": "Всё остальное, о чём сообщает Varsto.",
+  "GoPro camera": "Камера GoPro",
+  "Over the camera's own Wi-Fi": "Через собственную сеть Wi-Fi камеры",
+  "Camera's Wi-Fi network": "Сеть Wi-Fi камеры",
+  "Wi-Fi password": "Пароль Wi-Fi",
+  "kept on this device only": "хранится только на этом устройстве",
+  "Turn on the camera's wireless connection first (Connections → Connect Device).": "Сначала включите беспроводное подключение камеры (Подключения → Подключить устройство).",
+  "Varsto joins the camera's Wi-Fi by itself. While the phone is on it, the phone cannot use your home Wi-Fi; the files are uploaded when it is back on a network.": "Varsto сам подключается к сети Wi-Fi камеры. Пока телефон в ней, он не может пользоваться домашним Wi-Fi; файлы будут загружены, когда телефон снова окажется в сети.",
+  "Join the camera's Wi-Fi on this computer before you start, or let Varsto join it for you below. While this computer is on the camera's network it may have no internet; the files are uploaded as soon as it is back.": "Подключите этот компьютер к сети Wi-Fi камеры перед началом или позвольте Varsto сделать это ниже. Пока компьютер в сети камеры, у него может не быть интернета; файлы будут загружены, как только он появится снова.",
+  "Join the camera's Wi-Fi for me": "Подключиться к сети Wi-Fi камеры за меня",
+  "Camera address": "Адрес камеры",
+  "only if the camera is not at its usual address": "только если камера не по своему обычному адресу",
+  "Also copy the low-resolution videos (.LRV)": "Копировать также видео низкого разрешения (.LRV)",
+  "Delete the files from the camera once everything is stored and checked": "Удалить файлы с камеры, когда всё сохранено и проверено",
+  "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Выключено, пока вы не выберете это: камера никогда не очищается сама. Файлы можно удалить и позже кнопкой, после проверки.",
+  "GoPro imports run on Linux computers and on Android phones for now.": "Импорт с GoPro пока работает только на компьютерах с Linux и телефонах с Android.",
+  "Name the camera's Wi-Fi network (the GoPro name it shows).": "Укажите сеть Wi-Fi камеры (имя GoPro, которое она показывает).",
+  "The camera's Wi-Fi could not be joined. Is its wireless connection on, and is the password right?": "Не удалось подключиться к сети Wi-Fi камеры. Включено ли её беспроводное подключение и верен ли пароль?",
+  "kept; type a new one to replace it": "сохранён; введите новый, чтобы заменить",
+  "Waiting for the camera": "Ожидание камеры",
+  "Safe to erase": "Можно стирать",
+  "Delete from the camera": "Удалить с камеры",
+  "Deleting…": "Удаление…",
+  "Try the camera again": "Повторить попытку с камерой",
+  "Delete 1 file from the camera": "Удалить 1 файл с камеры",
+  "Delete the copied files from the camera? Only files that are still what was copied are deleted, and the camera cannot bring them back.": "Удалить скопированные файлы с камеры? Удаляются только файлы, которые остались такими же, как при копировании; камера не сможет их восстановить.",
+  "Delete from the camera?": "Удалить с камеры?",
+  "Delete": "Удалить",
+  "The copied files were deleted from the camera.": "Скопированные файлы удалены с камеры.",
+  "Every file is stored and checked. It is safe to erase the camera.": "Все файлы сохранены и проверены. Камеру можно безопасно очищать.",
+  "Not safe to erase yet:": "Стирать пока небезопасно:",
+  "pausing": "приостановка",
+  "deleting the copied files from the camera": "удаляются скопированные файлы с камеры",
+  "waiting for the first listing": "ожидание первого списка"
   }
 }
