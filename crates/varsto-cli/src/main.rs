@@ -28,6 +28,7 @@ mod icon;
 mod import;
 mod import_jobs;
 mod import_jobs_cmd;
+mod import_remote;
 mod logcmd;
 mod notifications;
 mod notify_api;

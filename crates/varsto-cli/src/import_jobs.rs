@@ -97,6 +97,11 @@ pub struct JobRow {
     pub updated_utc: i64,
     /// What `POST /api/import/jobs/<id>/<action>` accepts for this row.
     pub actions: Vec<&'static str>,
+    /// The other device that runs this import (a request of this device),
+    /// by name.
+    pub device: Option<String>,
+    /// The space check of the whole job, in a sentence, when it was made.
+    pub space: Option<String>,
 }
 
 /// A video of a YouTube job that failed.
@@ -155,6 +160,8 @@ pub fn torrent_row(j: &TorrentJob) -> JobRow {
         started_utc: j.created_utc,
         updated_utc: j.updated_utc,
         actions,
+        device: None,
+        space: None,
     }
 }
 
@@ -223,6 +230,8 @@ pub fn youtube_row(j: &YoutubeJob) -> JobRow {
         started_utc: j.created_utc,
         updated_utc: j.updated_utc,
         actions,
+        device: None,
+        space: None,
     }
 }
 
@@ -485,6 +494,8 @@ pub fn rows(home: &Path) -> Vec<JobRow> {
             .map(|i| &tasks[i]);
         out.push(run_row(r, task));
     }
+    // Imports another device runs for this one.
+    out.extend(crate::import_remote::remote_rows(home));
     for (i, t) in tasks.iter().enumerate() {
         if used[i] {
             continue;
@@ -513,7 +524,7 @@ pub fn rows(home: &Path) -> Vec<JobRow> {
 }
 
 /// Whether a program is on the `PATH` (or named by `env`).
-fn on_path(program: &str, env: &str) -> bool {
+pub(crate) fn on_path(program: &str, env: &str) -> bool {
     if std::env::var_os(env).is_some_and(|v| !v.is_empty()) {
         return true;
     }
@@ -529,6 +540,7 @@ pub fn jobs_json(home: &Path) -> Value {
     let mobile = crate::desktop::mobile();
     json!({
         "jobs": rows(home),
+        "runners": crate::import_remote::runners_json(home),
         "platform": {
             "mobile": mobile,
             "torrents": cfg!(target_os = "linux") && !mobile,
@@ -572,7 +584,12 @@ pub fn serve(state: &Shared, home: &Path, mut request: Request) -> Result<()> {
             .take(8 << 20)
             .read_to_string(&mut body)?;
         let input: Value = serde_json::from_str(&body).unwrap_or(json!({}));
-        if path == "/api/import/start" {
+        if path == "/api/import/preflight" {
+            match crate::import_remote::preflight(state, home, &input) {
+                Ok(v) => (200, v),
+                Err(e) => (400, json!({"error": format!("{e:#}")})),
+            }
+        } else if path == "/api/import/start" {
             match start(state, home, &input) {
                 Ok(id) => (202, json!({"ok": true, "id": id})),
                 Err(e) => (400, json!({"error": format!("{e:#}")})),
@@ -657,6 +674,28 @@ fn import_options(home: &Path, v: &Value) -> varsto_core::engine::ImportOptions 
 fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
     let kind = text(input, "kind");
     let folder = text(input, "folder");
+    let run_on = text(input, "run_on");
+    if !run_on.is_empty() {
+        // Another device of the vault runs it: the request is queued here
+        // and picked up there (`crate::import_remote`).
+        let (spec, title) = crate::import_remote::spec_from_input(input, &run_on)?;
+        let ri = RunInfo {
+            kind: spec.kind.clone(),
+            title: title.clone(),
+            source: title,
+            folder: folder.clone(),
+            verb: None,
+            target: None,
+            keep: false,
+        };
+        return Ok(spawn(
+            state,
+            ri,
+            Box::new(move |e: &mut Engine| {
+                Ok(json!({"request": e.import_request_queue(spec)?.id}))
+            }),
+        ));
+    }
     let mobile = crate::desktop::mobile();
     if mobile && kind != "dir" {
         bail!("this device imports folders of its own only; other sources are imported on a computer of the vault");
@@ -915,6 +954,34 @@ fn action(state: &Shared, home: &Path, rest: &str) -> (u16, Value) {
             }
         };
     }
+    if let Some(request) = id.strip_prefix("remote:") {
+        // A request of this device for another one: only taken off the list.
+        if verb != "remove" {
+            return (
+                400,
+                json!({"error": "a job another device runs is paused or stopped on that device"}),
+            );
+        }
+        let request = request.to_string();
+        let info = RunInfo {
+            kind: "import".into(),
+            title: request.clone(),
+            source: String::new(),
+            folder: String::new(),
+            verb: Some("remove".into()),
+            target: Some(id.clone()),
+            keep: false,
+        };
+        let run = spawn(
+            state,
+            info,
+            Box::new(move |e: &mut Engine| {
+                e.import_request_remove(&request)?;
+                Ok(json!({}))
+            }),
+        );
+        return (202, json!({"ok": true, "queued": run}));
+    }
     if !matches!(verb, "pause" | "resume" | "remove" | "retry") {
         return (404, json!({"error": format!("no action {verb}")}));
     }
@@ -1015,6 +1082,7 @@ pub fn spawn_driver(state: Shared, stop: std::sync::Arc<std::sync::atomic::Atomi
 fn fingerprint(home: &Path) -> String {
     job_rows(home)
         .iter()
+        .chain(crate::import_remote::remote_rows(home).iter())
         .map(|r| {
             format!(
                 "{} {} {} {} {} {:?} {:?}",

@@ -80,6 +80,12 @@ pub struct AddArgs {
     /// Only register the job; the background service starts it.
     #[arg(long)]
     no_run: bool,
+    /// Ask another device of the vault (a computer, by its name) to run the
+    /// import and come back: it makes the job with its own download
+    /// directory and settings, at its next sync. Only --folder, --storage,
+    /// --free-min, --min-copies and --keep-policy go with the request.
+    #[arg(long, value_name = "DEVICE")]
+    on: Option<String>,
 }
 
 /// The default spool parent.
@@ -157,6 +163,42 @@ pub(crate) fn run_job(
 
 /// `varsto import youtube`: register the job, then work on it until it waits.
 pub fn add(cli: &Cli, home: &Path, a: &AddArgs) -> Result<()> {
+    if let Some(on) = &a.on {
+        let own = a.download_dir.is_none()
+            && a.rate == "600K"
+            && a.sleep == "25-65"
+            && a.sleep_requests == 2
+            && a.concurrent_fragments == 1
+            && a.format.is_none()
+            && a.cookies_from_browser.is_none()
+            && a.extra.is_empty()
+            && !a.thumbnails
+            && a.subs.is_none()
+            && a.refresh_hours == DEFAULT_REFRESH_HOURS
+            && a.ytdlp_path.is_none()
+            && !a.no_run;
+        if !own {
+            bail!("with --on the other device downloads with its own directory and settings: only --folder, --storage, --free-min, --min-copies and --keep-policy go with the request");
+        }
+        return crate::import_jobs_cmd::queue(
+            cli,
+            home,
+            varsto_core::engine::RequestSpec {
+                kind: "youtube".into(),
+                url: a.url.clone(),
+                folder: a.folder.clone().unwrap_or_default(),
+                storages: a.storages.clone(),
+                free_min: a.free_min.clone(),
+                min_copies: if a.keep_policy {
+                    0
+                } else {
+                    a.min_copies.max(1)
+                },
+                target: on.clone(),
+                ..Default::default()
+            },
+        );
+    }
     let mut engine = Engine::open(home, &passphrase()?)?;
     let progress = !cli.json;
     {
