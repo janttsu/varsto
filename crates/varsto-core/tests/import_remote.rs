@@ -11,6 +11,7 @@ use varsto_core::engine::{RemoteRunner, RequestSpec};
 use varsto_core::import_remote::{
     ImportRequest, Preflight, RemoteJobRow, RemoteState, RunnerInfo, KIND_TORRENT, KIND_YOUTUBE,
 };
+use varsto_core::storage::StorageCalls;
 use varsto_core::storage::StorageSpec;
 use varsto_core::Engine;
 
@@ -26,6 +27,10 @@ struct Fake {
     jobs: Arc<Mutex<BTreeMap<String, String>>>,
     created: Arc<Mutex<u32>>,
     failing: Arc<Mutex<bool>>,
+    /// Making a job takes this long (ms).
+    slow_ms: u64,
+    /// `find` never sees a job: only the saved answers stop a second one.
+    blind: bool,
 }
 
 impl Fake {
@@ -54,6 +59,9 @@ impl RemoteRunner for Fake {
         })
     }
     fn find(&self, _e: &Engine, r: &ImportRequest) -> Option<String> {
+        if self.blind {
+            return None;
+        }
         self.jobs.lock().unwrap().get(&r.url).cloned()
     }
     fn create(
@@ -64,6 +72,7 @@ impl RemoteRunner for Fake {
         if *self.failing.lock().unwrap() {
             anyhow::bail!("yt-dlp could not list {}", r.url);
         }
+        std::thread::sleep(std::time::Duration::from_millis(self.slow_ms));
         let mut n = self.created.lock().unwrap();
         *n += 1;
         let job = format!("youtube:job{n}");
@@ -387,4 +396,108 @@ fn what_a_device_publishes_is_only_what_changed_and_old_records_go() {
     phone.import_request_queue(spec("laptop")).unwrap();
     laptop.import_remote_round(&computer).unwrap();
     assert!(count(&lab.root) > one);
+}
+
+#[test]
+fn two_processes_racing_for_one_request_make_one_job() {
+    let (lab, mut laptop) = Lab::new();
+    let mut phone = lab.join("phone");
+    laptop.refresh_devices().unwrap();
+    phone.import_request_queue(spec("laptop")).unwrap();
+    drop(laptop);
+    // The service and a command, both on the laptop's directory at once;
+    // making a job takes a while and neither sees the other's job file.
+    let computer = Fake {
+        slow_ms: 400,
+        blind: true,
+        ..Fake::computer()
+    };
+    let home = lab.home("laptop");
+    let threads: Vec<_> = (0..2)
+        .map(|_| {
+            let (home, computer) = (home.clone(), computer.clone());
+            std::thread::spawn(move || {
+                let mut e = Engine::open(&home, PASS).unwrap();
+                e.refresh_devices().unwrap();
+                e.import_remote_round(&computer).unwrap().started
+            })
+        })
+        .collect();
+    let started: u32 = threads.into_iter().map(|t| t.join().unwrap()).sum();
+    assert_eq!(started, 1);
+    assert_eq!(computer.created(), 1);
+    assert_eq!(state(&home).answered.len(), 1);
+}
+
+#[test]
+fn a_bad_reserve_or_too_many_torrent_files_are_refused_where_they_are_asked() {
+    let (lab, mut laptop) = Lab::new();
+    let mut phone = lab.join("phone");
+    laptop.refresh_devices().unwrap();
+    let mut s = spec("laptop");
+    s.free_min = "lots".into();
+    let e = phone.import_request_queue(s).unwrap_err();
+    assert!(format!("{e:#}").contains("lots"), "{e:#}");
+    assert!(state(&lab.home("phone")).outbox.is_empty());
+    // A valid torrent with many small pieces (about 0.9 MB as a request),
+    // queued until the outbox is full.
+    let data = vec![7u8; 25_000_000];
+    let meta = varsto_core::transmission::make_metainfo("Album", &[("a.flac", &data)], 1024);
+    use base64::Engine as _;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&meta);
+    assert!(
+        b64.len() > 500_000 && b64.len() < 1_400_000,
+        "{}",
+        b64.len()
+    );
+    let mut accepted = 0;
+    let mut last = None;
+    for i in 0..10 {
+        let mut s = spec("laptop");
+        s.kind = KIND_TORRENT.into();
+        s.url.clear();
+        s.torrent_b64 = b64.clone();
+        s.folder = format!("album{i}");
+        match phone.import_request_queue(s) {
+            Ok(_) => accepted += 1,
+            Err(e) => {
+                last = Some(format!("{e:#}"));
+                break;
+            }
+        }
+    }
+    assert!(accepted >= 1);
+    assert!(
+        last.as_deref()
+            .is_some_and(|e| e.contains("too many .torrent files")),
+        "{last:?}"
+    );
+}
+
+#[test]
+fn a_round_with_nothing_new_reads_no_record() {
+    let (lab, mut laptop) = Lab::new();
+    let mut phone = lab.join("phone");
+    laptop.refresh_devices().unwrap();
+    phone.import_request_queue(spec("laptop")).unwrap();
+    let computer = Fake::computer();
+    laptop.import_remote_round(&computer).unwrap();
+    phone.import_remote_round(&Fake::default()).unwrap();
+    // One more of each settles what the others published.
+    laptop.import_remote_round(&computer).unwrap();
+    phone.import_remote_round(&Fake::default()).unwrap();
+
+    for (who, fake) in [(&mut laptop, &computer), (&mut phone, &Fake::default())] {
+        let calls = Arc::new(StorageCalls::default());
+        who.count_storage_calls(calls.clone());
+        who.import_remote_round(fake).unwrap();
+        who.import_remote_round(fake).unwrap();
+        let c = calls.snapshot();
+        assert_eq!(
+            (c.gets, c.puts, c.deletes),
+            (0, 0, 0),
+            "an idle round only lists: {c:?}"
+        );
+        assert!(c.lists > 0);
+    }
 }

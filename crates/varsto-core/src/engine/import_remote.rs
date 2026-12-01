@@ -165,6 +165,14 @@ impl Engine {
             utc: util::now_utc(),
         };
         req.validate().map_err(|e| anyhow!(e))?;
+        if !req.free_min.is_empty() {
+            crate::freespace::MinFree::parse(&req.free_min).with_context(|| {
+                format!(
+                    "the free-space reserve {:?} is not a share (15%) or an amount (20GB)",
+                    req.free_min
+                )
+            })?;
+        }
         if req.kind == crate::import_remote::KIND_YOUTUBE {
             crate::youtube::parse_source_url(&req.url)?;
         } else if !req.magnet.is_empty() {
@@ -181,6 +189,10 @@ impl Engine {
             let mut st = RemoteState::load(e.home());
             if st.outbox.len() >= MAX_REQUESTS {
                 bail!("{MAX_REQUESTS} requests are waiting already; remove one first");
+            }
+            let held: usize = st.outbox.iter().map(|r| r.torrent_b64.len()).sum();
+            if held + queued.torrent_b64.len() > crate::import_remote::MAX_TORRENT_TOTAL_B64 {
+                bail!("the requests waiting hold too many .torrent files already (about 3 MB); use magnet links or wait until a computer has picked them up");
             }
             st.outbox.push(queued);
             st.save(e.home())
@@ -215,7 +227,8 @@ impl Engine {
     /// The computers that publish what they can run, read fresh from the
     /// storages (and kept for the page).
     pub fn import_runners(&mut self) -> Result<Vec<RunnerView>> {
-        let bodies = self.read_remote_bodies()?;
+        let cache = RemoteState::load(self.home()).cache;
+        let bodies = self.read_remote_bodies(&cache)?;
         let names: BTreeMap<Id16, String> = self.remote_devices().into_iter().collect();
         let list = runner_views(&bodies, &names);
         let keep = list.clone();
@@ -258,35 +271,71 @@ impl Engine {
         ))
     }
 
-    /// The newest record of every other device, over all storages.
-    fn read_remote_bodies(&self) -> Result<BTreeMap<Id16, RemoteBody>> {
-        let streams: Vec<_> = self
-            .remote_devices()
-            .iter()
-            .map(|(d, _)| remote_stream(*d))
-            .collect();
+    /// The newest record of every other device, over all storages. A
+    /// device whose stream has no newer seq than the one in `cache` is not
+    /// read again: an idle round only lists.
+    fn read_remote_bodies(
+        &self,
+        cache: &BTreeMap<String, RemoteBody>,
+    ) -> Result<BTreeMap<Id16, RemoteBody>> {
+        let devices: Vec<Id16> = self.remote_devices().iter().map(|(d, _)| *d).collect();
         let mut newest: BTreeMap<Id16, RemoteBody> = BTreeMap::new();
-        if streams.is_empty() {
+        if devices.is_empty() {
             return Ok(newest);
         }
+        // The top seq of each stream on any storage.
+        let mut top: BTreeMap<Id16, u64> = BTreeMap::new();
         let mut answered = 0usize;
         self.with_records(|store| {
-            let mut refused = RecordsRefused::default();
-            match crate::records3::read_newest::<RemoteBody>(store, &streams, &mut refused) {
-                Ok(list) => {
-                    answered += 1;
-                    for b in list {
-                        if newest.get(&b.device).is_none_or(|o| o.seq < b.seq) {
-                            newest.insert(b.device, b);
-                        }
+            let mut seen = BTreeMap::new();
+            for d in &devices {
+                match store.highest_seq(&remote_stream(*d)) {
+                    Ok(n) => {
+                        seen.insert(*d, n);
+                    }
+                    Err(e) => {
+                        log::debug!("import requests not listed on one storage: {e:#}");
+                        return Ok(());
                     }
                 }
-                Err(e) => log::debug!("import requests not read from one storage: {e:#}"),
+            }
+            answered += 1;
+            for (d, n) in seen {
+                let t = top.entry(d).or_default();
+                *t = (*t).max(n);
             }
             Ok(())
         })?;
         if answered == 0 {
             bail!("no storage to read import requests from");
+        }
+        let mut fetch = Vec::new();
+        for (d, n) in &top {
+            if *n == 0 {
+                continue;
+            }
+            match cache.get(&hex::encode(d)) {
+                Some(b) if b.seq == *n => {
+                    newest.insert(*d, b.clone());
+                }
+                _ => fetch.push(remote_stream(*d)),
+            }
+        }
+        if !fetch.is_empty() {
+            self.with_records(|store| {
+                let mut refused = RecordsRefused::default();
+                match crate::records3::read_newest::<RemoteBody>(store, &fetch, &mut refused) {
+                    Ok(list) => {
+                        for b in list {
+                            if newest.get(&b.device).is_none_or(|o| o.seq < b.seq) {
+                                newest.insert(b.device, b);
+                            }
+                        }
+                    }
+                    Err(e) => log::debug!("import requests not read from one storage: {e:#}"),
+                }
+                Ok(())
+            })?;
         }
         Ok(newest)
     }
@@ -297,7 +346,11 @@ impl Engine {
         if self.vault.member {
             return Ok(report);
         }
-        let bodies = match self.read_remote_bodies() {
+        if self.remote_devices().is_empty() {
+            return Ok(report); // nobody to ask and nobody to answer
+        }
+        let cache = RemoteState::load(self.home()).cache;
+        let bodies = match self.read_remote_bodies(&cache) {
             Ok(b) => Some(b),
             Err(e) => {
                 log::debug!("import requests not read: {e:#}");
@@ -320,6 +373,7 @@ impl Engine {
                         e.remote_runner_side(&mut st, bodies, runner, info, &me_hex, now, report)?;
                     }
                     prune(&mut st, bodies, now);
+                    st.cache = cache_of(&st, bodies, &me_hex);
                 }
                 let rows = remote_rows(e, runner, &st);
                 st.save(e.home())?;
@@ -580,6 +634,29 @@ fn runner_views(
     out
 }
 
+/// What to keep of the records read: the .torrent bytes only of requests
+/// addressed to this device that it has not answered.
+fn cache_of(
+    st: &RemoteState,
+    bodies: &BTreeMap<Id16, RemoteBody>,
+    me_hex: &str,
+) -> BTreeMap<String, RemoteBody> {
+    bodies
+        .iter()
+        .map(|(d, b)| {
+            let mut b = b.clone();
+            for r in b.requests.iter_mut() {
+                let open =
+                    r.target == me_hex && !st.answered.iter().any(|a| a.claim.request == r.id);
+                if !open {
+                    r.torrent_b64.clear();
+                }
+            }
+            (hex::encode(d), b)
+        })
+        .collect()
+}
+
 /// The rows of the jobs this device made for others.
 fn remote_rows(e: &Engine, runner: &dyn RemoteRunner, st: &RemoteState) -> Vec<RemoteJobRow> {
     let mut rows = Vec::new();
@@ -651,7 +728,7 @@ fn signature(
     struct Sig<'a> {
         requests: &'a [ImportRequest],
         claims: Vec<(&'a str, &'a str, &'a str)>,
-        runner: Option<(bool, bool, bool, bool, u64)>,
+        runner: Option<(bool, bool, bool, bool)>,
         rows: Vec<(&'a str, &'a str, u64, u64, &'a str, bool)>,
     }
     let sig = Sig {
@@ -660,16 +737,11 @@ fn signature(
             .iter()
             .map(|c| (c.request.as_str(), c.job.as_str(), c.error.as_str()))
             .collect(),
-        // Free space to the nearest 5 GB.
-        runner: info.as_ref().map(|i| {
-            (
-                i.torrents,
-                i.youtube,
-                i.yt_dlp,
-                i.transmission,
-                i.free_bytes / 5_000_000_000,
-            )
-        }),
+        // The free space moves all the time: it goes out with the next
+        // change or the six-hourly refresh.
+        runner: info
+            .as_ref()
+            .map(|i| (i.torrents, i.youtube, i.yt_dlp, i.transmission)),
         rows: rows
             .iter()
             .map(|r| {

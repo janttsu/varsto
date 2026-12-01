@@ -277,7 +277,7 @@ pub fn runners_json(home: &Path) -> Value {
         .filter(|r| r.info.torrents || r.info.youtube)
         .map(|r| {
             json!({
-                "device": r.device,
+                "device_id": r.device,
                 "name": r.name,
                 "torrents": r.info.can_run(KIND_TORRENT),
                 "youtube": r.info.can_run(KIND_YOUTUBE),
@@ -377,7 +377,7 @@ pub fn remote_rows(home: &Path) -> Vec<JobRow> {
             }
             None => {
                 row.state = "claimed".into();
-                row.text = format!("{} has it", t.target_name);
+                row.text = format!("Started on {}", t.target_name);
             }
         }
         out.push(row);

@@ -30,6 +30,8 @@ use std::path::Path;
 pub const STATE_FILE: &str = "state/import-remote.json";
 /// The most requests one device keeps waiting.
 pub const MAX_REQUESTS: usize = 32;
+/// The most .torrent bytes (base64) a device's waiting requests hold together.
+pub const MAX_TORRENT_TOTAL_B64: usize = 4_000_000;
 /// The most job rows one computer publishes.
 pub const MAX_ROWS: usize = 256;
 /// The longest base64 `.torrent` a request carries (about 1 MiB of file).
@@ -415,6 +417,12 @@ pub struct RemoteState {
     /// The runners other devices publish.
     #[serde(default)]
     pub runners: Vec<RunnerView>,
+    /// The newest record read of each other device (by device id), so a
+    /// round fetches a record only when its stream has a newer seq. The
+    /// bytes of a `.torrent` file are kept only for requests this device
+    /// still has to answer.
+    #[serde(default)]
+    pub cache: std::collections::BTreeMap<String, RemoteBody>,
     /// What this device last published (to publish only changes).
     #[serde(default)]
     pub published_sig: String,
