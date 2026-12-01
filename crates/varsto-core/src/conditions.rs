@@ -81,10 +81,11 @@ pub struct DeviceConditions {
 }
 
 impl DeviceConditions {
-    /// No limits: what a computer without a provider is assumed to have.
+    /// No limits: what a device without a provider is assumed to have (an
+    /// unmetered network, on the charger), so that it works as before.
     pub fn unrestricted() -> Self {
         DeviceConditions {
-            network: Network::Unknown,
+            network: Network::Ethernet,
             charging: true,
             ..Default::default()
         }
