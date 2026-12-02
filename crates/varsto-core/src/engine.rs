@@ -333,6 +333,16 @@ struct DeviceCache {
     share_viewers: BTreeMap<DeviceId, u64>,
 }
 
+/// One part of a sync (`Engine::sync_part`).
+#[derive(Clone, Debug, Serialize, Default)]
+pub struct SyncPart {
+    /// The folders synced in this part; a folder that stopped early is
+    /// listed again in the part that finishes it.
+    pub reports: Vec<(PullReport, PushReport)>,
+    /// Stopped early to let another request have the engine: call again.
+    pub more: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Default)]
 pub struct PushReport {
     pub folder: String,
@@ -383,6 +393,11 @@ pub struct PushReport {
     /// Why they wait.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_for: Option<crate::conditions::Reason>,
+    /// The push stopped early to let another request have the engine
+    /// (`yielding`): what it did is recorded, the rest goes with the next
+    /// push.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub yielded: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Default)]
@@ -467,6 +482,10 @@ pub struct PullReport {
     /// Why they wait.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_for: Option<crate::conditions::Reason>,
+    /// The pull stopped early between files to let another request have
+    /// the engine (`yielding`): the rest comes with the next pull.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub yielded: bool,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -1188,8 +1207,12 @@ fn apply_upload(
     first_error: &mut Option<anyhow::Error>,
     gate: &quotas::QuotaGate,
 ) {
-    if !matches!(d.outcome, Ok(true)) {
+    if !matches!(d.outcome, Ok(true)) || d.skipped {
         gate.give_back(&d.storage, d.size);
+    }
+    if d.skipped {
+        // Dropped before any write: nothing was stored or claimed.
+        return;
     }
     match d.outcome {
         Ok(written) => {
@@ -1315,6 +1338,9 @@ struct UploadDone {
     object: ObjectName,
     size: u64,
     outcome: Result<bool>,
+    /// Never written: the push stopped (`yielding`) before a writer took
+    /// the batch. Only the quota room it took is given back.
+    skipped: bool,
 }
 
 /// What a policy evaluation knows about this device's storages
@@ -4422,7 +4448,11 @@ impl Engine {
 
     // ----- push ---------------------------------------------------------------
 
+    /// Publish this device's changes of `folder` and upload their blocks.
+    /// In a process with a `yielding` probe it may stop early for another
+    /// request (`PushReport::yielded`); the next push does the rest.
     pub fn push(&mut self, folder: &str) -> Result<PushReport> {
+        let _slice = crate::yielding::slice();
         self.push_with_scan(folder, None)
     }
 
@@ -4538,7 +4568,8 @@ impl Engine {
         // before the (possibly hours long) upload, not only after it. Best
         // effort: a storage that cannot take the thumbnail record never
         // holds back the upload (the pictures are tried again next push).
-        if report.held_for.is_none() {
+        // Left for later when another request waits for the engine.
+        if report.held_for.is_none() && !crate::yielding::due() {
             report.thumbnails = self
                 .make_thumbnails(
                     &rec,
@@ -4564,13 +4595,18 @@ impl Engine {
             self.delete_unsealed_packs(&written);
             return Err(e);
         }
-        if report.held_for.is_none() {
-            report.thumbnails += self
-                .make_thumbnails(&rec, &root, &mut state, THUMBS_PER_PASS, THUMBS_PASS_TIME)
-                .unwrap_or_else(|e| {
-                    log::warn!("push {}: thumbnails not published: {e:#}", rec.name);
-                    0
-                });
+        if report.held_for.is_none() && !report.yielded {
+            if crate::yielding::due() {
+                // Another request waits: the pictures go with the next push.
+                report.yielded = true;
+            } else {
+                report.thumbnails += self
+                    .make_thumbnails(&rec, &root, &mut state, THUMBS_PER_PASS, THUMBS_PASS_TIME)
+                    .unwrap_or_else(|e| {
+                        log::warn!("push {}: thumbnails not published: {e:#}", rec.name);
+                        0
+                    });
+            }
         }
         if let Some(seq) = self.publish_manifest(&folder, epoch, &state)? {
             report.manifest_seq = Some(seq);
@@ -4745,6 +4781,10 @@ impl Engine {
         let limit = upload_budget(storages.iter().map(|(_, b)| b.pack_target().max(1 << 20)));
         // With peers, the packs stored so far are published on the way.
         let mut early = self.has_peers().then(|| Cadence::new(self.early_publish));
+        // Set when the push stops early (`yielding`): the batches still
+        // queued are dropped unwritten; the packs being written finish.
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let stop_ref = &stop;
         std::thread::scope(|s| -> Result<()> {
             // Owned by this closure: however it returns (an error reading a
             // file included), the sender goes and the uploaders stop.
@@ -4756,6 +4796,23 @@ impl Engine {
                         Ok(j) => j,
                         Err(_) => break,
                     };
+                    if stop_ref.load(std::sync::atomic::Ordering::SeqCst) {
+                        for &i in &set {
+                            for job in &batch.jobs {
+                                let _ = done_tx.send(UploadDone {
+                                    storage: storages_ref[i].0.name().to_string(),
+                                    chunk: job.chunk.clone(),
+                                    object: job.object.clone(),
+                                    size: job.ct.len() as u64,
+                                    outcome: Ok(false),
+                                    skipped: true,
+                                });
+                            }
+                        }
+                        *budget_ref.0.lock().unwrap() -= batch.held;
+                        budget_ref.1.notify_all();
+                        continue;
+                    }
                     let backends: Vec<&dyn Storage> =
                         set.iter().map(|&i| storages_ref[i].1.as_ref()).collect();
                     let outcomes = write_to_set(&backends, &batch.jobs);
@@ -4768,6 +4825,7 @@ impl Engine {
                                 object: job.object.clone(),
                                 size: job.ct.len() as u64,
                                 outcome,
+                                skipped: false,
                             });
                         }
                     }
@@ -4884,13 +4942,27 @@ impl Engine {
                     report.held_by_conditions = files_left;
                     break 'files;
                 }
+                // Another request waits for the engine (`yielding`): the
+                // files not started go with the next push.
+                if crate::yielding::due() {
+                    report.yielded = true;
+                    break 'files;
+                }
                 files_left = files_left.saturating_sub(1);
                 if encrypted_here {
                     // Kept encrypted here: the objects come from the block cache.
                     let progress =
                         crate::progress::Transfer::upload(&rec.name, &file.path, file.size);
                     for expected in &file.chunks {
+                        // Between blocks too: one big file must not keep
+                        // the engine. Its blocks not handed over are found
+                        // missing by the next push.
+                        if crate::yielding::due() {
+                            report.yielded = true;
+                            break 'files;
+                        }
                         progress.advance(expected.size);
+                        crate::yielding::upload_test_delay();
                         let targets: Vec<String> = missing_on(expected)
                             .into_iter()
                             .filter(|t| !report.storages_unavailable.iter().any(|u| u == t))
@@ -4945,8 +5017,13 @@ impl Engine {
                 )?
                 .enumerate()
                 {
+                    if crate::yielding::due() {
+                        report.yielded = true;
+                        break 'files;
+                    }
                     let chunk = chunk?;
                     progress.advance(chunk.len() as u64);
+                    crate::yielding::upload_test_delay();
                     let chunk_id = ChunkId::from_bytes(&crypto::keyed_hash(&fk.hash, &chunk));
                     let Some(expected) = file.chunks.get(index) else {
                         break;
@@ -5002,10 +5079,19 @@ impl Engine {
                     }
                 }
             }
-            send(self, report, None);
+            if report.yielded {
+                // Stopped early: what is collected for the next pack stays
+                // unwritten (its room is given back below) and the queued
+                // batches are dropped. Only the packs being written now
+                // are waited for, so the engine is free soon.
+                stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            } else {
+                send(self, report, None);
+            }
             drop(send);
-            // A push that stopped (a write failed) leaves blocks it took
-            // room for and never handed over: that room is given back.
+            // A push that stopped (a write failed, or it let another
+            // request in) leaves blocks it took room for and never handed
+            // over: that room is given back.
             for (set, (jobs, _)) in &collected {
                 for j in jobs {
                     for &i in set {
@@ -5052,7 +5138,11 @@ impl Engine {
 
     // ----- pull ---------------------------------------------------------------
 
+    /// Apply the other devices' changes of `folder`. In a process with a
+    /// `yielding` probe it may stop early between files for another
+    /// request (`PullReport::yielded`); the next pull does the rest.
     pub fn pull(&mut self, folder: &str) -> Result<PullReport> {
+        let _slice = crate::yielding::slice();
         let out = crate::logged_op!("pull", folder, { self.exclusive(|e| e.pull_inner(folder)) });
         self.finish_storages();
         out
@@ -5178,6 +5268,12 @@ impl Engine {
             self.plan_downloads(&rec, &state, &pending)
         };
         for remote in pending {
+            // Another request waits for the engine (`yielding`): the files
+            // not tried yet stay in `pending_remote` for the next pull.
+            if !send_only && crate::yielding::due() {
+                report.yielded = true;
+                break;
+            }
             if send_only {
                 state.pending_remote.remove(&remote.path);
                 state.not_applied.insert(remote.path.clone(), remote);
@@ -5235,6 +5331,11 @@ impl Engine {
             Self::settle_download(&mut plan, &path, before);
         }
         Self::settle_rest(plan);
+        if report.yielded {
+            // Nothing else of the records is applied: no writer is marked
+            // as applied, so the next pull merges their file lists in full.
+            return self.end_pull_early(&rec, &state, report);
+        }
         if send_only {
             // Caught up by this device's own changes (or an override).
             let files = &state.files;
@@ -5389,6 +5490,19 @@ impl Engine {
             let fetch_ahead = !encrypted_here && !self.mount_is_selective(&rec.folder_id);
             let mut ahead_from = 0;
             for (i, (path, remote)) in entries.iter().enumerate() {
+                // Between files, never while blocks fetched ahead wait to
+                // be used (they would be fetched again): another request waits
+                // for the engine (`yielding`). This writer stays unapplied
+                // (`last_seen`), so the next pull, after a fresh scan,
+                // merges its whole file list again: the files taken here
+                // merge as unchanged, a file changed here meanwhile as a
+                // local edit.
+                if (!fetch_ahead || i >= ahead_from || self.prefetched.is_empty())
+                    && crate::yielding::due()
+                {
+                    report.yielded = true;
+                    break;
+                }
                 if fetch_ahead && i >= ahead_from {
                     ahead_from = self.prefetch_small(&rec, &root, &entries, i, &state, &storages);
                 }
@@ -5411,8 +5525,11 @@ impl Engine {
                 self.note_fresh(&rec, &root, &state, path, remote);
             }
             Self::settle_rest(plan);
-            state.last_seen.insert(dev, v.seq);
             self.prefetched.clear();
+            if report.yielded {
+                return self.end_pull_early(&rec, &state, report);
+            }
+            state.last_seen.insert(dev, v.seq);
         }
         if encrypted_here {
             self.cache_wanted(&rec, &fk, &mut state, &storages, &mut report)?;
@@ -5438,6 +5555,27 @@ impl Engine {
         self.prune_carriers(&rec)?;
         self.commit_batch()?;
         self.save_state(&rec.folder_id, &state)?;
+        Ok(report)
+    }
+
+    /// The end of a pull that stopped early (`yielding`): what it applied
+    /// is recorded and saved as at the normal end; what a full pull does
+    /// after the files (the block cache of a folder kept encrypted here,
+    /// deletions deferred by a failed pull, emptying transferrers) waits
+    /// for the pull that finishes.
+    fn end_pull_early(
+        &mut self,
+        rec: &FolderRecord,
+        state: &FolderState,
+        report: PullReport,
+    ) -> Result<PullReport> {
+        self.prefetched.clear();
+        // The scan of this pull is not handed to a push: the sync stops
+        // after this folder and scans again when it goes on.
+        self.last_scan = None;
+        self.commit_batch()?;
+        self.save_state(&rec.folder_id, state)?;
+        log::debug!("pull {}: stopped early, another request waits", rec.name);
         Ok(report)
     }
 
@@ -7968,13 +8106,38 @@ impl Engine {
     }
 
     /// pull then push, for every attached folder (or one).
+    ///
+    /// In a process with a `yielding` probe (the background service) the
+    /// sync may stop early to let another request in; [`Engine::sync_part`]
+    /// says so and goes on where it stopped.
     pub fn sync(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {
+        self.sync_part(folder, &mut BTreeSet::new())
+            .map(|part| part.reports)
+    }
+
+    /// One part of a sync (`yielding`): the folders named in `done` are
+    /// left out, and every folder synced to its end is added to it. With
+    /// `more` the sync stopped early because another request waits for the
+    /// engine; the caller hands the engine over and calls again with the
+    /// same `done` for the rest. A folder whose pull or push stopped early
+    /// is synced again from the start (its finished work is recorded and
+    /// is not repeated).
+    pub fn sync_part(
+        &mut self,
+        folder: Option<&str>,
+        done: &mut BTreeSet<String>,
+    ) -> Result<SyncPart> {
+        let _slice = crate::yielding::slice();
         crate::logged_op!("sync", folder.unwrap_or("all folders"), {
-            self.exclusive(|e| e.sync_inner(folder))
+            self.exclusive(|e| e.sync_inner(folder, done))
         })
     }
 
-    fn sync_inner(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {
+    fn sync_inner(
+        &mut self,
+        folder: Option<&str>,
+        done: &mut BTreeSet<String>,
+    ) -> Result<SyncPart> {
         // A new run: storages that rest after failures are left out from
         // the start, the others are tried (`health`).
         if self.cycle.is_none() {
@@ -7982,23 +8145,36 @@ impl Engine {
         }
         // The upkeep steps below reuse the ledger pull of the folders'
         // sync instead of listing every storage again.
-        let out = self.sync_round(|e| e.sync_round_inner(folder));
+        let out = self.sync_round(|e| e.sync_round_inner(folder, done));
         if out.is_err() {
             self.finish_storages();
         }
         out
     }
 
-    fn sync_round_inner(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {
+    fn sync_round_inner(
+        &mut self,
+        folder: Option<&str>,
+        done: &mut BTreeSet<String>,
+    ) -> Result<SyncPart> {
         // A join made without reaching a storage is finished first.
         self.finish_pending_join()?;
         // Peers opened from the saved directory: read the records now.
         self.refresh_saved_peers();
         // Every folder's pull and push record into one ledger batch, and the
         // ledger is pulled once.
-        let (mut out, seq) = self.one_batch_seq(|e| e.sync_folders(folder))?;
+        let ((mut out, more), seq) = self.one_batch_seq(|e| e.sync_folders(folder, done))?;
         for (_, push) in out.iter_mut() {
             push.batch_seq = push.batch_seq.or(seq);
+        }
+        if more {
+            // Stopped early for another request: what follows the folders
+            // runs once the sync gets to its end.
+            self.finish_storages();
+            return Ok(SyncPart {
+                reports: out,
+                more: true,
+            });
         }
         // Records and organization objects that reached only some storages
         // go to the others now that they may answer (`health`).
@@ -8037,10 +8213,19 @@ impl Engine {
             pull.storages_down = down.clone();
         }
         self.finish_storages();
-        Ok(out)
+        Ok(SyncPart {
+            reports: out,
+            more: false,
+        })
     }
 
-    fn sync_folders(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {
+    /// The folders' pulls and pushes of a sync, except those in `done`;
+    /// with `true` it stopped early (`yielding`).
+    fn sync_folders(
+        &mut self,
+        folder: Option<&str>,
+        done: &mut BTreeSet<String>,
+    ) -> Result<(Vec<(PullReport, PushReport)>, bool)> {
         if self.org_platform_block().is_some() {
             // Locked out by the organization's platform policy: read a
             // policy that allows this device again before giving up.
@@ -8092,7 +8277,14 @@ impl Engine {
         // fails only when every folder failed (`first_failure`).
         let mut first_failure: Option<anyhow::Error> = None;
         let mut synced = 0usize;
-        for name in names {
+        let mut more = false;
+        let left: Vec<String> = names.into_iter().filter(|n| !done.contains(n)).collect();
+        for name in left {
+            // Between folders: another request waits for the engine.
+            if crate::yielding::due() {
+                more = true;
+                break;
+            }
             // A paused folder (`folder_safety`) is reported and skipped; the
             // other folders sync as usual.
             let paused =
@@ -8128,6 +8320,7 @@ impl Engine {
                     self.last_scan = None;
                     out.push(paused(e, PullReport::default())?);
                     synced += 1;
+                    done.insert(name.clone());
                     continue;
                 }
                 Err(e) => {
@@ -8149,11 +8342,25 @@ impl Engine {
                     }
                 }
             };
+            if pull.yielded {
+                // The pull stopped early for another request: the folder
+                // is pulled (and pushed) again when the sync goes on.
+                let push = PushReport {
+                    folder: pull.folder.clone(),
+                    yielded: true,
+                    ..Default::default()
+                };
+                out.push((pull, push));
+                synced += 1;
+                more = true;
+                break;
+            }
             // The pull scanned the folder; the push need not walk it again.
             let scan = self.last_scan.take();
             if self.keyring.find(&name).is_none() {
                 self.defer_deletions = false;
                 synced += 1;
+                done.insert(name.clone());
                 continue; // converted while pulling
             }
             // Selective sync turned off: the placeholders become files.
@@ -8162,13 +8369,21 @@ impl Engine {
                 Err(e) => {
                     self.defer_deletions = false;
                     out.push(failed(e, pull, &mut first_failure));
+                    done.insert(name.clone());
                     continue;
                 }
             }
             match self.push_with_scan(&name, scan) {
                 Ok(push) => {
+                    let yielded = push.yielded;
                     out.push((pull, push));
                     synced += 1;
+                    if yielded {
+                        // Its push stopped early: pushed again (after a
+                        // pull) when the sync goes on.
+                        more = true;
+                        break;
+                    }
                 }
                 Err(e) if folder_safety::paused_error(&e).is_some() => {
                     out.push(paused(e, pull)?);
@@ -8176,18 +8391,19 @@ impl Engine {
                 }
                 Err(e) => out.push(failed(e, pull, &mut first_failure)),
             }
+            done.insert(name.clone());
         }
-        if synced == 0 {
+        if synced == 0 && !more {
             if let Some(e) = first_failure {
                 return Err(e);
             }
         }
-        if self.block_cache_root().is_dir() {
+        if !more && self.block_cache_root().is_dir() {
             // Blocks no cached file needs any more (a newer version arrived,
             // a file was deleted) leave the block cache once stored elsewhere.
             self.gc_block_cache()?;
         }
-        Ok(out)
+        Ok((out, more))
     }
 
     // ----- reporting ----------------------------------------------------------

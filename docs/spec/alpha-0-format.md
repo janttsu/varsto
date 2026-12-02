@@ -2975,3 +2975,62 @@ upload; an encrypted folder's blocks not freed; `any` and "Do it now"), the
 CLI's `folder_network_rule_waiting_line_and_do_it_now` and
 `upkeep_steps_have_classes_and_wait_for_the_charger`; the day's escape under
 power saving with the conditions' test clock (`advance_clock_for_tests`).
+
+## 88. Long transfers let other requests in
+
+A sync round of the background service, and the push behind a request such
+as `/api/upload`, hold the engine for as long as they run; a pull of a few
+gigabytes or a camera folder uploaded at 1 MB/s holds it for many minutes.
+Since this section they stop at a safe point when something else waits for
+the engine, and go on afterwards (`varsto_core::yielding`). Nothing of it is
+synced; no record format changes.
+
+**The probe.** A process may install a probe (`yielding::set_probe`) that is
+told how long the current run (the outermost sync, push or pull on the
+thread) has worked and answers whether it should stop. Without one (the
+command line) nothing stops early. A run never stops in its first second
+(`yielding::MIN_SLICE`). The service's probe: a job of the service (its
+sync round, its upkeep) stops once it has worked 4 s and a request waits
+(a bounded wait: `checkout_within`, `lock_idle_within`); a request stops as
+soon as anyone waits, the service included. A job of the service that has
+waited 10 s for the engine goes before new requests, so a stream of requests
+cannot keep a round from going on; between those, requests that wait get the
+engine before the round takes it back.
+
+**Push** (`PushReport.yielded`). Checked before each file and each block of
+the upload. On a stop: the blocks collected for the next pack are not
+written (their quota room is given back), the batches queued for the writer
+threads are dropped unwritten, the packs being written are waited for, and
+the push ends through its normal end: map record of the packs stored, file
+list, trash record, one ledger batch, the folder's state saved. The second
+pass of thumbnails is left out. The next push finds the remaining blocks
+missing on the storages (nothing claims them) and uploads them, each once.
+The wait after a stop is the time to finish the packs being written, at most
+the upload budget (`upload_budget`) on a slow link.
+
+**Pull** (`PullReport.yielded`). Checked before each file that waited
+(`pending_remote`) and before each file of a writer's changes, but not
+inside a batch of small files fetched ahead. On a stop the files not tried
+stay in `pending_remote`, and the writer whose files were being applied (and
+every writer after it) is not marked as applied (`last_seen`): the next pull
+scans the folder first and merges that writer's whole file list again. Files
+already taken merge as unchanged; a file written here meanwhile (an upload
+into the same folder) is a local edit and meets the incoming version as a
+conflict, never written over. What a pull does after the files (filling the
+block cache of a folder kept encrypted here, the restores of deletions a
+failed pull deferred, emptying transferrers) waits for the pull that runs to
+its end; there a pull stops only between folders.
+
+**Sync** (`Engine::sync_part`, `SyncPart {reports, more}`). Checked between
+folders; a folder whose pull or push stopped ends the part, its push not run
+after a stopped pull. The ledger batch of the part is sealed, and the steps
+after the folders (healing partial writes, device details, ledger upkeep,
+access records, analyses, letters, manifest upkeep, trash records) wait for
+the part that ends the sync. The caller keeps the set of folders synced to
+their end (`done`) and calls again with it. The service does that within one
+round: one `sync.started`, one `record_sync` with every part's reports, one
+upkeep after the last part; between parts it hands the engine over
+(`requeue`), and stops the round when the vault was locked or the service
+paused meanwhile. `Engine::sync` is one part: `POST /api/sync` that stopped
+early asks for a round, as does a request whose push or pull stopped early
+(the round does the rest).

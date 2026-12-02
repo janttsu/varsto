@@ -198,6 +198,55 @@ const FREE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// Threads waiting for the engine now; a job that hands it back between
 /// two steps lets them have it first ([`requeue`]).
 static WAITERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Of those, requests (they wait a bounded time: [`checkout_within`],
+/// [`lock_idle_within`]); the others are the service's own jobs.
+static REQUESTS_WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Since when (milliseconds on [`clock_ms`], 0: not) a job of the service
+/// waits for the engine. After [`SERVICE_FIRST_AFTER`] the requests let it
+/// go first, so a stream of requests never keeps a sync from going on.
+static SERVICE_WAITING_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// See [`SERVICE_WAITING_SINCE`].
+const SERVICE_FIRST_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
+
+thread_local! {
+    /// What this thread holds the engine for: `Some(true)` a job of the
+    /// service ([`checkout`]), `Some(false)` a request.
+    static HOLDING: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Milliseconds since the first call (never 0).
+fn clock_ms() -> u64 {
+    static BASE: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    BASE.get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
+        + 1
+}
+
+/// The service has waited long enough: requests wait for it.
+fn service_goes_first() -> bool {
+    let since = SERVICE_WAITING_SINCE.load(std::sync::atomic::Ordering::SeqCst);
+    since != 0 && clock_ms().saturating_sub(since) >= SERVICE_FIRST_AFTER.as_millis() as u64
+}
+
+/// A job of the service (a sync round) works at least this long before it
+/// lets a waiting request in; a request stops after
+/// `varsto_core::yielding::MIN_SLICE`.
+pub const SERVICE_SLICE: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// The probe of `varsto_core::yielding` for this process: whether a long
+/// push, pull or sync on this thread that has worked for `worked` should
+/// stop at its next safe point and let others have the engine. A job of
+/// the service (a sync round) stops for a request after [`SERVICE_SLICE`];
+/// a request (an upload whose push would carry a whole folder) stops for
+/// anyone, the sync round included.
+pub fn others_waiting(worked: std::time::Duration) -> bool {
+    use std::sync::atomic::Ordering;
+    match HOLDING.with(|h| h.get()) {
+        Some(true) => worked >= SERVICE_SLICE && REQUESTS_WAITING.load(Ordering::SeqCst) > 0,
+        _ => WAITERS.load(Ordering::SeqCst) > 0,
+    }
+}
 
 /// The engine and the service's state, taken out of the shared state for
 /// work that may wait on the network. The shared lock is free meanwhile:
@@ -206,6 +255,18 @@ static WAITERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 pub struct Work<'a> {
     state: &'a Shared,
     held: Option<State>,
+}
+
+impl<'a> Work<'a> {
+    /// `held`, taken out by this thread for the service (`service`) or a
+    /// request.
+    fn new(state: &'a Shared, held: State, service: bool) -> Self {
+        HOLDING.with(|h| h.set(Some(service)));
+        Work {
+            state,
+            held: Some(held),
+        }
+    }
 }
 
 impl std::ops::Deref for Work<'_> {
@@ -227,7 +288,13 @@ impl std::ops::DerefMut for Work<'_> {
 
 impl Drop for Work<'_> {
     fn drop(&mut self) {
-        if let Some(w) = self.held.take() {
+        let request = HOLDING.with(|h| h.replace(None)) == Some(false);
+        if let Some(mut w) = self.held.take() {
+            // A request's push or pull stopped early for another job
+            // (`varsto_core::yielding`): a sync round does the rest.
+            if request && varsto_core::yielding::take_left_work() {
+                w.service.request_sync();
+            }
             checkin(self.state, w);
         }
     }
@@ -307,6 +374,14 @@ fn checkin(state: &Shared, mut work: State) {
 
 /// The engine, unless a job has it out: never waits for the lock either.
 fn try_checkout<'a>(state: &'a Shared, why: &str) -> Option<Work<'a>> {
+    try_checkout_for(state, why, false)
+}
+
+/// [`try_checkout`] for the service (`service`) or a request.
+fn try_checkout_for<'a>(state: &'a Shared, why: &str, service: bool) -> Option<Work<'a>> {
+    if !service && service_goes_first() {
+        return None;
+    }
     let mut st = match state.try_lock() {
         Ok(g) => g,
         Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
@@ -317,10 +392,7 @@ fn try_checkout<'a>(state: &'a Shared, why: &str) -> Option<Work<'a>> {
     }
     let held = take_out(&mut st, why);
     drop(st);
-    Some(Work {
-        state,
-        held: Some(held),
-    })
+    Some(Work::new(state, held, service))
 }
 
 /// What has the engine out now, if anything.
@@ -332,6 +404,8 @@ pub fn busy_with(state: &Shared) -> Option<String> {
 }
 
 /// Poll `take` until it gives something or `wait` (forever: `None`) is up.
+/// A bounded wait is a request's, an unbounded one the service's own
+/// (counted apart: [`others_waiting`]).
 fn wait_for<T>(
     wait: Option<std::time::Duration>,
     mut take: impl FnMut() -> Option<T>,
@@ -341,7 +415,18 @@ fn wait_for<T>(
         return Some(t);
     }
     let until = wait.and_then(|w| std::time::Instant::now().checked_add(w));
+    let service = wait.is_none();
     WAITERS.fetch_add(1, Ordering::SeqCst);
+    if service {
+        let _ = SERVICE_WAITING_SINCE.compare_exchange(
+            0,
+            clock_ms(),
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        );
+    } else {
+        REQUESTS_WAITING.fetch_add(1, Ordering::SeqCst);
+    }
     let got = loop {
         if let Some(t) = take() {
             break Some(t);
@@ -351,6 +436,11 @@ fn wait_for<T>(
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     };
+    if service {
+        SERVICE_WAITING_SINCE.store(0, Ordering::SeqCst);
+    } else {
+        REQUESTS_WAITING.fetch_sub(1, Ordering::SeqCst);
+    }
     WAITERS.fetch_sub(1, Ordering::SeqCst);
     got
 }
@@ -366,9 +456,10 @@ pub fn checkout_within<'a>(
         .ok_or_else(|| busy_with(state).unwrap_or_else(|| "another task".into()))
 }
 
-/// The engine for a job of the service itself: waits as long as it takes.
+/// The engine for a job of the service itself: waits as long as it takes
+/// (after [`SERVICE_FIRST_AFTER`], ahead of the requests).
 pub fn checkout<'a>(state: &'a Shared, why: &str) -> Work<'a> {
-    wait_for(None, || try_checkout(state, why)).expect("waits until it has the engine")
+    wait_for(None, || try_checkout_for(state, why, true)).expect("waits until it has the engine")
 }
 
 /// Hand the engine back for a moment and take it again: a request waiting
@@ -392,6 +483,9 @@ pub fn lock_idle_within(
     wait: std::time::Duration,
 ) -> std::result::Result<std::sync::MutexGuard<'_, State>, String> {
     wait_for(Some(wait), || {
+        if service_goes_first() {
+            return None;
+        }
         let st = state.lock().unwrap_or_else(|e| e.into_inner());
         st.busy.is_none().then_some(st)
     })
@@ -3540,6 +3634,11 @@ fn api_unlocked(
             varsto_core::events::publish("sync.started", json!({"reason": "requested", "folder": folder}));
             let reports = engine.sync(folder.as_deref())?;
             service.record_sync(&reports);
+            if reports.iter().any(|(pl, ps)| pl.yielded || ps.yielded) {
+                // Stopped early for another request (`yielding`): the
+                // service's round does the rest.
+                service.request_sync();
+            }
             Ok(serde_json::to_value(
                 reports
                     .into_iter()

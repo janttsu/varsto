@@ -4,6 +4,46 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `perf/yield-transfers` (2026-12-02)
+
+Long syncs let other requests in between files. Spec section 88, entry in
+`## Unreleased` / Changed of CHANGELOG.md.
+
+- Core: `crates/varsto-core/src/yielding.rs` (process-wide probe told how
+  long the run worked, thread-local run clock started by the outermost
+  `sync_part`/`push`/`pull`, sticky "stopping", `take_left_work`).
+  Yield points: `upload_missing` before each file and each block (stop flag
+  makes the writer threads drop queued batches as `UploadDone.skipped`,
+  collected-but-unsent blocks are given back, packs in flight are waited
+  for); `pull_folder` in the pending loop and the per-writer entries loop
+  (never inside a fetch-ahead batch), ending through `end_pull_early`
+  without setting `last_seen` for that writer; `sync_folders` between
+  folders. `Engine::sync` is now `sync_part` with a fresh `done` set;
+  `SyncPart {reports, more}`; the post-folder steps of `sync_round_inner`
+  are skipped while `more`.
+- Service: `sync_handing_over` in `service.rs` runs the parts of one round
+  with `desktop::requeue` between them. `desktop.rs`: waiters are counted
+  apart (`REQUESTS_WAITING` for bounded waits), `HOLDING` thread-local says
+  whether the engine is held by the service or a request, `others_waiting`
+  is the probe (service: 4 s `SERVICE_SLICE` and a request waiting;
+  request: anyone waiting), `SERVICE_WAITING_SINCE`/`SERVICE_FIRST_AFTER`
+  (10 s) let the service go before new requests. A request whose run
+  stopped early asks for a round when it hands the engine back.
+- Not done: `cache_wanted` (block cache of a folder kept encrypted here),
+  `finish_deferred_deletions`, `fill_placeholders`, scans and the upkeep
+  steps have no yield point inside (folder or step boundaries only). The
+  wait after a push stops is the packs being written (up to the upload
+  budget on a slow link); aborting them would mean uploading them again.
+  With PR #166 (`round_records`): its `begin_records_round`/
+  `end_records_round` wrap the whole round, so every part of
+  `sync_handing_over` is inside one records round, and `requeue` (called
+  between parts) clears the kept reads when a request waits. A request may
+  read (and so keep) a record before it writes it; whichever of the two
+  merges second should also clear the kept reads when the round takes the
+  engine back (after `requeue` in `sync_handing_over`).
+  Tests: `crates/varsto-core/tests/yield_transfers.rs`,
+  `crates/varsto-cli/tests/yield_cli.rs`. Not tried on a real phone.
+
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide
