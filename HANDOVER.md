@@ -40,7 +40,13 @@ Section C of the GoPro/YouTube/power plan: device conditions. User guide
   "Only on Wi-Fi" switch (pref removed once, `Settings.migrate`; "Only while
   charging" stays), and remembers
   frees refused while blocks wait (`camera-upload-free.txt`, retried once per
-  scan). Behind a VPN the network underneath is the best validated non-VPN
+  scan). A "busy" answer (503 or "Varsto is busy ...") is a wait, not an
+  error: `whenFree` keeps status "waiting", retries 15 s -> 2 min within the
+  scan. Service side `/api/upload` waits `UPLOAD_WAIT` (10 s, before reading
+  the body) and `UPLOAD_COMMIT_WAIT` (60 s) for the engine, then 503 +
+  `Retry-After: 15` (`UploadBusy`); a sync round still holds the engine for
+  its whole length (only upkeep steps `requeue`), so uploads wait for it.
+  Behind a VPN the network underneath is the best validated non-VPN
   network (Android 12+: `registerBestMatchingNetworkCallback`). Not built
   locally; CI builds it. Not tried on a real phone.
 - GoPro (merged from main): a GoPro job takes its spool into a Wi-Fi-only
