@@ -4,6 +4,7 @@ package net.varsto.app
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.graphics.drawable.Icon
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -135,6 +136,14 @@ class VarstoService : Service() {
             .setContentText(text ?: localized(this).getString(R.string.service_running))
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(open)
+            // "Share logs": works when the page or the service is stuck (own process, no service involved).
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_launcher_foreground),
+                    localized(this).getString(R.string.share_logs_action),
+                    PendingIntent.getActivity(this, 1, LogExport.intent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                ).build()
+            )
             .setOngoing(true)
             .build()
     }

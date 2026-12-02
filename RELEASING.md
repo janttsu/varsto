@@ -244,6 +244,48 @@ The user picks the channel in Settings, Updates: **Release** or **Daily**.
 - Nothing in the release process changes: keep `varsto-daily-android-debug.apk` as the
   stable daily name, and publish `varsto-<version>-android.apk` in the manifest.
 
+## Fast Android channel
+
+After every push to `main` that touches the app (`crates/`, `apps/android/`,
+`ui/`, `Cargo.*`), the workflow `android-fast.yml` builds a signed **arm64**
+APK (no x86_64, no emulator, no screenshots; about 10 to 25 minutes, less with
+warm caches) and publishes it as the assets of one rolling pre-release with
+the tag `fast`, recreated on every run:
+
+- <https://github.com/janttsu/varsto/releases/download/fast/varsto-fast-android-arm64.apk>
+- `latest.json` (channel, build id `YYYYMMDD-<commit>`, commit, version, SHA-256, CI run)
+- `SHA256SUMS` and `SHA256SUMS.sig`
+
+The APK is signed with the same release keystore secrets as the Android job
+of `ci.yml`, so it installs over (and is updated by) a normal Varsto. Its
+version code is that of the workspace version, the same as the next daily or
+release: a fast build does not replace a newer release.
+
+The list is signed with the **daily key** (secret `VARSTO_DAILY_KEY` of the
+`daily` environment, which allows `main` only; the publish job names that
+environment). Format as for the daily list, with `channel:fast` in the signed
+trusted comment and `varsto-fast-*` names:
+`timestamp:<unix time> file:SHA256SUMS channel:fast build:<build id>`. A fast
+list is not accepted as a daily one (`varsto update --daily` requires
+`channel:daily`, and `scripts/sign-daily.sh --verify` checks the channel it is
+given), and a daily list is not accepted as a fast one. Nothing in the app
+reads the channel; check a download by hand:
+
+```
+scripts/sign-daily.sh --verify --channel fast SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+Runs: one build at a time (group `android-fast`, newest `main` wins, an older
+build is cancelled); publishing is never cancelled and drops a build that is
+no longer the tip of `main`. A manual run (`workflow_dispatch`, optional
+`ref`) builds anything but publishes only the tip of `main`. Gradle downloads
+are retried (three attempts). One-time setup: the Android signing secrets
+(`VARSTO_ANDROID_KEYSTORE`, `VARSTO_ANDROID_KEYSTORE_PASSWORD`,
+`VARSTO_ANDROID_KEY_ALIAS`, `VARSTO_ANDROID_KEY_PASSWORD`) and the `daily`
+environment with `VARSTO_DAILY_KEY` must exist; the first run after merging
+creates the `fast` pre-release.
+
 ## Rotating or losing the key
 
 A new key needs a release signed with the old key that carries the new public

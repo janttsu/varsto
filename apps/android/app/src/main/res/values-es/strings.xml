@@ -15,4 +15,8 @@
     <string name="update_available_title">Actualización de Varsto disponible</string>
     <string name="update_available_text">La versión %1$s está disponible. Abre Varsto para descargarla.</string>
     <string name="update_confirm_text">Android necesita tu confirmación para instalar la actualización. Toca para continuar.</string>
+    <string name="share_logs_action">Compartir registros</string>
+    <string name="shortcut_share_logs_short">Compartir registros</string>
+    <string name="shortcut_share_logs_long">Compartir los registros de Varsto</string>
+    <string name="log_export_failed">No se pudieron reunir los registros: %1$s</string>
 </resources>

@@ -15,4 +15,8 @@
     <string name="update_available_title">Varsto-uppdatering tillgänglig</string>
     <string name="update_available_text">Version %1$s finns. Öppna Varsto för att ladda ner den.</string>
     <string name="update_confirm_text">Android behöver ditt godkännande för att installera uppdateringen. Tryck för att fortsätta.</string>
+    <string name="share_logs_action">Dela loggar</string>
+    <string name="shortcut_share_logs_short">Dela loggar</string>
+    <string name="shortcut_share_logs_long">Dela Varstos loggar</string>
+    <string name="log_export_failed">Det gick inte att samla loggarna: %1$s</string>
 </resources>

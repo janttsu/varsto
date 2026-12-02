@@ -15,4 +15,8 @@
     <string name="update_available_title">Доступно обновление Varsto</string>
     <string name="update_available_text">Доступна версия %1$s. Откройте Varsto, чтобы загрузить её.</string>
     <string name="update_confirm_text">Android требует вашего подтверждения для установки обновления. Нажмите, чтобы продолжить.</string>
+    <string name="share_logs_action">Поделиться логами</string>
+    <string name="shortcut_share_logs_short">Поделиться логами</string>
+    <string name="shortcut_share_logs_long">Поделиться логами Varsto</string>
+    <string name="log_export_failed">Не удалось собрать логи: %1$s</string>
 </resources>

@@ -16,4 +16,8 @@
     <string name="update_available_title">Varsto update available</string>
     <string name="update_available_text">Version %1$s is available. Open Varsto to download it.</string>
     <string name="update_confirm_text">Android needs your go-ahead to install the update. Tap to continue.</string>
+    <string name="share_logs_action">Share logs</string>
+    <string name="shortcut_share_logs_short">Share logs</string>
+    <string name="shortcut_share_logs_long">Share Varsto logs</string>
+    <string name="log_export_failed">Could not collect the logs: %1$s</string>
 </resources>

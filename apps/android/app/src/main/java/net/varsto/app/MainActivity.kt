@@ -315,6 +315,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Collect the log files natively and open the share sheet: no service, no HTTP (LogExport). */
+        @JavascriptInterface
+        fun shareLogs() {
+            handler.post { startActivity(LogExport.intent(this@MainActivity)) }
+        }
+
         @JavascriptInterface
         fun openFile(path: String) = handOff(path, false)
 

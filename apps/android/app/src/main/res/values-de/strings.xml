@@ -15,4 +15,8 @@
     <string name="update_available_title">Varsto-Update verfügbar</string>
     <string name="update_available_text">Version %1$s ist verfügbar. Öffne Varsto, um sie herunterzuladen.</string>
     <string name="update_confirm_text">Android braucht deine Bestätigung, um das Update zu installieren. Zum Fortfahren tippen.</string>
+    <string name="share_logs_action">Protokolle teilen</string>
+    <string name="shortcut_share_logs_short">Protokolle teilen</string>
+    <string name="shortcut_share_logs_long">Varsto-Protokolle teilen</string>
+    <string name="log_export_failed">Die Protokolle konnten nicht gesammelt werden: %1$s</string>
 </resources>

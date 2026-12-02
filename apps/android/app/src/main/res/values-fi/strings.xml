@@ -15,4 +15,8 @@
     <string name="update_available_title">Varsto-päivitys saatavilla</string>
     <string name="update_available_text">Versio %1$s on saatavilla. Avaa Varsto ja lataa se.</string>
     <string name="update_confirm_text">Android tarvitsee vahvistuksesi päivityksen asentamiseen. Napauta jatkaaksesi.</string>
+    <string name="share_logs_action">Jaa lokit</string>
+    <string name="shortcut_share_logs_short">Jaa lokit</string>
+    <string name="shortcut_share_logs_long">Jaa Varston lokit</string>
+    <string name="log_export_failed">Lokien kokoaminen epäonnistui: %1$s</string>
 </resources>

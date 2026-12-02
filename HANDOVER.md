@@ -23,6 +23,45 @@ receiver on Android 14/15). Rust: 16 unit tests in `apk_update.rs`. Lab run `VAR
 exercises the routes on a desktop. Known gap: the installed build is unknown after a release/sideload
 install, so a stale daily list may be offered; the app then shows "older" and refuses.
 
+## Branch `fix/logs-always-export` (2026-12-02)
+
+Urgent: the owner's Android phone had Varsto "totally stuck" and the logs
+could not be got out. Now they can, without the service, HTTP or the page.
+In `## Unreleased` of CHANGELOG.md; how-to in `docs/troubleshooting.md`.
+
+- Android: `LogExport.kt` zips `vault/logs/*` (rotated `.zst` as is, others
+  tail-capped at 4 MiB and masked for token-like text), the end of
+  `service.log` / `restic-run.log` and `about.json` into
+  `cacheDir/varsto-logs-<UTC>.zip` and shares it through the existing
+  FileProvider (`cache-path`). `ShareLogsActivity` (no UI, own process
+  `:logs`, so a hung WebView/main thread of the app does not block it) is
+  started by the notification action (VarstoService.notification), the
+  static shortcut `res/xml/shortcuts.xml` (long-press icon) and the JS
+  bridge `VarstoAndroid.shareLogs()` that the "Save log bundle" button
+  calls first. Strings `share_logs_action`, `shortcut_share_logs_*`,
+  `log_export_failed` in all six values dirs; UI key "Share the logs" in
+  `ui/i18n/*.json`. Not built or run on a device here (CI builds the APK):
+  check on a phone that the shortcut and notification action work with the
+  service killed (`adb shell kill` the libvarsto process) and with the
+  activity frozen.
+- Service: `POST /api/logs/bundle` is in `engine_free()` (own thread, not
+  the single API worker queue); the handler only try-locks the state for
+  `status.json`. Test
+  `desktop::tests::the_log_bundle_is_answered_while_the_engine_and_the_state_are_held`.
+  Accept loop: it only queues to 8 `http-io` threads, bodies are read there
+  (sockets time out), so one blocked request cannot stop accepts; if all 8
+  IO threads are stuck the bundle cannot be reached either, which is why
+  the native Android path and `varsto log bundle` (reads files, state
+  fetch capped at 2 s) exist.
+- Desktop: `varsto log bundle` already existed; its state fetch used a
+  600 s timeout, now 2 s.
+
+## Branch `ci/android-fast` (2026-12-02)
+
+- New workflow `.github/workflows/android-fast.yml`: on push to `main` (app paths) and manually, builds a signed arm64 APK only (`VARSTO_ANDROID_ARM64_ONLY=1` in `apps/android/build.sh`), Gradle and cargo caches, three attempts against network errors, then the `publish` job (environment `daily`, main only, skipped when `main` has moved on) signs `SHA256SUMS` with the daily key (`scripts/sign-daily.sh --channel fast`, trusted comment `channel:fast`) and recreates the pre-release `fast`. Asset: <https://github.com/janttsu/varsto/releases/download/fast/varsto-fast-android-arm64.apk>. Docs: RELEASING.md, Fast Android channel.
+- `ci.yml` cancels in-progress runs for pull requests only.
+- Not run yet: the workflow is only linted (actionlint, YAML); the first run on `main` is the test. Needs the Android signing secrets and the `daily` environment (`VARSTO_DAILY_KEY`), as for the daily.
+
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide

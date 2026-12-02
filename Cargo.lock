@@ -4573,6 +4573,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tiny_http",
+ "ureq",
  "varsto-core",
  "walkdir",
  "zeroize",
