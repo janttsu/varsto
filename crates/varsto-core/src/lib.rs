@@ -57,6 +57,8 @@ pub mod pack;
 pub mod packs;
 pub mod pair;
 pub mod parverify;
+pub mod perf;
+pub mod perf_report;
 pub mod placement;
 pub mod policy;
 pub mod pool;

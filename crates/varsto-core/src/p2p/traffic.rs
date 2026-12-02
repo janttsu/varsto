@@ -298,6 +298,17 @@ impl Traffic {
         if inner.is_me(peer) {
             return;
         }
+        // The round summary counts what went out (what came in is counted
+        // by the fetch, which knows how long it took).
+        if dir == Direction::Out {
+            crate::perf::transfer(
+                crate::perf::p2p_route(path),
+                crate::perf::Dir::Up,
+                bytes,
+                0,
+                object,
+            );
+        }
         let f = inner.peers.entry(peer.clone()).or_default();
         match dir {
             Direction::In => {

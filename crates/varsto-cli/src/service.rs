@@ -3003,6 +3003,7 @@ pub fn run(opts: Options) -> Result<()> {
                 "interval"
             };
             let started = Instant::now();
+            let round = varsto_core::perf::begin("sync", why);
             varsto_core::events::publish("sync.started", json!({ "reason": why }));
             let result = st.engine.as_mut().map(|e| {
                 // A file watcher names the folders that changed. An interval
@@ -3084,6 +3085,7 @@ pub fn run(opts: Options) -> Result<()> {
                     // between: requests waiting for it get their turn (each
                     // step can take a while on a big vault).
                     st = run_upkeep(st, false);
+                    round.finish(true);
                     log::debug!(ms = upkeep.ms(); "service upkeep after sync (ledger, verify, scrub, repair, forwarding, mailbox, drains, backups, trash, restic, YouTube, moves, torrents, disk suggestions, device details)");
                     let checked = st.engine.as_ref().map(|e| e.policy_check());
                     match checked {
@@ -3116,6 +3118,7 @@ pub fn run(opts: Options) -> Result<()> {
                     if removed.is_none() {
                         st = run_upkeep(st, true);
                     }
+                    round.finish(false);
                 }
                 None => {}
             }
@@ -3365,7 +3368,9 @@ fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
                 st.service.waiting.reason.get_or_insert(r);
                 continue;
             }
+            let t = varsto_core::logging::Timer::start();
             (step.run)(&mut st.service, e);
+            varsto_core::perf::phase_ms(&format!("upkeep.{}", step.name), t.ms());
         }
     }
     desktop::requeue(st, "upkeep")

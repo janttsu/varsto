@@ -915,7 +915,12 @@ fn answer(snap: &Snapshot, path: &str) -> (u16, Vec<u8>) {
         if objects_later() {
             return (503, b"later".to_vec());
         }
-        return match snap.object(&name) {
+        let t = crate::logging::Timer::start();
+        let got = snap.object(&name);
+        if let Ok(Some(bytes)) = &got {
+            log::debug!(bytes = bytes.len(), ms = t.ms(); "p2p object served (read)");
+        }
+        return match got {
             Ok(Some(bytes)) => (200, bytes),
             Ok(None) => (404, b"not here".to_vec()),
             Err(e) => (500, format!("{e}").into_bytes()),
@@ -2090,7 +2095,12 @@ impl Peers {
     }
 
     fn debug(&self, what: &str) {
-        log::debug!("{what}");
+        // A served object has its own line with the time (`fetch`).
+        if what.contains("/p2p/object/") && !what.contains("error") {
+            log::trace!("{what}");
+        } else {
+            log::debug!("{what}");
+        }
     }
 
     fn try_tcp(&self, addr: SocketAddr, path: &str, p: &PeerInfo) -> Result<(u16, Vec<u8>)> {
@@ -2702,12 +2712,23 @@ impl Peers {
         let _active = self.traffic.begin(&p.device);
         let t = crate::logging::Timer::start();
         let got = self.fetch_uncounted(p, path);
-        let chatty = path.starts_with("/p2p/object/");
-        let level = if chatty && got.as_ref().is_some_and(|g| g.0 == 200 || g.0 == 404) {
+        // A transfer is a debug line with its time; a probe for an object
+        // the peer does not have is one of many.
+        let level = if path.starts_with("/p2p/object/") && got.as_ref().is_some_and(|g| g.0 == 404)
+        {
             log::Level::Trace
         } else {
             log::Level::Debug
         };
+        if let Some((200, body, route)) = &got {
+            crate::perf::transfer(
+                crate::perf::p2p_route(&route.label()),
+                crate::perf::Dir::Down,
+                body.len() as u64,
+                t.ms(),
+                path.starts_with("/p2p/object/"),
+            );
+        }
         if log::log_enabled!(level) {
             let peer = if p.name.is_empty() {
                 p.device.short().to_string()

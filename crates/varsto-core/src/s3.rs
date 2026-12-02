@@ -400,6 +400,7 @@ impl S3Storage {
             if !again {
                 break r;
             }
+            crate::perf::storage_retry(&self.cfg.name);
             log::debug!(
                 storage = self.cfg.name.as_str();
                 "s3: {method} {path} failed (try {tries}), trying again: {}",
