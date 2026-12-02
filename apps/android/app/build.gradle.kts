@@ -116,4 +116,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
+    // Only the 15-minute watchdog that restarts the service (ServiceWatchdog).
+    implementation("androidx.work:work-runtime:2.9.1")
 }

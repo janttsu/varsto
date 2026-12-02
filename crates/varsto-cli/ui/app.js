@@ -3332,11 +3332,13 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   // Work that waits for Wi-Fi, the charger or the battery (the device's
   // conditions): one line, each part translated on its own, and "Do it now".
-  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for one of the folder's Wi-Fi networks" };
+  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for one of the folder's Wi-Fi networks", camera: "Paused while connected to the camera" };
   function renderConditions(w) {
     var b = $("condbanner"), t = $("condbanner-text"); if (!b || !t) { return; }
     t.innerHTML = "";
-    var show = !!(w && CONDITION_WAIT[w.reason] && (w.uploads || w.downloads || w.upkeep));
+    var show = !!(w && CONDITION_WAIT[w.reason] && (w.reason === "camera" || w.uploads || w.downloads || w.upkeep));
+    // Joined to the camera's Wi-Fi nothing can go, "Do it now" included: disconnect from the camera instead.
+    $("condbanner-now").classList.toggle("hidden", !!(w && w.reason === "camera"));
     if (show) {
       t.appendChild(el("span", "", CONDITION_WAIT[w.reason]));
       var parts = [];
@@ -6208,8 +6210,31 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }).catch(function (e) { alertBox(e.message); }).then(function () { b.disabled = false; workBar(false); loadLogs(); });
   };
 
+  // Android: exemption from battery optimisation, so that the sync service is not frozen in the
+  // background. A one-time card on the overview (asked once: "Not now" or pressing the button
+  // hides it for good) and a permanent card in Settings.
+  var BATTERY_ASKED = "varsto-battery-asked";
+  function batteryAsked() { try { return localStorage.getItem(BATTERY_ASKED) === "1"; } catch (e) { return false; } }
+  function batteryExempt() { try { return !!(droid && typeof droid.hasBatteryExemption === "function" && droid.hasBatteryExemption()); } catch (e) { return false; } }
+  function batterySupported() { return !!(droid && typeof droid.hasBatteryExemption === "function"); }
+  function refreshBattery() {
+    var ok = batterySupported() && batteryExempt();
+    $("batterycard").classList.toggle("hidden", !batterySupported());
+    $("battery-state").textContent = ok ? "Allowed: Android does not put Varsto to sleep." : "Not allowed yet: Android may stop Varsto in the background.";
+    $("batterybtn").textContent = ok ? "Open the battery settings" : "Allow background running";
+    $("batterybanner").classList.toggle("hidden", !batterySupported() || ok || batteryAsked());
+  }
+  function askBattery() {
+    try { localStorage.setItem(BATTERY_ASKED, "1"); } catch (e) { /* not kept */ }
+    if (batterySupported() && typeof droid.requestBatteryExemption === "function") { try { droid.requestBatteryExemption(); } catch (e) { alertBox(e.message); } }
+    refreshBattery();
+  }
+  $("batterybtn").onclick = askBattery;
+  $("batterybanner-allow").onclick = askBattery;
+  $("batterybanner-later").onclick = function () { try { localStorage.setItem(BATTERY_ASKED, "1"); } catch (e) { /* not kept */ } refreshBattery(); };
   // Android: all files access for "plain files on this phone" folders (Settings card).
   function refreshAllFiles() {
+    refreshBattery();
     var android = !!droid || appState.platform === "android";
     $("allfilescard").classList.toggle("hidden", !android);
     if (!android) { return; }

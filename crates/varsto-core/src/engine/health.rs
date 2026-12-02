@@ -75,6 +75,9 @@ struct Inner {
     /// `Some` while a sync round runs (`Engine::sync_round`): the forks
     /// the round's ledger pull found, once it pulled.
     round: Option<Option<Vec<DeviceId>>>,
+    /// The device's conditions, for the camera link (`set_conditions`);
+    /// none: the process's.
+    conditions: Option<Arc<crate::conditions::Conditions>>,
 }
 
 /// The health of the storages of one engine; cheap to clone (shared).
@@ -166,6 +169,10 @@ impl Health {
         }
     }
 
+    pub(super) fn set_conditions(&self, c: Arc<crate::conditions::Conditions>) {
+        self.lock().conditions = Some(c);
+    }
+
     /// Why `storage` is down in this run, if it is.
     pub(super) fn dead(&self, storage: &str) -> Option<String> {
         self.lock().dead.get(storage).cloned()
@@ -179,6 +186,21 @@ impl Health {
         }
         let mut inner = self.lock();
         if inner.dead.contains_key(storage) {
+            return true;
+        }
+        // Joined to a camera's Wi-Fi the phone has no other network: the
+        // failure is the link's, not the storage's. Skip the storage for
+        // this run, but count no failure and set no rest.
+        let conditions = inner
+            .conditions
+            .clone()
+            .unwrap_or_else(crate::conditions::process);
+        if conditions.camera_link() {
+            log::debug!(storage = storage; "storage skipped while the phone is on the camera's network: {e:#}");
+            inner.dead.insert(
+                storage.to_string(),
+                crate::conditions::Reason::Camera.describe().to_string(),
+            );
             return true;
         }
         let why = format!("{e:#}");

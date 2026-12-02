@@ -11,5 +11,7 @@
     <string name="share_logs_action">Поделиться логами</string>
     <string name="shortcut_share_logs_short">Поделиться логами</string>
     <string name="shortcut_share_logs_long">Поделиться логами Varsto</string>
+    <string name="service_stopped">Varsto остановился в фоне. Нажмите, чтобы запустить его снова.</string>
+    <string name="camera_link_paused">Пауза, пока телефон подключён к камере</string>
     <string name="log_export_failed">Не удалось собрать логи: %1$s</string>
 </resources>

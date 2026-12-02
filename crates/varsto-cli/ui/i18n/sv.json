@@ -1,5 +1,13 @@
 {
  "strings": {
+  "Paused while connected to the camera": "Pausat medan telefonen är ansluten till kameran",
+  "Android may stop Varsto when the screen is off, and a sync then stops halfway until you open the app. Allowing Varsto to ignore battery optimisation prevents that; it uses battery only while Varsto is syncing.": "Android kan stoppa Varsto när skärmen är släckt, och synkroniseringen avbryts då halvvägs tills du öppnar appen. Om du låter Varsto ignorera batterioptimeringen undviks det; batteri används bara medan Varsto synkroniserar.",
+  "Allow background running": "Tillåt körning i bakgrunden",
+  "Keep Varsto running in the background": "Låt Varsto vara igång i bakgrunden",
+  "Android may stop Varsto when the screen is off, and a sync then stops halfway until you open the app. Allowing Varsto to ignore battery optimisation prevents that. Varsto holds the phone awake only while it is syncing, uploading or importing, and not at all when idle.": "Android kan stoppa Varsto när skärmen är släckt, och synkroniseringen avbryts då halvvägs tills du öppnar appen. Om du låter Varsto ignorera batterioptimeringen undviks det. Varsto håller telefonen vaken bara medan den synkroniserar, laddar upp eller importerar, aldrig i viloläge.",
+  "Allowed: Android does not put Varsto to sleep.": "Tillåtet: Android försätter inte Varsto i viloläge.",
+  "Not allowed yet: Android may stop Varsto in the background.": "Inte tillåtet än: Android kan stoppa Varsto i bakgrunden.",
+  "Open the battery settings": "Öppna batteriinställningarna",
   "Upload over mobile data for this import": "Ladda upp via mobildata för den här importen",
   "Do it now": "Gör det nu",
   "Waiting for more battery": "Väntar på mer batteri",

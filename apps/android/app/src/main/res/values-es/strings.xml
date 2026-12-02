@@ -11,5 +11,7 @@
     <string name="share_logs_action">Compartir registros</string>
     <string name="shortcut_share_logs_short">Compartir registros</string>
     <string name="shortcut_share_logs_long">Compartir los registros de Varsto</string>
+    <string name="service_stopped">Varsto se detuvo en segundo plano. Toca para iniciarlo de nuevo.</string>
+    <string name="camera_link_paused">En pausa mientras el teléfono está conectado a la cámara</string>
     <string name="log_export_failed">No se pudieron reunir los registros: %1$s</string>
 </resources>
