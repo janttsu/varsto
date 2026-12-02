@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="share_logs"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_share_logs_short"
+        android:shortcutLongLabel="@string/shortcut_share_logs_long">
+        <intent
+            android:action="net.varsto.app.SHARE_LOGS"
+            android:targetPackage="net.varsto.app"
+            android:targetClass="net.varsto.app.ShareLogsActivity" />
+    </shortcut>
+</shortcuts>

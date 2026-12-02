@@ -130,9 +130,11 @@ pub fn run(home: &Path, cmd: &LogCmd, json: bool) -> Result<()> {
                 ))
             });
             let state = crate::service::read_service_file(home).and_then(|f| {
-                crate::service::http_get(
+                // A stuck service must not hold the logs back: two seconds.
+                crate::service::http_get_within(
                     &format!("http://127.0.0.1:{}/api/state", f.port),
                     &f.token,
+                    2,
                 )
                 .ok()
             });
