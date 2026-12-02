@@ -18,5 +18,7 @@
     <string name="share_logs_action">Protokolle teilen</string>
     <string name="shortcut_share_logs_short">Protokolle teilen</string>
     <string name="shortcut_share_logs_long">Varsto-Protokolle teilen</string>
+    <string name="service_stopped">Varsto wurde im Hintergrund beendet. Tippen, um es neu zu starten.</string>
+    <string name="camera_link_paused">Pausiert, solange das Telefon mit der Kamera verbunden ist</string>
     <string name="log_export_failed">Die Protokolle konnten nicht gesammelt werden: %1$s</string>
 </resources>

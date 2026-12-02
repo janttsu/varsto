@@ -89,7 +89,13 @@ it shows.
   to the camera; the service reads the camera there. The process is never
   bound to the camera's network. A phone with one Wi-Fi radio leaves its home
   network while it is on the camera's; files are uploaded when it is back on a
-  network. The app lets go of the camera's network when no job needs it. The
+  network. The app lets go of the camera's network when no job needs it. While the
+  phone is joined to the camera's network the app tells the service
+  (`camera_link` in the device conditions) and everything that needs another
+  network pauses: sync rounds, uploads, downloads and upkeep wait with "Paused
+  while connected to the camera", no file is marked unavailable and no storage
+  counts as failed, and the notification says so. A round starts at once when
+  the camera is let go. The camera import itself keeps running. The
   page asks for the camera's network again when a job cannot reach it, so keep
   the Import page open while a card is copied; the copy goes on from the
   part files whenever the camera is reached again.

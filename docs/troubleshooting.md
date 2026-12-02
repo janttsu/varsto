@@ -14,6 +14,10 @@ Try these in order; the first three work whatever state Varsto is in.
 
 All three collect the files of the log directory (`files/vault/logs`, including the rotated `*.log.zst` files, which are zstd-compressed), the end of `service.log` and `restic-run.log`, and `about.json` (app version, time, phone model, Android version) into one `varsto-logs-<time>.zip` and open the share sheet (mail, a messaging app, "Save to Files", and so on). The export runs in a process of its own, apart from the page and the service, so a frozen page or a service that does not answer does not stop it. If the phone says the app is not responding, tap "Wait" and then use the notification, or use the icon shortcut.
 
+### Gaps in the logs on Android
+
+The service writes an `alive:` line to its log every five minutes (what it is doing: the job that has the engine, running tasks, the camera link) and the app log has `keepalive: alive:` lines (also the wake lock and whether the battery optimisation exemption is given). A gap longer than five minutes with no shutdown line means the process was frozen or killed by the phone, not that nothing happened. After a restart by the 15-minute watchdog the app log says `watchdog: VarstoService is not running (last alive N min ago)`. If gaps keep appearing, allow Varsto to run in the background (the card on the Overview, or Settings, "Keep Varsto running in the background"), and on Samsung also take Varsto out of "Sleeping apps" in Settings, Battery, Background usage limits.
+
 ### Linux, macOS and Windows
 
 `varsto log bundle` writes `varsto-logs-<time>.tar.zst` in the current directory (`--output FILE` to choose). It reads the log files straight from the home; it does not start or need the service and does not ask for the passphrase. If the service runs, it also asks it for its state, but gives up after two seconds, so a stuck service does not hold it back.

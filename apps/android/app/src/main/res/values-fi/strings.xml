@@ -18,5 +18,7 @@
     <string name="share_logs_action">Jaa lokit</string>
     <string name="shortcut_share_logs_short">Jaa lokit</string>
     <string name="shortcut_share_logs_long">Jaa Varston lokit</string>
+    <string name="service_stopped">Varsto pysähtyi taustalla. Napauta käynnistääksesi sen uudelleen.</string>
+    <string name="camera_link_paused">Tauolla, kun yhdistetty kameraan</string>
     <string name="log_export_failed">Lokien kokoaminen epäonnistui: %1$s</string>
 </resources>

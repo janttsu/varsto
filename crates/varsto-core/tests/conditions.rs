@@ -367,3 +367,68 @@ fn an_upload_held_by_power_saving_goes_after_a_day_on_an_allowed_network() {
     l.a.sync(None).unwrap();
     assert_eq!(fs::read(l.a_dir.join("only-here.bin")).unwrap(), only_here);
 }
+
+/// A phone joined to a camera's Wi-Fi has no other network (one radio): every
+/// class but a person's own request pauses, even "Do it now"; a sync that
+/// meets the dead link counts no failure against any storage and leaves no
+/// file unavailable; the pause ends with the post that lets the camera go,
+/// which asks for a round, and everything arrives.
+#[test]
+fn on_the_camera_link_sync_pauses_without_failing_storages_or_files() {
+    use varsto_core::conditions::{FolderNetwork, WorkClass};
+    let mut l = lab(false);
+    fs::write(l.a_dir.join("new.bin"), pseudo_random(30_000, 5)).unwrap();
+    l.a.push("docs").unwrap();
+
+    l.phone.post(DeviceConditions {
+        camera_link: true,
+        ..wifi()
+    });
+    assert!(l.phone.camera_link());
+    for class in [
+        WorkClass::Metadata,
+        WorkClass::Upload,
+        WorkClass::Download,
+        WorkClass::Upkeep,
+        WorkClass::Check,
+        WorkClass::P2p,
+    ] {
+        assert_eq!(
+            l.phone.decide(class, &FolderNetwork::Any, None).reason(),
+            Some(Reason::Camera),
+            "{class:?}"
+        );
+    }
+    assert!(l
+        .phone
+        .decide(WorkClass::Interactive, &FolderNetwork::Any, None)
+        .is_go());
+    // "Do it now" does not lift it: the network is not there.
+    l.phone.force_for(600);
+    assert_eq!(
+        l.phone
+            .decide(WorkClass::Metadata, &FolderNetwork::Any, None)
+            .reason(),
+        Some(Reason::Camera)
+    );
+
+    // The link drops the home network under a running sync.
+    l.b.set_storage_down_for_tests("box", true);
+    let _ = l.b.sync(None);
+    let pulled = l.b.pull("docs");
+    if let Ok(p) = pulled {
+        assert!(p.files_unavailable.is_empty(), "{p:?}");
+    }
+    for h in l.b.storage_health() {
+        assert_eq!(h.failures, 0, "{h:?}");
+        assert_eq!(h.next_try_utc, 0, "{h:?}");
+    }
+    assert!(!l.b_dir.join("new.bin").exists());
+
+    // The camera is let go; the storage answers; the held work comes at once.
+    l.b.set_storage_down_for_tests("box", false);
+    l.phone.post(wifi());
+    assert!(l.phone.take_round_due());
+    l.b.sync(None).unwrap();
+    assert_eq!(tree(&l.b_dir), tree(&l.a_dir));
+}
