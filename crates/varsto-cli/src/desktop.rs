@@ -5144,19 +5144,15 @@ mod tests {
         );
         holder.join().unwrap();
         // Once the state is free the action runs; this vault is locked, so it
-        // fails and the list says why.
+        // waits for the unlock (it is not a failure) and the list says so.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let v: Value =
                 serde_json::from_str(&raw(port, "GET", "/api/import/jobs", &h, "").2).unwrap();
-            let failed = v["jobs"].as_array().unwrap().iter().any(|j| {
-                j["id"].as_str().is_some_and(|i| i.starts_with("run:"))
-                    && j["state"] == "failed"
-                    && j["kind"] == "youtube"
-                    && j["last_error"]
-                        .as_str()
-                        .is_some_and(|e| e.contains("locked"))
-            });
+            // The action stays pending on its job's row; no run failed.
+            let jobs = v["jobs"].as_array().unwrap();
+            assert!(jobs.iter().all(|j| j["state"] != "failed"), "{v:#}");
+            let failed = jobs.iter().any(|j| j["pending"].is_string());
             if failed {
                 break;
             }

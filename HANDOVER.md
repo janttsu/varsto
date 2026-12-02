@@ -4,6 +4,47 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `fix/gopro-known-files` (2026-12-02)
+
+GoPro files the owner already has, plus fixes from the first real run (HERO7
+Black, Android). User guide `docs/gopro.md` ("Files you already have").
+
+- Core (`engine/gopro.rs`): `GoproFile.reuse` (`Reuse`: kind vault | local,
+  folder, path, head/tail SHA-256 of the first and last MiB) and
+  `reuse_checked`; `GoproJob.already_in`, `reuse_notes`. `gopro_reuse_step`
+  runs before a download batch: candidates by name and size
+  (`gopro_find_candidates`: destination folder, other folders, the directory),
+  their first/last MiB read (`gopro_read_candidate`, vault through
+  `view_range`), then a camera task `TaskKind::Match` (`match_task`) compares
+  them with ranged reads of the camera. Vault match: the file becomes
+  `AlreadyStored` with `reuse` set; local match: stays `Pending`, the
+  download task copies it (`copy_local`, re-checks the hashes, falls back to
+  the camera when it changed). `gopro_confirm` adds `gopro_vault_problem`
+  for every vault-reused file (the file's blocks on a storage, the folder's
+  policy met), because `import_verify` only covers files the job imported.
+  `FileCounts` has `reused_vault`, `reused_local`, `fetched`;
+  `GoproJob::reuse_summary`.
+- CLI/API/UI: `--already-in`, `already_in`, `GoproInfo.from_earlier/fetched`,
+  Advanced field `already_in`, three count pieces on the row (i18n patterns in
+  all five languages).
+- Tests: `crates/varsto-core/tests/gopro_jobs.rs` (the camera files there are
+  ~2.6 MiB so a ranged check is told from a download by the request log),
+  `scripts/test/import-cards.py` (cards at 7 widths, both schemes, Chromium
+  without a service).
+- Fixes in the same branch: source cards had `height: 44px` from
+  `body[data-mobile] form.card button`; runs wait for an unlocked vault
+  (`waiting_unlock`) instead of failing; the GoPro settings POST is a hidden
+  run (the page posts it every 30 s while the camera is away; a failure used
+  to leave a "GoPro settings" row each time); the task bar wraps on phones;
+  policy banner joins sentences once; the Camera client does not pool
+  connections, falls back past a dropped connection to `/gp/gpMediaList` and
+  `/videos/DCIM/`, keeps older cameras awake with `/gp/gpControl/status`, and
+  asks a broken window again three times. `GoproLink.kt` joins the camera
+  network again by itself after a loss and holds a Wi-Fi lock (not compiled
+  here: no Kotlin toolchain on the machine that wrote it; build the APK
+  before trusting it). The cause of the HERO7 stall after 94 MiB is not
+  proven; phone logs are the next step (`gopro:` lines in the app log).
+
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide
