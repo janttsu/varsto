@@ -38,7 +38,9 @@ permissions:
 # and a push run of the same commit do not queue behind each other.
 concurrency:
   group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
-  cancel-in-progress: false
+  # A newer push to a pull request supersedes the run before it; main, tag,
+  # daily and manual runs are never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # bash with pipefail everywhere, so `cmd | tee log` fails when cmd fails.
 defaults:
