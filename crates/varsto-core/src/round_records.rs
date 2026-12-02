@@ -22,8 +22,17 @@
 //!   epoch published by another device while a round runs for a long time is
 //!   seen after at most that long (the pull of a folder re-read them every
 //!   time before; a long round is mostly file transfer).
-//! - Errors are never kept.
-//! - Letters (`vault/letters/`) and blocks are not cached.
+//! - Errors are never kept, and an error from a storage drops everything kept
+//!   for it. The cache sits outside the health layer: a hit is not a sign
+//!   that the storage answers, so it never reports success or failure.
+//! - A read that began before a write under the vault's records is not kept
+//!   (a generation counter), so a slow reader cannot put an old answer back.
+//! - Letters (`vault/letters/`), the storage identity (`vault/storage-id`,
+//!   checked fresh each time) and blocks are not cached.
+//! - The service suspends the cache (no hits, no keeps) while it hands the
+//!   engine to a request between two upkeep steps (`suspend`).
+//! - At most `MAX_ENTRIES` entries and `MAX_BYTES` bytes; expired entries go
+//!   first, and what does not fit is simply not kept.
 //! - A change of the storage list, a secret, or the device directory
 //!   (`Engine::forget_storages`) clears everything.
 //! - The cache has no key for "any storage": entries are per storage name, so
@@ -41,10 +50,17 @@ pub const MAX_AGE: Duration = Duration::from_secs(300);
 /// An answer larger than this is not kept (records are small).
 const MAX_VALUE: usize = 1 << 20;
 
+/// The most entries and bytes kept at once.
+pub const MAX_ENTRIES: usize = 2000;
+pub const MAX_BYTES: usize = 16 << 20;
+
 /// Whether the objects under `key` (a key or a listing prefix) are records
 /// that may be kept for the round.
 fn cacheable(key: &str) -> bool {
-    (key.starts_with("vault/") || key.starts_with("org/")) && !key.starts_with("vault/letters/")
+    (key.starts_with("vault/") || key.starts_with("org/"))
+        && !key.starts_with("vault/letters/")
+        // Who a storage is: always asked of the storage itself.
+        && !key.starts_with("vault/storage-id")
 }
 
 /// Whether a write to `key` can change a kept answer.
@@ -76,13 +92,52 @@ pub struct RoundStats {
     pub invalidated: u64,
 }
 
-#[derive(Default)]
 struct Inner {
     /// Tests: kept reads switched off (`set_enabled`).
     disabled: bool,
     active: bool,
+    /// No hits and no keeps (`suspend`).
+    suspended: bool,
+    /// Counts the writes under the records; a read keeps its answer only if
+    /// none happened since it began.
+    generation: u64,
+    max_age: Duration,
     entries: HashMap<Key, (Instant, Value)>,
+    bytes: usize,
     stats: RoundStats,
+}
+
+impl Default for Inner {
+    fn default() -> Self {
+        Inner {
+            disabled: false,
+            active: false,
+            suspended: false,
+            generation: 0,
+            max_age: MAX_AGE,
+            entries: HashMap::new(),
+            bytes: 0,
+            stats: RoundStats::default(),
+        }
+    }
+}
+
+impl Inner {
+    fn reset(&mut self) {
+        self.entries.clear();
+        self.bytes = 0;
+        self.suspended = false;
+    }
+    fn recount(&mut self) {
+        self.bytes = self.entries.values().map(|(_, v)| size_of(v)).sum();
+    }
+}
+
+fn size_of(v: &Value) -> usize {
+    64 + match v {
+        Value::Object(o) => o.as_ref().map(|b| b.len()).unwrap_or(0),
+        Value::Keys(k) => k.iter().map(|s| s.len() + 24).sum(),
+    }
 }
 
 /// The round's kept record reads. Cloning shares them.
@@ -104,7 +159,7 @@ impl RoundRecords {
             return false;
         }
         i.active = true;
-        i.entries.clear();
+        i.reset();
         i.stats = RoundStats::default();
         true
     }
@@ -114,7 +169,7 @@ impl RoundRecords {
     pub fn restart(&self) {
         let mut i = self.lock();
         i.active = !i.disabled;
-        i.entries.clear();
+        i.reset();
         i.stats = RoundStats::default();
     }
 
@@ -124,7 +179,7 @@ impl RoundRecords {
         i.disabled = !on;
         if !on {
             i.active = false;
-            i.entries.clear();
+            i.reset();
         }
     }
 
@@ -132,14 +187,44 @@ impl RoundRecords {
     pub fn end(&self) -> RoundStats {
         let mut i = self.lock();
         i.active = false;
-        i.entries.clear();
+        i.reset();
         std::mem::take(&mut i.stats)
     }
 
     /// Drop what is kept, the round goes on (something other than this
     /// engine may have changed the records).
     pub fn clear(&self) {
-        self.lock().entries.clear();
+        let mut i = self.lock();
+        i.entries.clear();
+        i.bytes = 0;
+    }
+
+    /// While suspended nothing is answered from or added to what is kept;
+    /// writes still drop what they change. For the moments the engine is
+    /// handed to someone else inside a round.
+    pub fn suspend(&self, on: bool) {
+        self.lock().suspended = on;
+    }
+
+    /// Tests: how old a kept answer may get.
+    pub fn set_max_age(&self, age: Duration) {
+        self.lock().max_age = age;
+    }
+
+    /// Drop everything kept for `storage` (it failed).
+    fn forget_storage(&self, storage: &str) {
+        let mut i = self.lock();
+        if i.entries.is_empty() {
+            return;
+        }
+        i.entries.retain(|k, _| match k {
+            Key::Get(s, _) | Key::List(s, _) | Key::ListAfter(s, _, _) => s != storage,
+        });
+        i.recount();
+    }
+
+    fn generation(&self) -> u64 {
+        self.lock().generation
     }
 
     pub fn is_active(&self) -> bool {
@@ -152,11 +237,12 @@ impl RoundRecords {
 
     fn lookup(&self, key: &Key) -> Option<Value> {
         let mut i = self.lock();
-        if !i.active {
+        if !i.active || i.suspended {
             return None;
         }
+        let max_age = i.max_age;
         match i.entries.get(key) {
-            Some((at, v)) if at.elapsed() < MAX_AGE => {
+            Some((at, v)) if at.elapsed() < max_age => {
                 let v = v.clone();
                 i.stats.hits += 1;
                 Some(v)
@@ -165,20 +251,30 @@ impl RoundRecords {
         }
     }
 
-    fn keep(&self, key: Key, value: Value) {
+    /// Keep `value` read under generation `since` (`generation()` taken
+    /// before the read began).
+    fn keep(&self, key: Key, value: Value, since: u64) {
         let mut i = self.lock();
-        if !i.active {
+        if !i.active || i.suspended || i.generation != since {
             return;
         }
-        let size = match &value {
-            Value::Object(o) => o.as_ref().map(|b| b.len()).unwrap_or(0),
-            Value::Keys(k) => k.iter().map(|s| s.len()).sum(),
-        };
+        let size = size_of(&value);
         if size > MAX_VALUE {
             return;
         }
+        if i.entries.len() >= MAX_ENTRIES || i.bytes + size > MAX_BYTES {
+            let max_age = i.max_age;
+            i.entries.retain(|_, (at, _)| at.elapsed() < max_age);
+            i.recount();
+            if i.entries.len() >= MAX_ENTRIES || i.bytes + size > MAX_BYTES {
+                return;
+            }
+        }
         i.stats.misses += 1;
-        i.entries.insert(key, (Instant::now(), value));
+        if let Some((_, old)) = i.entries.insert(key, (Instant::now(), value)) {
+            i.bytes = i.bytes.saturating_sub(size_of(&old));
+        }
+        i.bytes += size;
     }
 
     /// A write or delete of `key` on `storage`: forget what it may change.
@@ -187,6 +283,7 @@ impl RoundRecords {
             return;
         }
         let mut i = self.lock();
+        i.generation += 1;
         if i.entries.is_empty() {
             return;
         }
@@ -195,6 +292,7 @@ impl RoundRecords {
             Key::Get(s, o) => !(s == storage && o == key),
             Key::List(s, p) | Key::ListAfter(s, p, _) => !(s == storage && key.starts_with(p)),
         });
+        i.recount();
         let dropped = (before - i.entries.len()) as u64;
         i.stats.invalidated += dropped;
     }
@@ -209,6 +307,15 @@ pub struct CachedRecords {
 impl CachedRecords {
     pub fn new(inner: Box<dyn Storage>, round: RoundRecords) -> Self {
         CachedRecords { inner, round }
+    }
+
+    /// A failed call drops what is kept for this storage: it may be down,
+    /// and its older answers must not stand in for it.
+    fn failed<T>(&self, r: Result<T>) -> Result<T> {
+        if r.is_err() {
+            self.round.forget_storage(self.inner.name());
+        }
+        r
     }
 
     fn name_owned(&self) -> String {
@@ -226,23 +333,24 @@ impl Storage for CachedRecords {
         self.round.written(self.inner.name(), key);
         let r = self.inner.put_if_absent(key, data);
         self.round.written(self.inner.name(), key);
-        r
+        self.failed(r)
     }
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
         if !cacheable(key) {
-            return self.inner.get(key);
+            return self.failed(self.inner.get(key));
         }
         let k = Key::Get(self.name_owned(), key.to_string());
         if let Some(Value::Object(o)) = self.round.lookup(&k) {
             return Ok(o);
         }
-        let out = self.inner.get(key)?;
-        self.round.keep(k, Value::Object(out.clone()));
+        let since = self.round.generation();
+        let out = self.failed(self.inner.get(key))?;
+        self.round.keep(k, Value::Object(out.clone()), since);
         Ok(out)
     }
     fn get_bounded(&self, key: &str, max: u64) -> Result<Option<Vec<u8>>> {
         if !cacheable(key) {
-            return self.inner.get_bounded(key, max);
+            return self.failed(self.inner.get_bounded(key, max));
         }
         let k = Key::Get(self.name_owned(), key.to_string());
         if let Some(Value::Object(o)) = self.round.lookup(&k) {
@@ -254,28 +362,30 @@ impl Storage for CachedRecords {
             };
         }
         // Not kept when it is too large: the backend refuses it.
-        let out = self.inner.get_bounded(key, max)?;
-        self.round.keep(k, Value::Object(out.clone()));
+        let since = self.round.generation();
+        let out = self.failed(self.inner.get_bounded(key, max))?;
+        self.round.keep(k, Value::Object(out.clone()), since);
         Ok(out)
     }
     fn exists(&self, key: &str) -> Result<bool> {
-        self.inner.exists(key)
+        self.failed(self.inner.exists(key))
     }
     fn list(&self, prefix: &str) -> Result<Vec<String>> {
         if !cacheable(prefix) {
-            return self.inner.list(prefix);
+            return self.failed(self.inner.list(prefix));
         }
         let k = Key::List(self.name_owned(), prefix.to_string());
         if let Some(Value::Keys(v)) = self.round.lookup(&k) {
             return Ok(v);
         }
-        let out = self.inner.list(prefix)?;
-        self.round.keep(k, Value::Keys(out.clone()));
+        let since = self.round.generation();
+        let out = self.failed(self.inner.list(prefix))?;
+        self.round.keep(k, Value::Keys(out.clone()), since);
         Ok(out)
     }
     fn list_after(&self, prefix: &str, start_after: &str) -> Result<Vec<String>> {
         if !cacheable(prefix) {
-            return self.inner.list_after(prefix, start_after);
+            return self.failed(self.inner.list_after(prefix, start_after));
         }
         let k = Key::ListAfter(
             self.name_owned(),
@@ -285,21 +395,22 @@ impl Storage for CachedRecords {
         if let Some(Value::Keys(v)) = self.round.lookup(&k) {
             return Ok(v);
         }
-        let out = self.inner.list_after(prefix, start_after)?;
-        self.round.keep(k, Value::Keys(out.clone()));
+        let since = self.round.generation();
+        let out = self.failed(self.inner.list_after(prefix, start_after))?;
+        self.round.keep(k, Value::Keys(out.clone()), since);
         Ok(out)
     }
     fn delete(&self, key: &str) -> Result<()> {
         self.round.written(self.inner.name(), key);
         let r = self.inner.delete(key);
         self.round.written(self.inner.name(), key);
-        r
+        self.failed(r)
     }
     fn get_range(&self, key: &str, offset: u64, len: u64) -> Result<Option<Vec<u8>>> {
-        self.inner.get_range(key, offset, len)
+        self.failed(self.inner.get_range(key, offset, len))
     }
     fn put_pack(&self, members: &[(String, &[u8])]) -> Result<Vec<bool>> {
-        self.inner.put_pack(members)
+        self.failed(self.inner.put_pack(members))
     }
     fn put_built_pack(
         &self,
@@ -307,7 +418,7 @@ impl Storage for CachedRecords {
         data: &[u8],
         members: &[(String, crate::packs::PackLoc)],
     ) -> Result<Option<Vec<bool>>> {
-        self.inner.put_built_pack(id, data, members)
+        self.failed(self.inner.put_built_pack(id, data, members))
     }
     fn pack_target(&self) -> usize {
         self.inner.pack_target()
@@ -450,6 +561,58 @@ mod tests {
         }
         s.get("vault/epochs/1").unwrap();
         assert_eq!(calls.gets.load(Ordering::Relaxed), 2);
+        rr.end();
+    }
+
+    #[test]
+    fn a_read_that_began_before_a_write_is_not_kept() {
+        let (s, calls, rr) = setup();
+        rr.begin();
+        let since = rr.generation();
+        // The write lands while the reader is away.
+        s.put_if_absent("vault/devices/a/1", b"new").unwrap();
+        rr.keep(
+            Key::Get("mem".into(), "vault/devices/a/1".into()),
+            Value::Object(None),
+            since,
+        );
+        assert_eq!(
+            s.get("vault/devices/a/1").unwrap(),
+            Some(b"new".to_vec()),
+            "the old answer was kept"
+        );
+        assert_eq!(calls.gets.load(Ordering::Relaxed), 1);
+        rr.end();
+    }
+
+    #[test]
+    fn the_storage_identity_and_a_suspended_round_are_not_served_from_the_cache() {
+        let (s, calls, rr) = setup();
+        rr.begin();
+        s.get("vault/storage-id.json").unwrap();
+        s.get("vault/storage-id.json").unwrap();
+        assert_eq!(calls.gets.load(Ordering::Relaxed), 2);
+        s.get("vault/epochs/1").unwrap();
+        rr.suspend(true);
+        s.get("vault/epochs/1").unwrap();
+        s.get("vault/epochs/2").unwrap();
+        rr.suspend(false);
+        s.get("vault/epochs/2").unwrap();
+        s.get("vault/epochs/1").unwrap();
+        // 2 identity + 1 first + 2 suspended + epochs/2 again (not kept while
+        // suspended); epochs/1 is still kept.
+        assert_eq!(calls.gets.load(Ordering::Relaxed), 6);
+        rr.end();
+    }
+
+    #[test]
+    fn the_cache_is_bounded() {
+        let (s, _, rr) = setup();
+        rr.begin();
+        for n in 0..(MAX_ENTRIES + 50) {
+            s.get(&format!("vault/devices/x/{n}")).unwrap();
+        }
+        assert!(rr.lock().entries.len() <= MAX_ENTRIES);
         rr.end();
     }
 }

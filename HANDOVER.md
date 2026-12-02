@@ -10,9 +10,11 @@ Each vault record is read once per sync round. Entry in `## Unreleased` (Changed
 
 - `crates/varsto-core/src/round_records.rs`: `RoundRecords` (shared state, held
   by `Engine::records`) and `CachedRecords`, a `Storage` wrapper placed in
-  `open_spec_fresh` between the counting layer and `HealthStorage` (so a hit
-  is not counted as a request, and a down storage still answers "down"). Not
-  on disk pools. Keeps `get`, `get_bounded`, `list` and `list_after`
+  `open_spec_fresh` OUTSIDE `HealthStorage` (a hit is no request and never
+  reports success to the health layer; any error drops everything kept for
+  that storage). Not on disk pools. `vault/storage-id*` is never cached.
+  Bounded: 2000 entries / 16 MiB, expired entries evicted first. A read that
+  began before an own write (generation counter) is not kept. Keeps `get`, `get_bounded`, `list` and `list_after`
   (keyed by prefix and `after`) for `vault/` and `org/` except
   `vault/letters/`, per storage name, only while a round is active. Own
   `put_if_absent`/`delete` drop the key and every listing whose prefix covers
@@ -22,11 +24,21 @@ Each vault record is read once per sync round. Entry in `## Unreleased` (Changed
   1 MiB are not kept.
 - Round scope: `Engine::sync_round` (the outermost one) begins and ends it;
   the service wraps sync plus upkeep (`begin_records_round` /
-  `end_records_round` in `service.rs`), and `desktop::requeue` clears it when
-  a request waits for the engine, so a request served between upkeep steps does
-  not see the round's reads. `forget_storages` (storage list, secret, device
+  `end_records_round` in `service.rs`); the `sync_round` end is a guard (also on
+  panic). `desktop::requeue` calls `Engine::suspend_records_round(true)`
+  before handing the engine back and `false` after taking it again: whoever
+  has the engine in the gap neither sees nor adds kept reads.
+  **perf/yield-transfers (PR #170): `sync_handing_over` must do the same around
+  its requeue (suspend before, resume after); whichever PR merges second adds
+  it.** (`clear_records_round` only forgets what is kept; the round goes on.) `forget_storages` (storage list, secret, device
   directory changed by another engine) clears it; `finish_storages` at the
   end of a sync only drops the backends, not the reads.
+- Ledger batches opened under an epoch this device has not read yet are stored
+  closed and opened at replay with `key_for3` once the epoch is known, so a
+  late epoch read delays them, it does not skip them (test
+  `a_revocation_and_an_epoch_published_mid_round_are_seen`).
+- `replica.rs` opens its own storages (a separate replica device, own
+  process), never through an engine's round.
 - Not covered: the ledger (it has its own per-round pull reuse), letters, blocks,
   `exists`, and writes made by another engine or process during the round
   (seen next round).

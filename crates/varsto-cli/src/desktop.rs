@@ -375,12 +375,10 @@ pub fn checkout<'a>(state: &'a Shared, why: &str) -> Work<'a> {
 /// for it gets it first. Between the steps of a long job.
 pub fn requeue<'a>(work: Work<'a>, why: &str) -> Work<'a> {
     let state = work.state;
-    // A request that waits may read records or change them: the round's kept
-    // reads (`round_records`) are not shown to it.
-    if WAITERS.load(std::sync::atomic::Ordering::SeqCst) > 0 {
-        if let Some(e) = work.engine.as_ref() {
-            e.clear_records_round();
-        }
+    // Whoever gets the engine in the gap does not see the round's kept
+    // record reads, and adds none (`round_records`).
+    if let Some(e) = work.engine.as_ref() {
+        e.suspend_records_round(true);
     }
     drop(work);
     let pause = if WAITERS.load(std::sync::atomic::Ordering::SeqCst) > 0 {
@@ -389,7 +387,11 @@ pub fn requeue<'a>(work: Work<'a>, why: &str) -> Work<'a> {
         2
     };
     std::thread::sleep(std::time::Duration::from_millis(pause));
-    checkout(state, why)
+    let work = checkout(state, why);
+    if let Some(e) = work.engine.as_ref() {
+        e.suspend_records_round(false);
+    }
+    work
 }
 
 /// The shared state with the engine in it (no job has it out), waiting at

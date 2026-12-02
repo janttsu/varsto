@@ -2594,21 +2594,21 @@ impl Engine {
             Some(calls) => Box::new(crate::storage::CountingStorage::new(backend, calls.clone())),
             None => backend,
         };
-        // Record reads are kept for the round (disk pools come and go: not
-        // those).
-        let backend: Box<dyn Storage> = if matches!(spec, StorageSpec::Pool { .. }) {
-            backend
+        // A storage marked down answers at once, uncounted; its answers
+        // count for its health.
+        let backend: Box<dyn Storage> =
+            Box::new(health::HealthStorage::new(backend, self.health.clone()));
+        // Outermost: record reads kept for the round. A hit never reaches
+        // the health layer, so it is no sign that the storage answers (disk
+        // pools come and go: not cached).
+        if matches!(spec, StorageSpec::Pool { .. }) {
+            Ok(backend)
         } else {
-            Box::new(crate::round_records::CachedRecords::new(
+            Ok(Box::new(crate::round_records::CachedRecords::new(
                 backend,
                 self.records.clone(),
-            ))
-        };
-        // Outermost: a storage marked down answers at once, uncounted.
-        Ok(Box::new(health::HealthStorage::new(
-            backend,
-            self.health.clone(),
-        )))
+            )))
+        }
     }
 
     /// Tests: write packs of `bytes` on hot storages instead of 64 MiB
