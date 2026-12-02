@@ -1908,6 +1908,7 @@
     "Errors only": "Nur Fehler",
     "Open log folder": "Protokollordner öffnen",
     "Save log bundle": "Protokollpaket speichern",
+    "Share the logs": "Protokolle teilen",
     "The VARSTO_LOG environment variable overrides this setting.": "Die Umgebungsvariable VARSTO_LOG setzt diese Einstellung außer Kraft.",
     "The --log-level option the service was started with overrides this setting.": "Die Option --log-level, mit der der Dienst gestartet wurde, setzt diese Einstellung außer Kraft.",
     "The bundle has no keys or passphrases, but it does contain file and folder names, device and storage names. Look through it before you share it.": "Das Paket enthält keine Schlüssel und keine Passphrasen, wohl aber Datei- und Ordnernamen sowie Namen von Geräten und Speichern. Sieh es durch, bevor du es weitergibst.",

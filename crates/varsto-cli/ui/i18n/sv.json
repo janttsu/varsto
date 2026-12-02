@@ -741,6 +741,7 @@
   "Errors only": "Endast fel",
   "Open log folder": "Öppna loggmappen",
   "Save log bundle": "Spara loggpaket",
+  "Share the logs": "Dela loggarna",
   "The VARSTO_LOG environment variable overrides this setting.": "Miljövariabeln VARSTO_LOG åsidosätter den här inställningen.",
   "The --log-level option the service was started with overrides this setting.": "Alternativet --log-level som tjänsten startades med åsidosätter den här inställningen.",
   "The bundle has no keys or passphrases, but it does contain file and folder names, device and storage names. Look through it before you share it.": "Paketet innehåller inga nycklar eller lösenfraser, men det innehåller fil- och mappnamn samt namn på enheter och lagringsplatser. Gå igenom det innan du delar det.",
