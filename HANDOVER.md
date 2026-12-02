@@ -28,7 +28,7 @@ CHANGELOG.md; spec 77.8 ("Records through a peer", "Relay addresses") and
   semantics: no write-through, no `resume_pending`, outbox). The mirror is
   always read beside the peer; `members_gap` stays set.
 - Health (`engine/health.rs`): resolve errors (`storage::is_resolve_error`)
-  are retried in `HealthStorage::call` after 10 and 20 s
+  are retried in `HealthStorage::call` after 2 and 5 s
   (`set_resolve_retry_for_tests`), rest at most 30 s; `Conditions::no_network`
   makes calls fail at once without rest or warning; one WARN per storage per
   outage, recovery line with duration, `Health::warn_once` for the
@@ -36,6 +36,17 @@ CHANGELOG.md; spec 77.8 ("Records through a peer", "Relay addresses") and
   `set_storage_fault_for_tests`. Note: the retry sleeps inside a storage
   call (up to 30 s per call while DNS is down, once per run per storage
   since it is then marked down).
+- Changes without a storage (owner's requirement: data moves whenever one
+  other device is reachable): `put_record_parts3`/`highest_seq3`
+  (`records3_io.rs`) keep a record no storage takes in
+  `state/pending-records3/` (`may_keep_records_here`: not a member device,
+  a configured storage is down), queue it for every hot storage and
+  `heal_partial_writes` copies it from there and removes it afterwards.
+  `publish_manifest` no longer gives up with every storage down.
+  `head_list` serves the own newest batch even if unpushed (was
+  `min(pushed_max)`). `StorageRecords` answers from the pending dir and the
+  membership mirror first. `pull_folder_records` also asks peers when
+  `manifests.wanted` is non-empty after the storages.
 - Relay: `p2p/candidates.rs` (last good first, demoted after 3 failures,
   retried every 30 min doubling to 6 h) in `quic::Node::register_with`; the
   service warns once per relay per outage. NAT thread skips the self-probe
@@ -43,12 +54,15 @@ CHANGELOG.md; spec 77.8 ("Records through a peer", "Relay addresses") and
   public IP); a certificate refusal in `probe_self` is debug.
 - Tests: `tests/offline_sync.rs` (3), `engine::health::tests` (4 new),
   `p2p::candidates::tests`, `p2p::v3::records::tests`,
-  `p2p::tests::a_stun_address_of_a_peer_is_told_apart`.
+  `p2p::tests::a_stun_address_of_a_peer_is_told_apart`. `offline_sync`
+  covers both directions with every storage away and the catch-up.
 - Not tried on a real phone. Limits: records through a peer only when *no*
   storage answered (not per missing record); a peer must be a full device
   that reaches its storages; other P2P routes (`Peers` route order) do not
-  use `Candidates` yet; pushes while offline keep blocks locally as before
-  (no forwarding of new blocks to the peer was added).
+  use `Candidates` yet; blocks stay on the writer until a storage answers
+  (peers fetch them from there; no forwarding to a peer that reaches a
+  storage was added); a peer that answers 404 for one record is not asked
+  for it again on another peer in the same read.
 
 ## Branch `fix/logs-always-export` (2026-12-02)
 

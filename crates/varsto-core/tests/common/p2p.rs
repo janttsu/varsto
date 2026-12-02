@@ -62,6 +62,12 @@ impl Serving {
         self.snap.clone()
     }
 
+    /// Serve a fresh snapshot of `e` without reading any storage (while
+    /// none answers).
+    pub fn serve_now(&self, e: &Engine) {
+        *self.snap.lock().unwrap() = Some(Arc::new(e.peer_snapshot().unwrap()));
+    }
+
     /// Read `e`'s membership and the peer records again (the server
     /// admits the devices it reads now) and serve a fresh snapshot.
     pub fn refresh(&self, e: &mut Engine) {

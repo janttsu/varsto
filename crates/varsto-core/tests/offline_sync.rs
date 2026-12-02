@@ -155,3 +155,77 @@ fn a_single_failed_name_lookup_does_not_rest_the_storage() {
     let out = b.sync(None).unwrap();
     assert_eq!(out[0].0.storages_down, vec!["box".to_string()]);
 }
+
+/// Every storage out of reach for both devices: a change on either one
+/// reaches the other over peer-to-peer only, both ways, and the storage
+/// catches up once it answers again.
+#[test]
+fn changes_move_between_devices_with_every_storage_away() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (mut a, mut b, key) = home_and_phone(root);
+    // Each serves the other.
+    let sa = common::p2p::Serving::start(&mut a);
+    let sb = common::p2p::Serving::start(&mut b);
+    sa.refresh(&mut a);
+    sb.refresh(&mut b);
+    common::p2p::meet(&mut a);
+    common::p2p::meet(&mut b);
+    for e in [&mut a, &mut b] {
+        e.set_resolve_retry_for_tests(vec![Duration::ZERO, Duration::ZERO]);
+        e.set_storage_fault_for_tests("box", Some(Fault::Resolve(u32::MAX)));
+    }
+
+    // Phone to desk.
+    fs::write(root.join("phone-docs/from-phone.txt"), b"from the phone").unwrap();
+    let out = b.sync(None).expect("the phone's sync with no storage");
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    sb.serve_now(&b);
+    let out = a.sync(None).expect("the desk's sync with no storage");
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    assert_eq!(
+        fs::read(root.join("desk-docs/from-phone.txt")).unwrap(),
+        b"from the phone"
+    );
+    // Desk to phone.
+    fs::write(root.join("desk-docs/from-desk.txt"), b"from the desk").unwrap();
+    a.sync(None).unwrap();
+    sa.serve_now(&a);
+    let out = b.sync(None).unwrap();
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    assert_eq!(
+        fs::read(root.join("phone-docs/from-desk.txt")).unwrap(),
+        b"from the desk"
+    );
+
+    // The storage answers again: both catch up, and a new device that
+    // reaches only the storage gets both files.
+    drop(sa);
+    drop(sb);
+    for e in [&mut a, &mut b] {
+        e.set_storage_fault_for_tests("box", None);
+        e.retry_storages_now();
+        e.sync(None).unwrap();
+        assert!(e.storage_health().is_empty(), "{:?}", e.storage_health());
+    }
+    let mut c = common::join_approved(
+        &root.join("laptop"),
+        "laptop",
+        PASS,
+        &key,
+        spec(root),
+        &mut a,
+    );
+    c.attach_folder("docs", &root.join("laptop-docs"), false)
+        .unwrap();
+    let pull = c.pull("docs").unwrap();
+    assert!(pull.files_unavailable.is_empty(), "{pull:?}");
+    assert_eq!(
+        fs::read(root.join("laptop-docs/from-phone.txt")).unwrap(),
+        b"from the phone"
+    );
+    assert_eq!(
+        fs::read(root.join("laptop-docs/from-desk.txt")).unwrap(),
+        b"from the desk"
+    );
+}

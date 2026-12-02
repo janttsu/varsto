@@ -13,7 +13,20 @@ use crate::record::{
     RecordsRefused, StreamRef,
 };
 
+/// Where records of this device wait while no storage answers
+/// (`state/pending-records3/`, storage names as keys): served to peers
+/// (`peer_records`) and copied to the storages by `heal_partial_writes`.
+pub(super) const PENDING_RECORDS: &str = "pending-records3";
+
 impl Engine {
+    /// The records this device sealed while no storage answered.
+    pub(super) fn pending_records(&self) -> Result<crate::storage::LocalDirStorage> {
+        crate::storage::LocalDirStorage::new(
+            PENDING_RECORDS.into(),
+            self.home.join("state").join(PENDING_RECORDS),
+        )
+    }
+
     /// Run `f` for every storage of `storages` with a `RecordStore` that
     /// accepts records under this engine's keys and trust. Returns the
     /// records refused meanwhile. A storage that cannot be reached is
@@ -95,6 +108,20 @@ impl Engine {
             members: None,
         };
         let mut highest = self.health.written_seq(&stream_key(stream));
+        // Records sealed while no storage answered count too.
+        if let Ok(pending) = self.pending_records() {
+            let store = RecordStore {
+                storage: &pending,
+                acceptor: Acceptor {
+                    vault,
+                    keys: &keys,
+                    trust: &trust,
+                },
+            };
+            if let Ok(h) = store.highest_seq(stream) {
+                highest = highest.max(h);
+            }
+        }
         let (mut answered, mut unreachable) = (0usize, None::<anyhow::Error>);
         for (spec, backend) in storages {
             let store = RecordStore {
@@ -117,9 +144,25 @@ impl Engine {
             }
         }
         match unreachable {
+            // No storage answers: the record waits on this device, numbered
+            // after everything this device wrote (`put_record_parts3`).
+            Some(_) if answered == 0 && self.may_keep_records_here(storages) => Ok(highest),
             Some(e) if answered == 0 => Err(e),
             _ => Ok(highest),
         }
+    }
+
+    /// Whether a record may wait on this device for storages that are
+    /// configured but down (not when there is no storage at all).
+    pub(super) fn may_keep_records_here(
+        &self,
+        storages: &[(StorageSpec, Box<dyn Storage>)],
+    ) -> bool {
+        !self.vault.member
+            && (!self
+                .down_storages_left_out(storages, Copies::Hot)
+                .is_empty()
+                || storages.iter().any(|(s, _)| self.storage_down(s.name())))
     }
 
     /// Write the parts of one sealed record: the first storage of
@@ -164,6 +207,29 @@ impl Engine {
             }
         }
         let Some(first) = deciding else {
+            // No storage answers: the record is kept on this device, served
+            // to peers, and copied to every storage once it answers. The
+            // stream is this device's own, so the number is this device's
+            // to give.
+            if self.may_keep_records_here(storages) {
+                let pending = self.pending_records()?;
+                for (name, bytes) in parts {
+                    if !pending.put_if_absent(name, bytes)? {
+                        return Ok(false);
+                    }
+                }
+                let mut targets: BTreeSet<String> = missed.iter().map(|s| s.to_string()).collect();
+                targets.extend(self.down_storages_left_out(storages, copies));
+                for storage in targets {
+                    self.health.queue_heal(&storage, names());
+                }
+                self.health.note_written_seq(&stream_key(stream), seq);
+                self.health.warn_once(
+                    "records-here",
+                    "no storage answers: records are kept on this device and served to peers until one does",
+                );
+                return Ok(true);
+            }
             return Err(unreachable.unwrap_or_else(|| anyhow!("no storage to write the record to")));
         };
         for (spec, backend) in &storages[first + 1..] {
@@ -260,7 +326,7 @@ impl Engine {
         floor: u64,
         body: impl Fn(u64) -> T,
     ) -> Result<RecordPublished> {
-        if storages.is_empty() {
+        if storages.is_empty() && !self.may_keep_records_here(storages) {
             bail!("no storage to write the record to");
         }
         let highest = self.highest_seq3(storages, stream)?.max(floor);

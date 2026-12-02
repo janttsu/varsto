@@ -551,7 +551,10 @@ impl Engine {
                 if self.forked_self {
                     return Err(e);
                 }
-                log::warn!("ledger batch kept on this device, not pushed yet: {e:#}");
+                self.health.warn_once(
+                    "ledger-push",
+                    &format!("ledger batch kept on this device, not pushed yet: {e:#}"),
+                );
             }
             Ok(last)
         })();

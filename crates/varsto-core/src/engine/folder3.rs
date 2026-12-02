@@ -197,7 +197,9 @@ impl Engine {
         // A storage that cannot be reached is skipped; the records come
         // from the others. Only when none answers is the pull an error.
         let (mut answered, mut unreachable) = (0usize, None::<anyhow::Error>);
-        let mut pull_from = |backend: &dyn Storage| -> Result<()> {
+        let mut pull_from = |backend: &dyn Storage,
+                             manifests: &mut FolderManifests|
+         -> Result<()> {
             let store = RecordStore {
                 storage: backend,
                 acceptor: Acceptor {
@@ -223,7 +225,7 @@ impl Engine {
             Ok(())
         };
         for (spec, backend) in self.record_storages()? {
-            match pull_from(backend.as_ref()) {
+            match pull_from(backend.as_ref(), &mut manifests) {
                 Ok(()) => answered += 1,
                 Err(e) if self.health.failed(spec.name(), &e) => {
                     unreachable.get_or_insert(e);
@@ -231,12 +233,13 @@ impl Engine {
                 Err(e) => return Err(e),
             }
         }
-        // No storage answered: a full device of the vault that reaches its
-        // storages hands the records over (`peer_records`); they are
-        // checked here exactly as from a storage.
-        if answered == 0 {
+        // No storage answered, or the ledger announces records no storage
+        // holds yet (a device that reaches none kept them): a full device of
+        // the vault hands them over (`peer_records`), checked here exactly
+        // as from a storage.
+        if answered == 0 || !manifests.wanted(view, &me).is_empty() {
             if let Some(peers) = self.peer_records() {
-                match pull_from(&peers) {
+                match pull_from(&peers, &mut manifests) {
                     Ok(()) => {
                         log::debug!("folder records read through a peer");
                         answered += 1;
@@ -379,7 +382,9 @@ impl Engine {
         state: &FolderState,
     ) -> Result<Option<u64>> {
         let storages = self.record_storages()?;
-        if storages.is_empty() {
+        // With every storage down the record waits on this device and goes
+        // to the peers from there (`put_record_parts3`).
+        if storages.is_empty() && !self.may_keep_records_here(&storages) {
             return Ok(None);
         }
         let mut current = BTreeMap::new();

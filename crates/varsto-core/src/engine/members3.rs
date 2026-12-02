@@ -660,7 +660,7 @@ impl Engine {
     }
 
     /// The local mirror of the membership records (`state/records3/`).
-    fn records_mirror(&self) -> Result<crate::storage::LocalDirStorage> {
+    pub(super) fn records_mirror(&self) -> Result<crate::storage::LocalDirStorage> {
         crate::storage::LocalDirStorage::new(
             "records3".into(),
             self.home.join("state").join("records3"),

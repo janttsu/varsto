@@ -10,8 +10,9 @@
 //!   for the network again. The marks end with the operation
 //!   (`finish_storages`) and are set afresh when a sync starts.
 //! - **Name lookups.** A name that does not resolve (DNS) is asked again
-//!   twice, after 10 and 20 s (`RESOLVE_RETRY`), before it counts: one lost
-//!   lookup on a travelling phone does not take the storage out of the run.
+//!   twice, after 2 and 5 s (`RESOLVE_RETRY`), before it counts: one lost
+//!   lookup on a travelling phone does not take the storage out of the run,
+//!   and the round's peer-to-peer work is not held up for long.
 //!   When the lookups keep failing the storage rests only `FIRST_REST_SECS`
 //!   (no doubling), so the next round asks again.
 //! - **No network.** While the device's conditions say there is no network
@@ -40,11 +41,11 @@ const HEALTH_FILE: &str = "storage-health.json";
 /// `MAX_REST_SECS`.
 const FIRST_REST_SECS: i64 = 30;
 const MAX_REST_SECS: i64 = 600;
-/// The waits before a call whose name lookup failed is sent again (about
-/// 30 s for three tries).
+/// The waits before a call whose name lookup failed is sent again (short:
+/// the round's peer-to-peer work waits behind it).
 const RESOLVE_RETRY: [std::time::Duration; 2] = [
-    std::time::Duration::from_secs(10),
-    std::time::Duration::from_secs(20),
+    std::time::Duration::from_secs(2),
+    std::time::Duration::from_secs(5),
 ];
 /// At most this many objects wait per storage to be copied there later;
 /// beyond it, the oldest are dropped (`replicate_records3` and the
@@ -672,7 +673,7 @@ impl Engine {
     }
 
     /// Tests: the waits before a call whose name lookup failed is sent
-    /// again (normally 10 and 20 s).
+    /// again (normally 2 and 5 s).
     #[doc(hidden)]
     pub fn set_resolve_retry_for_tests(&mut self, waits: Vec<std::time::Duration>) {
         self.health.lock().resolve_retry = Some(waits);
@@ -699,6 +700,9 @@ impl Engine {
             return Ok(0);
         }
         let storages = self.metadata_storages(true)?;
+        // Records sealed while no storage answered wait on this device.
+        let pending = self.pending_records().ok();
+        let mut from_pending: BTreeSet<String> = BTreeSet::new();
         let mut copied = 0;
         for (target, names) in queue {
             let Some((_, to)) = storages.iter().find(|(s, _)| s.name() == target) else {
@@ -710,6 +714,25 @@ impl Engine {
             };
             let mut done = BTreeSet::new();
             'names: for name in names {
+                // This device's own copy first, when it kept one.
+                if let Some(Ok(Some(got))) = pending
+                    .as_ref()
+                    .map(|p| p.get_bounded(&name, crate::record::MAX_PART_READ))
+                {
+                    match self.tolerate(&target, to.put_if_absent(&name, &got)) {
+                        Ok(Some(w)) => {
+                            copied += usize::from(w);
+                            from_pending.insert(name.clone());
+                            done.insert(name);
+                            continue 'names;
+                        }
+                        Ok(None) => break 'names,
+                        Err(e) => {
+                            log::warn!(storage = target.as_str(); "{name} not copied: {e:#}");
+                            continue 'names;
+                        }
+                    }
+                }
                 // Hot storages first: a cold one is read only when no hot
                 // one has the object.
                 let mut sources: Vec<&(StorageSpec, Box<dyn Storage>)> = storages
@@ -750,6 +773,17 @@ impl Engine {
                 }
             }
             self.health.healed(&target, &done);
+        }
+        // A kept record that reached a storage and is queued for none any
+        // more leaves this device's waiting area.
+        if let Some(p) = pending.as_ref().filter(|_| !from_pending.is_empty()) {
+            let still: BTreeSet<String> =
+                self.health.heal_queue().into_values().flatten().collect();
+            for name in from_pending.difference(&still) {
+                if let Err(e) = p.delete(name) {
+                    log::debug!("{name} kept here after its upload: {e:#}");
+                }
+            }
         }
         Ok(copied)
     }

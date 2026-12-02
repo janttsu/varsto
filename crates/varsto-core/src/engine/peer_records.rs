@@ -5,8 +5,11 @@
 //! vault that reaches its storages, and verified here exactly as when read
 //! from a storage.
 //!
-//! - Answering: `StorageRecords` reads the hot metadata storages of this
-//!   device (opened on the first request, not per snapshot).
+//! - Answering: `StorageRecords` reads what this device holds itself
+//!   first (the records it sealed while no storage answered, its mirror
+//!   of the membership), then its hot metadata storages (opened on the
+//!   first request, not per snapshot). So two devices that both reach no
+//!   storage still exchange their records.
 //! - Asking: `PeerRecords` is a read-only `Storage` over one peer at a
 //!   time (the one that answered last first). It is never written to:
 //!   what this device writes while no storage answers waits in its outbox
@@ -19,6 +22,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 /// This device's storages as a record source for peers.
 pub(super) struct StorageRecords {
+    /// This device's own copies: kept records and the membership mirror.
+    local: Vec<crate::storage::LocalDirStorage>,
     specs: Vec<(StorageSpec, crate::storage::OpenOptions)>,
     secrets: Vec<(String, zeroize::Zeroizing<String>)>,
     opened: OnceLock<Vec<Box<dyn Storage>>>,
@@ -52,6 +57,12 @@ impl records::RecordSource for StorageRecords {
         let mut out = BTreeSet::new();
         let mut answered = false;
         let mut last = None;
+        for l in &self.local {
+            if let Ok(names) = l.list(prefix) {
+                answered = true;
+                out.extend(names);
+            }
+        }
         for s in self.storages() {
             match s.list(prefix) {
                 Ok(names) => {
@@ -69,6 +80,13 @@ impl records::RecordSource for StorageRecords {
 
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>> {
         let mut answered = false;
+        for l in &self.local {
+            match l.get_bounded(name, crate::record::MAX_PART_READ) {
+                Ok(Some(b)) => return Ok(Some(b)),
+                Ok(None) => answered = true,
+                Err(_) => {}
+            }
+        }
         let mut last = None;
         for s in self.storages() {
             match s.get_bounded(name, crate::record::MAX_PART_READ) {
@@ -213,6 +231,10 @@ impl Engine {
         if specs.is_empty() {
             return None;
         }
+        let local = [self.pending_records(), self.records_mirror()]
+            .into_iter()
+            .filter_map(|l| l.ok())
+            .collect();
         let secrets = self
             .secret_store()
             .map(|s| {
@@ -223,6 +245,7 @@ impl Engine {
             })
             .unwrap_or_default();
         Some(Arc::new(StorageRecords {
+            local,
             specs,
             secrets,
             opened: OnceLock::new(),
