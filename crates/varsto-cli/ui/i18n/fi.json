@@ -573,6 +573,7 @@
   "Waiting for the charger": "Odotetaan laturia",
   "Waiting for the Varsto service": "Odotetaan Varsto-palvelua",
   "Waiting for Varsto to be unlocked": "Odotetaan Varston lukituksen avaamista",
+  "Waiting for Varsto to finish its other work": "Odotetaan, että Varsto saa muut työnsä valmiiksi",
   "Backups": "Varmuuskopiot",
   "A backup keeps read-only snapshots of a directory of this device, encrypted, on your storages only: never on your other devices and never on a transferrer. Each snapshot is kept for the days you choose and then deleted from the storages. To get files back, restore a snapshot into a directory you name.": "Varmuuskopio säilyttää tämän laitteen hakemistosta salattuja, muuttumattomia tilannevedoksia vain tallennuspaikoissasi: ei koskaan muilla laitteillasi eikä siirtolevyllä. Kutakin tilannevedosta säilytetään valitsemasi määrä päiviä, minkä jälkeen se poistetaan tallennuspaikoista. Saat tiedostot takaisin palauttamalla tilannevedoksen nimeämääsi hakemistoon.",
   "Backup": "Varmuuskopio",
