@@ -197,38 +197,55 @@ impl Engine {
         // A storage that cannot be reached is skipped; the records come
         // from the others. Only when none answers is the pull an error.
         let (mut answered, mut unreachable) = (0usize, None::<anyhow::Error>);
-        for (spec, backend) in self.record_storages()? {
+        let mut pull_from = |backend: &dyn Storage| -> Result<()> {
             let store = RecordStore {
-                storage: backend.as_ref(),
+                storage: backend,
                 acceptor: Acceptor {
                     vault,
                     keys: &keys,
                     trust: &trust,
                 },
             };
-            let pulled = (|| -> Result<()> {
-                {
-                    let mut t = table.write().unwrap_or_else(|e| e.into_inner());
-                    let r = blockmap::pull(&mut t, &store, view, &mut refused)?;
-                    for (d, seq, why) in r.skipped {
-                        log::debug!(device = hex::encode(d).as_str(), seq = seq; "block map record skipped: {why}");
-                    }
+            {
+                let mut t = table.write().unwrap_or_else(|e| e.into_inner());
+                let r = blockmap::pull(&mut t, &store, view, &mut refused)?;
+                for (d, seq, why) in r.skipped {
+                    log::debug!(device = hex::encode(d).as_str(), seq = seq; "block map record skipped: {why}");
                 }
-                let r = manifests.pull(&store, view, &me, &mut refused)?;
-                for (d, paths) in r.changed {
-                    changed.entry(d).or_default().extend(paths);
-                }
-                for x in &r.refused {
-                    log::warn!("manifest refused: {x}");
-                }
-                Ok(())
-            })();
-            match pulled {
+            }
+            let r = manifests.pull(&store, view, &me, &mut refused)?;
+            for (d, paths) in r.changed {
+                changed.entry(d).or_default().extend(paths);
+            }
+            for x in &r.refused {
+                log::warn!("manifest refused: {x}");
+            }
+            Ok(())
+        };
+        for (spec, backend) in self.record_storages()? {
+            match pull_from(backend.as_ref()) {
                 Ok(()) => answered += 1,
                 Err(e) if self.health.failed(spec.name(), &e) => {
                     unreachable.get_or_insert(e);
                 }
                 Err(e) => return Err(e),
+            }
+        }
+        // No storage answered: a full device of the vault that reaches its
+        // storages hands the records over (`peer_records`); they are
+        // checked here exactly as from a storage.
+        if answered == 0 {
+            if let Some(peers) = self.peer_records() {
+                match pull_from(&peers) {
+                    Ok(()) => {
+                        log::debug!("folder records read through a peer");
+                        answered += 1;
+                    }
+                    Err(e) if is_network_error(&e) => {
+                        log::debug!("folder records not read through a peer: {e:#}");
+                    }
+                    Err(e) => return Err(e),
+                }
             }
         }
         if answered == 0 {

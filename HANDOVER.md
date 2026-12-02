@@ -4,6 +4,52 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `fix/offline-membership-p2p` (2026-12-02)
+
+From real phone logs (travelling, full-tunnel VPN home): after one DNS
+failure every sync failed in ~30 ms with "no storage could be reached to
+read the membership: every storage is down or resting in this run", even
+while the home device answered over peer-to-peer. In `## Unreleased` of
+CHANGELOG.md; spec 77.8 ("Records through a peer", "Relay addresses") and
+79.1.
+
+- Root cause: with every storage resting none is opened, and
+  `with_members3_reach` returned a plain `anyhow!` that
+  `is_network_error` did not recognise, so `pull_ledger3` failed the sync.
+  Now a typed `StorageDown`.
+- Records through a peer: new paths `/p2p/records/list/<prefix>` and
+  `/p2p/records/get/<name>` (`p2p/v3/records.rs`, answered by
+  `Responder::handle` from `Snapshot.records`, which the engine fills with
+  `StorageRecords`: its hot metadata storages, opened lazily, secrets in
+  `Zeroizing`). Asking side `engine/peer_records.rs` (`PeerRecords`, a
+  read-only `Storage`). Used only when no storage answered: in
+  `pull_folder_records` (map + manifest records) and as `Reach::Peers` for
+  the membership (`members_through_peers`, from `pull_ledger3`; offline
+  semantics: no write-through, no `resume_pending`, outbox). The mirror is
+  always read beside the peer; `members_gap` stays set.
+- Health (`engine/health.rs`): resolve errors (`storage::is_resolve_error`)
+  are retried in `HealthStorage::call` after 10 and 20 s
+  (`set_resolve_retry_for_tests`), rest at most 30 s; `Conditions::no_network`
+  makes calls fail at once without rest or warning; one WARN per storage per
+  outage, recovery line with duration, `Health::warn_once` for the
+  membership messages. Fault injection `Fault::{Refused, Resolve(n)}` via
+  `set_storage_fault_for_tests`. Note: the retry sleeps inside a storage
+  call (up to 30 s per call while DNS is down, once per run per storage
+  since it is then marked down).
+- Relay: `p2p/candidates.rs` (last good first, demoted after 3 failures,
+  retried every 30 min doubling to 6 h) in `quic::Node::register_with`; the
+  service warns once per relay per outage. NAT thread skips the self-probe
+  when `p2p::public_addr_is_a_peers` (STUN IP equals a peer's announced
+  public IP); a certificate refusal in `probe_self` is debug.
+- Tests: `tests/offline_sync.rs` (3), `engine::health::tests` (4 new),
+  `p2p::candidates::tests`, `p2p::v3::records::tests`,
+  `p2p::tests::a_stun_address_of_a_peer_is_told_apart`.
+- Not tried on a real phone. Limits: records through a peer only when *no*
+  storage answered (not per missing record); a peer must be a full device
+  that reaches its storages; other P2P routes (`Peers` route order) do not
+  use `Candidates` yet; pushes while offline keep blocks locally as before
+  (no forwarding of new blocks to the peer was added).
+
 ## Branch `fix/logs-always-export` (2026-12-02)
 
 Urgent: the owner's Android phone had Varsto "totally stuck" and the logs

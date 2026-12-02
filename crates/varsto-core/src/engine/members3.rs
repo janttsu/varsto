@@ -293,6 +293,11 @@ pub(crate) enum Reach {
     /// This device's copy alone, no network (falls back to
     /// `StoragesOrLocal` while the copy knows no device).
     Local,
+    /// This device's copy and the records a full device of the vault
+    /// reads from its storages for this one (`peer_records`), when no
+    /// storage answers here. Like `Local`, nothing is written to a
+    /// storage: records wait in the outbox, epochs are not finished.
+    Peers,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -473,6 +478,18 @@ impl Engine {
         };
         let teed: Vec<Tee> = open.iter().map(|(_, b)| Tee::new(&**b, &mirror)).collect();
         let refs: Vec<&dyn Storage> = teed.iter().map(|t| t as &dyn Storage).collect();
+        // The records of a peer, kept in the mirror as a storage's are
+        // (each is verified again whenever it is read).
+        let peer = match reach {
+            Reach::Peers => self.peer_records(),
+            _ => None,
+        };
+        let peer_tee = peer.as_ref().map(|p| Tee::new(p, &mirror));
+        let mut through_peer: Vec<&dyn Storage> = Vec::new();
+        if let Some(t) = peer_tee.as_ref() {
+            through_peer.push(t);
+        }
+        through_peer.push(&mirror);
         // Reads: the storages and this device's copy (records it wrote
         // that a storage does not hold yet count at once).
         let mut with_local = refs.clone();
@@ -489,7 +506,10 @@ impl Engine {
         // Spec 27: revocations are judged against the administrator list.
         // Read the organization first when a storage is in reach, then
         // again after a new vault key (below, in `refresh_members`).
-        if reach != Reach::Local && !self.vault.member && self.removal.is_none() {
+        if matches!(reach, Reach::Storages | Reach::StoragesOrLocal)
+            && !self.vault.member
+            && self.removal.is_none()
+        {
             if let Err(e) = self.sync_org() {
                 log::warn!("organization not read before the membership: {e:#}");
             }
@@ -516,11 +536,15 @@ impl Engine {
             let Some(kem) = self.epochs.kem.as_ref() else {
                 bail!("this device has no KEM key (K8); it cannot take part in format-3 folders");
             };
-            let mut offline = reach == Reach::Local;
+            let mut offline = matches!(reach, Reach::Local | Reach::Peers);
             let mut m = if offline {
                 Membership::open_with_admins(
                     vault,
-                    &only_local,
+                    if reach == Reach::Peers {
+                        &through_peer
+                    } else {
+                        &only_local
+                    },
                     &self.keys.signer,
                     kem,
                     self.vault_keys3(),
@@ -541,13 +565,20 @@ impl Engine {
                     // tee); when none answered, nothing came from the
                     // storages.
                     Ok(m) => match all_down(&teed).or_else(|| {
-                        teed.is_empty()
-                            .then(|| anyhow!("every storage is down or resting in this run"))
+                        // Typed, so that callers which go on without the
+                        // storages (`pull_ledger3`) see a network error.
+                        teed.is_empty().then(|| {
+                            anyhow::Error::new(super::health::StorageDown {
+                                storage: String::new(),
+                                reason: "every storage is down or resting in this run".into(),
+                            })
+                        })
                     }) {
                         None => m,
                         Some(e) if reach == Reach::StoragesOrLocal => {
-                            log::warn!(
-                                "no storage could be reached ({e:#}); working from this device's copy of the membership, changes wait to upload"
+                            self.health.warn_once(
+                                "membership",
+                                &format!("no storage could be reached ({e:#}); working from this device's copy of the membership, changes wait to upload"),
                             );
                             offline = true;
                             m
@@ -561,8 +592,9 @@ impl Engine {
                         }
                     },
                     Err(e) if reach == Reach::StoragesOrLocal => {
-                        log::warn!(
-                            "the storages could not be read ({e:#}); working from this device's copy of the membership, changes wait to upload"
+                        self.health.warn_once(
+                            "membership",
+                            &format!("the storages could not be read ({e:#}); working from this device's copy of the membership, changes wait to upload"),
                         );
                         offline = true;
                         Membership::open_with_admins(
@@ -725,6 +757,18 @@ impl Engine {
             (Members3::of(&m), m.vault_keys.clone())
         };
         self.adopt_members(snapshot, keys)
+    }
+
+    /// Read the membership through a full device of the vault (its storages,
+    /// `Reach::Peers`) while no storage answers here; every record is
+    /// verified as from a storage, and a revocation of this device stops
+    /// it as usual. False without a peer to ask.
+    pub(crate) fn members_through_peers(&mut self) -> Result<bool> {
+        if self.vault.member || self.peer_records().is_none() {
+            return Ok(false);
+        }
+        self.with_members3_reach(Reach::Peers, true, |_| Ok(()))?;
+        Ok(true)
     }
 
     /// Read every membership record again (and publish this device's own

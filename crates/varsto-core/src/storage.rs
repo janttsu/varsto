@@ -155,6 +155,30 @@ pub fn is_network_error(e: &anyhow::Error) -> bool {
     MARKERS.iter().any(|m| text.contains(m))
 }
 
+/// Whether `e` is a name lookup that failed (DNS): the request never left
+/// this device, so it is safe to send again, and one failure says more
+/// about this device's network than about the storage. A subset of
+/// `is_network_error`.
+pub fn is_resolve_error(e: &anyhow::Error) -> bool {
+    for c in e.chain() {
+        if let Some(ureq::Error::HostNotFound) = c.downcast_ref::<ureq::Error>() {
+            return true;
+        }
+    }
+    let text = format!("{e:#}").to_ascii_lowercase();
+    const MARKERS: [&str; 8] = [
+        "host not found",
+        "no such host",
+        "name resolution",
+        "failed to lookup address",
+        "name or service not known",
+        "nodename nor servname",
+        "no address associated with hostname",
+        "dns error",
+    ];
+    MARKERS.iter().any(|m| text.contains(m))
+}
+
 /// The `std::io::Error` kinds that mean the network failed. Not
 /// `UnexpectedEof`: a short read of a local file is a damaged object.
 fn io_is_network(kind: std::io::ErrorKind) -> bool {

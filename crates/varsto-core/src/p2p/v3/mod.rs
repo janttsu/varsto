@@ -15,6 +15,8 @@
 //! - [`beacon`]: signed LAN beacons with a sequence number.
 //! - [`heads`]: head exchange with proofs, batch fetch, the rollback
 //!   warning.
+//! - [`records`]: signed records read through a peer's storages, for a
+//!   device that reaches none itself.
 //!
 //! [`Responder`] answers requests of both transports; [`Client`] makes
 //! them.
@@ -22,6 +24,7 @@
 pub mod beacon;
 pub mod heads;
 pub mod peer;
+pub mod records;
 pub mod tls;
 pub mod token;
 
@@ -280,6 +283,9 @@ impl Responder {
             return serve_as(snap, path, dev);
         }
         if let Some(r) = self.answer_ledger(snap, path, &dev) {
+            return (r.0, r.1, Some(dev));
+        }
+        if let Some(r) = records::answer(snap.records.as_deref(), path) {
             return (r.0, r.1, Some(dev));
         }
         serve_as(snap, path, dev)

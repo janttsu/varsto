@@ -570,6 +570,17 @@ impl Conditions {
         FolderNetwork::default_for(self.mobile())
     }
 
+    /// Whether fresh conditions say this device has no network at all
+    /// (stale or unknown conditions never do): storage calls are not
+    /// tried then (`engine::health`).
+    pub fn no_network(&self) -> bool {
+        let g = self.lock();
+        let now = self.now();
+        g.posted.as_ref().is_some_and(|c| {
+            c.network == Network::None && !g.from_disk && now - c.updated_utc <= STALE_SECS
+        })
+    }
+
     /// Whether this device has ever had conditions to go by (posted, read
     /// here or saved): without them no network rule is enforced.
     pub fn known(&self) -> bool {

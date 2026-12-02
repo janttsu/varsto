@@ -193,6 +193,7 @@ fn snapshot(me: &Dev) -> Snapshot {
         heads: Vec::new(),
         ledger_dir: None,
         fresh: Default::default(),
+        records: None,
     }
 }
 
