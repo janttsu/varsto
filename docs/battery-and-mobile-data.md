@@ -78,6 +78,17 @@ The Overview shows what waits and why, for example "Waiting for Wi-Fi —
 Files to upload: 3". "Do it now" sends it anyway: everything runs on the
 current network for up to six hours, or until the network changes.
 
+## Camera link
+
+A phone with one Wi-Fi radio leaves its home or hotel network while it is
+joined to a camera's own Wi-Fi (the GoPro import). While it is, the service
+pauses every class of work except the camera import: sync rounds (also one
+you ask for), uploads, downloads, upkeep and serving peers. The Overview says
+"Paused while connected to the camera"; "Do it now" does not apply. Files are
+not marked unavailable and storages are not counted as failed because of it
+(a storage that cannot be reached in that time is skipped without a rest). When the
+camera is let go, the app posts the new conditions and a round starts at once.
+
 ## Where the conditions come from
 
 - **Android:** the app reads the default network (so a camera's own Wi-Fi
@@ -99,8 +110,10 @@ gone: the camera folder's "Sync on" decides. "Only while charging" stays.
 
 `POST /api/device/conditions` takes `{network: none|wifi|ethernet|cellular|unknown,
 metered, roaming, data_saver, ssid, charging, battery_pct, power_save,
-thermal, updated_utc}` and answers what is in force; `GET` shows it.
+thermal, camera_link, updated_utc}` and answers what is in force; `GET` shows it.
 `POST /api/folder/network {folder, network}`; `POST /api/sync {"now": true}`
-is "Do it now". `GET /api/status` and `GET /api/service` carry `waiting`
+is "Do it now". The route is answered on its own thread, without the engine or the state lock,
+so it works during a sync. `GET /api/service/busy` (also engine-free) says whether a job, a task or an upload runs
+(`busy`, `job`, `tasks`, `uploads`, `camera_link`); the Android app holds its wake lock by it. `GET /api/status` and `GET /api/service` carry `waiting`
 (`reason`, `uploads`, `downloads`, `upkeep`). The rules are
 `varsto_core::conditions::decide`; spec section 87.

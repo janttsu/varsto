@@ -3469,6 +3469,7 @@ impl Engine {
     /// Use these conditions instead of the process's (tests; a service
     /// that keeps its own).
     pub fn set_conditions(&mut self, c: std::sync::Arc<crate::conditions::Conditions>) {
+        self.health.set_conditions(c.clone());
         self.conditions = c;
     }
 
@@ -5059,7 +5060,21 @@ impl Engine {
     }
 
     fn pull_inner(&mut self, folder: &str) -> Result<PullReport> {
-        let out = self.pull_folder(folder);
+        let camera_before = self.conditions.camera_link();
+        let mut out = self.pull_folder(folder);
+        // Files that could not be fetched because the phone left its network
+        // for a camera's are held, not unavailable: they stay pending and
+        // come with the first pull after the link is let go.
+        if camera_before || self.conditions.camera_link() {
+            if let Ok(r) = out.as_mut() {
+                let n = r.files_unavailable.len() as u64;
+                if n > 0 {
+                    r.files_unavailable.clear();
+                    r.held_by_conditions += n;
+                    r.held_for = Some(crate::conditions::Reason::Camera);
+                }
+            }
+        }
         // The index of local blocks lives for one pull.
         self.local_blocks = None;
         self.local_blocks_for = None;
