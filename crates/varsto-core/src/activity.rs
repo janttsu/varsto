@@ -609,6 +609,12 @@ pub struct TaskView {
     pub stall_on: Option<String>,
 }
 
+/// How many tasks of this process run now, of any age (the Android shell
+/// holds a wake lock while there are any: `GET /api/service/busy`).
+pub fn running_count() -> usize {
+    TASKS.lock().unwrap_or_else(|e| e.into_inner()).len()
+}
+
 /// Every task running now that is older than `quiet`, oldest first.
 fn tasks_older_than(quiet: Duration) -> Vec<TaskView> {
     let now = crate::util::now_utc();
