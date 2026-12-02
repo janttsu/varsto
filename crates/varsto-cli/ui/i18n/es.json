@@ -1869,6 +1869,7 @@
     "Errors only": "Solo errores",
     "Open log folder": "Abrir carpeta de registros",
     "Save log bundle": "Guardar paquete de registros",
+    "Share the logs": "Compartir los registros",
     "The VARSTO_LOG environment variable overrides this setting.": "La variable de entorno VARSTO_LOG anula este ajuste.",
     "The --log-level option the service was started with overrides this setting.": "La opción --log-level con la que se inició el servicio anula este ajuste.",
     "The bundle has no keys or passphrases, but it does contain file and folder names, device and storage names. Look through it before you share it.": "El paquete no tiene claves ni frases de contraseña, pero sí nombres de archivos y de carpetas, y nombres de dispositivos y de almacenamientos. Revísalo antes de compartirlo.",

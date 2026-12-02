@@ -663,7 +663,10 @@ pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
         ),
         Method::Post => matches!(
             path,
-            "/api/quit"
+            // The logs must come out when the service is stuck: no engine,
+            // no waiting for the state (the handler only try-locks it).
+            "/api/logs/bundle"
+                | "/api/quit"
                 | "/api/service/pause"
                 | "/api/service/restart"
                 | "/api/lock"
@@ -1440,7 +1443,10 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
             .and_then(|v| v.get("save").and_then(Value::as_bool))
             .unwrap_or(false);
         let home = fixed.home.clone();
-        let state_json = lock_within(state, FREE_WAIT).and_then(|mut st| {
+        // The service's view is a bonus: taken only if the lock is free this
+        // instant (a sync or a stuck job may hold it), never waited for. The
+        // logs are files and must come out whatever the engine does.
+        let state_json = lock_within(state, std::time::Duration::ZERO).and_then(|mut st| {
             api(&mut st, Method::Get, "/api/state", "", &json!({}))
                 .ok()
                 .map(|v| v.to_string())
@@ -5228,6 +5234,68 @@ mod tests {
         assert!(!head.contains("x-varsto-stale"));
         assert!(t.elapsed() >= std::time::Duration::from_millis(500));
         holder.join().unwrap();
+    }
+
+    /// Getting the logs out must work when the service is stuck: a job has
+    /// the engine, something holds the state lock, and the API worker is
+    /// busy waiting for the engine. The bundle is still answered at once.
+    #[test]
+    fn the_log_bundle_is_answered_while_the_engine_and_the_state_are_held() {
+        let (port, token, tmp, state) = test_server_state();
+        std::fs::write(tmp.path().join("service.log"), "service says hello\n").unwrap();
+        let h = [("X-Varsto-Token", token.as_str())];
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "sync");
+                out_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        // The single API worker waits for the engine behind this request.
+        let queued = std::thread::spawn(move || {
+            let h = [("X-Varsto-Token", "x")];
+            let _ = raw(port, "GET", "/api/folders", &h, "");
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (free_tx, free_rx) = std::sync::mpsc::channel::<()>();
+        let holder = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let _g = state.lock().unwrap();
+                held_tx.send(()).unwrap();
+                free_rx.recv().unwrap();
+            })
+        };
+        held_rx.recv().unwrap();
+        for body in ["", "{\"save\": true}"] {
+            let t = std::time::Instant::now();
+            let (st, _, resp) = raw(port, "POST", "/api/logs/bundle", &h, body);
+            let took = t.elapsed();
+            assert_eq!(st, 200, "{resp}");
+            assert!(
+                took < std::time::Duration::from_secs(2),
+                "the bundle took {took:?}"
+            );
+            if body.is_empty() {
+                assert!(!resp.is_empty());
+            } else {
+                let v: Value = serde_json::from_str(&resp).unwrap();
+                let path = std::path::PathBuf::from(v["path"].as_str().unwrap());
+                assert!(path.is_file());
+                assert!(path.starts_with(tmp.path()));
+            }
+        }
+        free_tx.send(()).unwrap();
+        holder.join().unwrap();
+        go_tx.send(()).unwrap();
+        job.join().unwrap();
+        let _ = queued.join();
     }
 
     /// Offline (spec section 79.3): a sync on a dead link has the engine out
