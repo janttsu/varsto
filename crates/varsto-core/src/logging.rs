@@ -682,12 +682,16 @@ pub fn run_op<T: serde::Serialize, F: FnOnce() -> anyhow::Result<T>>(
     report: bool,
     f: F,
 ) -> anyhow::Result<T> {
-    if !log::log_enabled!(target: target, Level::Debug) {
-        return f();
-    }
     let t = Timer::start();
-    log::debug!(target: target, subject:% = subject; "{what} start");
+    let debug = log::log_enabled!(target: target, Level::Debug);
+    if debug {
+        log::debug!(target: target, subject:% = subject; "{what} start");
+    }
     let r = f();
+    crate::perf::op(what, &subject.to_string(), t.ms());
+    if !debug {
+        return r;
+    }
     match &r {
         Ok(v) if report => {
             let summary = serde_json::to_value(v)
@@ -719,12 +723,16 @@ pub fn run_op_plain<T, F: FnOnce() -> anyhow::Result<T>>(
     subject: &dyn std::fmt::Display,
     f: F,
 ) -> anyhow::Result<T> {
-    if !log::log_enabled!(target: target, Level::Debug) {
-        return f();
-    }
     let t = Timer::start();
-    log::debug!(target: target, subject:% = subject; "{what} start");
+    let debug = log::log_enabled!(target: target, Level::Debug);
+    if debug {
+        log::debug!(target: target, subject:% = subject; "{what} start");
+    }
     let r = f();
+    crate::perf::op(what, &subject.to_string(), t.ms());
+    if !debug {
+        return r;
+    }
     match &r {
         Ok(_) => log::debug!(target: target, subject:% = subject, ms = t.ms(); "{what} done"),
         Err(e) => {

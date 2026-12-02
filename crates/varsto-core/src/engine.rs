@@ -7969,9 +7969,16 @@ impl Engine {
 
     /// pull then push, for every attached folder (or one).
     pub fn sync(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {
-        crate::logged_op!("sync", folder.unwrap_or("all folders"), {
+        // A sync run on its own (the command line) is a round of its own;
+        // the service opens one around the sync and its upkeep.
+        let round = crate::perf::begin_if_idle("sync", "command");
+        let out = crate::logged_op!("sync", folder.unwrap_or("all folders"), {
             self.exclusive(|e| e.sync_inner(folder))
-        })
+        });
+        if let Some(r) = round {
+            r.finish(out.is_ok());
+        }
+        out
     }
 
     fn sync_inner(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {

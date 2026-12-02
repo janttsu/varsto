@@ -33,11 +33,14 @@ impl Rotation {
         total_cap_bytes: 64 << 20,
         compress: true,
     };
-    /// Phones: 4 MiB per file, 4 files per component, 24 MiB in all.
+    /// Phones: 6 MiB per file, up to 30 rotated files per component, 48 MiB
+    /// in all. Rotated files are zstd-compressed (about a tenth), so the
+    /// size cap, not the file count, is what bounds the history: about a
+    /// week of debug log instead of a day and a half.
     pub const MOBILE: Rotation = Rotation {
-        max_file_bytes: 4 << 20,
-        keep: 3,
-        total_cap_bytes: 24 << 20,
+        max_file_bytes: 6 << 20,
+        keep: 30,
+        total_cap_bytes: 48 << 20,
         compress: true,
     };
 }
@@ -364,6 +367,15 @@ impl<W: Write> TarWriter<W> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phones_compress_and_keep_a_longer_history_in_less_space() {
+        let (m, d) = (Rotation::MOBILE, Rotation::DESKTOP);
+        assert!(m.compress && m.keep > d.keep);
+        assert!(m.total_cap_bytes <= d.total_cap_bytes);
+        // The cap, not the count, is what bounds it: 30 files of a tenth.
+        assert!(m.keep as u64 * m.max_file_bytes / 10 < m.total_cap_bytes);
+    }
 
     #[test]
     fn rotates_compresses_and_caps() {

@@ -1186,9 +1186,36 @@ pub fn log_request(
     ms: u64,
     err: Option<&anyhow::Error>,
 ) {
+    log_request_after(storage, backend, op, key, "", sent, status, got, ms, err)
+}
+
+/// [`log_request`] of a paged list: `after` is its `start_after`, so that
+/// the pages of one listing are not mistaken for the same read twice.
+#[allow(clippy::too_many_arguments)]
+pub fn log_request_after(
+    storage: &str,
+    backend: &str,
+    op: &str,
+    key: &str,
+    after: &str,
+    sent: u64,
+    status: Option<u16>,
+    got: u64,
+    ms: u64,
+    err: Option<&anyhow::Error>,
+) {
+    // Whatever the log level: the round summary counts every request made
+    // through the engine's storages (the HTTP-level lines repeat them).
+    if backend != "s3" || !op.chars().any(|c| c.is_ascii_uppercase()) {
+        crate::perf::storage_request(storage, op, key, after, sent, got, ms, err.is_none());
+    }
     let chatty = is_block_key(key);
     let failed = err.is_some() || status.map(|s| s >= 400 && s != 404).unwrap_or(false);
-    let level = if failed || !chatty {
+    // Packs are few and large: their reads and writes are worth a line at
+    // debug. A chunk is one of thousands, and the HTTP-level lines (upper
+    // case `op`) repeat the logical ones.
+    let pack = key.contains("packs/") && !op.chars().any(|c| c.is_ascii_uppercase());
+    let level = if failed || !chatty || pack {
         log::Level::Debug
     } else {
         log::Level::Trace
@@ -1198,6 +1225,10 @@ pub fn log_request(
     }
     // `result`: bytes read, keys listed, or 1/0 for put (new / already
     // there) and exists; `status` and `got` for HTTP requests.
+    if err.is_none() && !after.is_empty() {
+        log::log!(level, storage = storage, backend = backend, op = op, key = key, after = after, sent = sent, result = got, ms = ms; "storage request");
+        return;
+    }
     match (err, status) {
         (Some(e), _) => {
             log::log!(level, storage = storage, backend = backend, op = op, key = key, sent = sent, ms = ms; "storage request failed: {e:#}")
@@ -1212,7 +1243,7 @@ pub fn log_request(
 }
 
 /// Block objects: chunks and packs, read and written by the thousand.
-fn is_block_key(key: &str) -> bool {
+pub(crate) fn is_block_key(key: &str) -> bool {
     let k = key.trim_start_matches('/');
     let k = k.split_once("chunks/").map(|_| "chunks/").unwrap_or(k);
     k.starts_with("chunks/")
@@ -1242,15 +1273,29 @@ impl LoggedStorage {
         t: crate::logging::Timer,
         r: &Result<T>,
     ) {
+        self.done_after(op, key, "", sent, got, t, r)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn done_after<T>(
+        &self,
+        op: &str,
+        key: &str,
+        after: &str,
+        sent: u64,
+        got: impl Fn(&T) -> u64,
+        t: crate::logging::Timer,
+        r: &Result<T>,
+    ) {
         let (got, err) = match r {
             Ok(v) => (got(v), None),
             Err(e) => (0, Some(e)),
         };
-        log_request(
+        log_request_after(
             self.inner.name(),
             self.backend,
             op,
             key,
+            after,
             sent,
             None,
             got,
@@ -1282,6 +1327,16 @@ impl Storage for LoggedStorage {
         let sent: u64 = members.iter().map(|(_, d)| d.len() as u64).sum();
         let r = self.inner.put_pack(members);
         let first = members.first().map(|m| m.0.as_str()).unwrap_or("");
+        crate::perf::storage_request(
+            self.inner.name(),
+            "put_pack",
+            first,
+            "",
+            sent,
+            0,
+            t.ms(),
+            r.is_ok(),
+        );
         if log::log_enabled!(log::Level::Debug) {
             match &r {
                 Ok(v) => {
@@ -1302,6 +1357,16 @@ impl Storage for LoggedStorage {
     ) -> Result<Option<Vec<bool>>> {
         let t = crate::logging::Timer::start();
         let r = self.inner.put_built_pack(id, data, members);
+        crate::perf::storage_request(
+            self.inner.name(),
+            "put_built_pack",
+            &format!("packs/{id}"),
+            "",
+            data.len() as u64,
+            0,
+            t.ms(),
+            r.is_ok(),
+        );
         if log::log_enabled!(log::Level::Debug) {
             match &r {
                 Ok(v) => {
@@ -1380,9 +1445,10 @@ impl Storage for LoggedStorage {
     fn list_after(&self, prefix: &str, start_after: &str) -> Result<Vec<String>> {
         let t = crate::logging::Timer::start();
         let r = self.inner.list_after(prefix, start_after);
-        self.done(
+        self.done_after(
             "list_after",
             prefix,
+            start_after,
             0,
             |v: &Vec<String>| v.len() as u64,
             t,

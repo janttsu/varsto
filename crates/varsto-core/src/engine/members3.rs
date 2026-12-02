@@ -730,6 +730,8 @@ impl Engine {
     /// Read every membership record again (and publish this device's own
     /// device record when the registry lacks it).
     pub(crate) fn refresh_members(&mut self) -> Result<()> {
+        // Membership, device, folder and grant records: one phase of the round summary.
+        let _phase = crate::perf::phase("records");
         if self.vault.member {
             let open = self.member_storages()?;
             if open.is_empty() {

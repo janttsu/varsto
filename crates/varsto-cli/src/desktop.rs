@@ -382,6 +382,37 @@ fn wait_for<T>(
     got
 }
 
+/// [`wait_for`] that tells the log when it had to wait for a job: how long,
+/// who wanted the engine (`who`) and what had it (the job's name, read in
+/// the first failed attempt, when the lock is not held by this thread).
+fn waited_for<T>(
+    who: &str,
+    wait: Option<std::time::Duration>,
+    state: &Shared,
+    mut take: impl FnMut() -> Option<T>,
+) -> Option<T> {
+    let t = std::time::Instant::now();
+    let mut holder: Option<String> = None;
+    let got = wait_for(wait, || {
+        let r = take();
+        if r.is_none() && holder.is_none() {
+            holder = busy_with(state);
+        }
+        r
+    });
+    let ms = t.elapsed().as_millis() as u64;
+    if let (Some(holder), true) = (holder, ms >= 50) {
+        varsto_core::perf::busy_wait(ms);
+        let level = if ms > 5_000 {
+            log::Level::Info
+        } else {
+            log::Level::Debug
+        };
+        log::log!(level, waiter = who, holder = holder.as_str(), ms = ms, got = got.is_some(); "waited for the engine");
+    }
+    got
+}
+
 /// The engine for a job, waiting while another job has it out, at most
 /// `wait`; the error names what has it.
 pub fn checkout_within<'a>(
@@ -389,13 +420,14 @@ pub fn checkout_within<'a>(
     why: &str,
     wait: std::time::Duration,
 ) -> std::result::Result<Work<'a>, String> {
-    wait_for(Some(wait), || try_checkout(state, why))
+    waited_for(why, Some(wait), state, || try_checkout(state, why))
         .ok_or_else(|| busy_with(state).unwrap_or_else(|| "another task".into()))
 }
 
 /// The engine for a job of the service itself: waits as long as it takes.
 pub fn checkout<'a>(state: &'a Shared, why: &str) -> Work<'a> {
-    wait_for(None, || try_checkout(state, why)).expect("waits until it has the engine")
+    waited_for(why, None, state, || try_checkout(state, why))
+        .expect("waits until it has the engine")
 }
 
 /// Hand the engine back for a moment and take it again: a request waiting
@@ -418,7 +450,7 @@ pub fn lock_idle_within(
     state: &Shared,
     wait: std::time::Duration,
 ) -> std::result::Result<std::sync::MutexGuard<'_, State>, String> {
-    wait_for(Some(wait), || {
+    waited_for("request", Some(wait), state, || {
         let st = state.lock().unwrap_or_else(|e| e.into_inner());
         st.busy.is_none().then_some(st)
     })
@@ -427,7 +459,7 @@ pub fn lock_idle_within(
 
 /// [`lock_idle_within`] without a limit (the service's own loop).
 pub fn lock_idle(state: &Shared) -> std::sync::MutexGuard<'_, State> {
-    wait_for(None, || {
+    waited_for("service", None, state, || {
         let st = state.lock().unwrap_or_else(|e| e.into_inner());
         st.busy.is_none().then_some(st)
     })
@@ -5363,6 +5395,51 @@ mod tests {
             "the pause asked for meanwhile is applied"
         );
         assert!(st.engine.is_none());
+    }
+
+    /// A job that waits for the engine says how long and who had it.
+    #[test]
+    fn a_wait_for_the_engine_is_logged_with_who_held_it() {
+        let (_port, _token, _tmp, state) = test_server_state();
+        let logs = tempfile::tempdir().unwrap();
+        let mut o = varsto_core::logging::Options::new(logs.path(), "waits");
+        o.level = Some("debug".into());
+        varsto_core::logging::init(o).unwrap();
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "trash");
+                out_tx.send(()).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        let w = checkout_within(&state, "download", std::time::Duration::from_secs(10)).unwrap();
+        drop(w);
+        job.join().unwrap();
+        varsto_core::logging::flush();
+        let text = std::fs::read_to_string(varsto_core::logging::files::active_path(
+            &varsto_core::logging::dir(logs.path()),
+            "waits",
+        ))
+        .unwrap();
+        let line = text
+            .lines()
+            .find(|l| l.contains("waited for the engine") && l.contains("waiter=download"))
+            .unwrap_or_else(|| panic!("no line in {text}"));
+        assert!(
+            line.contains(" DEBUG ") && line.contains("holder=trash"),
+            "{line}"
+        );
+        let ms: u64 = line
+            .split("ms=")
+            .nth(1)
+            .and_then(|r| r.split(' ').next())
+            .and_then(|n| n.parse().ok())
+            .unwrap();
+        assert!((100..5000).contains(&ms), "{line}");
     }
 
     /// The phone's camera upload while a sync round (or an upkeep step) has

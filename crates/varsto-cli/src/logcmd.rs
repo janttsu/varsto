@@ -24,6 +24,24 @@ pub enum LogCmd {
         #[arg(short = 'f', long)]
         follow: bool,
     },
+    /// Show where the time of the sync rounds went, from a log file or a
+    /// log directory (this device's by default): rounds, phases, bytes and
+    /// speed per route, storage requests, repeated reads, waits for the
+    /// engine. Reads the logs of older versions too.
+    Perf {
+        /// A log file, or a directory of `varsto-*.log[.zst]` files.
+        path: Option<PathBuf>,
+        /// Leave out rounds shorter than this many seconds.
+        #[arg(long, default_value_t = 10)]
+        min_secs: u64,
+        /// Most rounds in the table (the latest).
+        #[arg(long, default_value_t = 30)]
+        limit: usize,
+        /// Show the round running at this UTC time (`2026-11-30T20:10`) in
+        /// detail, instead of the slowest one.
+        #[arg(long)]
+        at: Option<String>,
+    },
     /// Pack the logs, the service's status and version details into a
     /// .tar.zst for a bug report. Check it before sharing it.
     Bundle {
@@ -51,6 +69,11 @@ pub fn component_for(service_run: bool, desktop: bool, tray: bool) -> &'static s
 pub fn init(home: &Path, component: &str, level: Option<&str>, echo_stderr: bool) -> Result<()> {
     let mut o = logging::Options::new(home, component);
     o.level = level.map(str::to_string);
+    // The phone's service is this program too: it keeps a longer, smaller
+    // (compressed) history than a computer.
+    if cfg!(target_os = "android") || std::env::var_os("VARSTO_MOBILE").is_some() {
+        o.rotation = logging::Rotation::MOBILE;
+    }
     if echo_stderr {
         o.stderr = Some(log::LevelFilter::Info);
     }
@@ -76,6 +99,29 @@ pub fn run(home: &Path, cmd: &LogCmd, json: bool) -> Result<()> {
             lines,
             follow,
         } => tail(&dir, component, *lines, *follow)?,
+        LogCmd::Perf {
+            path,
+            min_secs,
+            limit,
+            at,
+        } => {
+            let path = path.clone().unwrap_or_else(|| dir.clone());
+            let report = varsto_core::perf_report::read_path(&path)
+                .with_context(|| format!("read {}", path.display()))?;
+            if json {
+                println!("{}", serde_json::to_string(&report)?);
+            } else {
+                print!(
+                    "{}",
+                    varsto_core::perf_report::render(
+                        &report,
+                        min_secs * 1000,
+                        *limit,
+                        at.as_deref()
+                    )
+                );
+            }
+        }
         LogCmd::Bundle { output } => {
             let out = output.clone().unwrap_or_else(|| {
                 PathBuf::from(format!(

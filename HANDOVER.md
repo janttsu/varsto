@@ -4,6 +4,41 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/perf-logs` (2026-12-02)
+
+Logs that show where the time goes. User/developer text in
+`docs/architecture/logging.md` ("Where the time goes"), entry in `## Unreleased`.
+
+- `crates/varsto-core/src/perf.rs`: one process-wide collector, opened by
+  `perf::begin` around the service's sync round plus its upkeep
+  (`crates/varsto-cli/src/service.rs`) or by `Engine::sync` when no round is
+  open (command line), fed whatever the log level is, closed by
+  `Round::finish` which writes the INFO `round summary` line. Hooks: storage
+  requests (`LoggedStorage` through `storage::log_request_after`, plus
+  `put_pack`/`put_built_pack`), retries (`s3.rs`), peer transfers (`Peers::fetch`
+  for down, `Traffic::record` for up), engine operations (`logging::run_op*`
+  call `perf::op`), `refresh_members` (phase `records`), upkeep steps
+  (`run_upkeep`), waits for the engine (`desktop::waited_for`). Only the
+  round's own thread contributes phases; storage and transfers count from every
+  thread. Fields are documented in the logging page; keep their names.
+- `crates/varsto-core/src/perf_report.rs` and `varsto log perf`: reads the
+  summary lines, and rebuilds rounds from older logs' lines. The unit tests use
+  small invented fixtures; `tests/perf_summary.rs` checks that the line the
+  logger writes is what the parser reads and that it names no ids.
+- Rotation: the Android service (`logcmd::init`, also `VARSTO_MOBILE`) uses
+  `Rotation::MOBILE`, now 6 MiB x up to 30 rotated files, 48 MiB cap. Rotated
+  files were already zstd-compressed on every platform; a log bundle
+  decompresses them, which is why a bundle looks uncompressed, and it was the
+  file count (4), not bytes, that limited the phone's history to a day and a half.
+- Debug level changes: object fetches from a peer log at debug (were trace),
+  the transport's raw object lines are trace (were debug), pack reads and
+  writes are debug, a paged list logs its start (`after=`).
+- Not done: serve-side time is the read of the object, not the send (the send
+  is in the QUIC/TCP writers); rounds are counted for the service and
+  `Engine::sync` only, not for `varsto verify` or other long commands; the
+  summary has no per-peer breakdown (route only); `varsto log perf` does not
+  open `.tar.zst` bundles (extract first).
+
 ## Branch `fix/logs-always-export` (2026-12-02)
 
 Urgent: the owner's Android phone had Varsto "totally stuck" and the logs
@@ -420,6 +455,37 @@ computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
   record is padded to a 64 KiB class and three are kept per device.
 
 ## Open
+
+- **Performance: record reads repeat inside one sync round (not fixed, only
+  made visible).** A round reads the membership, device, folder, grant,
+  epoch and request records (`vault/devices/`, `vault/folders/`,
+  `vault/grants/`, `vault/epochs/`, `org/manifest/`, `vault/storage-id.json`
+  and more) at "sync start" (`pull_registry` in `sync_folders`) and reads the
+  same keys again about 20 s later at each folder's "pull start" (in
+  `pull_folder`), about 35 list and get requests per pass at 0.5 to 0.7 s each
+  over mobile data. Measured with `varsto log perf` on alpha.17 logs of a
+  phone (1.5 days) and a computer (1 day), counts and times only: a phone
+  interval round of 90 to 150 s made about 330 storage requests, of which about
+  180 were reads of a key already read in the same round; the phone's longest
+  round (4078 s, mostly upkeep) had 537 repeats in 586 record reads, about
+  237 s of 367 s summed storage time; the 1313 s round (1240 s sync) had 118
+  repeats in 147 reads, about 62 s of 205 s summed storage time, next to 6.9 GB
+  pulled from a peer at 5.5 MB/s, so there the transfer was the bulk; the
+  computer's slowest round had 413 repeats in 462 reads, about 21 s of 37 s
+  summed storage time. The most repeated prefixes are `get@vault/devices/*/*`,
+  `get@vault/folders/*/*`, `list@vault/folder-epochs/*`, `get@vault/storage-id.json`
+  and `list@vault/epochs`. The counts include reads by API threads that run
+  while the round does. Candidates: read the membership once per round and share
+  it between `sync_folders` and every `pull_folder` (the `sync_round` / `cycle`
+  cache already shares the ledger pull); skip `storage-id.json` re-reads. The
+  `round summary` fields `reads`, `dup_reads`, `dup_ms` and `dup_top` show the
+  effect of a fix; this branch changes nothing in sync itself.
+- **Performance: other things the first logs showed** (also not fixed): the
+  upkeep steps `verify` and `scrub` take minutes of a round and block API
+  requests (`busy_wait_ms`); the 1240 s round's pack GETs from a storage
+  retried (`Peer disconnected`, then a DNS failure) and one read took 45 s; the
+  peer fetch speed samples of that round ran from 0.5 to 8 MB/s with a window
+  of 16 to 24 objects.
 
 - **Branch `feat/mailbox`** (pushed, no pull request): letters between
   devices (kind 29, `docs/messages.md`). On 2026-11-30 the limit went from
