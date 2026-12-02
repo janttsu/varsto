@@ -888,6 +888,8 @@ pub struct Engine {
     /// (one connection pool, one view of the packs) instead of opening the
     /// storage again (`open_spec`, `finish_storages`).
     storages_open: std::sync::Mutex<OpenedStorages>,
+    /// Record reads kept for the current sync round (`round_records`).
+    records: crate::round_records::RoundRecords,
     /// Storages that failed with a network error in this run, and those
     /// resting after failures (`health`).
     health: health::Health,
@@ -2184,6 +2186,7 @@ impl Engine {
             chunker: ChunkerParams::DEFAULT,
             storage_calls: None,
             storages_open: Default::default(),
+            records: Default::default(),
             health: health::Health::new(home),
             view_cache: Default::default(),
             cycle: None,
@@ -2301,6 +2304,7 @@ impl Engine {
             chunker: ChunkerParams::DEFAULT,
             storage_calls: None,
             storages_open: Default::default(),
+            records: Default::default(),
             health: health::Health::new(home),
             view_cache: Default::default(),
             cycle: None,
@@ -2492,6 +2496,8 @@ impl Engine {
     /// Drop the storages opened so far: the list, a spec or a secret changed.
     fn forget_storages(&self) {
         self.storages_open.lock().unwrap().clear();
+        // What the round read came through the storages as they were.
+        self.records.clear();
     }
 
     /// The end of a user-level operation (a sync, a push, a pull): what the
@@ -2503,7 +2509,9 @@ impl Engine {
             return;
         }
         self.learn_conditional_writes();
-        self.forget_storages();
+        // Only the backends go: the round's record reads (`records`) are
+        // still valid for the upkeep that follows the sync.
+        self.storages_open.lock().unwrap().clear();
         // A storage marked down is tried again by the next operation
         // (unless it rests: `health`).
         self.health.end_run();
@@ -2585,6 +2593,16 @@ impl Engine {
         let backend: Box<dyn Storage> = match &self.storage_calls {
             Some(calls) => Box::new(crate::storage::CountingStorage::new(backend, calls.clone())),
             None => backend,
+        };
+        // Record reads are kept for the round (disk pools come and go: not
+        // those).
+        let backend: Box<dyn Storage> = if matches!(spec, StorageSpec::Pool { .. }) {
+            backend
+        } else {
+            Box::new(crate::round_records::CachedRecords::new(
+                backend,
+                self.records.clone(),
+            ))
         };
         // Outermost: a storage marked down answers at once, uncounted.
         Ok(Box::new(health::HealthStorage::new(

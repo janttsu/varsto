@@ -4,6 +4,37 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `perf/round-records` (2026-12-02)
+
+Each vault record is read once per sync round. Entry in `## Unreleased` (Changed).
+
+- `crates/varsto-core/src/round_records.rs`: `RoundRecords` (shared state, held
+  by `Engine::records`) and `CachedRecords`, a `Storage` wrapper placed in
+  `open_spec_fresh` between the counting layer and `HealthStorage` (so a hit
+  is not counted as a request, and a down storage still answers "down"). Not
+  on disk pools. Keeps `get`, `get_bounded`, `list` and `list_after`
+  (keyed by prefix and `after`) for `vault/` and `org/` except
+  `vault/letters/`, per storage name, only while a round is active. Own
+  `put_if_absent`/`delete` drop the key and every listing whose prefix covers
+  it (before and after the call). Entries older than `MAX_AGE` (300 s) are
+  read again: that is the bound on how stale a revocation or epoch can be in a
+  long round (before, every folder's pull re-read them). Errors and values over
+  1 MiB are not kept.
+- Round scope: `Engine::sync_round` (the outermost one) begins and ends it;
+  the service wraps sync plus upkeep (`begin_records_round` /
+  `end_records_round` in `service.rs`), and `desktop::requeue` clears it when
+  a request waits for the engine, so a request served between upkeep steps does
+  not see the round's reads. `forget_storages` (storage list, secret, device
+  directory changed by another engine) clears it; `finish_storages` at the
+  end of a sync only drops the backends, not the reads.
+- Not covered: the ledger (it has its own per-round pull reuse), letters, blocks,
+  `exists`, and writes made by another engine or process during the round
+  (seen next round).
+- Tests: `crates/varsto-core/tests/round_records.rs` (counting storage with a
+  read log, `StorageCalls::log_reads`; `Engine::set_round_records_for_tests`
+  switches the cache off for the "before" figure) and unit tests in the
+  module.
+
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide

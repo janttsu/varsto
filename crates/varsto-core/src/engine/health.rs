@@ -529,15 +529,48 @@ impl Engine {
         self.health.simulate_down(storage, down);
     }
 
+    /// Start the record cache's round for a span longer than one
+    /// `sync_round` (the service: sync plus upkeep). End it with
+    /// `end_records_round`.
+    pub fn begin_records_round(&self) {
+        self.records.restart();
+    }
+
+    /// Forget what the round read; true while a round is open (the service
+    /// calls it when another request is about to use the engine).
+    pub fn clear_records_round(&self) {
+        self.records.clear();
+    }
+
+    /// Tests and measurements: keep no record reads for the round (what a
+    /// sync did before `round_records`).
+    #[doc(hidden)]
+    pub fn set_round_records_for_tests(&self, on: bool) {
+        self.records.set_enabled(on);
+    }
+
+    /// End the record cache's round.
+    pub fn end_records_round(&self) {
+        let s = self.records.end();
+        log::debug!(hits = s.hits, misses = s.misses, invalidated = s.invalidated; "round records");
+    }
+
     /// Run `f` as one sync round: every step in it that pulls the ledger
     /// once (`pull_ledger_once`) reuses the round's first pull instead of
     /// listing every storage again. Nested rounds join the outer one.
     pub fn sync_round<T>(&mut self, f: impl FnOnce(&mut Engine) -> Result<T>) -> Result<T> {
-        if !self.health.begin_round() {
-            return f(self);
+        // The record reads (`round_records`) are kept for the same span.
+        let records_owner = self.records.begin();
+        let out = if self.health.begin_round() {
+            let out = f(self);
+            self.health.end_round();
+            out
+        } else {
+            f(self)
+        };
+        if records_owner {
+            self.end_records_round();
         }
-        let out = f(self);
-        self.health.end_round();
         out
     }
 
