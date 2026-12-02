@@ -48,9 +48,33 @@ What **may** appear, because this log is the owner's own record on the owner's o
 4. **Code.** Code never passes a secret to a log macro in the first place; the layers above are defence in depth.
 5. **Tests.** `crates/varsto-core/tests/log_secrets.rs` logs every kind of secret through every macro form (Debug, Display, message text, fields with secret and neutral names, typed fields) at every level and asserts that none appears in the log files or the bundle, that file names do, and that the files are 0600 in a 0700 directory. `varsto_core::logging` unit tests cover the scrubber, filters, format and rotation.
 
+## Where the time goes
+
+Logs are also for finding slowness. Three things serve that, all independent of the level except where said.
+
+**Round summary.** When a service round ends (the sync of every folder and the upkeep steps after it, or a command-line `varsto sync`), one INFO line says where its time went. The message is a short sentence for people (`round summary: sync (requested) 1313.0 s, down 6.9 GB (best p2p-direct 5.5 MB/s), ...`); the fields are stable:
+
+| Field | Meaning |
+| --- | --- |
+| `kind`, `why`, `ok` | `sync`; `requested`, `interval`, `files changed` or `command`; whether the sync succeeded |
+| `total_ms`, `sync_ms`, `upkeep_ms` | the whole round, the engine's sync, the upkeep steps |
+| `phases` | `name:ms,…`: `records` (every read of membership, device, folder and grant records, summed), `sync.all`, `pull.<folder id prefix>`, `push.<…>`, the engine's own upkeep (`ledger_upkeep`, `manifest_upkeep`, `forward`, `mailbox`, …) and `upkeep.<step>` for each service step that ran. A step inside another is counted in both |
+| `routes` | `route/dir:objects:bytes:ms:mbps,…`. Routes are `p2p-direct`, `p2p-lan`, `p2p-relay` and `storage-<name>`; `dir` is `down` or `up`. `ms` is the wall-clock time the route was busy (overlapping transfers merged), so `mbps` is what the link did, not a per-request speed. A served answer has no duration: its `ms` runs from the first to the last answer |
+| `storages` | `name:requests:ms:retries:errors:sent:got:slowop@prefix:slowms,…`. `ms` is summed over requests (they may overlap); `prefix` is the slowest request's key with ids and file names replaced by `*` |
+| `reads`, `dup_reads`, `dup_keys`, `dup_ms`, `dup_top` | record reads (`get`, `list`, `list_after`, `exists` outside blocks), how many were of a key already read in the round (a page of a paged list counts by its start key), how many keys, the time the repeats took (each key's average read time times its repeats), and the three most repeated key prefixes |
+| `busy_waits`, `busy_wait_ms` | requests to the local API that waited 50 ms or more for the engine, and for how long in all |
+
+Counting is process-wide while the round runs: a request made by an API thread or a fetch worker counts for the round. Phases come only from the thread that runs the round. Nothing is counted between rounds.
+
+**Per-transfer lines (debug).** `p2p request peer=… path=/p2p/object/… status=200 bytes=… route=… ms=…` for each object fetched from a peer (the transport's own `quic …`/`tcp … -> 200, N bytes` line for an object is trace now); `p2p object served (read) bytes=… ms=…` for each object served (the time is the read, not the send); `storage request … op=get|get_range|put_pack|put_built_pack key=…packs/… result|sent=… ms=…` for each pack read or written. Chunk objects stay at trace (thousands per sync). A paged list says where it started (`after=`).
+
+**Waits for the engine.** A request or job that had to wait 50 ms or more for the engine logs `waited for the engine waiter=<what asked> holder=<what had it> ms=… got=<true|false>` at debug, at INFO above 5 s. `holder` is the job's name (`sync`, `trash`, `scrub`, `upload`, a request's path).
+
+**`varsto log perf [FILE|DIR] [--min-secs N] [--limit N] [--at UTC-TIME] [--json]`** reads a log file or a directory of `varsto-*.log[.zst]` files (this device's logs when none is given) and prints the rounds (start, why, total, sync, upkeep, bytes down and up, requests, repeated reads, API wait), then one round in detail (the slowest, or the one running at `--at 2026-11-30T20:10`): phases, throughput per route, storages with retries and errors, repeated reads. After that the slowest storage requests, fetch speed samples and the longest waits for the engine. Logs written before the round summary existed are rebuilt from their `sync start`, `pull done … ms= result=`, `storage request … ms=`, `service sync round` and `service upkeep after sync` lines; the output says so, and for those the routes are the pull's own totals (`peers`, `storages`), repeats count only `get` and `list`, and `records.before_pull` is the time from `sync start` to the first `pull start`. A directory is read file by file, oldest first; `all.log` of a log bundle is read only when no `varsto-*` file is there.
+
 ## Size
 
-- Rotation by size: the active file is rotated when it passes **10 MiB** into `varsto-<component>.1.log.zst` (zstd level 3), older ones shift up; **5 files per component** (the active one and 4 rotated). The whole directory is capped at **64 MiB**: the oldest rotated files of any component go first; active files are never removed. Phones (the mobile library): 4 MiB per file, 4 per component, 24 MiB in all.
+- Rotation by size: the active file is rotated when it passes **10 MiB** into `varsto-<component>.1.log.zst` (zstd level 3), older ones shift up; **5 files per component** (the active one and 4 rotated). The whole directory is capped at **64 MiB**: the oldest rotated files of any component go first; active files are never removed. Phones (the mobile library and the Android service): 6 MiB per file, up to 30 rotated files per component, 48 MiB in all; rotated files are compressed, so the cap bounds the history (about a week at debug), not the file count. A log bundle holds them decompressed.
 - Writes are buffered and written as whole lines with one `write` on a file opened for appending (several processes may write the same component's file); the buffer is written every second, at once for warnings and errors, at exit and on a panic. A process notices when another one rotated the file and reopens it.
 - A panic is logged with its location and a full backtrace before the default handler runs.
 
@@ -60,7 +84,7 @@ What **may** appear, because this log is the owner's own record on the owner's o
 
 ## User control
 
-- `varsto log path`, `varsto log tail [--component X] [-n N] [-f]`, `varsto log bundle`.
+- `varsto log path`, `varsto log tail [--component X] [-n N] [-f]`, `varsto log bundle`, `varsto log perf` (see above).
 - Settings → Logs: level, space used, "Open log folder" (computers), "Save log bundle".
 - No telemetry, no automatic upload, no crash reporting service. Logs are never synced, never stored on a storage, never included in backups made by Varsto, and never collected by CI as artifacts; the VM lab collects them from its test VMs on purpose (`TESTING.md`).
 
