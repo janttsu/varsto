@@ -660,12 +660,18 @@ pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
                 | "/api/logs"
                 | "/api/notify"
                 | "/api/notify/ntfy-topic"
+                | "/api/device/conditions"
+                | "/api/service/busy"
         ),
         Method::Post => matches!(
             path,
             // The logs must come out when the service is stuck: no engine,
             // no waiting for the state (the handler only try-locks it).
             "/api/logs/bundle"
+                // The phone's network and battery: a shared object, no engine.
+                // Behind a sync on the one API worker it was never posted
+                // (`conditions: not posted: timeout` 231 times in a day).
+                | "/api/device/conditions"
                 | "/api/quit"
                 | "/api/service/pause"
                 | "/api/service/restart"
@@ -1547,6 +1553,9 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
             Err(e) => Ok(request.respond(json_response(400, &json!({"error": format!("{e:#}")})))?),
         };
     }
+    if method == Method::Get && path == "/api/service/busy" {
+        return Ok(request.respond(json_response(200, &service_busy(fixed)))?);
+    }
     if path == "/api/device/conditions" {
         // The device's network and battery, posted by the phone app (or
         // read here): no engine and no state lock, so a post during a long
@@ -1706,6 +1715,7 @@ const UPLOAD_SPOOL: &str = "upload-spool";
 /// file in place, and a sync is asked for, which carries it to the other
 /// devices if the push could not.
 fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -> Result<Value> {
+    let _running = UploadRunning::begin();
     let busy = |why: String| anyhow::Error::new(UploadBusy(why));
     let (writer, home) = {
         let st = lock_idle_within(state, UPLOAD_WAIT).map_err(busy)?;
@@ -1758,6 +1768,51 @@ fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -
         }
     };
     Ok(json!({"ok": true, "folder": folder, "path": path, "bytes": body.read, "push": push}))
+}
+
+/// Uploads whose body is arriving or being put in place now
+/// (`/api/upload`), counted for [`service_busy`].
+static UPLOADS_RUNNING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Counts one upload while it lives.
+struct UploadRunning;
+
+impl UploadRunning {
+    fn begin() -> Self {
+        UPLOADS_RUNNING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        UploadRunning
+    }
+}
+
+impl Drop for UploadRunning {
+    fn drop(&mut self) {
+        UPLOADS_RUNNING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// `GET /api/service/busy`, for the Android shell (and the heartbeat line):
+/// whether a sync, an upload, an import or any other job runs now, so that
+/// the shell holds a wake lock only then. No engine and no waiting for the
+/// state lock (a state that is held counts as busy).
+fn service_busy(fixed: &Fixed) -> Value {
+    let job = match fixed.state.try_lock() {
+        Ok(st) => st.busy.as_ref().map(|b| b.why.clone()),
+        Err(std::sync::TryLockError::Poisoned(p)) => {
+            p.into_inner().busy.as_ref().map(|b| b.why.clone())
+        }
+        Err(std::sync::TryLockError::WouldBlock) => Some("state".to_string()),
+    };
+    let tasks = varsto_core::activity::running_count();
+    let uploads = UPLOADS_RUNNING.load(std::sync::atomic::Ordering::SeqCst);
+    let camera = varsto_core::conditions::process().camera_link();
+    json!({
+        "busy": job.is_some() || tasks > 0 || uploads > 0,
+        "job": job,
+        "tasks": tasks,
+        "uploads": uploads,
+        "camera_link": camera,
+        "utc": varsto_core::util::now_utc(),
+    })
 }
 
 /// `GET /api/device/conditions`: what is known of this device's network and
@@ -5292,6 +5347,107 @@ mod tests {
         go_tx.send(()).unwrap();
         job.join().unwrap();
         let _ = queued.join();
+    }
+
+    /// The phone posts its conditions while a sync holds the engine and the
+    /// single API worker waits for it: the post is answered at once and
+    /// takes effect (own thread, no engine, no state lock).
+    #[test]
+    fn device_conditions_are_posted_while_the_engine_and_the_state_are_held() {
+        let (port, token, _tmp, state) = test_server_state();
+        let h = [("X-Varsto-Token", token.as_str())];
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "sync");
+                out_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        let queued = std::thread::spawn(move || {
+            let h = [("X-Varsto-Token", "x")];
+            let _ = raw(port, "GET", "/api/folders", &h, "");
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (free_tx, free_rx) = std::sync::mpsc::channel::<()>();
+        let holder = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let _g = state.lock().unwrap();
+                held_tx.send(()).unwrap();
+                free_rx.recv().unwrap();
+            })
+        };
+        held_rx.recv().unwrap();
+        let quick = std::time::Duration::from_millis(1500);
+        let body = json!({"network": "wifi", "charging": true, "camera_link": true}).to_string();
+        let t = std::time::Instant::now();
+        let (st, _, resp) = raw(port, "POST", "/api/device/conditions", &h, &body);
+        assert_eq!(st, 200, "{resp}");
+        assert!(t.elapsed() < quick, "the post took {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        let (st, _, resp) = raw(port, "GET", "/api/device/conditions", &h, "");
+        assert_eq!(st, 200, "{resp}");
+        assert!(t.elapsed() < quick, "the read took {:?}", t.elapsed());
+        let v: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(v["conditions"]["camera_link"], true, "{v}");
+        assert_eq!(v["conditions"]["network"], "wifi", "{v}");
+        let (st, _, _) = raw(
+            port,
+            "POST",
+            "/api/device/conditions",
+            &h,
+            "{\"clear\": true}",
+        );
+        assert_eq!(st, 200);
+        free_tx.send(()).unwrap();
+        holder.join().unwrap();
+        go_tx.send(()).unwrap();
+        job.join().unwrap();
+        let _ = queued.join();
+    }
+
+    /// `GET /api/service/busy` (the Android shell holds a wake lock only
+    /// while it says busy): answered at once while a job has the engine,
+    /// idle once it is handed back.
+    #[test]
+    fn the_busy_route_follows_the_job_that_has_the_engine() {
+        let (port, token, _tmp, state) = test_server_state();
+        let h = [("X-Varsto-Token", token.as_str())];
+        let (st, _, resp) = raw(port, "GET", "/api/service/busy", &h, "");
+        assert_eq!(st, 200, "{resp}");
+        let v: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(v["busy"], false, "{v}");
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "sync");
+                out_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        let (st, _, resp) = raw(port, "GET", "/api/service/busy", &h, "");
+        assert_eq!(st, 200, "{resp}");
+        let v: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(
+            (v["busy"].clone(), v["job"].clone()),
+            (json!(true), json!("sync")),
+            "{v}"
+        );
+        go_tx.send(()).unwrap();
+        job.join().unwrap();
+        let (_, _, resp) = raw(port, "GET", "/api/service/busy", &h, "");
+        let v: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(v["busy"], false, "{v}");
     }
 
     /// Offline (spec section 79.3): a sync on a dead link has the engine out

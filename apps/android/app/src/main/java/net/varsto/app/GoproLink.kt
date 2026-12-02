@@ -74,6 +74,16 @@ object GoproLink {
     @Volatile private var error: String? = null
     @Volatile private var baseUrl: String? = null
 
+    /** Told after every change of state (the service posts the camera link to the sync engine). */
+    @Volatile var listener: (() -> Unit)? = null
+
+    /** The phone is on, or is joining, the camera's network: with one Wi-Fi radio it has left every other network. */
+    fun joined(): Boolean = state == "connecting" || state == "connected"
+
+    private fun changed() {
+        try { listener?.invoke() } catch (e: Exception) { AppLog.d("gopro", "listener", e) }
+    }
+
     /** Join the camera's network and start the relay; [stateJson] says how it goes. */
     fun connect(context: Context, name: String) {
         synchronized(lock) {
@@ -91,6 +101,7 @@ object GoproLink {
             ssid = name
             state = "connecting"
             error = null
+            changed()
             val specifier = WifiNetworkSpecifier.Builder().setSsid(name).setWpa2Passphrase(password).build()
             val request = NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -120,6 +131,7 @@ object GoproLink {
                             // while a job needs the camera.
                             state = "failed"
                             error = "The connection to the camera was lost"
+                            changed()
                             if (rejoins < MAX_REJOINS) {
                                 rejoins++
                                 val again = this
@@ -162,6 +174,7 @@ object GoproLink {
         state = "failed"
         error = why
         AppLog.w("gopro", why)
+        changed()
     }
 
     private fun disconnectLocked(context: Context) {
@@ -179,6 +192,7 @@ object GoproLink {
         ssid = null
         state = "idle"
         error = null
+        changed()
     }
 
     private fun holdWifi(context: Context) {
@@ -221,6 +235,7 @@ object GoproLink {
             baseUrl = "http://127.0.0.1:${server.localPort}"
             state = "connected"
             error = null
+            changed()
             Thread({
                 while (!server.isClosed) {
                     val client = try { server.accept() } catch (e: Exception) { break }

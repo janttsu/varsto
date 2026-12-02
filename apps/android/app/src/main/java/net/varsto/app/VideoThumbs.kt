@@ -19,32 +19,55 @@ import java.net.URL
 class VideoThumbs(private val context: Context) {
     @Volatile private var running = false
 
+    /** Wait between rounds: [BASE_MS] while all goes well, doubling to [MAX_MS] (one hour) after a
+     *  round that failed (the service locked or busy, a storage out of reach), back at once after a good one. */
+    private var delayMs = BASE_MS
+
+    /** Per video ("folder/path"): failures in a row and when it may be tried again. */
+    private val failed = HashMap<String, Pair<Int, Long>>()
+
     fun start() {
         if (running) return
         running = true
         Thread {
             while (running) {
-                try { round() } catch (e: Exception) {
-                    // Locked, starting, or offline: next round.
+                val ok = try { round() } catch (e: Exception) {
+                    // Locked, starting, or offline: next round, later.
                     AppLog.d("thumbs", "video thumbnail round skipped", e)
+                    false
                 }
-                Thread.sleep(60_000)
+                val next = if (ok) BASE_MS else minOf(delayMs * 2, MAX_MS)
+                if (next != delayMs && next > BASE_MS) AppLog.i("thumbs", "video thumbnails: next try in ${next / 60_000} min")
+                delayMs = next
+                var left = delayMs
+                while (running && left > 0) {
+                    try { Thread.sleep(minOf(left, 1000L)) } catch (e: InterruptedException) { return@Thread }
+                    left -= 1000L
+                }
             }
         }.apply { isDaemon = true }.start()
     }
 
     fun stop() { running = false }
 
-    private fun round() {
-        val url = VarstoService.serviceUrl(context.filesDir) ?: return
+    /** True when the round went well (nothing wanted, or everything wanted was stored or given up on for now). */
+    private fun round(): Boolean {
+        // The service has not written its state file yet: not a failure, look again soon.
+        val url = VarstoService.serviceUrl(context.filesDir) ?: return true
         val base = url.substringBefore("/?")
         val token = url.substringAfter("token=")
-        val list = JSONObject(call(base, token, "GET", "/api/thumbnails/wanted", null)).optJSONArray("videos") ?: return
+        val list = JSONObject(call(base, token, "GET", "/api/thumbnails/wanted", null)).optJSONArray("videos") ?: return true
+        val now = System.currentTimeMillis()
+        if (failed.size > 2000) failed.clear()
         for (i in 0 until list.length()) {
             val v = list.getJSONObject(i)
+            val key = "${v.optString("folder")}/${v.optString("path")}"
+            val (n, retryAt) = failed[key] ?: Pair(0, 0L)
+            if (now < retryAt) continue
             val jpeg = frame { it.setDataSource(v.getString("file")) }
             if (jpeg == null) {
                 AppLog.w("thumbs", "no frame from ${v.optString("file")}")
+                failed[key] = Pair(n + 1, now + backoff(n))
                 continue
             }
             val body = JSONObject()
@@ -53,14 +76,26 @@ class VideoThumbs(private val context: Context) {
                 .put("jpeg", Base64.encodeToString(jpeg, Base64.NO_WRAP))
             try {
                 call(base, token, "POST", "/api/thumbnail", body.toString())
-                AppLog.d("thumbs", "thumbnail stored for ${v.optString("folder")}/${v.optString("path")}")
+                failed.remove(key)
+                AppLog.d("thumbs", "thumbnail stored for $key")
             } catch (e: Exception) {
-                AppLog.w("thumbs", "thumbnail for ${v.optString("path")} not stored", e)
+                // The service refuses while the storage is out of reach (HTTP 400): this file
+                // later and later, and no point trying the others in this round.
+                failed[key] = Pair(n + 1, now + backoff(n))
+                AppLog.w("thumbs", "thumbnail for ${v.optString("path")} not stored (attempt ${n + 1}, next in ${backoff(n) / 60_000} min)", e)
+                return false
             }
         }
+        return true
     }
 
+    /** 1 min, 2, 4 ... up to an hour. */
+    private fun backoff(failures: Int): Long = minOf(BASE_MS shl failures.coerceAtMost(12), MAX_MS)
+
     companion object {
+        private const val BASE_MS = 60_000L
+        private const val MAX_MS = 60 * 60_000L
+
         /** A small JPEG of a gallery video, for a thumbnail sent with its upload. */
         fun frameOf(context: Context, uri: android.net.Uri): ByteArray? = frame { it.setDataSource(context, uri) }
 
@@ -96,7 +131,10 @@ class VideoThumbs(private val context: Context) {
                 c.setRequestProperty("Content-Type", "application/json")
                 c.outputStream.use { it.write(json.toByteArray()) }
             }
-            if (c.responseCode !in 200..299) throw IllegalStateException("HTTP ${c.responseCode}")
+            if (c.responseCode !in 200..299) {
+                val why = try { c.errorStream?.bufferedReader()?.use { it.readText() }?.take(200) } catch (e: Exception) { null }
+                throw IllegalStateException("HTTP ${c.responseCode}${if (why.isNullOrBlank()) "" else ": $why"}")
+            }
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally {
             c.disconnect()
