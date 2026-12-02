@@ -109,12 +109,52 @@ class CameraUpload(private val context: Context, private val progress: (String?)
     private fun scanSafely() {
         try {
             scan()
+        } catch (e: Stopped) {
+            AppLog.d("camera", "scan stopped while waiting for Varsto")
         } catch (e: Exception) {
             AppLog.e("camera", "scan failed", e)
             setStatus("error", e.message ?: e.toString())
         } finally {
             progress(null)
         }
+    }
+
+    /** Camera upload was stopped while a scan waited for Varsto. */
+    private class Stopped : RuntimeException()
+
+    /**
+     * Run a call to the service; while it answers "busy" (a sync round, trash,
+     * mailbox, scrub ... has the engine) the scan is not failed: the status
+     * stays "waiting" and the call is repeated after 15 s, doubling to a cap
+     * of 2 min. One DEBUG line per wait, no errors.
+     */
+    private fun <T> whenFree(call: () -> T): T {
+        var wait = BUSY_FIRST_MS
+        var told = false
+        while (true) {
+            try {
+                return call()
+            } catch (e: Busy) {
+                if (!told) {
+                    AppLog.d("camera", "waiting for Varsto: ${e.message}")
+                    told = true
+                }
+                setStatus("waiting", "Waiting for Varsto to finish its other work")
+                if (!sleepWhileStarted(maxOf(wait, e.retryAfterMs))) throw Stopped()
+                wait = minOf(wait * 2, BUSY_MAX_MS)
+            }
+        }
+    }
+
+    private fun sleepWhileStarted(ms: Long): Boolean {
+        var left = ms
+        while (left > 0) {
+            if (!started) return false
+            val step = minOf(left, 1000L)
+            try { Thread.sleep(step) } catch (e: InterruptedException) { return false }
+            left -= step
+        }
+        return started
     }
 
     private fun scan() {
@@ -131,9 +171,9 @@ class CameraUpload(private val context: Context, private val progress: (String?)
         AppLog.d("camera", "scan: ${items.size} item(s) for folder ${s.folder} ($oldLeft from before camera upload was turned on)")
         if (items.isEmpty()) return setStatus("idle", null)
         val api = Api.connect(context) ?: return setStatus("waiting", "Waiting for the Varsto service")
-        val state = JSONObject(api.get("/api/state"))
+        val state = JSONObject(whenFree { api.get("/api/state") })
         if (!state.optBoolean("unlocked")) return setStatus("waiting", "Waiting for Varsto to be unlocked")
-        val folders = JSONArray(api.get("/api/folders"))
+        val folders = JSONArray(whenFree { api.get("/api/folders") })
         var encrypted = false
         var found = false
         for (i in 0 until folders.length()) {
@@ -146,7 +186,7 @@ class CameraUpload(private val context: Context, private val progress: (String?)
         if (!found) return setStatus("error", "Folder ${s.folder} is not on this phone")
         // Paths already in the folder, with their sizes: never overwrite a file.
         val existing = HashMap<String, Long>()
-        val files = JSONArray(api.get("/api/files?folder=" + enc(s.folder)))
+        val files = JSONArray(whenFree { api.get("/api/files?folder=" + enc(s.folder)) })
         for (i in 0 until files.length()) {
             val f = files.getJSONObject(i)
             existing[f.getString("path")] = f.optLong("size")
@@ -182,13 +222,21 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                 path = "${item.dir}/$base ($k)$ext"
                 k++
             }
-            val stream = context.contentResolver.openInputStream(item.uri)
-            if (stream == null) {
+            AppLog.i("camera", "uploading ${item.name} (${item.size} bytes) to ${s.folder}/$path")
+            // A fresh stream for every try: a busy service answers before it
+            // reads the file, and the upload is repeated after a wait.
+            var opened = true
+            val uploadPath = path
+            whenFree {
+                val stream = context.contentResolver.openInputStream(item.uri)
+                if (stream == null) opened = false
+                else stream.use { api.upload(s.folder, uploadPath, it, item.size) }
+            }
+            if (!opened) {
                 AppLog.w("camera", "could not open ${item.name} (${item.uri})")
                 continue
             }
-            AppLog.i("camera", "uploading ${item.name} (${item.size} bytes) to ${s.folder}/$path")
-            stream.use { api.upload(s.folder, path, it, item.size) }
+            setStatus("idle", null) // clears a "waiting" note after a busy spell
             existing[path] = item.size
             remember(item.key)
             uploaded++
@@ -196,8 +244,10 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                 // The service has no ffmpeg on a phone: the frame comes from Android.
                 VideoThumbs.frameOf(context, item.uri)?.let { jpeg ->
                     try {
-                        api.post("/api/thumbnail", JSONObject().put("folder", s.folder).put("path", path)
-                            .put("jpeg", VideoThumbs.base64(jpeg)).toString())
+                        whenFree { api.post("/api/thumbnail", JSONObject().put("folder", s.folder).put("path", path)
+                            .put("jpeg", VideoThumbs.base64(jpeg)).toString()) }
+                    } catch (e: Stopped) {
+                        throw e
                     } catch (e: Exception) {
                         AppLog.w("camera", "thumbnail for $path not stored", e)
                     }
@@ -426,6 +476,9 @@ class CameraUpload(private val context: Context, private val progress: (String?)
         }
     }
 
+    /** The service answered "busy, try again" (a job has the engine). */
+    private class Busy(message: String, val retryAfterMs: Long) : IllegalStateException(message)
+
     /** Minimal client of the local service, with the token from its state file. */
     private class Api(private val base: String, private val token: String) {
         companion object {
@@ -451,6 +504,12 @@ class CameraUpload(private val context: Context, private val progress: (String?)
                 val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
                 if (code !in 200..299) {
                     val msg = try { JSONObject(body).optString("error", body) } catch (e: Exception) { body }
+                    // "Busy" is a wait, not a failure: the service answers 503 (with
+                    // Retry-After) while a job has the engine.
+                    if (code == 503 || msg.startsWith("Varsto is busy")) {
+                        val after = c.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0L
+                        throw Busy(msg.ifEmpty { "HTTP $code" }, after * 1000L)
+                    }
                     throw IllegalStateException(msg.ifEmpty { "HTTP $code" })
                 }
                 return body
@@ -482,6 +541,10 @@ class CameraUpload(private val context: Context, private val progress: (String?)
     companion object {
         /** Same limit as the service's /api/upload (which streams, nothing is held in memory). */
         const val MAX_UPLOAD = 16L shl 30
+
+        /** Wait before the first retry of a busy answer, doubling up to [BUSY_MAX_MS]. */
+        const val BUSY_FIRST_MS = 15_000L
+        const val BUSY_MAX_MS = 120_000L
 
         /** Uploads at most remembered for freeing later. */
         const val FREE_QUEUE_MAX = 5000

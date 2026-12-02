@@ -40,7 +40,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="varsto" />
             </intent-filter>
+            <!-- Long-press the icon: "Share logs" (works without the page or the service). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Collects and shares the logs in a process of its own, so that it works when the
+             page, the service shell or the service hang. No UI. -->
+        <activity android:name=".ShareLogsActivity" android:exported="false" android:process=":logs"
+            android:theme="@style/Theme.Varsto.Invisible" android:excludeFromRecents="true"
+            android:taskAffinity="" android:noHistory="true" />
         <service android:name=".VarstoService" android:exported="false" android:foregroundServiceType="dataSync" />
         <provider
             android:name="androidx.core.content.FileProvider"

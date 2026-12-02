@@ -191,6 +191,33 @@ pub struct Busy {
 /// has it out (a sync of a big vault on a slow link), then is answered
 /// "busy, try again".
 pub const ENGINE_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
+/// `/api/upload` waits this long for the engine before it has read the
+/// body (nothing is lost by answering "busy, try again" then: the phone has
+/// sent no more than the request head), and [`UPLOAD_COMMIT_WAIT`] once the
+/// body is staged. A sync round on a slow link has the engine out for
+/// minutes: the phone's camera upload is told so at once (503 with
+/// `Retry-After`) instead of hanging for [`ENGINE_WAIT`] and getting a 400.
+const UPLOAD_WAIT: std::time::Duration = if cfg!(test) {
+    std::time::Duration::from_millis(600)
+} else {
+    std::time::Duration::from_secs(10)
+};
+const UPLOAD_COMMIT_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+/// `Retry-After` of a busy upload answer, in seconds.
+const UPLOAD_RETRY_AFTER: u64 = 15;
+
+/// The engine was out for the whole wait: `/api/upload` answers 503.
+#[derive(Debug)]
+struct UploadBusy(String);
+
+impl std::fmt::Display for UploadBusy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Varsto is busy ({}); try again in a moment", self.0)
+    }
+}
+
+impl std::error::Error for UploadBusy {}
+
 /// A route that needs no engine waits at most this long for the state lock
 /// itself (held only briefly now: nothing waits on the network under it).
 const FREE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -636,7 +663,10 @@ pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
         ),
         Method::Post => matches!(
             path,
-            "/api/quit"
+            // The logs must come out when the service is stuck: no engine,
+            // no waiting for the state (the handler only try-locks it).
+            "/api/logs/bundle"
+                | "/api/quit"
                 | "/api/service/pause"
                 | "/api/service/restart"
                 | "/api/lock"
@@ -1387,6 +1417,16 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
         {
             return Ok(request.respond(json_response(413, &json!({"error": too_big.to_string()})))?);
         }
+        if let Some(UploadBusy(why)) = result
+            .as_ref()
+            .err()
+            .and_then(|e| e.downcast_ref::<UploadBusy>())
+        {
+            // The phone keeps the file and tries again: not an error.
+            let answer = json_response(503, &busy_answer(why))
+                .with_header(header("Retry-After", &UPLOAD_RETRY_AFTER.to_string()));
+            return Ok(request.respond(answer)?);
+        }
         return match result {
             Ok(v) => Ok(request.respond(json_response(200, &v))?),
             Err(e) => Ok(request.respond(json_response(400, &json!({"error": format!("{e:#}")})))?),
@@ -1403,7 +1443,10 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
             .and_then(|v| v.get("save").and_then(Value::as_bool))
             .unwrap_or(false);
         let home = fixed.home.clone();
-        let state_json = lock_within(state, FREE_WAIT).and_then(|mut st| {
+        // The service's view is a bonus: taken only if the lock is free this
+        // instant (a sync or a stuck job may hold it), never waited for. The
+        // logs are files and must come out whatever the engine does.
+        let state_json = lock_within(state, std::time::Duration::ZERO).and_then(|mut st| {
             api(&mut st, Method::Get, "/api/state", "", &json!({}))
                 .ok()
                 .map(|v| v.to_string())
@@ -1663,9 +1706,9 @@ const UPLOAD_SPOOL: &str = "upload-spool";
 /// file in place, and a sync is asked for, which carries it to the other
 /// devices if the push could not.
 fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -> Result<Value> {
-    let busy = |why: String| anyhow!("Varsto is busy ({why}); try again in a moment");
+    let busy = |why: String| anyhow::Error::new(UploadBusy(why));
     let (writer, home) = {
-        let st = lock_idle_within(state, ENGINE_WAIT).map_err(busy)?;
+        let st = lock_idle_within(state, UPLOAD_WAIT).map_err(busy)?;
         match &st.engine {
             None => bail!("vault is locked"),
             Some(e) => (e.block_writer(&folder)?, st.home.clone()),
@@ -1682,7 +1725,7 @@ fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -
     let push = match writer {
         Some(w) => {
             let staged = w.write_sized(&mut body, length)?;
-            let mut work = checkout_within(state, "upload", ENGINE_WAIT).map_err(busy)?;
+            let mut work = checkout_within(state, "upload", UPLOAD_COMMIT_WAIT).map_err(busy)?;
             let st = &mut *work;
             let e = st
                 .engine
@@ -1703,7 +1746,7 @@ fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -
             spool.as_file().sync_all()?;
             let size = body.read;
             let from = std::fs::File::open(spool.path())?;
-            let mut work = checkout_within(state, "upload", ENGINE_WAIT).map_err(busy)?;
+            let mut work = checkout_within(state, "upload", UPLOAD_COMMIT_WAIT).map_err(busy)?;
             let st = &mut *work;
             let e = st
                 .engine
@@ -5189,6 +5232,68 @@ mod tests {
         holder.join().unwrap();
     }
 
+    /// Getting the logs out must work when the service is stuck: a job has
+    /// the engine, something holds the state lock, and the API worker is
+    /// busy waiting for the engine. The bundle is still answered at once.
+    #[test]
+    fn the_log_bundle_is_answered_while_the_engine_and_the_state_are_held() {
+        let (port, token, tmp, state) = test_server_state();
+        std::fs::write(tmp.path().join("service.log"), "service says hello\n").unwrap();
+        let h = [("X-Varsto-Token", token.as_str())];
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "sync");
+                out_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        // The single API worker waits for the engine behind this request.
+        let queued = std::thread::spawn(move || {
+            let h = [("X-Varsto-Token", "x")];
+            let _ = raw(port, "GET", "/api/folders", &h, "");
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (free_tx, free_rx) = std::sync::mpsc::channel::<()>();
+        let holder = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let _g = state.lock().unwrap();
+                held_tx.send(()).unwrap();
+                free_rx.recv().unwrap();
+            })
+        };
+        held_rx.recv().unwrap();
+        for body in ["", "{\"save\": true}"] {
+            let t = std::time::Instant::now();
+            let (st, _, resp) = raw(port, "POST", "/api/logs/bundle", &h, body);
+            let took = t.elapsed();
+            assert_eq!(st, 200, "{resp}");
+            assert!(
+                took < std::time::Duration::from_secs(2),
+                "the bundle took {took:?}"
+            );
+            if body.is_empty() {
+                assert!(!resp.is_empty());
+            } else {
+                let v: Value = serde_json::from_str(&resp).unwrap();
+                let path = std::path::PathBuf::from(v["path"].as_str().unwrap());
+                assert!(path.is_file());
+                assert!(path.starts_with(tmp.path()));
+            }
+        }
+        free_tx.send(()).unwrap();
+        holder.join().unwrap();
+        go_tx.send(()).unwrap();
+        job.join().unwrap();
+        let _ = queued.join();
+    }
+
     /// Offline (spec section 79.3): a sync on a dead link has the engine out
     /// of the state for minutes. The summary, pause, lock, the settings and
     /// the liveness probe answer at once meanwhile; a read with nothing kept
@@ -5254,6 +5359,52 @@ mod tests {
             "the pause asked for meanwhile is applied"
         );
         assert!(st.engine.is_none());
+    }
+
+    /// The phone's camera upload while a sync round (or an upkeep step) has
+    /// the engine out: answered 503 with `Retry-After` within the short
+    /// upload wait, not held for minutes and answered 400; and served when
+    /// the engine comes back within the wait.
+    #[test]
+    fn an_upload_while_a_job_has_the_engine_gets_a_quick_503_or_is_served() {
+        let (port, token, _tmp, state) = test_server_state();
+        let h = [("X-Varsto-Token", token.as_str())];
+        let target = "/api/upload?folder=Camera&path=2026%2F12%2Fa.jpg";
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "scrub");
+                out_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        let t = std::time::Instant::now();
+        let (st, head, body) = raw(port, "POST", target, &h, "jpeg bytes");
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(10),
+            "{:?}",
+            t.elapsed()
+        );
+        assert_eq!(st, 503, "{body}");
+        assert!(head.contains("retry-after: 15"), "{head}");
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["busy"], "scrub");
+        assert!(v["error"].as_str().unwrap().contains("busy"), "{body}");
+        // The engine back before the wait is up: the request gets its turn
+        // (this state has no vault open, so it is told so, not "busy").
+        let giver = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            go_tx.send(()).unwrap();
+        });
+        let (st, _, body) = raw(port, "POST", target, &h, "jpeg bytes");
+        assert_eq!(st, 400, "{body}");
+        assert!(body.contains("vault is locked"), "{body}");
+        giver.join().unwrap();
+        job.join().unwrap();
     }
 
     /// The engine taken out and handed back: what was asked for meanwhile

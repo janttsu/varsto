@@ -6186,6 +6186,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("log-open").onclick = function () { api("POST", "/api/logs/open").catch(function (e) { alertBox(e.message); }); };
   $("log-bundle").onclick = function () {
     var b = this;
+    if (droid && droid.shareLogs) {
+      // The Android shell collects the log files itself and opens the share sheet: no service,
+      // no HTTP, so it works while the service is stuck (the same is in the notification and
+      // under a long press on the app icon, for when this page does not work either).
+      return alertBox("The bundle has no keys or passphrases, but it does contain file and folder names, device and storage names. Look through it before you share it.", "Share the logs").then(function () { droid.shareLogs(); log("logs handed to the share sheet"); });
+    }
     if (droid && droid.shareFile) {
       // The Android shell cannot save a download: the service writes the bundle and the shell shares it.
       api("POST", "/api/logs/bundle", { save: true }).then(function (r) {
