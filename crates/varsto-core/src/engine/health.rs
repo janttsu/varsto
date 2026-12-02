@@ -91,7 +91,8 @@ struct Inner {
     /// Messages of an outage warned about already (`warn_once`); cleared
     /// when a storage answers again.
     warned: BTreeSet<String>,
-    /// The device's conditions: no network means no storage call.
+    /// The device's conditions: no network means no storage call, a
+    /// camera link no failure (`set_conditions`); none: the process's.
     conditions: Option<Arc<crate::conditions::Conditions>>,
     /// Warnings logged so far (tests of the rate limit).
     warnings: u64,
@@ -208,6 +209,10 @@ impl Health {
         }
     }
 
+    pub(super) fn set_conditions(&self, c: Arc<crate::conditions::Conditions>) {
+        self.lock().conditions = Some(c);
+    }
+
     /// Why `storage` is down in this run, if it is.
     pub(super) fn dead(&self, storage: &str) -> Option<String> {
         self.lock().dead.get(storage).cloned()
@@ -222,6 +227,21 @@ impl Health {
         let offline = self.offline();
         let mut inner = self.lock();
         if inner.dead.contains_key(storage) {
+            return true;
+        }
+        // Joined to a camera's Wi-Fi the phone has no other network: the
+        // failure is the link's, not the storage's. Skip the storage for
+        // this run, but count no failure and set no rest.
+        let conditions = inner
+            .conditions
+            .clone()
+            .unwrap_or_else(crate::conditions::process);
+        if conditions.camera_link() {
+            log::debug!(storage = storage; "storage skipped while the phone is on the camera's network: {e:#}");
+            inner.dead.insert(
+                storage.to_string(),
+                crate::conditions::Reason::Camera.describe().to_string(),
+            );
             return true;
         }
         let why = format!("{e:#}");
@@ -301,10 +321,6 @@ impl Health {
     fn offline(&self) -> bool {
         let c = self.lock().conditions.clone();
         c.is_some_and(|c| c.no_network())
-    }
-
-    pub(super) fn set_conditions(&self, c: Arc<crate::conditions::Conditions>) {
-        self.lock().conditions = Some(c);
     }
 
     /// A new run: forget this run's marks, read what another process of

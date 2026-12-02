@@ -187,7 +187,11 @@ fn upkeep_class(step: &str) -> varsto_core::conditions::WorkClass {
 impl Waiting {
     fn json(&self) -> Option<Value> {
         let reason = self.reason?;
-        if self.uploads == 0 && self.downloads == 0 && self.upkeep.is_empty() {
+        if reason != varsto_core::conditions::Reason::Camera
+            && self.uploads == 0
+            && self.downloads == 0
+            && self.upkeep.is_empty()
+        {
             return None;
         }
         Some(json!({
@@ -199,6 +203,28 @@ impl Waiting {
             "upkeep_steps": self.upkeep,
         }))
     }
+}
+
+/// The service writes an "alive" line this often (INFO).
+const HEARTBEAT_EVERY: Duration = Duration::from_secs(300);
+
+/// What the "alive" line says: the job that has the engine, the tasks and
+/// uploads running, the camera link. Never waits for the state lock.
+fn heartbeat_text(state: &desktop::Shared) -> String {
+    let (job, secs) = match state.try_lock() {
+        Ok(st) => (
+            st.busy.as_ref().map(|b| b.why.clone()),
+            st.busy.as_ref().map(|b| b.since.elapsed().as_secs()),
+        ),
+        Err(_) => (Some("state locked".to_string()), None),
+    };
+    format!(
+        "job={}{} tasks={} camera_link={}",
+        job.as_deref().unwrap_or("idle"),
+        secs.map(|s| format!(" ({s} s)")).unwrap_or_default(),
+        varsto_core::activity::running_count(),
+        varsto_core::conditions::process().camera_link(),
+    )
 }
 
 /// The storages are asked this often whether they hold newer ledger
@@ -2664,6 +2690,7 @@ pub fn run(opts: Options) -> Result<()> {
     let conditions = varsto_core::conditions::process();
     conditions.attach(&opts.home, mobile);
     let mut next_probe = Instant::now();
+    let mut next_heartbeat = Instant::now() + HEARTBEAT_EVERY;
 
     while !QUIT.load(Ordering::SeqCst) {
         // Removable disks: notice what was attached or taken away.
@@ -2877,6 +2904,13 @@ pub fn run(opts: Options) -> Result<()> {
         // A Linux computer reads its own conditions now and then (a phone
         // posts them). Work that waited may go: a round at once. A phone on
         // mobile data serves no blocks to other devices.
+        // "Last alive": a line every few minutes with what the service is
+        // doing, so that a gap in the log means the process was frozen or
+        // killed, not that nothing happened.
+        if Instant::now() >= next_heartbeat {
+            next_heartbeat = Instant::now() + HEARTBEAT_EVERY;
+            log::info!("alive: {}", heartbeat_text(&state));
+        }
         if Instant::now() >= next_probe {
             next_probe = Instant::now() + Duration::from_secs(60);
             #[cfg(target_os = "linux")]
@@ -2991,20 +3025,21 @@ pub fn run(opts: Options) -> Result<()> {
         };
         // On a battery under 15 %, power saving, roaming or too hot, a phone
         // does only what a person asks for: the timer and file changes wait.
-        let records_wait = if requested {
-            None
-        } else {
-            conditions
-                .decide(
-                    varsto_core::conditions::WorkClass::Metadata,
-                    &varsto_core::conditions::FolderNetwork::Any,
-                    None,
-                )
-                .reason()
-        };
-        if unlocked && !paused && records_wait.is_some() && (due_change || due_timer) {
+        // Joined to a camera's Wi-Fi, even a requested round waits: the phone
+        // reaches no storage, and a round would only mark them unavailable.
+        let records_wait = conditions
+            .decide(
+                varsto_core::conditions::WorkClass::Metadata,
+                &varsto_core::conditions::FolderNetwork::Any,
+                None,
+            )
+            .reason()
+            .filter(|r| !requested || *r == varsto_core::conditions::Reason::Camera);
+        if unlocked && !paused && records_wait.is_some() && (due_change || due_timer || requested) {
             last_change = None;
+            // The post that ends the camera link asks for a round (`round_due`).
             let mut st = desktop::lock_idle(&state);
+            st.service.sync_requested = false;
             let interval = conditions.sync_interval(st.service.interval_secs);
             next_sync = Instant::now() + Duration::from_secs(interval);
             st.service.next_sync_utc = Some(varsto_core::util::now_utc() + interval as i64);
@@ -4167,6 +4202,33 @@ mod tests {
             .map(|u| u.name)
             .collect();
         assert_eq!(waits, ["verify", "scrub", "repair"]);
+        // Joined to a camera's Wi-Fi: everything but the camera's own import
+        // pauses, whatever the battery says, and the waiting line says so
+        // even with nothing counted.
+        let camera = Conditions::new(true);
+        camera.post(DeviceConditions {
+            network: Network::Wifi,
+            charging: true,
+            camera_link: true,
+            ..Default::default()
+        });
+        let go: Vec<&str> = UPKEEP_STEPS
+            .iter()
+            .filter(|u| {
+                camera
+                    .decide(upkeep_class(u.name), &FolderNetwork::Any, None)
+                    .is_go()
+            })
+            .map(|u| u.name)
+            .collect();
+        assert_eq!(go, ["gopro"]);
+        let w = Waiting {
+            reason: Some(varsto_core::conditions::Reason::Camera),
+            ..Default::default()
+        };
+        let j = w.json().unwrap();
+        assert_eq!(j["reason"], "camera");
+        assert_eq!(j["text"], "paused while connected to the camera");
         // The waiting line.
         let w = Waiting {
             reason: Some(varsto_core::conditions::Reason::Charger),

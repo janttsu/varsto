@@ -21,7 +21,7 @@
 <link rel="alternate" hreflang="en" href="https://varsto.net/docs/format-versions.html">
 <link rel="alternate" hreflang="x-default" href="https://varsto.net/docs/format-versions.html">
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../blog/feed.xml">
-<link rel="stylesheet" href="../assets/css/site.css?v=3886a51cdd">
+<link rel="stylesheet" href="../assets/css/site.css?v=c2d24e0110">
 <script src="../assets/js/theme.js?v=c66b8308e9"></script>
 </head>
 <body>
@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Storage format versions</h1>
-<p class="note">From <code>docs/spec/format-versions.md</code> in the repository, rendered 2026-12-01. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>docs/spec/format-versions.md</code> in the repository, rendered 2026-12-02. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <h2 id="purpose">Purpose</h2>
 <p>During alpha development, storage formats may change without migration paths. Once a format version is released, that version stays readable. This table tracks which released versions of Varsto can read each storage format, and whether standalone reader tools are available for data recovery.</p>
 <h2 id="format-versions">Format versions</h2>
@@ -119,6 +119,8 @@
 <li>Update this table before publishing each storage format version, with the release number and reader status.</li>
 <li>Once the product launches (first public release), every subsequent format change requires forward compatibility for at least one previous version.</li>
 </ol>
+<h2 id="remote-run-imports-kind-30-packs-and-folder-bytes-unchanged">Remote-run imports (kind 30; packs and folder bytes unchanged)</h2>
+<p>An <code>import-remote</code> record lives at <code>vault/import-remote/&lt;device&gt;/&lt;seq&gt;-&lt;part&gt;.rec</code>, sealed with <code>registry@&lt;e&gt;</code>, newest seq of a device wins. It carries import requests (a YouTube address or a torrent), a computer's answers and the rows of the jobs it made (alpha-0-format.md section 86). An older Varsto does not know the kind: it leaves the objects in place, ignores them and cannot ask for or run a remote import. Nothing else changes.</p>
 <h2 id="letters-kind-29-packs-and-folder-bytes-unchanged">Letters (kind 29; packs and folder bytes unchanged)</h2>
 <p>A <code>letter</code> record lives at <code>vault/letters/&lt;recipient&gt;/&lt;sender&gt;/&lt;seq&gt;-&lt;part&gt;.rec</code>. The body is sealed with <code>kem:&lt;recipient&gt;</code> (the recipient device's K8, hybrid X25519 + ML-KEM-768) and signed by the sender. Every seq is one letter; a later record does not replace an earlier one. The record is not announced in the ledger. Device-local <code>state/letters.json</code> holds letters this device opened and letters it sent (the sender cannot open the stored record). A letter's text is at most 61 440 bytes of UTF-8 (60 KiB, counted in bytes); its record is always one part, of one 64 KiB size class. A reader decompresses a letter body to at most 64 KiB, reads a letter object up to 128 KiB, and refuses a letter listed or sealed in more than one part before fetching its parts. A writer never reuses a seq of a letter stream, even after the record was deleted. Earlier versions do not know kind 29: they leave the objects in place and cannot read them; a build with the first 16 KiB limit refuses a longer letter and leaves it in place. See <a href="./">../messages.md</a>.</p>
 <h2 id="notification-channels-storage-format-unchanged">Notification channels (storage format unchanged)</h2>

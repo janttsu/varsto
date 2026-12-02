@@ -75,6 +75,12 @@ pub struct DeviceConditions {
     pub power_save: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thermal: Option<Thermal>,
+    /// The phone is joined to a camera's own Wi-Fi (the GoPro import). A
+    /// phone with one radio leaves its other network then, so everything
+    /// that needs the internet or the home network waits until the link is
+    /// let go ([`Reason::Camera`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub camera_link: bool,
     /// When the conditions were read (UTC seconds; set on arrival when 0).
     #[serde(default)]
     pub updated_utc: i64,
@@ -237,6 +243,8 @@ pub enum Reason {
     Hot,
     /// Not on one of the folder's Wi-Fi networks.
     Ssid,
+    /// The phone is joined to a camera's Wi-Fi: no other network.
+    Camera,
 }
 
 impl Reason {
@@ -247,6 +255,7 @@ impl Reason {
             Reason::Battery => "battery",
             Reason::Hot => "hot",
             Reason::Ssid => "ssid",
+            Reason::Camera => "camera",
         }
     }
 
@@ -257,6 +266,7 @@ impl Reason {
             Reason::Battery => "waiting for more battery",
             Reason::Hot => "waiting for the device to cool down",
             Reason::Ssid => "waiting for one of the folder's Wi-Fi networks",
+            Reason::Camera => "paused while connected to the camera",
         }
     }
 }
@@ -317,6 +327,11 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
     use Decision::{Go, Wait};
     if class == WorkClass::Interactive {
         return Go;
+    }
+    // Joined to a camera's Wi-Fi the phone reaches nothing else: not even
+    // records (they would fail and mark storages down).
+    if c.camera_link {
+        return Wait(Reason::Camera);
     }
     let mobile_data = c.on_mobile_data(f.mobile);
     let escaped = class == WorkClass::Upload && f.held_for.is_some_and(|s| s >= UPLOAD_ESCAPE_SECS);
@@ -544,10 +559,10 @@ impl Conditions {
         rule: &FolderNetwork,
         folder: Option<&str>,
     ) -> Decision {
-        if g.forced_until > now {
+        let c = Self::effective(g, now);
+        if g.forced_until > now && !(c.camera_link && class != WorkClass::Interactive) {
             return Decision::Go;
         }
-        let c = Self::effective(g, now);
         let facts = Facts {
             mobile: g.mobile,
             held_for: folder
@@ -581,6 +596,13 @@ impl Conditions {
         })
     }
 
+    /// Whether the phone is joined to a camera's Wi-Fi now (fresh posted
+    /// conditions only: a stale post does not hold work back for ever).
+    pub fn camera_link(&self) -> bool {
+        let g = self.lock();
+        Self::effective(&g, self.now()).camera_link
+    }
+
     /// Whether this device has ever had conditions to go by (posted, read
     /// here or saved): without them no network rule is enforced.
     pub fn known(&self) -> bool {
@@ -606,10 +628,12 @@ impl Conditions {
             .iter()
             .map(|(k, r)| Self::decide_in(&g, now, *k, r, None).is_go())
             .collect();
-        let changed_network = g
-            .posted
-            .as_ref()
-            .is_none_or(|p| p.network != c.network || p.metered != c.metered || p.ssid != c.ssid);
+        let changed_network = g.posted.as_ref().is_none_or(|p| {
+            p.network != c.network
+                || p.metered != c.metered
+                || p.ssid != c.ssid
+                || p.camera_link != c.camera_link
+        });
         if changed_network {
             // "Do it now" was for the network it was asked on.
             g.forced_until = 0;

@@ -57,7 +57,8 @@ class Conditions(private val context: Context) {
     @Volatile private var bestCaps: NetworkCapabilities? = null
     private val best = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) {
-            bestCaps = caps
+            // Only a network that works counts (a camera's Wi-Fi never has validated internet).
+            bestCaps = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) caps else null
             requestPost(2000)
         }
         override fun onLost(n: Network) {
@@ -85,10 +86,12 @@ class Conditions(private val context: Context) {
         }
         if (Build.VERSION.SDK_INT >= 31) {
             try {
-                // A request is for non-VPN networks unless it says otherwise.
+                // VALIDATED cannot be asked for here (the system refuses the request:
+                // "Cannot request network with VALIDATED"), so ask for internet that is
+                // not a VPN and look at VALIDATED in the callback.
                 val req = NetworkRequest.Builder()
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                     .build()
                 context.getSystemService(ConnectivityManager::class.java).registerBestMatchingNetworkCallback(req, best, worker)
             } catch (e: Exception) {
@@ -170,6 +173,8 @@ class Conditions(private val context: Context) {
             o.put("network", kind).put("metered", !unmetered)
             if (Build.VERSION.SDK_INT >= 28) o.put("roaming", !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING))
         }
+        // Joined to a camera's Wi-Fi: the service pauses what needs another network.
+        o.put("camera_link", GoproLink.joined())
         o.put("data_saver", cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         if (battery != null) {
