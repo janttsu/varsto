@@ -4,6 +4,12 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `ci/android-fast` (2026-12-02)
+
+- New workflow `.github/workflows/android-fast.yml`: on push to `main` (app paths) and manually, builds a signed arm64 APK only (`VARSTO_ANDROID_ARM64_ONLY=1` in `apps/android/build.sh`), Gradle and cargo caches, three attempts against network errors, then the `publish` job (environment `daily`, main only, skipped when `main` has moved on) signs `SHA256SUMS` with the daily key (`scripts/sign-daily.sh --channel fast`, trusted comment `channel:fast`) and recreates the pre-release `fast`. Asset: <https://github.com/janttsu/varsto/releases/download/fast/varsto-fast-android-arm64.apk>. Docs: RELEASING.md, Fast Android channel.
+- `ci.yml` cancels in-progress runs for pull requests only.
+- Not run yet: the workflow is only linted (actionlint, YAML); the first run on `main` is the test. Needs the Android signing secrets and the `daily` environment (`VARSTO_DAILY_KEY`), as for the daily.
+
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide

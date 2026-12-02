@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Sign (or check) the checksum list of a DAILY build with the daily key.
 #
-#   scripts/sign-daily.sh --build-id ID [SHA256SUMS]   sign: writes SHA256SUMS.sig next to the list
-#   scripts/sign-daily.sh --verify [SHA256SUMS]        check the signature against daily-key.pub
+#   scripts/sign-daily.sh --build-id ID [--channel daily|fast] [SHA256SUMS]   sign: writes SHA256SUMS.sig next to the list
+#   scripts/sign-daily.sh --verify [--channel daily|fast] [SHA256SUMS]        check the signature against daily-key.pub
 #   scripts/sign-daily.sh --public-key                 print the public key file for the private key
 #
 # The daily channel (https://varsto.net/daily/) has its own key, separate from
@@ -16,7 +16,10 @@
 #
 # (tab separated). The updater refuses a list whose signing time goes backwards
 # or is old, whose build is older than the installed one, or that lacks
-# channel:daily. The format is minisign-compatible (Ed25519 over the BLAKE2b-512
+# channel:daily. The fast Android channel (--channel fast, workflow
+# android-fast.yml) uses the same key and format with channel:fast and
+# varsto-fast-* names: the updater refuses it as a daily list, and this script
+# refuses a daily list as a fast one. The format is minisign-compatible (Ed25519 over the BLAKE2b-512
 # hash of the file plus a signed trusted comment); OpenSSL 3 is needed, set
 # OPENSSL to pick a binary.
 #
@@ -29,16 +32,19 @@ key="${VARSTO_DAILY_KEY:-$HOME/.config/varsto-release/daily-key.pem}"
 pub="$root/daily-key.pub"
 mode=sign
 build=""
+channel=daily
 while [ $# -gt 0 ]; do
   case "$1" in
     --verify) mode=verify; shift ;;
     --public-key) mode=public; shift ;;
+    --channel) channel="${2:?--channel needs a value}"; shift 2 ;;
     --build-id) build="${2:?--build-id needs a value}"; shift 2 ;;
-    -h|--help) sed -n '3,25p' "$0"; exit 0 ;;
+    -h|--help) sed -n '3,29p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
 sums="${1:-SHA256SUMS}"
+case "$channel" in daily|fast) ;; *) echo "--channel must be daily or fast" >&2; exit 1 ;; esac
 
 pick_openssl() {
   for o in "${OPENSSL:-}" openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
@@ -90,14 +96,14 @@ verify_one() {
   { cat "$tmp/s"; printf '%s' "$trusted"; } > "$tmp/g"
   "$ossl" pkeyutl -verify -pubin -keyform DER -inkey "$tmp/pub.der" -rawin -in "$tmp/g" -sigfile "$tmp/gsig.bin" >/dev/null \
     || { echo "BAD signature on the trusted comment of $sigf" >&2; return 1; }
-  case "$trusted" in *"channel:daily"*) ;; *) echo "the signature is not for the daily channel" >&2; return 1 ;; esac
+  case "$trusted" in *$'\t'"channel:$channel"$'\t'*) ;; *) echo "the signature is not for the $channel channel" >&2; return 1 ;; esac
   echo "good signature: $file ($trusted)"
 }
 
 # sign_one FILE SIGFILE: the minisign-compatible signature of FILE.
 sign_one() {
   local file="$1" sigf="$2" trusted
-  trusted="$(printf 'timestamp:%s\tfile:%s\tchannel:daily\tbuild:%s' "$(date +%s)" "$(basename "$file")" "$build")"
+  trusted="$(printf 'timestamp:%s\tfile:%s\tchannel:%s\tbuild:%s' "$(date +%s)" "$(basename "$file")" "$channel" "$build")"
   "$ossl" dgst -blake2b512 -binary "$file" > "$tmp/h"
   "$ossl" pkeyutl -sign -inkey "$key" -rawin -in "$tmp/h" -out "$tmp/s"
   { cat "$tmp/s"; printf '%s' "$trusted"; } > "$tmp/g"
@@ -120,9 +126,9 @@ esac
 [ -f "$key" ] || { echo "no daily key at $key (set VARSTO_DAILY_KEY); $sums stays unsigned" >&2; exit 1; }
 printf '%s' "$build" | grep -Eq '^[0-9]{8}-[0-9a-f]{7,40}$' \
   || { echo "--build-id must look like 20261016-316c579" >&2; exit 1; }
-# Only the stable daily names with a SHA-256 each: nothing else is signed.
-if grep -Evq '^[0-9a-f]{64}  varsto-daily-[A-Za-z0-9._-]+$' "$sums"; then
-  echo "$sums must list only varsto-daily-* files with SHA-256 sums" >&2
+# Only the stable names of the channel with a SHA-256 each: nothing else is signed.
+if grep -Evq "^[0-9a-f]{64}  varsto-$channel-[A-Za-z0-9._-]+\$" "$sums"; then
+  echo "$sums must list only varsto-$channel-* files with SHA-256 sums" >&2
   exit 1
 fi
 [ "$(public_key)" = "$(cat "$pub")" ] || { echo "the key at $key does not match daily-key.pub" >&2; exit 1; }
