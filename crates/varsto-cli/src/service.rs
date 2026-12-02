@@ -1922,7 +1922,7 @@ impl P2p {
                     let peers = records.lock().unwrap().clone();
                     let reachable = !cfg.public_addrs.is_empty()
                         || probe.public_addrs().iter().any(|a| {
-                            if varsto_core::p2p::public_addr_is_a_peers(a.ip(), &peers) {
+                            if varsto_core::p2p::public_addr_is_a_peers(*a, &peers) {
                                 log::debug!(
                                     "self-probe {a} skipped: another device of the vault announces that address (a VPN into its network)"
                                 );
@@ -1979,7 +1979,16 @@ impl P2p {
                 // per relay per outage, debug lines between.
                 let mut warned: std::collections::BTreeSet<varsto_core::ids::DeviceId> =
                     Default::default();
+                // Another local address means another network: demoted relay
+                // addresses and waits from the old one end.
+                let mut local = varsto_core::p2p::local_ipv4_addrs();
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let current = varsto_core::p2p::local_ipv4_addrs();
+                    if current != local {
+                        local = current;
+                        node.network_changed();
+                        backoff.clear();
+                    }
                     let info = nat.lock().unwrap().clone();
                     let relays: Vec<varsto_core::p2p::PeerInfo> = records
                         .lock()

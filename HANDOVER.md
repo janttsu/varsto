@@ -27,42 +27,73 @@ CHANGELOG.md; spec 77.8 ("Records through a peer", "Relay addresses") and
   the membership (`members_through_peers`, from `pull_ledger3`; offline
   semantics: no write-through, no `resume_pending`, outbox). The mirror is
   always read beside the peer; `members_gap` stays set.
-- Health (`engine/health.rs`): resolve errors (`storage::is_resolve_error`)
-  are retried in `HealthStorage::call` after 2 and 5 s
-  (`set_resolve_retry_for_tests`), rest at most 30 s; `Conditions::no_network`
-  makes calls fail at once without rest or warning; one WARN per storage per
-  outage, recovery line with duration, `Health::warn_once` for the
-  membership messages. Fault injection `Fault::{Refused, Resolve(n)}` via
-  `set_storage_fault_for_tests`. Note: the retry sleeps inside a storage
-  call (up to 30 s per call while DNS is down, once per run per storage
-  since it is then marked down).
+- Health (`engine/health.rs`): `HealthStorage::call` tries once and never
+  sleeps (it runs under the engine lock); a resolve error
+  (`storage::is_resolve_error`) rests the storage 30 s doubling up to
+  240 s (`MAX_RESOLVE_REST_SECS`), other network errors up to 600 s;
+  `Conditions::no_network` makes calls fail at once without rest or
+  warning; one WARN per storage per outage, recovery line with duration,
+  `Health::warn_once` for the membership messages. Fault injection
+  `Fault::{Refused, Resolve(n)}` via `set_storage_fault_for_tests`.
 - Changes without a storage (owner's requirement: data moves whenever one
   other device is reachable): `put_record_parts3`/`highest_seq3`
   (`records3_io.rs`) keep a record no storage takes in
   `state/pending-records3/` (`may_keep_records_here`: not a member device,
-  a configured storage is down), queue it for every hot storage and
-  `heal_partial_writes` copies it from there and removes it afterwards.
-  `publish_manifest` no longer gives up with every storage down.
+  a configured storage is down). Every successful write notes its seq
+  (`Health::note_written_seq`) and every `highest_seq3` that a storage
+  answered seeds it, so an offline write is numbered after what the
+  storages hold. `heal_kept_records3` (called by `heal_partial_writes`)
+  sweeps the pending dir itself, independent of the heal queue (crash
+  window, `HEAL_MAX` overflow), and removes a record only when every
+  storage meant for it holds the same bytes. If a storage holds other bytes
+  under that name, `reseal_kept3` seals the same body at the next free seq
+  (access, notes, thumbs, trash settings: kinds no ledger announces whose
+  body carries its seq); other kinds stay kept with one warning.
+  `trash_settings_fresh` starts from the local copy when no storage
+  answers. `publish_manifest` no longer gives up with every storage down.
   `head_list` serves the own newest batch even if unpushed (was
   `min(pushed_max)`). `StorageRecords` answers from the pending dir and the
-  membership mirror first. `pull_folder_records` also asks peers when
-  `manifests.wanted` is non-empty after the storages.
+  membership mirror first, but says 404 only when one of its storages
+  answered (503 otherwise), and only to full devices of the vault
+  (`RecordSource::may_read`, 403 for others). `PeerRecords` gets from the
+  local mirror and pending dir before asking a peer (a quiet round costs
+  only the lists), tries the next peer on 404/503, and `Tee` keeps only
+  bytes that decode as a record of that name (`record_fits_name`).
+  `pull_folder_records` also asks peers when `manifests.wanted` is
+  non-empty after the storages.
 - Relay: `p2p/candidates.rs` (last good first, demoted after 3 failures,
-  retried every 30 min doubling to 6 h) in `quic::Node::register_with`; the
-  service warns once per relay per outage. NAT thread skips the self-probe
-  when `p2p::public_addr_is_a_peers` (STUN IP equals a peer's announced
-  public IP); a certificate refusal in `probe_self` is debug.
-- Tests: `tests/offline_sync.rs` (3), `engine::health::tests` (4 new),
-  `p2p::candidates::tests`, `p2p::v3::records::tests`,
-  `p2p::tests::a_stun_address_of_a_peer_is_told_apart`. `offline_sync`
-  covers both directions with every storage away and the catch-up.
-- Not tried on a real phone. Limits: records through a peer only when *no*
-  storage answered (not per missing record); a peer must be a full device
-  that reaches its storages; other P2P routes (`Peers` route order) do not
-  use `Candidates` yet; blocks stay on the writer until a storage answers
-  (peers fetch them from there; no forwarding to a peer that reaches a
-  storage was added); a peer that answers 404 for one record is not asked
-  for it again on another peer in the same read.
+  retried every 30 min doubling to 6 h) in `quic::Node::register_with`;
+  the relay thread resets the demotions (`Node::network_changed`) and its
+  waits when the local address changes. The service warns once per relay
+  per outage. NAT thread skips the self-probe when
+  `p2p::public_addr_is_a_peers` (STUN address, IP and port, equals one a
+  peer announces); a certificate refusal in `probe_self` is debug.
+- Tests: `tests/offline_sync.rs` (6: both directions with every storage
+  away and the catch-up, a quiet offline round asks only lists, a failed
+  lookup does not sleep, an offline trash setting incl. a reused seq,
+  junk from a peer), `engine::health::tests`, `p2p::candidates::tests`,
+  `p2p::v3::records::tests`, `p2p::v3::tests::records_are_refused_to_strangers_removed_and_member_devices`,
+  `p2p::tests::a_stun_address_of_a_peer_is_told_apart`.
+- Not tried on a real phone. Known limits:
+  - The answering side (`StorageRecords`) opens its storages without the
+    health wrappers: a peer's request may wait for a storage that is down
+    there (its own timeouts apply).
+  - `head_list` serves unpushed own batches: if the device then loses its
+    state before pushing and writes again, two different batches may carry
+    the same seq (a fork the ledger already detects and reports).
+  - The membership mirror is written with put-if-absent before the
+    readers verify (pre-existing); `record_fits_name` keeps plain junk
+    out, but a well-formed record of that name that fails verification
+    would still shadow the good one in the mirror.
+  - Under `Reach::Peers` the organization (admin list) is not read again;
+    revocations are judged against the admins known locally.
+  - Records through a peer only when *no* storage answered or announced
+    folder records are missing (not per missing membership record); a peer
+    must be a full device; other P2P routes do not use `Candidates` yet;
+    blocks stay on the writer until a storage answers.
+  - Kept manifests and snapshots whose seq a storage already holds with
+    other bytes are not re-sealed (their seq is announced): they stay in
+    `pending-records3` with a warning.
 
 ## Branch `fix/logs-always-export` (2026-12-02)
 

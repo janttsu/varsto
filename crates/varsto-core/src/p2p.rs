@@ -929,13 +929,14 @@ fn answer(snap: &Snapshot, path: &str) -> (u16, Vec<u8>) {
 }
 
 /// Whether `mapped`, the public address STUN reported for this device, is
-/// a public address another device of the vault announces in `peers`:
-/// behind a full-tunnel VPN into that device's network (or a NAT shared
-/// with it) our "public" address leads to that device, so the self-probe
-/// would only meet its certificate. The probe is skipped then and this
-/// device counts as not reachable.
-pub fn public_addr_is_a_peers(mapped: IpAddr, peers: &[v3::PeerBody]) -> bool {
-    public_ip_among(
+/// a public address (IP and port) another device of the vault announces
+/// in `peers`: behind a full-tunnel VPN into that device's network our
+/// "public" address leads to that device, so the self-probe would only
+/// meet its certificate. The probe is skipped then and this device counts
+/// as not reachable. The port must match too: two devices behind one home
+/// NAT share the IP but each has its own port, and both may be reachable.
+pub fn public_addr_is_a_peers(mapped: SocketAddr, peers: &[v3::PeerBody]) -> bool {
+    public_addr_among(
         mapped,
         peers.iter().flat_map(|p| {
             p.public_addrs
@@ -943,13 +944,13 @@ pub fn public_addr_is_a_peers(mapped: IpAddr, peers: &[v3::PeerBody]) -> bool {
                 .chain(&p.udp_public)
                 .chain(&p.mapped_udp)
                 .chain(&p.mapped_tcp)
-                .map(|a| a.ip())
+                .copied()
         }),
     )
 }
 
-fn public_ip_among(mapped: IpAddr, ips: impl IntoIterator<Item = IpAddr>) -> bool {
-    !is_lan(mapped) && ips.into_iter().any(|ip| ip == mapped)
+fn public_addr_among(mapped: SocketAddr, addrs: impl IntoIterator<Item = SocketAddr>) -> bool {
+    !is_lan(mapped.ip()) && addrs.into_iter().any(|a| a == mapped)
 }
 
 /// Private, loopback and link-local addresses: a path over them is "direct-lan".
@@ -3384,13 +3385,16 @@ mod tests {
 
     #[test]
     fn a_stun_address_of_a_peer_is_told_apart() {
-        let home: IpAddr = "192.0.2.20".parse().unwrap();
-        let other: IpAddr = "198.51.100.30".parse().unwrap();
-        assert!(public_ip_among(home, [other, home]));
-        assert!(!public_ip_among(other, [home]));
+        let home: SocketAddr = "192.0.2.20:41000".parse().unwrap();
+        let other: SocketAddr = "198.51.100.30:41000".parse().unwrap();
+        assert!(public_addr_among(home, [other, home]));
+        assert!(!public_addr_among(other, [home]));
+        // Another device behind the same NAT: same IP, its own port.
+        let neighbour: SocketAddr = "192.0.2.20:41001".parse().unwrap();
+        assert!(!public_addr_among(home, [neighbour]));
         // A LAN address is never a "public" match.
-        let lan: IpAddr = "10.0.0.2".parse().unwrap();
-        assert!(!public_ip_among(lan, [lan]));
+        let lan: SocketAddr = "10.0.0.2:41000".parse().unwrap();
+        assert!(!public_addr_among(lan, [lan]));
     }
 
     #[test]

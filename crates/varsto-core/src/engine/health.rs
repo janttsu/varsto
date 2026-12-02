@@ -9,12 +9,12 @@
 //!   answers every later call at once with `StorageDown` instead of waiting
 //!   for the network again. The marks end with the operation
 //!   (`finish_storages`) and are set afresh when a sync starts.
-//! - **Name lookups.** A name that does not resolve (DNS) is asked again
-//!   twice, after 2 and 5 s (`RESOLVE_RETRY`), before it counts: one lost
-//!   lookup on a travelling phone does not take the storage out of the run,
-//!   and the round's peer-to-peer work is not held up for long.
-//!   When the lookups keep failing the storage rests only `FIRST_REST_SECS`
-//!   (no doubling), so the next round asks again.
+//! - **Name lookups.** A name that does not resolve (DNS) fails at once
+//!   like any network error: nothing sleeps or asks again inside a call
+//!   (the engine lock is held, and the round's peer-to-peer work waits).
+//!   The storage rests `FIRST_REST_SECS`, doubling up to
+//!   `MAX_RESOLVE_REST_SECS`, shorter than other failures: a travelling
+//!   phone's lost lookups end soon, yet broken DNS does not cost every round.
 //! - **No network.** While the device's conditions say there is no network
 //!   at all (`conditions::Network::None`), a storage call fails at once
 //!   without being tried, nothing rests and nothing is warned about.
@@ -41,12 +41,9 @@ const HEALTH_FILE: &str = "storage-health.json";
 /// `MAX_REST_SECS`.
 const FIRST_REST_SECS: i64 = 30;
 const MAX_REST_SECS: i64 = 600;
-/// The waits before a call whose name lookup failed is sent again (short:
-/// the round's peer-to-peer work waits behind it).
-const RESOLVE_RETRY: [std::time::Duration; 2] = [
-    std::time::Duration::from_secs(2),
-    std::time::Duration::from_secs(5),
-];
+/// The longest rest after failed name lookups (they double from
+/// `FIRST_REST_SECS` like other failures, but stop sooner).
+const MAX_RESOLVE_REST_SECS: i64 = 240;
 /// At most this many objects wait per storage to be copied there later;
 /// beyond it, the oldest are dropped (`replicate_records3` and the
 /// readers' merging over all storages cover them too).
@@ -96,10 +93,10 @@ struct Inner {
     warned: BTreeSet<String>,
     /// The device's conditions: no network means no storage call.
     conditions: Option<Arc<crate::conditions::Conditions>>,
-    /// Tests: the waits of `RESOLVE_RETRY`.
-    resolve_retry: Option<Vec<std::time::Duration>>,
     /// Warnings logged so far (tests of the rate limit).
     warnings: u64,
+    /// Requests for records sent to peers: lists and gets (tests).
+    peer_asks: (u64, u64),
     /// `Some` while a sync round runs (`Engine::sync_round`): the forks
     /// the round's ledger pull found, once it pulled.
     round: Option<Option<Vec<DeviceId>>>,
@@ -251,10 +248,10 @@ impl Health {
         r.failures = r.failures.saturating_add(1);
         r.last_failure_utc = now;
         // A name that does not resolve says this device's network is away:
-        // asked again at the next round instead of resting longer.
+        // it rests shorter than a storage that refuses.
         r.next_try_utc = now
             + if is_resolve_error(e) {
-                FIRST_REST_SECS
+                rest_secs(r.failures).min(MAX_RESOLVE_REST_SECS)
             } else {
                 rest_secs(r.failures)
             };
@@ -290,6 +287,16 @@ impl Health {
         }
     }
 
+    /// Count one request for records sent to a peer.
+    pub(super) fn note_peer_ask(&self, list: bool) {
+        let mut inner = self.lock();
+        if list {
+            inner.peer_asks.0 += 1;
+        } else {
+            inner.peer_asks.1 += 1;
+        }
+    }
+
     /// Whether the device's conditions say there is no network at all.
     fn offline(&self) -> bool {
         let c = self.lock().conditions.clone();
@@ -298,13 +305,6 @@ impl Health {
 
     pub(super) fn set_conditions(&self, c: Arc<crate::conditions::Conditions>) {
         self.lock().conditions = Some(c);
-    }
-
-    fn resolve_waits(&self) -> Vec<std::time::Duration> {
-        self.lock()
-            .resolve_retry
-            .clone()
-            .unwrap_or_else(|| RESOLVE_RETRY.to_vec())
     }
 
     /// A new run: forget this run's marks, read what another process of
@@ -408,6 +408,20 @@ impl Health {
                 None => break,
             };
         }
+        self.save(&mut inner);
+    }
+
+    /// `names` reached every storage: no queue waits for them any more.
+    pub(super) fn forget_heal(&self, names: &BTreeSet<String>) {
+        if names.is_empty() {
+            return;
+        }
+        let mut inner = self.lock();
+        let f = self.file(&mut inner);
+        for q in f.heal.values_mut() {
+            q.retain(|n| !names.contains(n));
+        }
+        f.heal.retain(|_, q| !q.is_empty());
         self.save(&mut inner);
     }
 
@@ -526,7 +540,7 @@ impl HealthStorage {
         }
     }
 
-    fn call<T>(&self, f: impl Fn(&dyn Storage) -> Result<T>) -> Result<T> {
+    fn call<T>(&self, f: impl FnOnce(&dyn Storage) -> Result<T>) -> Result<T> {
         if let Some(reason) = self.health.dead(&self.name) {
             crate::activity::note_trouble(crate::activity::WAIT_STORAGE, &self.name);
             return Err(anyhow::Error::new(StorageDown {
@@ -542,29 +556,20 @@ impl HealthStorage {
             self.health.failed(&self.name, &e);
             return Err(e);
         }
-        let waits = self.health.resolve_waits();
-        let mut tries = 0usize;
-        loop {
-            let r = match self.health.simulated(&self.name) {
-                Some(e) => Err(e),
-                None => f(self.inner.as_ref()),
-            };
-            match r {
-                Ok(v) => {
-                    self.health.succeeded(&self.name);
-                    return Ok(v);
-                }
-                // A failed name lookup sent nothing: asked again after a
-                // short wait before it counts.
-                Err(e) if is_resolve_error(&e) && tries < waits.len() && !self.health.offline() => {
-                    log::debug!(storage = self.name.as_str(); "name lookup failed (try {}), asking again in {} s: {e:#}", tries + 1, waits[tries].as_secs());
-                    std::thread::sleep(waits[tries]);
-                    tries += 1;
-                }
-                Err(e) => {
-                    self.health.failed(&self.name, &e);
-                    return Err(e);
-                }
+        // One try: a failure (a failed name lookup too) marks the storage
+        // down at once; the next round asks again after its rest.
+        let r = match self.health.simulated(&self.name) {
+            Some(e) => Err(e),
+            None => f(self.inner.as_ref()),
+        };
+        match r {
+            Ok(v) => {
+                self.health.succeeded(&self.name);
+                Ok(v)
+            }
+            Err(e) => {
+                self.health.failed(&self.name, &e);
+                Err(e)
             }
         }
     }
@@ -672,11 +677,11 @@ impl Engine {
         self.health.simulate(storage, fault);
     }
 
-    /// Tests: the waits before a call whose name lookup failed is sent
-    /// again (normally 2 and 5 s).
+    /// Tests: the requests for records sent to peers so far, as (lists,
+    /// gets).
     #[doc(hidden)]
-    pub fn set_resolve_retry_for_tests(&mut self, waits: Vec<std::time::Duration>) {
-        self.health.lock().resolve_retry = Some(waits);
+    pub fn peer_record_asks_for_tests(&self) -> (u64, u64) {
+        self.health.lock().peer_asks
     }
 
     /// Run `f` as one sync round: every step in it that pulls the ledger
@@ -696,14 +701,27 @@ impl Engine {
     /// may answer. Best effort: what fails stays queued.
     pub(super) fn heal_partial_writes(&self) -> Result<usize> {
         let queue = self.health.heal_queue();
-        if queue.is_empty() {
+        // Records sealed while no storage answered wait on this device;
+        // they are swept on their own (`heal_kept_records3`).
+        let pending = self.pending_records().ok();
+        let kept: BTreeSet<String> = pending
+            .as_ref()
+            .and_then(|p| p.list("").ok())
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        if queue.is_empty() && kept.is_empty() {
             return Ok(0);
         }
         let storages = self.metadata_storages(true)?;
-        // Records sealed while no storage answered wait on this device.
-        let pending = self.pending_records().ok();
-        let mut from_pending: BTreeSet<String> = BTreeSet::new();
         let mut copied = 0;
+        if !kept.is_empty() {
+            match self.heal_kept_records3(&storages) {
+                Ok(n) => copied += n,
+                Err(e) => log::warn!("records kept on this device not copied: {e:#}"),
+            }
+        }
+        let queue = self.health.heal_queue();
         for (target, names) in queue {
             let Some((_, to)) = storages.iter().find(|(s, _)| s.name() == target) else {
                 if !self.config.storages.iter().any(|s| s.name() == target) {
@@ -714,24 +732,12 @@ impl Engine {
             };
             let mut done = BTreeSet::new();
             'names: for name in names {
-                // This device's own copy first, when it kept one.
-                if let Some(Ok(Some(got))) = pending
+                // A record still kept here is the sweep's (above).
+                if pending
                     .as_ref()
-                    .map(|p| p.get_bounded(&name, crate::record::MAX_PART_READ))
+                    .is_some_and(|p| p.exists(&name).unwrap_or(false))
                 {
-                    match self.tolerate(&target, to.put_if_absent(&name, &got)) {
-                        Ok(Some(w)) => {
-                            copied += usize::from(w);
-                            from_pending.insert(name.clone());
-                            done.insert(name);
-                            continue 'names;
-                        }
-                        Ok(None) => break 'names,
-                        Err(e) => {
-                            log::warn!(storage = target.as_str(); "{name} not copied: {e:#}");
-                            continue 'names;
-                        }
-                    }
+                    continue;
                 }
                 // Hot storages first: a cold one is read only when no hot
                 // one has the object.
@@ -773,17 +779,6 @@ impl Engine {
                 }
             }
             self.health.healed(&target, &done);
-        }
-        // A kept record that reached a storage and is queued for none any
-        // more leaves this device's waiting area.
-        if let Some(p) = pending.as_ref().filter(|_| !from_pending.is_empty()) {
-            let still: BTreeSet<String> =
-                self.health.heal_queue().into_values().flatten().collect();
-            for name in from_pending.difference(&still) {
-                if let Err(e) = p.delete(name) {
-                    log::debug!("{name} kept here after its upload: {e:#}");
-                }
-            }
         }
         Ok(copied)
     }
@@ -885,20 +880,24 @@ mod tests {
         assert_eq!(h.lock().warnings, 4);
     }
 
-    /// A name that does not resolve rests the first rest only, however
-    /// often it failed: the next round asks again.
+    /// A name that does not resolve rests 30 s, doubling to a few minutes
+    /// at most: broken DNS does not cost every round, and a lost lookup
+    /// soon ends.
     #[test]
     fn a_failed_name_lookup_rests_briefly() {
         let t = tempfile::tempdir().unwrap();
         fs::create_dir_all(t.path().join("state")).unwrap();
         let h = Health::new(t.path());
-        for _ in 0..5 {
+        let mut rests = Vec::new();
+        for _ in 0..8 {
             h.end_run();
             assert!(h.failed("s3", &resolve_failure()));
+            let r = &h.report(&["s3".into()])[0];
+            rests.push(r.next_try_utc - r.last_failure_utc);
         }
-        let r = &h.report(&["s3".into()])[0];
-        assert_eq!(r.failures, 5);
-        assert_eq!(r.next_try_utc - r.last_failure_utc, FIRST_REST_SECS);
+        assert_eq!(rests, [30, 60, 120, 240, 240, 240, 240, 240]);
+        assert_eq!(rests[0], FIRST_REST_SECS);
+        assert_eq!(h.report(&["s3".into()])[0].failures, 8);
         // Other network errors still double.
         let refused = anyhow::Error::new(std::io::Error::new(
             std::io::ErrorKind::ConnectionRefused,
@@ -941,24 +940,27 @@ mod tests {
         assert_eq!(s.get("a").unwrap(), None);
     }
 
-    /// A call whose name lookup fails is asked again before it counts.
+    /// A call whose name lookup fails is not asked again inside the call
+    /// (no sleep under the engine lock): the storage is down at once.
     #[test]
-    fn a_failed_lookup_is_asked_again() {
+    fn a_failed_lookup_fails_at_once() {
         let t = tempfile::tempdir().unwrap();
         fs::create_dir_all(t.path().join("state")).unwrap();
         let h = Health::new(t.path());
-        h.lock().resolve_retry = Some(vec![std::time::Duration::ZERO; 2]);
         let dir = tempfile::tempdir().unwrap();
         let inner =
             crate::storage::LocalDirStorage::new("box".into(), dir.path().to_path_buf()).unwrap();
         let s = HealthStorage::new(Box::new(inner), h.clone());
         s.put_if_absent("a", b"1").unwrap();
-        h.simulate("box", Some(Fault::Resolve(2)));
-        assert_eq!(s.get("a").unwrap().unwrap(), b"1");
-        assert!(h.dead("box").is_none());
-        h.simulate("box", Some(Fault::Resolve(3)));
+        h.simulate("box", Some(Fault::Resolve(1)));
+        let started = std::time::Instant::now();
         assert!(is_resolve_error(&s.get("a").unwrap_err()));
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
         assert!(h.dead("box").is_some());
+        // The next run asks again (the rest ended: a "Retry").
+        h.clear();
+        h.begin_run();
+        assert_eq!(s.get("a").unwrap().unwrap(), b"1");
     }
 
     #[test]

@@ -1310,6 +1310,12 @@ impl Node {
         }
     }
 
+    /// This device moved to another network: relay addresses demoted on
+    /// the old one are dialled again at once.
+    pub fn network_changed(&self) {
+        self.relay_addrs.lock().unwrap().reset();
+    }
+
     /// Register with the relay `relay` (a reachable device of the vault):
     /// connect, send `REGISTER`, and serve the streams it opens on that
     /// connection from now on. The first address that answers wins; the

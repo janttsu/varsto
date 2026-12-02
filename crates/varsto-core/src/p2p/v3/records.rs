@@ -8,8 +8,11 @@
 //!   the answering device's storages, one per line (only names that parse
 //!   as record names, `record::RecordName`).
 //! - `GET /p2p/records/get/<name>`: the bytes of one record part, as the
-//!   storage holds them; 404 when no storage of the answering device has
-//!   it.
+//!   storage holds them; 404 when a storage of the answering device
+//!   answered and none has it, 503 when none answered.
+//!
+//! Only the full devices of the vault are answered (`RecordSource::may_read`;
+//! 403 for a member device of a shared folder).
 //!
 //! Nothing here is trusted: the asking device verifies every record
 //! exactly as when it reads it from a storage (envelope, signature, trust,
@@ -39,6 +42,9 @@ pub trait RecordSource: Send + Sync {
     /// One record part from the first storage that has it; an error when
     /// none answers.
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>>;
+    /// Whether `device` may ask: only the full devices of the vault (not a
+    /// member device of a shared folder, not a removed one).
+    fn may_read(&self, device: &crate::ids::DeviceId) -> bool;
 }
 
 /// Whether `prefix` may be listed: a relative path of plain name
@@ -66,8 +72,19 @@ pub fn get_path(name: &str) -> String {
     format!("{GET_PREFIX}{name}")
 }
 
-/// The answer to a records path, or `None` for any other path.
-pub fn answer(source: Option<&dyn RecordSource>, path: &str) -> Option<(u16, Vec<u8>)> {
+/// The answer to a records path asked by `device` (authenticated already),
+/// or `None` for any other path.
+pub fn answer(
+    source: Option<&dyn RecordSource>,
+    path: &str,
+    device: &crate::ids::DeviceId,
+) -> Option<(u16, Vec<u8>)> {
+    if !path.starts_with(LIST_PREFIX) && !path.starts_with(GET_PREFIX) {
+        return None;
+    }
+    if source.is_some_and(|s| !s.may_read(device)) {
+        return Some((403, b"records are for the vault's full devices".to_vec()));
+    }
     if let Some(prefix) = path.strip_prefix(LIST_PREFIX) {
         if !prefix_ok(prefix) {
             return Some((400, b"bad prefix".to_vec()));
@@ -142,6 +159,9 @@ mod tests {
         fn get(&self, name: &str) -> Result<Option<Vec<u8>>> {
             Ok(self.0.get(name).cloned())
         }
+        fn may_read(&self, _: &crate::ids::DeviceId) -> bool {
+            true
+        }
     }
 
     const DEV: &str = "vault/devices/00112233445566778899aabbccddeeff/";
@@ -156,22 +176,30 @@ mod tests {
         m.insert(rec(1), b"one".to_vec());
         m.insert(format!("{DEV}notes.txt"), b"not a record".to_vec());
         let src = Mem(m);
+        let d = crate::ids::DeviceId::random();
         assert!(name_ok(&rec(1)), "{}", rec(1));
-        let (s, body) = answer(Some(&src), &list_path("vault/")).unwrap();
+        let (s, body) = answer(Some(&src), &list_path("vault/"), &d).unwrap();
         assert_eq!(s, 200);
         assert_eq!(parse_list(&body), vec![rec(1)]);
-        assert_eq!(answer(Some(&src), &get_path(&rec(1))).unwrap().1, b"one");
-        assert_eq!(answer(Some(&src), &get_path(&rec(2))).unwrap().0, 404);
+        assert_eq!(
+            answer(Some(&src), &get_path(&rec(1)), &d).unwrap().1,
+            b"one"
+        );
+        assert_eq!(answer(Some(&src), &get_path(&rec(2)), &d).unwrap().0, 404);
         for bad in ["../keys", "vault/../x", "/etc", "vault/a b", ""] {
-            assert_eq!(answer(Some(&src), &list_path(bad)).unwrap().0, 400, "{bad}");
+            assert_eq!(
+                answer(Some(&src), &list_path(bad), &d).unwrap().0,
+                400,
+                "{bad}"
+            );
         }
         assert_eq!(
-            answer(Some(&src), &get_path(&format!("{DEV}notes.txt")))
+            answer(Some(&src), &get_path(&format!("{DEV}notes.txt")), &d)
                 .unwrap()
                 .0,
             400
         );
-        assert_eq!(answer(None, &list_path("vault/")).unwrap().0, 404);
-        assert!(answer(Some(&src), "/p2p/info").is_none());
+        assert_eq!(answer(None, &list_path("vault/"), &d).unwrap().0, 404);
+        assert!(answer(Some(&src), "/p2p/info", &d).is_none());
     }
 }

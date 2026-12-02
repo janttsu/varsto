@@ -81,6 +81,12 @@ impl Candidates {
         }
     }
 
+    /// Another network: what failed from the old one may answer now, so
+    /// every address starts afresh.
+    pub fn reset(&mut self) {
+        self.stats.clear();
+    }
+
     /// Whether `addr` is demoted (failed `DEMOTE_AFTER` times in a row).
     pub fn is_demoted(&self, addr: &SocketAddr) -> bool {
         self.stats
@@ -135,5 +141,9 @@ mod tests {
             d.failed(vpn, t0);
         }
         assert!(d.order(&[vpn], t0).is_empty());
+        // Another network: the demotion ends.
+        d.reset();
+        assert!(!d.is_demoted(&vpn));
+        assert_eq!(d.order(&[vpn], t0), vec![vpn]);
     }
 }

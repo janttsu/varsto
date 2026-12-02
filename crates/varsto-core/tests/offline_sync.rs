@@ -3,14 +3,13 @@
 //! over peer-to-peer (spec section 79.1, "Offline-first"): the membership
 //! is read from this device's copy (records verified as when read from a
 //! storage), the ledger batches and the blocks come from the peer, and the
-//! storage work waits. A single failed name lookup does not rest a storage
-//! for the run.
+//! storage work waits. A failed name lookup fails at once (no sleep).
 
 mod common;
 
 use std::fs;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use varsto_core::chunking::ChunkerParams;
 use varsto_core::engine::Fault;
 use varsto_core::storage::StorageSpec;
@@ -60,7 +59,6 @@ fn a_sync_without_storages_goes_on_with_the_home_device() {
     let devices = b.status().unwrap().devices.len();
 
     // The phone loses the storage: no name lookup works any more.
-    b.set_resolve_retry_for_tests(vec![Duration::ZERO, Duration::ZERO]);
     b.set_storage_fault_for_tests("box", Some(Fault::Resolve(u32::MAX)));
     // At home a laptop joins (a membership record) and the desk writes a
     // new file.
@@ -90,9 +88,24 @@ fn a_sync_without_storages_goes_on_with_the_home_device() {
         fs::read(root.join("phone-docs/third.txt")).unwrap(),
         b"third"
     );
+    // A round with nothing new asks the peer for lists only: the records
+    // it read before come from this device's copy.
+    let before = b.peer_record_asks_for_tests();
+    let out = b.sync(None).expect("a quiet round");
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    let after = b.peer_record_asks_for_tests();
+    assert!(before.1 > 0, "{before:?}");
+    assert_eq!(
+        after.1, before.1,
+        "records fetched again: {before:?} -> {after:?}"
+    );
+    assert!(
+        after.0 > before.0 && after.0 - before.0 <= 40,
+        "{before:?} -> {after:?}"
+    );
     let health = b.storage_health();
     assert_eq!(health.len(), 1, "{health:?}");
-    // A name that does not resolve rests only briefly.
+    // A name that does not resolve rests briefly at first.
     assert!(
         health[0].next_try_utc - health[0].last_failure_utc <= 30,
         "{health:?}"
@@ -122,7 +135,6 @@ fn a_sync_without_storages_or_peers_does_not_fail() {
     let root = tmp.path();
     let (_a, mut b, _) = home_and_phone(root);
     let devices = b.status().unwrap().devices.len();
-    b.set_resolve_retry_for_tests(vec![Duration::ZERO, Duration::ZERO]);
     b.set_storage_fault_for_tests("box", Some(Fault::Resolve(u32::MAX)));
     for _ in 0..2 {
         let out = b.sync(None).expect("no storage and no peer");
@@ -132,28 +144,31 @@ fn a_sync_without_storages_or_peers_does_not_fail() {
     assert_eq!(b.status().unwrap().devices.len(), devices);
 }
 
-/// One name lookup that fails is asked again: the storage is not taken
-/// out of the run and does not rest.
+/// A name lookup that fails is not waited on or asked again inside the
+/// sync: the storage is down for the round at once, the sync does not
+/// sleep, and the next round after the rest sends what waited.
 #[test]
-fn a_single_failed_name_lookup_does_not_rest_the_storage() {
+fn a_failed_name_lookup_does_not_hold_up_the_sync() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    let (_a, mut b, _) = home_and_phone(root);
-    b.set_resolve_retry_for_tests(vec![Duration::ZERO, Duration::ZERO]);
+    let (mut a, mut b, _) = home_and_phone(root);
     b.set_storage_fault_for_tests("box", Some(Fault::Resolve(1)));
     fs::write(root.join("phone-docs/note.txt"), b"note").unwrap();
+    let started = Instant::now();
     let out = b.sync(None).unwrap();
-    let (pull, push) = &out[0];
-    assert!(pull.storages_down.is_empty(), "{pull:?}");
-    assert_eq!(push.files_changed, 1, "{push:?}");
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(5), "the sync slept: {took:?}");
+    let (pull, _) = &out[0];
+    assert_eq!(pull.storages_down, vec!["box".to_string()]);
+    let health = b.storage_health();
+    assert_eq!(health[0].next_try_utc - health[0].last_failure_utc, 30);
+    // The lookups work again and the rest is over: the note goes out.
+    b.retry_storages_now();
+    let out = b.sync(None).unwrap();
+    assert!(out[0].0.storages_down.is_empty(), "{:?}", out[0].0);
     assert!(b.storage_health().is_empty(), "{:?}", b.storage_health());
-    // Two in a row are asked again too; three are an outage.
-    b.set_storage_fault_for_tests("box", Some(Fault::Resolve(2)));
-    let out = b.sync(None).unwrap();
-    assert!(out[0].0.storages_down.is_empty());
-    b.set_storage_fault_for_tests("box", Some(Fault::Resolve(3)));
-    let out = b.sync(None).unwrap();
-    assert_eq!(out[0].0.storages_down, vec!["box".to_string()]);
+    a.sync(None).unwrap();
+    assert_eq!(fs::read(root.join("desk-docs/note.txt")).unwrap(), b"note");
 }
 
 /// Every storage out of reach for both devices: a change on either one
@@ -172,7 +187,6 @@ fn changes_move_between_devices_with_every_storage_away() {
     common::p2p::meet(&mut a);
     common::p2p::meet(&mut b);
     for e in [&mut a, &mut b] {
-        e.set_resolve_retry_for_tests(vec![Duration::ZERO, Duration::ZERO]);
         e.set_storage_fault_for_tests("box", Some(Fault::Resolve(u32::MAX)));
     }
 
@@ -228,4 +242,118 @@ fn changes_move_between_devices_with_every_storage_away() {
         fs::read(root.join("laptop-docs/from-desk.txt")).unwrap(),
         b"from the desk"
     );
+}
+
+/// A record written while no storage answers, in a stream this device
+/// already wrote while one did (trash settings), reaches the other device
+/// once the storage answers again; also when this device did not remember
+/// the number it wrote last (an older version's state), so that the
+/// storage holds another record under the number given again.
+#[test]
+fn a_setting_changed_offline_reaches_the_other_device_later() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (mut a, mut b, _) = home_and_phone(root);
+    b.trash_set(Some(45), None, None).unwrap();
+    assert_eq!(a.trash_status().unwrap().days, 45);
+
+    // Away from every storage, the phone changes the setting again.
+    b.set_storage_fault_for_tests("box", Some(Fault::Refused));
+    b.trash_set(Some(50), None, None)
+        .expect("a setting changed with no storage");
+    assert_eq!(a.trash_status().unwrap().days, 45);
+    b.set_storage_fault_for_tests("box", None);
+    b.retry_storages_now();
+    b.sync(None).unwrap();
+    assert_eq!(a.trash_status().unwrap().days, 50);
+
+    // The same, while the phone forgot which number it wrote last: the
+    // offline record takes a number the storage holds already, and is
+    // sealed again under a free one instead of being dropped.
+    b.set_storage_fault_for_tests("box", Some(Fault::Refused));
+    b.sync(None).unwrap();
+    let health = root.join("phone/state/storage-health.json");
+    let mut state: serde_json::Value = serde_json::from_slice(&fs::read(&health).unwrap()).unwrap();
+    state["written"] = serde_json::json!({});
+    fs::write(&health, serde_json::to_vec(&state).unwrap()).unwrap();
+    b.sync(None).unwrap();
+    b.trash_set(Some(70), None, None)
+        .expect("a setting changed with no storage");
+    b.set_storage_fault_for_tests("box", None);
+    b.retry_storages_now();
+    b.sync(None).unwrap();
+    assert_eq!(a.trash_status().unwrap().days, 70);
+    assert!(
+        !root.join("phone/state/pending-records3").exists()
+            || walk(&root.join("phone/state/pending-records3")).is_empty(),
+        "kept records left behind"
+    );
+}
+
+fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for e in fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            out.extend(walk(&p));
+        } else {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// A peer that hands over junk for a record: the record is refused, the
+/// sync goes on with the rest, and the junk is not kept here (the good
+/// record is read once the peer has it).
+#[test]
+fn junk_records_from_a_peer_are_refused_and_not_kept() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (mut a, mut b, key) = home_and_phone(root);
+    let serving = common::p2p::Serving::start(&mut a);
+    common::p2p::connect(&mut a, &serving, &mut [&mut b]);
+    let devices = b.status().unwrap().devices.len();
+    b.set_storage_fault_for_tests("box", Some(Fault::Refused));
+
+    // A laptop joins at home; the desk's copy of its records turns to junk
+    // (the desk answers peers from its own copy first).
+    let mirror = root.join("desk/state/records3");
+    let before: std::collections::BTreeSet<_> = walk(&mirror).into_iter().collect();
+    let _c = Engine::join(&root.join("laptop"), "laptop", PASS, &key, spec(root)).unwrap();
+    fs::write(root.join("desk-docs/second.txt"), b"second").unwrap();
+    a.sync(None).unwrap();
+    let new: Vec<_> = walk(&mirror)
+        .into_iter()
+        .filter(|p| !before.contains(p))
+        .collect();
+    assert!(!new.is_empty(), "the desk kept the laptop's records");
+    let good: Vec<Vec<u8>> = new.iter().map(|p| fs::read(p).unwrap()).collect();
+    for p in &new {
+        fs::write(p, b"VSR3 this is not a record at all").unwrap();
+    }
+    serving.serve_now(&a);
+
+    let out = b
+        .sync(None)
+        .expect("junk from a peer does not fail the sync");
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    assert_eq!(
+        fs::read(root.join("phone-docs/second.txt")).unwrap(),
+        b"second"
+    );
+    assert_eq!(
+        b.status().unwrap().devices.len(),
+        devices,
+        "a junk record counted"
+    );
+
+    // The desk has the good records again: the phone reads them.
+    for (p, g) in new.iter().zip(&good) {
+        fs::write(p, g).unwrap();
+    }
+    serving.serve_now(&a);
+    let out = b.sync(None).unwrap();
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    assert_eq!(b.status().unwrap().devices.len(), devices + 1);
 }

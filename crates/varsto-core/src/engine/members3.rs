@@ -231,10 +231,36 @@ fn all_down(teed: &[Tee<'_>]) -> Option<anyhow::Error> {
     teed.iter().find_map(|t| t.take_error())
 }
 
+/// Whether `bytes` decode as a signed record whose header is the one its
+/// storage name `key` gives (kind, scope, device, seq and part). Not a
+/// verification (the readers do that); it keeps junk out of local copies.
+pub(super) fn record_fits_name(key: &str, bytes: &[u8]) -> bool {
+    let (Some(n), Ok(r)) = (
+        crate::record::RecordName::parse(key),
+        crate::record::SignedRecord::decode(bytes),
+    ) else {
+        return false;
+    };
+    n.kind.code() == r.kind
+        && (n.scope == [0u8; 16] || n.scope == r.scope)
+        && n.device.is_none_or(|d| d == r.device)
+        && n.seq == r.seq
+        && n.part == r.part
+}
+
 impl Tee<'_> {
     fn keep(&self, key: &str, got: &Option<Vec<u8>>) {
         if let Some(b) = got {
             if key.starts_with("vault/") && key.ends_with(".rec") {
+                // Bytes that are not a record of that very name (junk from
+                // a storage or a peer) are not kept: a kept copy would
+                // stand in front of the good one later.
+                if !record_fits_name(key, b) {
+                    log::debug!(
+                        "membership record {key}: not a record of that name, not kept locally"
+                    );
+                    return;
+                }
                 if let Err(e) = self.mirror.put_if_absent(key, b) {
                     log::debug!("membership record {key} not kept locally: {e:#}");
                 }

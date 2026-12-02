@@ -143,6 +143,11 @@ impl Engine {
                 Err(e) => return Err(e),
             }
         }
+        if answered > 0 {
+            // What a storage holds of this device's stream is known for a
+            // later write while none answers.
+            self.health.note_written_seq(&stream_key(stream), highest);
+        }
         match unreachable {
             // No storage answers: the record waits on this device, numbered
             // after everything this device wrote (`put_record_parts3`).
@@ -244,12 +249,12 @@ impl Engine {
             }
         }
         let left_out = self.down_storages_left_out(storages, copies);
-        if !missed.is_empty() || !left_out.is_empty() {
-            for storage in missed.into_iter().map(str::to_string).chain(left_out) {
-                self.health.queue_heal(&storage, names());
-            }
-            self.health.note_written_seq(&stream_key(stream), seq);
+        for storage in missed.into_iter().map(str::to_string).chain(left_out) {
+            self.health.queue_heal(&storage, names());
         }
+        // Every write is remembered: a later write while no storage
+        // answers is numbered after it (`highest_seq3`).
+        self.health.note_written_seq(&stream_key(stream), seq);
         Ok(true)
     }
 
@@ -400,6 +405,205 @@ impl Engine {
             bail!("a storage could not be reached to copy records under {prefix}");
         }
         Ok(copied)
+    }
+}
+
+impl Engine {
+    /// The records kept on this device while no storage answered
+    /// (`pending-records3`), copied to every storage meant for them that
+    /// answers now. Swept on its own, not through the heal queue: a crash
+    /// before the queue was written, or a queue that overflowed, loses
+    /// nothing. A record leaves this device only when every storage meant
+    /// for it holds the same bytes; one whose number a storage holds with
+    /// other bytes (the number was given twice) is sealed again at the
+    /// next free number (`reseal_kept3`) and never just dropped.
+    pub(super) fn heal_kept_records3(&self, storages: &OpenStorages) -> Result<usize> {
+        let pending = self.pending_records()?;
+        let mut records: BTreeMap<(String, u64), Vec<(u16, String)>> = BTreeMap::new();
+        for name in pending.list("")? {
+            let Some(r) = crate::record::RecordName::parse(&name) else {
+                log::debug!("{name}: not a record name, left in {PENDING_RECORDS}");
+                continue;
+            };
+            let dir = name
+                .rsplit_once('/')
+                .map(|(d, _)| d.to_string())
+                .unwrap_or_default();
+            records
+                .entry((dir, r.seq))
+                .or_default()
+                .push((r.part, name));
+        }
+        let mut copied = 0;
+        for (_, mut names) in records {
+            names.sort();
+            let mut parts = Vec::new();
+            for (_, n) in &names {
+                if let Some(b) = pending.get_bounded(n, crate::record::MAX_PART_READ)? {
+                    parts.push((n.clone(), b));
+                }
+            }
+            let Some(kind) = crate::record::RecordName::parse(&names[0].1).map(|r| r.kind) else {
+                continue;
+            };
+            let copies = if kind == crate::record::Kind::Snapshot {
+                Copies::Backup
+            } else {
+                Copies::Hot
+            };
+            let (mut everywhere, mut taken) = (true, false);
+            for target in self.record_targets(copies) {
+                let to = storages.iter().find(|(s, _)| s.name() == target);
+                let Some((_, to)) = to.filter(|_| !self.storage_down(&target)) else {
+                    everywhere = false;
+                    continue;
+                };
+                for (name, bytes) in &parts {
+                    let put = self.tolerate(&target, to.put_if_absent(name, bytes));
+                    let held = match put {
+                        Ok(Some(true)) => {
+                            copied += 1;
+                            continue;
+                        }
+                        Ok(Some(false)) => self
+                            .tolerate(&target, to.get_bounded(name, crate::record::MAX_PART_READ)),
+                        Ok(None) => Ok(None),
+                        Err(e) => Err(e),
+                    };
+                    match held {
+                        Ok(Some(Some(b))) if b == *bytes => {}
+                        Ok(Some(Some(_))) => {
+                            taken = true;
+                            break;
+                        }
+                        Ok(_) => {
+                            everywhere = false;
+                            break;
+                        }
+                        Err(e) => {
+                            log::warn!(storage = target.as_str(); "{name} not copied: {e:#}");
+                            everywhere = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            let done = if taken {
+                match self.reseal_kept3(storages, &parts) {
+                    Ok(true) => true,
+                    Ok(false) => {
+                        self.health.warn_once(
+                            "kept-taken",
+                            &format!("{}: its number is taken on a storage with another record; kept on this device", names[0].1),
+                        );
+                        false
+                    }
+                    Err(e) => {
+                        log::warn!(
+                            "{}: not sealed again under a free number: {e:#}",
+                            names[0].1
+                        );
+                        false
+                    }
+                }
+            } else {
+                everywhere
+            };
+            if done {
+                let gone: BTreeSet<String> = names.into_iter().map(|(_, n)| n).collect();
+                for n in &gone {
+                    if let Err(e) = pending.delete(n) {
+                        log::debug!("{n} kept here after its upload: {e:#}");
+                    }
+                }
+                self.health.forget_heal(&gone);
+            }
+        }
+        Ok(copied)
+    }
+
+    /// A kept record whose number a storage holds with other bytes, sealed
+    /// again with the same body at the next free number of its stream.
+    /// Only for kinds no ledger announces and whose body carries its own
+    /// number (access times, notes, thumbnails, trash settings): for the
+    /// others the number is part of what was announced, and `false` keeps
+    /// the record here.
+    fn reseal_kept3(&self, storages: &OpenStorages, parts: &[(String, Vec<u8>)]) -> Result<bool> {
+        use crate::record::envelope::decode_body;
+        use crate::record::{Kind, SignedRecord};
+        let Some((_, first)) = parts.first() else {
+            return Ok(false);
+        };
+        let rec = SignedRecord::decode(first).map_err(|j| anyhow!("kept record: {j:?}"))?;
+        let (Some(kind), Some(key)) = (rec.kind(), rec.key()) else {
+            return Ok(false);
+        };
+        if !matches!(
+            kind,
+            Kind::Access | Kind::Notes | Kind::Thumbs | Kind::Settings
+        ) || rec.device != self.me3()
+            || usize::from(rec.parts) != parts.len()
+        {
+            return Ok(false);
+        }
+        let stream = StreamRef::new(kind, rec.scope, rec.device);
+        let vault_keys = self.vault_keys3();
+        let keys = self.keys3(&vault_keys);
+        let mut compressed = Vec::new();
+        for (name, bytes) in parts {
+            let r = SignedRecord::decode(bytes).map_err(|j| anyhow!("{name}: {j:?}"))?;
+            compressed.extend(r.open_part(&keys).map_err(|j| anyhow!("{name}: {j:?}"))?);
+        }
+        let bad = |j| anyhow!("kept {kind} record: {j:?}");
+        let highest = self.highest_seq3(storages, &stream)?.max(rec.seq);
+        for seq in (highest + 1..).take(8) {
+            let sealed = self.with_writer3(|rw| match kind {
+                Kind::Access => {
+                    let mut b: crate::records3::AccessBody =
+                        decode_body(&compressed).map_err(bad)?;
+                    b.seq = seq;
+                    rw.seal(&stream, seq, seq, &key, &b)
+                }
+                Kind::Notes => {
+                    let mut b: crate::records3::NotesBody =
+                        decode_body(&compressed).map_err(bad)?;
+                    b.seq = seq;
+                    rw.seal(&stream, seq, seq, &key, &b)
+                }
+                Kind::Thumbs => {
+                    let mut b: crate::records3::ThumbsBody =
+                        decode_body(&compressed).map_err(bad)?;
+                    b.seq = seq;
+                    rw.seal(&stream, seq, seq, &key, &b)
+                }
+                _ => {
+                    let mut b: crate::trash3::settings::SettingsBody =
+                        decode_body(&compressed).map_err(bad)?;
+                    b.seq = seq;
+                    rw.seal(&stream, seq, seq, &key, &b)
+                }
+            })?;
+            if self.put_record_parts3(storages, Copies::Hot, &stream, seq, &sealed.parts)? {
+                log::info!("a {kind} record kept on this device took number {} on a storage; written again as {seq}", rec.seq);
+                return Ok(true);
+            }
+        }
+        bail!("no free sequence number for the kept {kind} record")
+    }
+
+    /// The configured storages a record of `copies` is meant for.
+    fn record_targets(&self, copies: Copies) -> Vec<String> {
+        let drained = self.drained_storages();
+        self.config
+            .storages
+            .iter()
+            .filter(|s| !s.is_data_only() && !drained.contains(s.name()))
+            .filter(|s| match copies {
+                Copies::Hot => !s.is_cold(),
+                Copies::Backup => !s.is_carrier(),
+            })
+            .map(|s| s.name().to_string())
+            .collect()
     }
 }
 

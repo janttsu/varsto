@@ -11,9 +11,11 @@
 //!   first request, not per snapshot). So two devices that both reach no
 //!   storage still exchange their records.
 //! - Asking: `PeerRecords` is a read-only `Storage` over one peer at a
-//!   time (the one that answered last first). It is never written to:
-//!   what this device writes while no storage answers waits in its outbox
-//!   and in the storages' heal queues as before.
+//!   time (the one that answered last first). A record this device holds
+//!   itself (its mirror, the records it kept) is not asked for again: a
+//!   round over a peer costs the lists and only the records new to it.
+//!   It is never written to: what this device writes while no storage
+//!   answers waits in its outbox and in the storages' heal queues as before.
 
 use super::*;
 use crate::p2p::v3::records;
@@ -27,6 +29,8 @@ pub(super) struct StorageRecords {
     specs: Vec<(StorageSpec, crate::storage::OpenOptions)>,
     secrets: Vec<(String, zeroize::Zeroizing<String>)>,
     opened: OnceLock<Vec<Box<dyn Storage>>>,
+    /// The full devices of the vault: the only ones answered.
+    readers: BTreeSet<DeviceId>,
 }
 
 impl StorageRecords {
@@ -79,14 +83,15 @@ impl records::RecordSource for StorageRecords {
     }
 
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>> {
-        let mut answered = false;
+        // This device's own copies first. That they lack a record says
+        // nothing: only a storage that answers may say "not here" (404);
+        // with none answering, it is 503 and the asker tries another peer.
         for l in &self.local {
-            match l.get_bounded(name, crate::record::MAX_PART_READ) {
-                Ok(Some(b)) => return Ok(Some(b)),
-                Ok(None) => answered = true,
-                Err(_) => {}
+            if let Ok(Some(b)) = l.get_bounded(name, crate::record::MAX_PART_READ) {
+                return Ok(Some(b));
             }
         }
+        let mut answered = false;
         let mut last = None;
         for s in self.storages() {
             match s.get_bounded(name, crate::record::MAX_PART_READ) {
@@ -100,11 +105,20 @@ impl records::RecordSource for StorageRecords {
         }
         Ok(None)
     }
+
+    fn may_read(&self, device: &DeviceId) -> bool {
+        self.readers.contains(device)
+    }
 }
 
 /// Records of one or more peers, read-only, as a `Storage`.
 pub(super) struct PeerRecords {
     peers: Arc<crate::p2p::Peers>,
+    /// This device's own copies, read before a peer is asked (record names
+    /// are unique per writer and seq; every read is verified as usual).
+    local: Vec<crate::storage::LocalDirStorage>,
+    /// Counts the requests (tests).
+    health: super::health::Health,
     /// Full devices of the vault, in the peer table's order.
     candidates: Vec<DeviceId>,
     /// The device that answered last: asked first.
@@ -116,10 +130,12 @@ pub(super) struct PeerRecords {
 
 impl PeerRecords {
     /// One request: the chosen peer first, then the others. A peer that
-    /// answers 200 (or 404 for a record it does not hold) is chosen; one
-    /// that cannot read its own storages (503), serves no records, or
+    /// answers 200 is chosen. One that does not hold a record (404 "not
+    /// here"), cannot read its own storages (503), serves no records, or
     /// does not know the path (an older version: 404 "not found") is
-    /// skipped.
+    /// skipped and the next one asked: a record the ledger announces may
+    /// be on another peer. Only when no peer has it and one said "not
+    /// here" is it missing (`missing_ok`).
     fn ask(&self, path: &str, missing_ok: bool) -> Result<(u16, Vec<u8>)> {
         let first = self.chosen.lock().unwrap().clone();
         let order: Vec<&DeviceId> = first
@@ -130,19 +146,22 @@ impl PeerRecords {
                     .filter(|d| Some(*d) != first.as_ref()),
             )
             .collect();
+        let mut missing = false;
         for d in order {
+            self.health
+                .note_peer_ask(path.starts_with(records::LIST_PREFIX));
             match self.peers.ask(d, path) {
                 Some((200, b)) => {
                     *self.chosen.lock().unwrap() = Some(d.clone());
                     return Ok((200, b));
                 }
-                Some((404, b)) if missing_ok && b == b"not here" => {
-                    *self.chosen.lock().unwrap() = Some(d.clone());
-                    return Ok((404, b));
-                }
+                Some((404, b)) if missing_ok && b == b"not here" => missing = true,
                 Some((s, _)) => log::debug!("p2p: {path} from {}: {s}", d.short()),
                 None => {}
             }
+        }
+        if missing {
+            return Ok((404, b"not here".to_vec()));
         }
         Err(crate::storage::network_unavailable(
             "records from peers",
@@ -161,6 +180,11 @@ impl Storage for PeerRecords {
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
         if !records::name_ok(key) {
             return Ok(None);
+        }
+        for l in &self.local {
+            if let Ok(Some(b)) = l.get_bounded(key, crate::record::MAX_PART_READ) {
+                return Ok(Some(b));
+            }
         }
         let (status, body) = self.ask(&records::get_path(key), true)?;
         Ok((status == 200).then_some(body))
@@ -244,11 +268,17 @@ impl Engine {
                     .collect()
             })
             .unwrap_or_default();
+        let readers = self
+            .full_device_keys()
+            .keys()
+            .map(|d| DeviceId::from_bytes(d))
+            .collect();
         Some(Arc::new(StorageRecords {
             local,
             specs,
             secrets,
             opened: OnceLock::new(),
+            readers,
         }))
     }
 
@@ -270,8 +300,14 @@ impl Engine {
         if candidates.is_empty() {
             return None;
         }
+        let local = [self.records_mirror(), self.pending_records()]
+            .into_iter()
+            .filter_map(|l| l.ok())
+            .collect();
         Some(PeerRecords {
             peers,
+            local,
+            health: self.health.clone(),
             candidates,
             chosen: Mutex::new(None),
             lists: Mutex::new(HashMap::new()),
