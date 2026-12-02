@@ -1691,6 +1691,7 @@
     "Waiting for the charger": "Ожидание зарядки",
     "Waiting for the Varsto service": "Ожидание службы Varsto",
     "Waiting for Varsto to be unlocked": "Ожидание разблокировки Varsto",
+    "Waiting for Varsto to finish its other work": "Ожидание завершения других задач Varsto",
     "Backups": "Резервные копии",
     "A backup keeps read-only snapshots of a directory of this device, encrypted, on your storages only: never on your other devices and never on a transferrer. Each snapshot is kept for the days you choose and then deleted from the storages. To get files back, restore a snapshot into a directory you name.": "Резервная копия хранит снимки каталога этого устройства (только для чтения) в зашифрованном виде, только на ваших хранилищах данных: никогда на других ваших устройствах и никогда на переносчике. Каждый снимок хранится столько дней, сколько вы выберете, а затем удаляется с хранилищ данных. Чтобы вернуть файлы, восстановите снимок в каталог, который укажете.",
     "Backup": "Резервная копия",

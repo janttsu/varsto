@@ -1691,6 +1691,7 @@
     "Waiting for the charger": "Esperando al cargador",
     "Waiting for the Varsto service": "Esperando al servicio de Varsto",
     "Waiting for Varsto to be unlocked": "Esperando a que se desbloquee Varsto",
+    "Waiting for Varsto to finish its other work": "Esperando a que Varsto termine su otro trabajo",
     "Backups": "Copias de seguridad",
     "A backup keeps read-only snapshots of a directory of this device, encrypted, on your storages only: never on your other devices and never on a transferrer. Each snapshot is kept for the days you choose and then deleted from the storages. To get files back, restore a snapshot into a directory you name.": "Una copia de seguridad guarda instantáneas de solo lectura de un directorio de este dispositivo, cifradas, solo en tus almacenamientos: nunca en tus otros dispositivos y nunca en un transportador. Cada instantánea se conserva los días que elijas y después se elimina de los almacenamientos. Para recuperar archivos, restaura una instantánea en un directorio que indiques.",
     "Backup": "Copia de seguridad",
