@@ -1160,6 +1160,14 @@
     ]
   ],
   "strings": {
+  "Paused while connected to the camera": "Pausiert, solange das Telefon mit der Kamera verbunden ist",
+  "Android may stop Varsto when the screen is off, and a sync then stops halfway until you open the app. Allowing Varsto to ignore battery optimisation prevents that; it uses battery only while Varsto is syncing.": "Android kann Varsto beenden, wenn der Bildschirm aus ist, und eine Synchronisierung bleibt dann stehen, bis Sie die App öffnen. Wenn Varsto die Akkuoptimierung ignorieren darf, passiert das nicht; Akku wird nur während der Synchronisierung verbraucht.",
+  "Allow background running": "Ausführung im Hintergrund erlauben",
+  "Keep Varsto running in the background": "Varsto im Hintergrund am Laufen halten",
+  "Android may stop Varsto when the screen is off, and a sync then stops halfway until you open the app. Allowing Varsto to ignore battery optimisation prevents that. Varsto holds the phone awake only while it is syncing, uploading or importing, and not at all when idle.": "Android kann Varsto beenden, wenn der Bildschirm aus ist, und eine Synchronisierung bleibt dann stehen, bis Sie die App öffnen. Wenn Varsto die Akkuoptimierung ignorieren darf, passiert das nicht. Varsto hält das Telefon nur während des Synchronisierens, Hochladens oder Importierens wach, im Leerlauf gar nicht.",
+  "Allowed: Android does not put Varsto to sleep.": "Erlaubt: Android versetzt Varsto nicht in den Ruhezustand.",
+  "Not allowed yet: Android may stop Varsto in the background.": "Noch nicht erlaubt: Android kann Varsto im Hintergrund beenden.",
+  "Open the battery settings": "Akkueinstellungen öffnen",
   "Upload over mobile data for this import": "Für diesen Import auch über mobile Daten hochladen",
   "Do it now": "Jetzt ausführen",
   "Waiting for more battery": "Warten auf mehr Akkuladung",

@@ -239,6 +239,7 @@
       <div id="foldersafety"></div>
       <div id="policybanner" class="notice warn hidden"></div>
       <div id="spacebanner" class="notice warn hidden" role="status"></div>
+      <div id="batterybanner" class="notice banner-action hidden" role="status"><span>Android may stop Varsto when the screen is off, and a sync then stops halfway until you open the app. Allowing Varsto to ignore battery optimisation prevents that; it uses battery only while Varsto is syncing.</span><button type="button" id="batterybanner-allow" class="secondary">Allow background running</button><button type="button" id="batterybanner-later" class="secondary">Not now</button></div>
       <div id="condbanner" class="notice banner-action hidden" role="status"><span id="condbanner-text"></span><button type="button" id="condbanner-now" class="secondary">Do it now</button></div>
       <div id="storagebanner" class="notice warn hidden" role="status"></div>
       <div id="movebanner" class="notice hidden" role="status"></div>
@@ -1076,6 +1077,12 @@
           <div class="actions"><button id="themetoggle2" type="button" class="secondary mobile-only">Switch light / dark</button></div>
           <label>Language <select class="lang-select"></select></label>
           <p class="muted small">English, Finnish or Swedish. The command line is always in English.</p>
+        </div>
+        <div class="card hidden" id="batterycard">
+          <h2 class="card-title">Keep Varsto running in the background</h2>
+          <p class="muted small">Android may stop Varsto when the screen is off, and a sync then stops halfway until you open the app. Allowing Varsto to ignore battery optimisation prevents that. Varsto holds the phone awake only while it is syncing, uploading or importing, and not at all when idle.</p>
+          <div class="actions"><button id="batterybtn" type="button" class="secondary">Allow background running</button></div>
+          <p id="battery-state" class="muted small"></p>
         </div>
         <div class="card hidden" id="allfilescard">
           <h2 class="card-title">Plain files on this phone</h2>
