@@ -8,4 +8,8 @@
     <string name="file_not_shareable">Этот файл нельзя передать другим приложениям: %1$s</string>
     <string name="camera_uploading">Отправка: %1$d из %2$d в %3$s</string>
     <string name="service_did_not_start">Служба Varsto не запустилась</string>
+    <string name="share_logs_action">Поделиться логами</string>
+    <string name="shortcut_share_logs_short">Поделиться логами</string>
+    <string name="shortcut_share_logs_long">Поделиться логами Varsto</string>
+    <string name="log_export_failed">Не удалось собрать логи: %1$s</string>
 </resources>

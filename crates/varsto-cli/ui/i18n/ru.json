@@ -1871,6 +1871,7 @@
     "Errors only": "Только ошибки",
     "Open log folder": "Открыть папку журнала",
     "Save log bundle": "Сохранить пакет журнала",
+    "Share the logs": "Поделиться журналом",
     "The VARSTO_LOG environment variable overrides this setting.": "Переменная окружения VARSTO_LOG переопределяет эту настройку.",
     "The --log-level option the service was started with overrides this setting.": "Параметр --log-level, с которым запущена служба, переопределяет эту настройку.",
     "The bundle has no keys or passphrases, but it does contain file and folder names, device and storage names. Look through it before you share it.": "В пакете нет ключей и парольных фраз, но есть имена файлов, папок, устройств и хранилищ данных. Просмотрите его, прежде чем делиться им.",
