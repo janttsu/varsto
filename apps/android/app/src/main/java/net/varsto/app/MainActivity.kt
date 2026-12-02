@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         }
         ContextCompat.startForegroundService(this, Intent(this, VarstoService::class.java))
         pendingLink = linkOf(intent)
+        if (intent?.action == AppUpdater.ACTION_INSTALL_UPDATE) AppUpdater.install(this)
         // Back goes through the page first: it closes a dialog or goes to the previous view and
         // answers false only from the start view (or when it is not loaded), then the app leaves.
         // (onBackPressed is no longer called on newer Android versions.)
@@ -162,6 +163,7 @@ class MainActivity : AppCompatActivity() {
     /** A varsto:// link opened while the app runs: straight to the page. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == AppUpdater.ACTION_INSTALL_UPDATE) AppUpdater.install(this)
         val link = linkOf(intent) ?: return
         if (pageLoaded) openLink(link) else pendingLink = link
     }
@@ -176,6 +178,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         AppLog.d("activity", "onResume")
+        // Back in front: look for an update (the service looks at most every five minutes).
+        AppUpdater.ask(this, "resume")
         // Back from the all-files-access settings screen: let the page re-check.
         if (::web.isInitialized) web.evaluateJavascript("window.varstoResumed && window.varstoResumed()", null)
     }
@@ -316,6 +320,28 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun shareFile(path: String) = handOff(path, true)
+
+        /** The service's update status plus the shell's checks (see AppUpdater.statusJson). */
+        @JavascriptInterface
+        fun updateStatus(): String = AppUpdater.statusJson(applicationContext)
+
+        /** Install the package the service has verified (see AppUpdater.install); progress is in updateStatus. */
+        @JavascriptInterface
+        fun updateInstall(): String = AppUpdater.install(this@MainActivity)
+
+        /** "Check now" / "Download": action is check or download. */
+        @JavascriptInterface
+        fun updateAsk(action: String) {
+            if (action == "check" || action == "download") AppUpdater.ask(applicationContext, action)
+        }
+
+        /** The system screen where the user lets Varsto install apps (needed once). */
+        @JavascriptInterface
+        fun updateAllowInstalls() {
+            handler.post {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            }
+        }
 
         /** GoPro import (see GoproLink): keep the camera network's password, sealed by the Keystore. */
         @JavascriptInterface

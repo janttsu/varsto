@@ -42,6 +42,8 @@ blake2 = "0.10"
 base64 = "0.22"
 walkdir.workspace = true
 rpassword = "7"
+# The Android service downloads updates itself (no curl binary on a phone).
+ureq = "3"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

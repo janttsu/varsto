@@ -92,6 +92,10 @@ pub fn target_triple() -> &'static str {
         "x86_64-apple-darwin"
     } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         "x86_64-pc-windows-gnu"
+    } else if cfg!(all(target_os = "android", target_arch = "aarch64")) {
+        "aarch64-linux-android"
+    } else if cfg!(all(target_os = "android", target_arch = "x86_64")) {
+        "x86_64-linux-android"
     } else {
         "unsupported"
     }
@@ -267,14 +271,14 @@ impl State {
     pub fn load(home: &Path) -> State {
         State::load_file(home, STATE_FILE)
     }
-    fn save(&self, home: &Path) -> Result<()> {
+    pub(crate) fn save(&self, home: &Path) -> Result<()> {
         self.save_file(home, STATE_FILE)
     }
     /// The state of one channel (`update-state.json` is the stable one).
-    fn load_file(home: &Path, name: &str) -> State {
+    pub(crate) fn load_file(home: &Path, name: &str) -> State {
         varsto_core::util::read_json_or_default(&home.join(name)).unwrap_or_default()
     }
-    fn save_file(&self, home: &Path, name: &str) -> Result<()> {
+    pub(crate) fn save_file(&self, home: &Path, name: &str) -> Result<()> {
         varsto_core::util::private_dir(home)?;
         varsto_core::util::write_atomic(&home.join(name), &serde_json::to_vec_pretty(self)?)
     }
@@ -352,12 +356,22 @@ fn curl(max_time: &str, args: &[&str]) -> Result<Vec<u8>> {
 
 impl Fetch for Curl {
     fn get(&self, url: &str) -> Result<Vec<u8>> {
+        if cfg!(target_os = "android") {
+            return crate::apk_update::http_get(url, 120);
+        }
         curl("120", &[url])
     }
     fn get_second(&self, url: &str) -> Result<Vec<u8>> {
+        if cfg!(target_os = "android") {
+            return crate::apk_update::http_get(url, 30);
+        }
         curl("30", &[url])
     }
     fn download(&self, url: &str, dest: &Path) -> Result<()> {
+        // Android has no curl binary: the service downloads with its own client.
+        if cfg!(target_os = "android") {
+            return crate::apk_update::http_download(url, dest, 1800);
+        }
         curl("600", &["-o", &dest.display().to_string(), url]).map(|_| ())
     }
 }
@@ -389,7 +403,7 @@ fn is_setup_file(name: &str) -> bool {
 }
 
 /// Parse "0.0.1-alpha.3" into a comparable tuple.
-fn version_key(v: &str) -> (u64, u64, u64, u8, u64) {
+pub(crate) fn version_key(v: &str) -> (u64, u64, u64, u8, u64) {
     let (core, pre) = v.split_once('-').unwrap_or((v, ""));
     let mut nums = core.split('.').map(|x| x.parse::<u64>().unwrap_or(0));
     let (a, b, c) = (
@@ -572,7 +586,18 @@ fn start_job_with(
     Ok(job_status())
 }
 
-fn check_with(fetch: &dyn Fetch, base: &str, key: &PublicKey) -> Result<Check> {
+pub(crate) fn check_with(fetch: &dyn Fetch, base: &str, key: &PublicKey) -> Result<Check> {
+    check_with_target(fetch, base, key, target_triple())
+}
+
+/// `check_with` for the package of `target` (the Android updater asks for an
+/// Android target whatever the host).
+pub(crate) fn check_with_target(
+    fetch: &dyn Fetch,
+    base: &str,
+    key: &PublicKey,
+    target: &str,
+) -> Result<Check> {
     // An unsigned manifest could name any release, an old one included.
     let manifest_bytes = fetch.get(&format!("{base}manifest.json"))?;
     let manifest_sig = fetch.get(&format!("{base}manifest.json.minisig")).context(
@@ -598,7 +623,7 @@ fn check_with(fetch: &dyn Fetch, base: &str, key: &PublicKey) -> Result<Check> {
         ),
     }
     let current = env!("CARGO_PKG_VERSION").to_string();
-    let target = target_triple().to_string();
+    let target = target.to_string();
     let archive = manifest.as_object().and_then(|m| {
         pick_archive(
             m.keys().map(String::as_str),
@@ -657,10 +682,27 @@ fn pick_archive<'a>(
         let setup = setup_name(latest);
         return (by_setup && names.contains(&setup.as_str())).then_some(setup);
     }
+    if target.contains("android") {
+        return release_apk_name(names.iter().copied(), latest);
+    }
     names
         .into_iter()
         .find(|k| k.contains(target) && k.ends_with(".tar.gz"))
         .map(str::to_string)
+}
+
+/// The Android package of a release: `varsto-<version>-android.apk`, else the
+/// legacy name of the same release-signed bytes, `varsto-<version>-android-debug.apk`.
+pub fn release_apk_name<'a>(
+    mut names: impl Iterator<Item = &'a str>,
+    version: &str,
+) -> Option<String> {
+    let current = format!("varsto-{version}-android.apk");
+    let legacy = format!("varsto-{version}-android-debug.apk");
+    let names: Vec<&str> = names.by_ref().collect();
+    [current, legacy]
+        .into_iter()
+        .find(|n| names.contains(&n.as_str()))
 }
 
 /// What a Windows copy that the setup program did not install is told: it
@@ -687,17 +729,27 @@ pub struct Verified {
     pub notes: Vec<String>,
 }
 
-/// Fetch and check the signed checksum list (and the GitHub copy when
-/// reachable), then download the archive into `dir` and check its SHA-256.
-/// Nothing is installed here; every refusal is an error.
-pub fn download_verified(
+/// A release's signed checksum list that passed every check: the checksum
+/// the file must have, when the list was signed and what was checked.
+#[derive(Debug)]
+pub struct ReleaseList {
+    pub archive: String,
+    pub expected: String,
+    pub timestamp: i64,
+    /// The last accepted list of the state at the time of the check.
+    pub state: State,
+    pub notes: Vec<String>,
+}
+
+/// Fetch and check the signed checksum list of `check.latest` (and the GitHub
+/// copy when reachable). Nothing is downloaded and no state is written.
+pub fn verify_release_list(
     fetch: &dyn Fetch,
     base: &str,
     key: &PublicKey,
     check: &Check,
-    dir: &Path,
     policy: &Policy,
-) -> Result<Verified> {
+) -> Result<ReleaseList> {
     if version_key(&check.latest) <= version_key(MIN_ACCEPTED_VERSION) {
         bail!(
             "{} is not newer than this binary ({MIN_ACCEPTED_VERSION}); refusing to install an older or the same version",
@@ -772,6 +824,33 @@ pub fn download_verified(
             check.latest
         ),
     }
+    Ok(ReleaseList {
+        archive,
+        expected,
+        timestamp,
+        state,
+        notes,
+    })
+}
+
+/// Fetch and check the signed checksum list (and the GitHub copy when
+/// reachable), then download the archive into `dir` and check its SHA-256.
+/// Nothing is installed here; every refusal is an error.
+pub fn download_verified(
+    fetch: &dyn Fetch,
+    base: &str,
+    key: &PublicKey,
+    check: &Check,
+    dir: &Path,
+    policy: &Policy,
+) -> Result<Verified> {
+    let ReleaseList {
+        archive,
+        expected,
+        timestamp,
+        state,
+        notes,
+    } = verify_release_list(fetch, base, key, check, policy)?;
     let path = dir.join(&archive);
     fetch.download(&format!("{base}{archive}"), &path)?;
     let actual = sha256_file(&path)?;
@@ -1095,10 +1174,10 @@ pub const DAILY_STATE_FILE: &str = "update-state-daily.json";
 pub const CHANNEL_FILE: &str = "update-channel.json";
 /// A daily list signed longer ago than this is not trusted (a frozen or
 /// replayed list); builds come every few days, so a month is generous.
-const DAILY_MAX_AGE_SECS: i64 = 30 * 86_400;
+pub(crate) const DAILY_MAX_AGE_SECS: i64 = 30 * 86_400;
 /// Signing times this far ahead of the clock are refused (they would freeze
 /// the channel for everything signed later).
-const DAILY_FUTURE_SECS: i64 = 86_400;
+pub(crate) const DAILY_FUTURE_SECS: i64 = 86_400;
 
 /// The daily key built into this binary.
 pub fn daily_key() -> PublicKey {
@@ -1232,7 +1311,7 @@ pub fn valid_build_id(id: &str) -> bool {
 }
 
 /// The date part of a valid build id, as a comparable number.
-fn build_date(id: &str) -> u32 {
+pub(crate) fn build_date(id: &str) -> u32 {
     id.get(..8).and_then(|d| d.parse().ok()).unwrap_or(0)
 }
 
@@ -1250,6 +1329,10 @@ fn daily_file(
         ("windows", "x86_64") if by_setup => Ok(DAILY_SETUP),
         ("windows", "x86_64") => Err(
             "this copy was not installed with the setup program, and on Windows only the setup program updates Varsto. Download and run the installer once (varsto-daily-windows-setup.exe); your vault and settings stay as they are, and updates continue automatically after that"
+                .into(),
+        ),
+        ("android", _) => Err(
+            "the Android app installs daily builds from its own Settings (Updates); the command line does not"
                 .into(),
         ),
         ("macos", _) => Err(format!(
@@ -1639,6 +1722,11 @@ pub fn spawn_auto_update(
     tell: impl Fn(&str, &str) + Send + 'static,
     installed: impl Fn(&Check) + Send + 'static,
 ) {
+    // The Android app updates through `apk_update`: it downloads and verifies
+    // a package, and the app installs it. Nothing here replaces a binary.
+    if crate::apk_update::enabled() {
+        return;
+    }
     let _ = std::thread::Builder::new()
         .name("auto-update".into())
         .spawn(move || {
@@ -1758,7 +1846,7 @@ pub fn verify_release(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
     use std::cell::RefCell;
@@ -1774,7 +1862,7 @@ mod tests {
 
     const ID: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 
-    fn test_key(seed: u8) -> (SigningKey, PublicKey) {
+    pub(crate) fn test_key(seed: u8) -> (SigningKey, PublicKey) {
         let sk = SigningKey::from_bytes(&[seed; 32]);
         let mut raw = b"Ed".to_vec();
         raw.extend_from_slice(&ID);
@@ -1787,7 +1875,7 @@ mod tests {
     }
 
     /// What scripts/sign-release.sh writes.
-    fn sign(sk: &SigningKey, data: &[u8], trusted: &str) -> String {
+    pub(crate) fn sign(sk: &SigningKey, data: &[u8], trusted: &str) -> String {
         let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
         let sig = sk.sign(&Blake2b512::digest(data));
         let mut raw = b"ED".to_vec();

@@ -8,4 +8,11 @@
     <string name="file_not_shareable">Diese Datei kann nicht an andere Apps übergeben werden: %1$s</string>
     <string name="camera_uploading">%1$d von %2$d wird nach %3$s hochgeladen</string>
     <string name="service_did_not_start">Der Varsto-Dienst ist nicht gestartet</string>
+    <string name="update_channel_name">Updates</string>
+    <string name="update_ready_title">Varsto-Update bereit</string>
+    <string name="update_ready_text">Version %1$s ist heruntergeladen und geprüft.</string>
+    <string name="update_install_action">Installieren</string>
+    <string name="update_available_title">Varsto-Update verfügbar</string>
+    <string name="update_available_text">Version %1$s ist verfügbar. Öffne Varsto, um sie herunterzuladen.</string>
+    <string name="update_confirm_text">Android braucht deine Bestätigung, um das Update zu installieren. Zum Fortfahren tippen.</string>
 </resources>

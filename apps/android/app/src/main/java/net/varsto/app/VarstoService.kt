@@ -21,6 +21,7 @@ class VarstoService : Service() {
     private var camera: CameraUpload? = null
     private var conditions: Conditions? = null
     private val videoThumbs by lazy { VideoThumbs(this) }
+    @Volatile private var watchingUpdates = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,7 +51,28 @@ class VarstoService : Service() {
         cam.start()
         videoThumbs.start()
         cam.requestScan(if (intent?.action == ACTION_CAMERA_SCAN) 500 else 10_000)
+        watchUpdates()
         return START_STICKY
+    }
+
+    /** Every ten minutes, tells the user (once per build) of an update the service has found or prepared. */
+    private fun watchUpdates() {
+        if (watchingUpdates) return
+        watchingUpdates = true
+        Thread {
+            try {
+                Thread.sleep(2 * 60 * 1000L)
+                while (watchingUpdates) {
+                    try {
+                        AppUpdater.poll(this)
+                    } catch (e: Exception) {
+                        AppLog.d("service", "update poll failed", e)
+                    }
+                    Thread.sleep(10 * 60 * 1000L)
+                }
+            } catch (e: InterruptedException) {
+            }
+        }.also { it.isDaemon = true }.start()
     }
 
     private fun ensureRunning() {
@@ -69,6 +91,8 @@ class VarstoService : Service() {
         val root = filesDir.resolve("Varsto")
         root.mkdirs()
         pb.environment()["VARSTO_MOBILE"] = "1"
+        // The installed APK: the service hashes it to know which build is installed.
+        pb.environment()["VARSTO_APK_PATH"] = applicationInfo.sourceDir
         pb.environment()["VARSTO_FOLDER_ROOT"] = root.absolutePath
         pb.environment()["VARSTO_PLAIN_ROOT"] = plainRoot().absolutePath
         // Shown to the user's other devices in their device list.
@@ -117,6 +141,7 @@ class VarstoService : Service() {
 
     override fun onDestroy() {
         AppLog.i("service", "VarstoService destroyed: stopping the service process")
+        watchingUpdates = false
         camera?.stop()
         conditions?.stop()
         videoThumbs.stop()
