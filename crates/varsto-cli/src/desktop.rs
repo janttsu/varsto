@@ -181,6 +181,10 @@ pub struct Busy {
     /// The service's summary when the job started: `/api/service` and
     /// `/api/state` answer with it meanwhile, marked busy.
     pub summary: Value,
+    /// The folders of the vault when the job started (what `/api/folders`
+    /// answers): kept so that the list of folders is never missing while the
+    /// engine is out, whatever the read cache holds. `None`: locked.
+    pub folders: Option<Value>,
     /// `/api/lock` came meanwhile: the keys go when the job hands them back.
     pub lock: bool,
     /// `/api/service/pause` came meanwhile: applied when the job is done.
@@ -237,6 +241,7 @@ impl Drop for Work<'_> {
 /// busy) into a work state of their own.
 fn take_out(st: &mut State, why: &str) -> State {
     let summary = st.service.summary();
+    let folders = st.engine.as_ref().map(folders_json);
     let work = State {
         home: st.home.clone(),
         engine: st.engine.take(),
@@ -253,6 +258,7 @@ fn take_out(st: &mut State, why: &str) -> State {
         since: std::time::Instant::now(),
         unlocked: work.engine.is_some(),
         summary,
+        folders,
         lock: false,
         paused: None,
     });
@@ -443,6 +449,58 @@ fn unlocked_now(st: &State) -> bool {
     st.engine.is_some() || st.busy.as_ref().is_some_and(|b| b.unlocked && !b.lock)
 }
 
+/// The answer of `GET /api/folders`.
+fn folders_json(engine: &Engine) -> Value {
+    Value::Array(
+        engine
+            .folders()
+            .into_iter()
+            .map(|(r, m)| json!({"id": r.folder_id.to_string(), "name": r.name, "path": m, "strongroom": r.is_strongroom(), "plain": !engine.folder_is_encrypted_here(&r.folder_id)}))
+            .collect(),
+    )
+}
+
+/// What a read answers while a job has the engine and nothing is kept in
+/// memory for its address: the folder list the job started with, or the
+/// answer a run left on disk (`readcache::DISK_ROUTES`). Never wrong about
+/// which folders exist: a kept status that lists other folders than the job
+/// started with is not used. Marked stale by the caller.
+fn read_while_busy(
+    state: &Shared,
+    reads: &Mutex<crate::readcache::ReadCache>,
+    path: &str,
+    key: &str,
+) -> Option<(std::time::Duration, String)> {
+    let started_with = state
+        .try_lock()
+        .ok()
+        .and_then(|st| st.busy.as_ref().and_then(|b| b.folders.clone()));
+    if path == "/api/folders" {
+        return started_with.map(|v| (std::time::Duration::ZERO, v.to_string()));
+    }
+    let (age, body) = reads
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_disk(key)?;
+    if path == "/api/status" {
+        let kept: Value = serde_json::from_str(&body).ok()?;
+        let ids = |v: &Value, field: &str| -> std::collections::BTreeSet<String> {
+            v.as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|f| f.get(field).and_then(|i| i.as_str()).map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let now = ids(started_with.as_ref()?, "id");
+        if now != ids(kept.get("folders")?, "folder_id") {
+            return None;
+        }
+    }
+    Some((age, body))
+}
+
 /// What has the engine out now, read under the lock.
 fn busy_now(st: &State) -> Option<String> {
     st.busy.as_ref().map(|b| b.why.clone())
@@ -496,7 +554,9 @@ pub fn serve_arc(server: Arc<Server>, state: Shared) {
             token: st.token.clone(),
             traffic: st.traffic.clone(),
             state: state.clone(),
-            reads: Arc::default(),
+            reads: Arc::new(Mutex::new(crate::readcache::ReadCache::with_disk(
+                st.home.join("state").join("readcache"),
+            ))),
         }
     };
     let (tx, rx) = std::sync::mpsc::channel::<Request>();
@@ -791,7 +851,13 @@ fn serve_read(
         reads,
         &key,
         readcache::FRESH_WAIT,
-        readcache::BUSY_WAIT,
+        // With a fallback (the job's folder list, an answer on disk) there is
+        // no reason to wait for "busy".
+        if path == "/api/folders" || readcache::kept_on_disk(&key) {
+            readcache::FRESH_WAIT
+        } else {
+            readcache::BUSY_WAIT
+        },
     ) {
         Got::Fresh(hold) => {
             let generation = reads.lock().unwrap_or_else(|e| e.into_inner()).generation();
@@ -825,8 +891,18 @@ fn serve_read(
             Ok("cached")
         }
         Got::Busy => {
-            // Nothing kept for this address and a job has the engine: the
-            // page tries again on its next poll instead of hanging.
+            // Nothing kept in memory for this address and a job has the
+            // engine: the folder list the job started with, or what an
+            // earlier run left on disk (stale, as any kept answer).
+            if let Some((age, body)) = read_while_busy(state, reads, path, &key) {
+                request.respond(
+                    json_text(200, &readcache::mark_stale(&body, age))
+                        .with_header(header("X-Varsto-Stale", "1"))
+                        .with_header(header("X-Varsto-Age-Ms", &age.as_millis().to_string())),
+                )?;
+                return Ok("cached-disk");
+            }
+            // Otherwise the page tries again on its next poll instead of hanging.
             let why = busy_with(state).unwrap_or_else(|| "another task".into());
             request.respond(json_response(503, &busy_answer(&why)))?;
             Ok("busy")
@@ -2955,13 +3031,7 @@ fn api_unlocked(
             }
             Ok(v)
         }
-        (Method::Get, "/api/folders") => Ok(Value::Array(
-            engine
-                .folders()
-                .into_iter()
-                .map(|(r, m)| json!({"id": r.folder_id.to_string(), "name": r.name, "path": m, "strongroom": r.is_strongroom(), "plain": !engine.folder_is_encrypted_here(&r.folder_id)}))
-                .collect(),
-        )),
+        (Method::Get, "/api/folders") => Ok(folders_json(engine)),
         // The fingerprint of a request code, shown before the token is sealed.
         (Method::Post, "/api/share/fingerprint") => {
             let r = Engine::share_request_info(&s(input, "code")?)?;
@@ -5258,6 +5328,103 @@ mod tests {
             "the pause asked for meanwhile is applied"
         );
         assert!(st.engine.is_none());
+    }
+
+    /// Right after a start a sync takes the engine before any page has asked
+    /// for anything: the folder list (and the summary an earlier run left on
+    /// disk) is still answered at once, marked stale, never as "busy".
+    #[test]
+    fn folders_and_status_are_answered_while_a_job_holds_the_engine_after_start() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("v");
+        let (mut e, _) = Engine::init(&home, "dev", "correct horse battery staple").unwrap();
+        let dir = tmp.path().join("files");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(tmp.path().join("box")).unwrap();
+        e.add_storage(StorageSpec::LocalDir {
+            name: "box".into(),
+            path: tmp.path().join("box"),
+            cold: false,
+            carrier: false,
+            place: String::new(),
+            min_free: None,
+        })
+        .unwrap();
+        e.add_folder("Photos", &dir).unwrap();
+        let id = e.folders()[0].0.folder_id.to_string();
+        // What an earlier run left on disk: its status, listing this folder.
+        let kept = home.join("state").join("readcache");
+        let mut old = crate::readcache::ReadCache::with_disk(kept.clone());
+        let g = old.generation();
+        assert!(old.store(
+            "/api/status",
+            g,
+            Arc::new(
+                json!({"device_name": "dev", "folders": [{"folder_id": id, "name": "Photos"}]})
+                    .to_string()
+            ),
+            std::time::Instant::now(),
+        ));
+        let (server, bound) = bind(0).unwrap();
+        let token = random_hex();
+        let state: Shared = Arc::new(Mutex::new(State {
+            home: home.clone(),
+            engine: Some(e),
+            token: token.clone(),
+            bound: bound.clone(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        }));
+        let server = Arc::new(server);
+        let served = state.clone();
+        std::thread::spawn(move || serve_arc(server, served));
+        let port: u16 = bound.rsplit(':').next().unwrap().parse().unwrap();
+        let h = [("X-Varsto-Token", token.as_str())];
+        // The sync holds the engine from the start; no read was ever answered.
+        let (out_tx, out_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let job = {
+            let state = state.clone();
+            std::thread::spawn(move || {
+                let w = checkout(&state, "sync");
+                out_tx.send(()).unwrap();
+                go_rx.recv().unwrap();
+                drop(w);
+            })
+        };
+        out_rx.recv().unwrap();
+        let t = std::time::Instant::now();
+        let (st, head, body) = raw(port, "GET", "/api/folders", &h, "");
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(1),
+            "{:?}",
+            t.elapsed()
+        );
+        assert_eq!(st, 200, "{body}");
+        assert!(head.contains("x-varsto-stale"), "{head}");
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 1, "{v}");
+        assert_eq!(v[0]["name"], "Photos");
+        assert_eq!(v[0]["id"], id.as_str());
+        // The summary of the earlier run, stale, while it lists the same folders.
+        let (st, head, body) = raw(port, "GET", "/api/status", &h, "");
+        assert_eq!(st, 200, "{body}");
+        assert!(head.contains("x-varsto-stale"), "{head}");
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["stale"], true);
+        assert_eq!(v["folders"][0]["name"], "Photos");
+        // Something with nothing kept anywhere stays "busy" (the page says so).
+        let (st, _, body) = raw(port, "GET", "/api/files?folder=Photos", &h, "");
+        assert_eq!(st, 503, "{body}");
+        go_tx.send(()).unwrap();
+        job.join().unwrap();
+        // A change drops the answers kept on disk.
+        assert!(kept.exists());
+        let _ = raw(port, "POST", "/api/folder/settings", &h, "{}");
+        assert!(!kept.exists(), "a change empties the kept answers");
     }
 
     /// The engine taken out and handed back: what was asked for meanwhile

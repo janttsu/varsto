@@ -287,6 +287,16 @@ two branches added functions at the same place (both kept).
 - #110 `fix/default-policy-own-disks`: a folder on the default policy in a
   vault without a disk pool or directory storage shows a warning ("no own
   disk") with the reason under the bar, instead of "violated".
+- `fix/reads-while-busy`: pages show their data while a sync holds the
+  engine. `Busy.folders` (the folder list when the job took the engine)
+  answers `/api/folders`; `readcache` also keeps `DISK_ROUTES` answers in
+  `<home>/state/readcache/` (emptied by `invalidate`, so by any change, lock
+  or `invalidate_all`; no file names on disk) and `read_while_busy` serves
+  them stale (a status whose folder ids differ from the job's list is
+  dropped). With such a fallback a read waits `FRESH_WAIT`, not `BUSY_WAIT`.
+  The UI shows a placeholder (`body[data-loading]`) and retries on a busy
+  answer; `/api/files` is memory-cache only. Test:
+  `scripts/test/busy-ui.test.js`.
 - #111 `fix/list-thumbnails`: thumbnails in the file list on phones;
   `/api/thumb` answers 503 with `Retry-After` while the engine is busy.
 - #113 `fix/pause-stops-p2p`: pausing the service stops peer-to-peer too,
