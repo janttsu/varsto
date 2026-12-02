@@ -3105,6 +3105,7 @@
     "Command line": "Командная строка",
     "started on the command line": "запущено из командной строки",
     "Waiting for the service": "Ожидание службы",
+    "Waiting for unlock": "Ожидает разблокировки",
     "Failed": "Сбой",
     "Adding": "Добавление",
     "Fetching the file list": "Получение списка файлов",

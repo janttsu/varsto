@@ -6364,6 +6364,7 @@ mod tests {
         // number or a name).
         const SAME: &[&str] = &[
             "*.tmp",
+            "/storage/emulated/0/Download/100GOPRO",
             "https://varsto.net/rv",
             "Android",
             "App Store",

@@ -1972,6 +1972,7 @@
   "Command line": "Komentorivi",
   "started on the command line": "aloitettu komentoriviltä",
   "Waiting for the service": "Odottaa palvelua",
+  "Waiting for unlock": "Odottaa lukituksen avaamista",
   "Failed": "Epäonnistui",
   "Adding": "Lisätään",
   "Fetching the file list": "Haetaan tiedostoluetteloa",
