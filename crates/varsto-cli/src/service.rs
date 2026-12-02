@@ -3368,7 +3368,7 @@ fn sync_handing_over(
     let mut started = false;
     let mut parts = 0u32;
     for target in targets {
-        let mut done = std::collections::BTreeSet::new();
+        let mut cursor = varsto_core::engine::SyncCursor::default();
         loop {
             let Some(e) = st.engine.as_mut() else {
                 // Locked while a request had the engine: what was synced
@@ -3376,15 +3376,28 @@ fn sync_handing_over(
                 return (st, started.then_some(Ok(all)));
             };
             started = true;
-            let part = e.sync_part(target.as_deref(), &mut done);
+            let part = e.sync_part(target.as_deref(), &mut cursor);
             // This round goes on by itself; nothing more to ask for.
             varsto_core::yielding::take_left_work();
             match part {
                 Ok(part) => {
-                    all.extend(part.reports);
+                    add_part(&mut all, part.reports);
                     if !part.more {
                         break;
                     }
+                }
+                // A later part failed as a whole (no storage, say): the
+                // parts before it still count, unless the device was
+                // removed (the caller wipes it).
+                Err(err)
+                    if !all.is_empty()
+                        && err
+                            .downcast_ref::<varsto_core::engine::DeviceRemoved>()
+                            .is_none() =>
+                {
+                    log::warn!("sync stopped after {} folders: {err:#}", all.len());
+                    st.service.last_error = Some(format!("{err:#}"));
+                    return (st, Some(Ok(all)));
                 }
                 Err(err) => return (st, Some(Err(err))),
             }
@@ -3403,6 +3416,25 @@ fn sync_handing_over(
         }
     }
     (st, started.then_some(Ok(all)))
+}
+
+/// Add the reports of one part of a round. A folder that stopped early in
+/// an earlier part and is reported again counts what waits (held by the
+/// device's conditions) once, as of its latest report.
+fn add_part(all: &mut RoundReports, part: RoundReports) {
+    for (pl, ps) in &part {
+        for (old_pl, old_ps) in all.iter_mut() {
+            if old_pl.folder == pl.folder {
+                old_pl.held_by_conditions = 0;
+                old_pl.held_for = None;
+            }
+            if old_ps.folder == ps.folder {
+                old_ps.held_by_conditions = 0;
+                old_ps.held_for = None;
+            }
+        }
+    }
+    all.extend(part);
 }
 
 /// Run the upkeep steps on the engine out of the state; between them the

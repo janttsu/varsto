@@ -9,38 +9,59 @@ English only, no personal data, no secrets.
 Long syncs let other requests in between files. Spec section 88, entry in
 `## Unreleased` / Changed of CHANGELOG.md.
 
-- Core: `crates/varsto-core/src/yielding.rs` (process-wide probe told how
-  long the run worked, thread-local run clock started by the outermost
-  `sync_part`/`push`/`pull`, sticky "stopping", `take_left_work`).
-  Yield points: `upload_missing` before each file and each block (stop flag
-  makes the writer threads drop queued batches as `UploadDone.skipped`,
+- Core: `crates/varsto-core/src/yielding.rs`: process-wide probe told how
+  long the run worked; thread-local run (`slice`), opt-in scopes
+  `allowing`/`holding`, the clock starting at the first safe point,
+  `progressed` (a file applied or read for upload, a pack dispatched, a
+  folder synced; a stop before any pack went out flushes what is
+  collected as a smaller pack) needed
+  before a stop, sticky "stopping", `take_left_work`. Yield points:
+  `upload_missing` before each file and each block (stop flag makes the
+  writer threads drop queued batches as `UploadDone.skipped`,
   collected-but-unsent blocks are given back, packs in flight are waited
   for); `pull_folder` in the pending loop and the per-writer entries loop
-  (never inside a fetch-ahead batch), ending through `end_pull_early`
+  (not while fetched-ahead blocks wait), ending through `end_pull_early`
   without setting `last_seen` for that writer; `sync_folders` between
-  folders. `Engine::sync` is now `sync_part` with a fresh `done` set;
-  `SyncPart {reports, more}`; the post-folder steps of `sync_round_inner`
-  are skipped while `more`.
+  folders. `Engine::sync` = one `sync_part` under `holding` (always
+  complete). `SyncCursor` carries done folders, the synced count and the
+  first failure across parts.
+- Callers of pull/push/sync (audit): may stop early only in
+  `sync_folders` (each folder's pull and push inside `allowing`, called by
+  `sync_part` from `service::sync_handing_over`) and `desktop::upload`
+  (`commit_staged`, `write_from_reader_sized` inside `allowing`; their
+  `push_after_local`). Run to the end: `Engine::sync` (main.rs `sync` and
+  `folder` commands, `desktop` `POST /api/sync`, `restic.rs`, tests);
+  main.rs `push`/`pull` commands; under `holding` as well:
+  `strongroom_ops` (pull and push before and after a conversion),
+  `placement.rs` push, `trash.rs` restore push and pull, `history.rs`
+  restore pushes, `imports.rs` pull; `push_after_local` from `write_file`,
+  `create_file`, `commit_staged` and the block cache outside `upload`
+  (no allowed scope around them).
 - Service: `sync_handing_over` in `service.rs` runs the parts of one round
-  with `desktop::requeue` between them. `desktop.rs`: waiters are counted
-  apart (`REQUESTS_WAITING` for bounded waits), `HOLDING` thread-local says
-  whether the engine is held by the service or a request, `others_waiting`
-  is the probe (service: 4 s `SERVICE_SLICE` and a request waiting;
-  request: anyone waiting), `SERVICE_WAITING_SINCE`/`SERVICE_FIRST_AFTER`
-  (10 s) let the service go before new requests. A request whose run
-  stopped early asks for a round when it hands the engine back.
+  with `desktop::requeue` between them (`add_part` keeps held counts once
+  per folder; a failing later part keeps the earlier reports unless the
+  device was removed). `desktop.rs`: `wait_for(Wait::Service | Request |
+  Lock)` with a drop guard (`Waiting`); `REQUESTS_WAITING` counts only
+  request waits of at least 5 s (`HANDOVER_MIN_WAIT`); `HOLDER` says who
+  holds the engine; `others_waiting` is the probe (service: 4 s
+  `SERVICE_SLICE` and a long request waiting, then `HANDOVER_SINCE` gives
+  waiting requests up to 180 s more; request: such a request or the
+  service waiting); `SERVICE_WAITING_SINCE` lists every waiting service
+  job, aged only while a request holds the engine; after 10 s
+  (`SERVICE_FIRST_AFTER`) the oldest goes before new requests.
+- With PR #166 (`round_records`): its `begin_records_round`/
+  `end_records_round` wrap the whole round, so every part of
+  `sync_handing_over` is inside one records round, and its `requeue`
+  suspends and resumes the round's kept reads by itself. If #166 merges
+  first, `sync_handing_over` calls `e.suspend_records_round(true)` before
+  its `requeue` and `e.suspend_records_round(false)` after (not
+  `clear_records_round`), and the round's begin/end cover its early
+  returns.
 - Not done: `cache_wanted` (block cache of a folder kept encrypted here),
   `finish_deferred_deletions`, `fill_placeholders`, scans and the upkeep
   steps have no yield point inside (folder or step boundaries only). The
   wait after a push stops is the packs being written (up to the upload
   budget on a slow link); aborting them would mean uploading them again.
-  With PR #166 (`round_records`): its `begin_records_round`/
-  `end_records_round` wrap the whole round, so every part of
-  `sync_handing_over` is inside one records round, and `requeue` (called
-  between parts) clears the kept reads when a request waits. A request may
-  read (and so keep) a record before it writes it; whichever of the two
-  merges second should also clear the kept reads when the round takes the
-  engine back (after `requeue` in `sync_handing_over`).
   Tests: `crates/varsto-core/tests/yield_transfers.rs`,
   `crates/varsto-cli/tests/yield_cli.rs`. Not tried on a real phone.
 

@@ -333,6 +333,18 @@ struct DeviceCache {
     share_viewers: BTreeMap<DeviceId, u64>,
 }
 
+/// Where a sync that stops early stands (`Engine::sync_part`): kept by the
+/// caller from one part to the next.
+#[derive(Debug, Default)]
+pub struct SyncCursor {
+    /// Folders synced to their end (by id or the name asked for).
+    pub done: BTreeSet<String>,
+    /// Folders synced, also when paused or converted, over every part.
+    synced: usize,
+    /// The first folder that failed, over every part.
+    first_failure: Option<anyhow::Error>,
+}
+
 /// One part of a sync (`Engine::sync_part`).
 #[derive(Clone, Debug, Serialize, Default)]
 pub struct SyncPart {
@@ -500,6 +512,11 @@ impl PullReport {
         if !self.low_space.contains(&low.text) {
             self.low_space.push(low.text.clone());
         }
+    }
+
+    /// Files this pull wrote, removed or made conflict copies of so far.
+    fn moved(&self) -> (u64, u64, u64) {
+        (self.files_updated, self.files_deleted, self.conflicts)
     }
 
     /// A file of a pull that was not fetched now: held by the conditions
@@ -4449,10 +4466,10 @@ impl Engine {
     // ----- push ---------------------------------------------------------------
 
     /// Publish this device's changes of `folder` and upload their blocks.
-    /// In a process with a `yielding` probe it may stop early for another
-    /// request (`PushReport::yielded`); the next push does the rest.
+    /// Inside `yielding::allowing` (the push of an upload) it may stop
+    /// early for another request (`PushReport::yielded`); the next push
+    /// does the rest. Elsewhere it runs to its end.
     pub fn push(&mut self, folder: &str) -> Result<PushReport> {
-        let _slice = crate::yielding::slice();
         self.push_with_scan(folder, None)
     }
 
@@ -4785,6 +4802,8 @@ impl Engine {
         // queued are dropped unwritten; the packs being written finish.
         let stop = std::sync::atomic::AtomicBool::new(false);
         let stop_ref = &stop;
+        // A pack went to the writers in this push.
+        let dispatched = std::cell::Cell::new(false);
         std::thread::scope(|s| -> Result<()> {
             // Owned by this closure: however it returns (an error reading a
             // file included), the sender goes and the uploaders stop.
@@ -4845,10 +4864,19 @@ impl Engine {
                     return true;
                 };
                 let held = bytes * set.len() as u64;
-                jobs.is_empty()
-                    || job_tx
-                        .send((set.clone(), UploadBatch { jobs, held }))
-                        .is_ok()
+                if jobs.is_empty() {
+                    return true;
+                }
+                let sent = job_tx
+                    .send((set.clone(), UploadBatch { jobs, held }))
+                    .is_ok();
+                // A pack handed to the writers: the push made progress
+                // and may stop at its next safe point (`yielding`).
+                if sent {
+                    crate::yielding::progressed();
+                    dispatched.set(true);
+                }
+                sent
             };
             let send_full = |collected: &mut Collected, set: &Vec<usize>, target: u64| -> bool {
                 let Some((jobs, bytes)) = collected.get_mut(set) else {
@@ -4857,16 +4885,23 @@ impl Engine {
                 let picked = take_full_pack(jobs, target);
                 let sent: u64 = picked.iter().map(|j| j.ct.len() as u64).sum();
                 *bytes -= sent;
-                picked.is_empty()
-                    || job_tx
-                        .send((
-                            set.clone(),
-                            UploadBatch {
-                                jobs: picked,
-                                held: sent * set.len() as u64,
-                            },
-                        ))
-                        .is_ok()
+                if picked.is_empty() {
+                    return true;
+                }
+                let ok = job_tx
+                    .send((
+                        set.clone(),
+                        UploadBatch {
+                            jobs: picked,
+                            held: sent * set.len() as u64,
+                        },
+                    ))
+                    .is_ok();
+                if ok {
+                    crate::yielding::progressed();
+                    dispatched.set(true);
+                }
+                ok
             };
             let send_all = |collected: &mut Collected| -> bool {
                 let sets: Vec<Vec<usize>> = collected.keys().cloned().collect();
@@ -5004,6 +5039,8 @@ impl Engine {
                             }
                         }
                     }
+                    // Every block of the file handed over or collected.
+                    crate::yielding::progressed();
                     continue;
                 }
                 let disk = self.disk_of(root, state, &file.path);
@@ -5078,14 +5115,21 @@ impl Engine {
                         }
                     }
                 }
+                // Every block of the file handed over or collected: the
+                // push made progress (`yielding`).
+                crate::yielding::progressed();
             }
-            if report.yielded {
-                // Stopped early: what is collected for the next pack stays
-                // unwritten (its room is given back below) and the queued
-                // batches are dropped. Only the packs being written now
-                // are waited for, so the engine is free soon.
+            if report.yielded && dispatched.get() {
+                // Stopped early after packs went to the writers: what is
+                // collected for the next pack stays unwritten (its room is
+                // given back below) and the queued batches are dropped.
+                // Only the packs being written now are waited for, so the
+                // engine is free soon.
                 stop.store(true, std::sync::atomic::Ordering::SeqCst);
             } else {
+                // The end, or a stop before any pack went out: what is
+                // collected goes out as a (smaller) pack, so every part
+                // stores something.
                 send(self, report, None);
             }
             drop(send);
@@ -5138,11 +5182,11 @@ impl Engine {
 
     // ----- pull ---------------------------------------------------------------
 
-    /// Apply the other devices' changes of `folder`. In a process with a
-    /// `yielding` probe it may stop early between files for another
+    /// Apply the other devices' changes of `folder`. Inside
+    /// `yielding::allowing` it may stop early between files for another
     /// request (`PullReport::yielded`); the next pull does the rest.
+    /// Elsewhere it runs to its end.
     pub fn pull(&mut self, folder: &str) -> Result<PullReport> {
-        let _slice = crate::yielding::slice();
         let out = crate::logged_op!("pull", folder, { self.exclusive(|e| e.pull_inner(folder)) });
         self.finish_storages();
         out
@@ -5301,6 +5345,7 @@ impl Engine {
                     .get(&path)
                     .is_some_and(|l| !l.deleted && l.version == remote.version);
             let before = activity::current_done();
+            let moved_before = report.moved();
             if restore {
                 if let Err(e) = self.apply_remote(
                     &rec,
@@ -5316,6 +5361,11 @@ impl Engine {
                     state.pending_remote.entry(path.clone()).or_insert(remote);
                 }
                 Self::settle_download(&mut plan, &path, before);
+                // Progress only for a file that changed here (`yielding`): a
+                // file merged as unchanged, after a stop, is no progress.
+                if report.moved() != moved_before {
+                    crate::yielding::progressed();
+                }
                 continue;
             }
             self.merge_or_defer(
@@ -5329,6 +5379,11 @@ impl Engine {
                 &mut report,
             );
             Self::settle_download(&mut plan, &path, before);
+            // Progress only for a file that changed here (`yielding`): a
+            // file merged as unchanged, after a stop, is no progress.
+            if report.moved() != moved_before {
+                crate::yielding::progressed();
+            }
         }
         Self::settle_rest(plan);
         if report.yielded {
@@ -5510,6 +5565,7 @@ impl Engine {
                     continue;
                 }
                 let before = activity::current_done();
+                let moved_before = report.moved();
                 self.merge_or_defer(
                     &rec,
                     &fk,
@@ -5523,6 +5579,11 @@ impl Engine {
                 Self::settle_download(&mut plan, path, before);
                 // Served to other devices pulling the same files from now on.
                 self.note_fresh(&rec, &root, &state, path, remote);
+                // Progress only for a file that changed here (`yielding`): a
+                // file merged as unchanged, after a stop, is no progress.
+                if report.moved() != moved_before {
+                    crate::yielding::progressed();
+                }
             }
             Self::settle_rest(plan);
             self.prefetched.clear();
@@ -8107,37 +8168,31 @@ impl Engine {
 
     /// pull then push, for every attached folder (or one).
     ///
-    /// In a process with a `yielding` probe (the background service) the
-    /// sync may stop early to let another request in; [`Engine::sync_part`]
-    /// says so and goes on where it stopped.
+    /// Always runs to its end (never stops early for another request:
+    /// callers trust the folders to be synced afterwards); the service's
+    /// rounds use [`Engine::sync_part`].
     pub fn sync(&mut self, folder: Option<&str>) -> Result<Vec<(PullReport, PushReport)>> {
-        self.sync_part(folder, &mut BTreeSet::new())
+        crate::yielding::holding(|| self.sync_part(folder, &mut SyncCursor::default()))
             .map(|part| part.reports)
     }
 
-    /// One part of a sync (`yielding`): the folders named in `done` are
-    /// left out, and every folder synced to its end is added to it. With
-    /// `more` the sync stopped early because another request waits for the
-    /// engine; the caller hands the engine over and calls again with the
-    /// same `done` for the rest. A folder whose pull or push stopped early
-    /// is synced again from the start (its finished work is recorded and
-    /// is not repeated).
-    pub fn sync_part(
-        &mut self,
-        folder: Option<&str>,
-        done: &mut BTreeSet<String>,
-    ) -> Result<SyncPart> {
+    /// One part of a sync that may stop early for another request
+    /// (`yielding`): the folders `cursor` names as done are left out, and
+    /// every folder synced to its end is added to it. With `more` the sync
+    /// stopped early because another request waits for the engine; the
+    /// caller hands the engine over and calls again with the same `cursor`
+    /// for the rest. A folder whose pull or push stopped early is synced
+    /// again from the start (its finished work is recorded and is not
+    /// repeated). The sync fails only when every folder of the whole sync
+    /// failed, in the part that ends it.
+    pub fn sync_part(&mut self, folder: Option<&str>, cursor: &mut SyncCursor) -> Result<SyncPart> {
         let _slice = crate::yielding::slice();
         crate::logged_op!("sync", folder.unwrap_or("all folders"), {
-            self.exclusive(|e| e.sync_inner(folder, done))
+            self.exclusive(|e| e.sync_inner(folder, cursor))
         })
     }
 
-    fn sync_inner(
-        &mut self,
-        folder: Option<&str>,
-        done: &mut BTreeSet<String>,
-    ) -> Result<SyncPart> {
+    fn sync_inner(&mut self, folder: Option<&str>, cursor: &mut SyncCursor) -> Result<SyncPart> {
         // A new run: storages that rest after failures are left out from
         // the start, the others are tried (`health`).
         if self.cycle.is_none() {
@@ -8145,7 +8200,7 @@ impl Engine {
         }
         // The upkeep steps below reuse the ledger pull of the folders'
         // sync instead of listing every storage again.
-        let out = self.sync_round(|e| e.sync_round_inner(folder, done));
+        let out = self.sync_round(|e| e.sync_round_inner(folder, cursor));
         if out.is_err() {
             self.finish_storages();
         }
@@ -8155,7 +8210,7 @@ impl Engine {
     fn sync_round_inner(
         &mut self,
         folder: Option<&str>,
-        done: &mut BTreeSet<String>,
+        cursor: &mut SyncCursor,
     ) -> Result<SyncPart> {
         // A join made without reaching a storage is finished first.
         self.finish_pending_join()?;
@@ -8163,7 +8218,7 @@ impl Engine {
         self.refresh_saved_peers();
         // Every folder's pull and push record into one ledger batch, and the
         // ledger is pulled once.
-        let ((mut out, more), seq) = self.one_batch_seq(|e| e.sync_folders(folder, done))?;
+        let ((mut out, more), seq) = self.one_batch_seq(|e| e.sync_folders(folder, cursor))?;
         for (_, push) in out.iter_mut() {
             push.batch_seq = push.batch_seq.or(seq);
         }
@@ -8219,12 +8274,13 @@ impl Engine {
         })
     }
 
-    /// The folders' pulls and pushes of a sync, except those in `done`;
+    /// The folders' pulls and pushes of a sync, except those `cursor` has
+    /// done;
     /// with `true` it stopped early (`yielding`).
     fn sync_folders(
         &mut self,
         folder: Option<&str>,
-        done: &mut BTreeSet<String>,
+        cursor: &mut SyncCursor,
     ) -> Result<(Vec<(PullReport, PushReport)>, bool)> {
         if self.org_platform_block().is_some() {
             // Locked out by the organization's platform policy: read a
@@ -8275,13 +8331,19 @@ impl Engine {
         }
         // A folder that fails is reported and the others go on; the sync
         // fails only when every folder failed (`first_failure`).
-        let mut first_failure: Option<anyhow::Error> = None;
-        let mut synced = 0usize;
         let mut more = false;
-        let left: Vec<String> = names.into_iter().filter(|n| !done.contains(n)).collect();
+        let left: Vec<String> = names
+            .into_iter()
+            .filter(|n| !cursor.done.contains(n))
+            .collect();
+        let SyncCursor {
+            done,
+            synced,
+            first_failure,
+        } = cursor;
         for name in left {
             // Between folders: another request waits for the engine.
-            if crate::yielding::due() {
+            if crate::yielding::allowing(crate::yielding::due) {
                 more = true;
                 break;
             }
@@ -8314,12 +8376,12 @@ impl Engine {
                 first.get_or_insert(e);
                 (pull, push)
             };
-            let mut pull = match self.pull(&name) {
+            let mut pull = match crate::yielding::allowing(|| self.pull(&name)) {
                 Ok(p) => p,
                 Err(e) if folder_safety::paused_error(&e).is_some() => {
                     self.last_scan = None;
                     out.push(paused(e, PullReport::default())?);
-                    synced += 1;
+                    *synced += 1;
                     done.insert(name.clone());
                     continue;
                 }
@@ -8351,7 +8413,7 @@ impl Engine {
                     ..Default::default()
                 };
                 out.push((pull, push));
-                synced += 1;
+                *synced += 1;
                 more = true;
                 break;
             }
@@ -8359,7 +8421,7 @@ impl Engine {
             let scan = self.last_scan.take();
             if self.keyring.find(&name).is_none() {
                 self.defer_deletions = false;
-                synced += 1;
+                *synced += 1;
                 done.insert(name.clone());
                 continue; // converted while pulling
             }
@@ -8368,16 +8430,16 @@ impl Engine {
                 Ok(n) => pull.files_updated += n,
                 Err(e) => {
                     self.defer_deletions = false;
-                    out.push(failed(e, pull, &mut first_failure));
+                    out.push(failed(e, pull, first_failure));
                     done.insert(name.clone());
                     continue;
                 }
             }
-            match self.push_with_scan(&name, scan) {
+            match crate::yielding::allowing(|| self.push_with_scan(&name, scan)) {
                 Ok(push) => {
                     let yielded = push.yielded;
                     out.push((pull, push));
-                    synced += 1;
+                    *synced += 1;
                     if yielded {
                         // Its push stopped early: pushed again (after a
                         // pull) when the sync goes on.
@@ -8387,14 +8449,18 @@ impl Engine {
                 }
                 Err(e) if folder_safety::paused_error(&e).is_some() => {
                     out.push(paused(e, pull)?);
-                    synced += 1;
+                    *synced += 1;
                 }
-                Err(e) => out.push(failed(e, pull, &mut first_failure)),
+                Err(e) => out.push(failed(e, pull, first_failure)),
             }
             done.insert(name.clone());
+            // A folder synced to its end: the sync made progress and may
+            // stop before the next one.
+            crate::yielding::progressed();
         }
-        if synced == 0 && !more {
-            if let Some(e) = first_failure {
+        // The whole sync (every part) failed: its first error.
+        if *synced == 0 && !more {
+            if let Some(e) = first_failure.take() {
                 return Err(e);
             }
         }
