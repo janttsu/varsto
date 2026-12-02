@@ -139,7 +139,8 @@ pub use forward::{
 pub use gopro::{
     find_gopro_job, gopro_jobs_at, gopro_settings_at, BlockingGoproEnv,
     FileCounts as GoproFileCounts, FileStatus as GoproFileStatus, GoproAddOptions, GoproEnv,
-    GoproFile, GoproJob, GoproSettings, GoproState, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
+    GoproFile, GoproJob, GoproSettings, GoproState, Reuse as GoproReuse,
+    ReuseKind as GoproReuseKind, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
 };
 pub use health::{is_network_error, StorageDown, StorageHealth};
 pub use help::{help_without_vault, HelpObserved};

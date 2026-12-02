@@ -2117,6 +2117,8 @@
   "Camera address": "Kamerans adress",
   "only if the camera is not at its usual address": "bara om kameran inte finns på sin vanliga adress",
   "Also copy the low-resolution videos (.LRV)": "Kopiera även videorna med låg upplösning (.LRV)",
+  "Folder with files already copied from this camera": "Mapp med filer som redan kopierats från den här kameran",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "filer i den som är kamerans filer används i stället för att laddas ned igen; mappen läses bara",
   "Delete the files from the camera once everything is stored and checked": "Ta bort filerna från kameran när allt är lagrat och kontrollerat",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Av om du inte väljer det: kameran töms aldrig av sig själv. Du kan också ta bort filerna senare med en knapp, efter kontrollen.",
   "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-importer fungerar än så länge bara på Linux-datorer och Android-telefoner.",
@@ -2963,6 +2965,18 @@
   [
    "^(\\d+) already in the folder$",
    "$1 redan i mappen"
+  ],
+  [
+   "^(\\d+) already in Varsto$",
+   "$1 redan i Varsto"
+  ],
+  [
+   "^(\\d+) taken from earlier downloads$",
+   "$1 hämtade från tidigare nedladdningar"
+  ],
+  [
+   "^(\\d+) downloaded$",
+   "$1 nedladdade"
   ],
   [
    "^(\\d+) in conflict$",

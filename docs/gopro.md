@@ -33,6 +33,44 @@ what the folder does not have yet. A name the camera reuses after a format
 (`GX010001.MP4` with another size or time) is another file and gets a path of
 its own (`GX010001 (<size>-<time>).MP4`).
 
+## Files you already have
+
+A camera file is not downloaded when Varsto can find it already. Before a
+file is fetched, these places are searched for the same name and the same
+size:
+
+1. the destination folder, at the job's path (`100GOPRO/GX010123.MP4`) or
+   under any other path with that file name;
+2. any other folder of the vault;
+3. an optional directory of earlier downloads, given with `--already-in DIR`
+   (the Import page: Advanced, "Folder with files already copied from this
+   camera"; `already_in` in `POST /api/import/start`). It is searched
+   including its subfolders and only read. It is meant for what you copied by
+   hand, for example `wget -r -np -nH --cut-dirs=2
+   http://10.5.5.9:8080/videos/DCIM/100GOPRO/` in Termux, which leaves
+   `.../100GOPRO/GX010123.MP4`. The file's time is not required to equal the
+   camera's (the closest is tried first).
+
+A candidate counts as the same file only after it is checked against the
+camera: same size, and its first and last MiB equal the camera's (two ranged
+reads per file, as in the end-of-job check). Then:
+
+- a copy **in the vault** is neither downloaded nor imported again; the file
+  is shown as already in Varsto;
+- a copy **in the directory of earlier downloads** is imported from there
+  instead of downloaded (it is copied into the download directory first, the
+  original is never changed or removed) and follows the normal import,
+  upload, verify and confirm path;
+- a candidate that differs (same size, other bytes) is ignored: the file is
+  downloaded, and the difference is logged and shown in
+  `varsto import jobs status`.
+
+The job says "N already in Varsto, M taken from earlier downloads, K
+downloaded". Reusing a file never weakens the confirmation: a copy found in
+the vault counts for "safe to erase" only when it is itself stored (every
+block on a storage, found again by the job's last step) and its folder's
+durability policy is met; otherwise the job says which copy waits and why.
+
 ## When it is safe to erase the camera
 
 A job is **confirmed** only when all of this holds, and the page and
@@ -98,16 +136,20 @@ How the camera is listed, in this order, whichever answers: `GET
 /gopro/media/list` (Open GoPro, HERO9 and newer), `GET /gp/gpMediaList` (older
 cameras), the HTML directory index of `/videos/DCIM/` (sizes and times from a
 `HEAD` request per file). Files are read with `Range` requests of 16 MiB, so a
-dropped connection costs one window and the next step carries on from the
-`.part` file; a camera that ignores ranges is read whole. The camera is kept
-awake with `GET /gopro/camera/keep_alive`. These endpoints are written from
+dropped connection costs one window (asked for again three times at once,
+then the next step carries on from the `.part` file); a camera that ignores
+ranges is read whole. The camera is kept awake with `GET
+/gopro/camera/keep_alive`, or, on a camera that has no Open GoPro (HERO7 and
+older answer 404 there), with `GET /gp/gpControl/status` every few seconds
+during a download. Connections are never reused: an older camera closes idle
+ones without saying so. These endpoints are written from
 documentation and memory and have been tried against a fake camera only.
 
 ## Commands
 
 ```sh
 varsto import gopro [--ssid S] [--base-url U] [--folder F] [--storage NAME]... [--free-min 15%]
-                    [--download-dir DIR] [--lrv] [--min-copies N | --keep-policy]
+                    [--download-dir DIR] [--already-in DIR] [--lrv] [--min-copies N | --keep-policy]
                     [--delete-after-confirmed] [--connect-for-me] [--wifi-password-stdin] [--no-run]
 varsto import jobs list | status [JOB] [--videos] | run [JOB] [--retry-failed]
 varsto import jobs pause|resume|remove JOB
@@ -117,7 +159,7 @@ varsto import jobs delete-from-camera JOB
 A GoPro job is `gopro:<id>` (or its id, folder or network name). `status
 --videos` lists every file with its state. The interface starts a job with
 `POST /api/import/start` (`kind: "gopro"`, `ssid`, `folder`, `storages`,
-`free_min`, `include_lrv`, `delete_after`, `base_url`), keeps the device's
+`free_min`, `include_lrv`, `delete_after`, `base_url`, `already_in`), keeps the device's
 settings at `GET/POST /api/gopro/settings`, and `POST
 /api/import/jobs/gopro:<id>/pause|resume|retry|remove|delete-from-camera`
 acts on a job.
