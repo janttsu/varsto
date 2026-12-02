@@ -564,6 +564,7 @@
   "Waiting for the charger": "Väntar på laddaren",
   "Waiting for the Varsto service": "Väntar på Varsto-tjänsten",
   "Waiting for Varsto to be unlocked": "Väntar på att Varsto låses upp",
+  "Waiting for Varsto to finish its other work": "Väntar på att Varsto blir klar med annat arbete",
   "Backups": "Säkerhetskopior",
   "A backup keeps read-only snapshots of a directory of this device, encrypted, on your storages only: never on your other devices and never on a transferrer. Each snapshot is kept for the days you choose and then deleted from the storages. To get files back, restore a snapshot into a directory you name.": "En säkerhetskopia sparar skrivskyddade ögonblicksbilder av en katalog på den här enheten, krypterade, bara på dina lagringsplatser: aldrig på dina andra enheter och aldrig på en överföringsdisk. Varje ögonblicksbild sparas i det antal dagar du väljer och tas sedan bort från lagringsplatserna. För att få tillbaka filer återställer du en ögonblicksbild till en katalog du anger.",
   "Backup": "Säkerhetskopia",
