@@ -4,6 +4,27 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/share-storage` (2026-12-03)
+
+Phases 1 and 2 of `docs/plans/share-storage-to-devices.md` (the owner's
+decisions are in its section 0 and override the rest): giving an S3 storage
+to another device, started from either side, approved by a button that
+confirms the six words. Core: `storage_share.rs` (wire types, words, sealing,
+`sendable_spec`, state files, views) and `engine/storage_share.rs` (all
+operations, `storage_share_round` after `pull_messages` in every sync round,
+grant application). New record kinds 31 `storage-request` (registry key,
+newest seq wins) and 32 `storage-grant` (`kem:<recipient>` key, one record
+per grant). CLI `varsto storage share|request|requests|approve|deny|cancel|accept|decline`
+(`crates/varsto-cli/src/storage_share.rs`), local API `/api/storage/share...`
+in `desktop.rs`, service watcher `watch_storage_requests`, UI cards and
+dialogs in `ui/app.js`. Tests: `crates/varsto-core/tests/storage_share.rs`
+(two in-process devices over `rclone serve s3`, skipped without rclone: both
+start directions, wrong words, expiry, one use, wrong bucket identity,
+organization rules, removed device) and
+`crates/varsto-cli/tests/storage_share_cli.rs`. Not done: phase 3 (refresh of
+a rotated secret has the engine path and `--refresh`, no UI polish); the
+Android app only gets the shared web UI and was not built or run here.
+
 ## Branch `feat/credential-warning-all-devices` (2026-12-03)
 
 Phase 0 of `docs/plans/share-storage-to-devices.md`: the removal warning for
