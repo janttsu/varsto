@@ -1021,14 +1021,14 @@ pub fn probe_linux() -> Option<DeviceConditions> {
     }
     let (charging, battery_pct) = linux_power(Path::new("/sys/class/power_supply"));
     // NetworkManager is asked at most once a minute.
-    static NET: Mutex<Option<(std::time::Instant, (Network, bool))>> = Mutex::new(None);
-    let (network, metered) = {
+    static NET: Mutex<Option<(std::time::Instant, LinuxNet)>> = Mutex::new(None);
+    let (network, metered, ssid) = {
         let mut cached = NET.lock().unwrap_or_else(|e| e.into_inner());
         match *cached {
-            Some((at, v)) if at.elapsed() < std::time::Duration::from_secs(60) => v,
+            Some((at, ref v)) if at.elapsed() < std::time::Duration::from_secs(60) => v.clone(),
             _ => {
-                let v = linux_network().unwrap_or((Network::Unknown, false));
-                *cached = Some((std::time::Instant::now(), v));
+                let v = linux_network().unwrap_or((Network::Unknown, false, None));
+                *cached = Some((std::time::Instant::now(), v.clone()));
                 v
             }
         }
@@ -1036,6 +1036,7 @@ pub fn probe_linux() -> Option<DeviceConditions> {
     Some(DeviceConditions {
         network,
         metered,
+        ssid,
         charging,
         battery_pct,
         updated_utc: crate::util::now_utc(),
@@ -1119,10 +1120,15 @@ fn nmcli(args: &[&str]) -> Option<String> {
     status.success().then_some(out)
 }
 
-/// NetworkManager: the kind of the first connected device and whether it
-/// is metered (`yes`, `yes (guessed)`).
+/// The kind of the connected network, whether it charges by use, and the
+/// name of the connected Wi-Fi.
 #[cfg(target_os = "linux")]
-fn linux_network() -> Option<(Network, bool)> {
+type LinuxNet = (Network, bool, Option<String>);
+
+/// NetworkManager: the kind of the first connected device, whether it
+/// is metered (`yes`, `yes (guessed)`) and the Wi-Fi's name.
+#[cfg(target_os = "linux")]
+fn linux_network() -> Option<LinuxNet> {
     let text = nmcli(&["-t", "-f", "DEVICE,TYPE,STATE", "device"])?;
     let (dev, kind) = text.lines().find_map(|l| {
         let mut p = l.split(':');
@@ -1139,7 +1145,40 @@ fn linux_network() -> Option<(Network, bool)> {
     let metered = nmcli(&["-t", "-g", "GENERAL.METERED", "device", "show", &dev])?
         .trim()
         .starts_with("yes");
-    Some((network, metered))
+    let ssid = (network == Network::Wifi)
+        .then(|| {
+            nmcli(&[
+                "-t",
+                "-f",
+                "ACTIVE,SSID",
+                "device",
+                "wifi",
+                "list",
+                "ifname",
+                &dev,
+            ])
+            .and_then(|t| active_ssid(&t))
+        })
+        .flatten();
+    Some((network, metered, ssid))
+}
+
+/// The name of the network in use from `nmcli -t -f ACTIVE,SSID device wifi
+/// list` (`yes:<name>`; a colon in a name is written `\:`).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn active_ssid(text: &str) -> Option<String> {
+    text.lines().find_map(|l| {
+        let rest = l.strip_prefix("yes:")?;
+        let mut name = String::new();
+        let mut it = rest.chars();
+        while let Some(c) = it.next() {
+            match c {
+                '\\' => name.push(it.next()?),
+                c => name.push(c),
+            }
+        }
+        (!name.is_empty()).then_some(name)
+    })
 }
 
 #[cfg(test)]
@@ -1833,6 +1872,17 @@ mod tests {
         // Leaving every network is not a reason to look.
         c.post(phone(Network::None, false, true, 90));
         assert!(!c.take_round_due());
+    }
+
+    #[test]
+    fn the_connected_wifi_is_read_from_nmcli() {
+        assert_eq!(
+            active_ssid("no:Cafe\nyes:HomeNet\nno:Hotel").as_deref(),
+            Some("HomeNet")
+        );
+        assert_eq!(active_ssid("yes:Net\\: 5G\n").as_deref(), Some("Net: 5G"));
+        assert_eq!(active_ssid("no:Cafe\n"), None);
+        assert_eq!(active_ssid("yes:\n"), None);
     }
 
     #[test]
