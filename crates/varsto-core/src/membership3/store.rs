@@ -125,7 +125,7 @@ pub(crate) fn numbered(
     vault: Id16,
     kind: Kind,
     prefix: &str,
-    signer: &dyn Fn(&Id16) -> Option<VerifyingKey>,
+    signer: &dyn Fn(&Id16) -> Vec<VerifyingKey>,
 ) -> Result<BTreeMap<u64, Vec<Numbered>>> {
     let mut out: BTreeMap<u64, Vec<Numbered>> = BTreeMap::new();
     for storage in storages {
@@ -160,10 +160,13 @@ pub(crate) fn numbered(
             if !complete {
                 continue;
             }
-            let Some(pk) = signer(&e0.device) else {
-                continue;
-            };
-            if envs.iter().any(|e| e.verify(&pk).is_err()) {
+            // A device that rotated its keys signed each number with one of
+            // the keys it had.
+            let pks = signer(&e0.device);
+            if envs
+                .iter()
+                .any(|e| !pks.iter().any(|pk| e.verify(pk).is_ok()))
+            {
                 continue;
             }
             let hash = record_hash(envs.iter().map(|e| &e.body_hash));

@@ -721,9 +721,10 @@ impl Engine {
             crate::ledger3::LedgerObject::Batch(s)
             | crate::ledger3::LedgerObject::Checkpoint(s, _) => s,
         };
-        let pk = self.keys.signer.public();
-        let genuine = crate::record::SignedRecord::decode(&blob)
-            .is_ok_and(|r| r.device == me && r.seq == seq && r.verify(&pk).is_ok());
+        let pks = self.own_signing_keys3();
+        let genuine = crate::record::SignedRecord::decode(&blob).is_ok_and(|r| {
+            r.device == me && r.seq == seq && pks.iter().any(|pk| r.verify(pk).is_ok())
+        });
         if !genuine {
             log::warn!(storage = storage, key = key; "junk under this device's ledger name");
             self.ledger_alarm
@@ -1079,6 +1080,7 @@ impl Engine {
             return Ok(0);
         }
         let pk = self.keys.signer.public();
+        let pks = self.own_signing_keys3();
         let mut first_bad: Option<u64> = None;
         for (spec, backend) in self.metadata_storages(true)? {
             if spec.is_carrier() || (spec.is_cold()) {
@@ -1095,7 +1097,9 @@ impl Engine {
                 let Ok(theirs) = crate::record::SignedRecord::decode(&blob) else {
                     continue;
                 };
-                if theirs.body_hash != mine.body_hash && theirs.verify(&pk).is_ok() {
+                if theirs.body_hash != mine.body_hash
+                    && pks.iter().any(|k| theirs.verify(k).is_ok())
+                {
                     first_bad = Some(first_bad.map_or(seq, |f: u64| f.min(seq)));
                     break;
                 }
@@ -1111,6 +1115,7 @@ impl Engine {
                 continue;
             };
             let key = self.key_for3(&rec.key_id);
+            let pk = self.batch_signer3(&me, &rec.scope, seq, &pk);
             if let Ok(Some(b)) = crate::ledger3::store::check_batch(&rec, &vault, &pk, key.as_ref())
             {
                 let mut evs: Vec<_> = b.decoded().0.into_iter().map(|(_, e)| e).collect();

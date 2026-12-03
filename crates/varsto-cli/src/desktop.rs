@@ -3134,6 +3134,13 @@ fn api_unlocked(
             service.request_sync();
             Ok(serde_json::to_value(report)?)
         }
+        (Method::Post, "/api/device/rotate-keys") => {
+            // The passphrase seals the new key file: a wrong one is refused
+            // before anything is written.
+            let report = engine.rotate_device_keys(&s(input, "passphrase")?)?;
+            service.request_sync();
+            Ok(serde_json::to_value(report)?)
+        }
         // Folder membership of storage format 3 (work package 8b). Only a
         // person at the page reaches these; the background service reads
         // requests and never answers one.

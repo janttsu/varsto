@@ -596,6 +596,15 @@ enum DeviceCmd {
         #[arg(long)]
         yes: bool,
     },
+    /// Replace this device's signing key (K6) and key-exchange key (K8) with
+    /// new ones. The device keeps its id; the other devices take the new
+    /// keys from a record signed by both the old and the new key, and refuse
+    /// the old key for anything written after the rotation. A removed device
+    /// cannot rotate its keys.
+    RotateKeys {
+        #[arg(long)]
+        yes: bool,
+    },
     /// Two devices wrote the same key epoch at once (each removing a
     /// device): keep the epoch of one of them. Until then this device signs
     /// nothing.
@@ -5221,6 +5230,40 @@ fn run(cli: &Cli) -> Result<()> {
                         } else {
                             format!("still to choose: key epochs {:?}", f.unresolved())
                         }
+                    )
+                })?;
+            }
+            DeviceCmd::RotateKeys { yes } => {
+                if !*yes {
+                    bail_usage::<()>(
+                        "this replaces this device's signing and key-exchange keys: the other devices accept the new ones from a record both keys sign and refuse the old signing key for anything written afterwards. Sync first. Run again with --yes",
+                    )?;
+                }
+                let report: varsto_core::engine::RotationReport =
+                    if let Some((sf, _)) = service::status(&home) {
+                        // The running service owns the keys file: let it do the change.
+                        let base = format!("http://127.0.0.1:{}", sf.port);
+                        let body = serde_json::json!({"passphrase": passphrase()?});
+                        let r = service::http_post(
+                            &format!("{base}/api/device/rotate-keys"),
+                            &sf.token,
+                            &body.to_string(),
+                        )?;
+                        serde_json::from_str(&r)
+                            .map_err(|_| anyhow!("unexpected answer from the service: {r}"))?
+                    } else {
+                        let pass = passphrase()?;
+                        let mut engine = Engine::open(&home, &pass)?;
+                        engine.rotate_device_keys(&pass)?
+                    };
+                print(cli, &report, |r| {
+                    format!(
+                        "rotated the keys of device {} (rotation {}); {} streams of the old key cut off, {} folders re-sealed, ledger re-anchored at batch {}",
+                        &r.device_id[..8],
+                        r.rotation,
+                        r.streams_cut,
+                        r.folders_resealed,
+                        r.ledger_checkpoint
                     )
                 })?;
             }
