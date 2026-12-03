@@ -192,6 +192,19 @@ impl Engine {
         })
     }
 
+    /// What this device knows of the keys of `device` (a name or an id):
+    /// how many times it rotated them, and the first 16 hex digits of the
+    /// BLAKE3 hash of the K6 in force (to tell keys apart in a listing).
+    pub fn device_key_state(&self, device: &str) -> Option<(u64, String)> {
+        let id = members3::bin(&DeviceId::from_hex(device).ok()?).ok()?;
+        let devices = &self.f3.members.devices;
+        let k = devices.signing_key(&id)?;
+        Some((
+            devices.rotations_of(&id),
+            hex::encode(&crypto::hash(&k.to_bytes())[..8]),
+        ))
+    }
+
     /// A checkpoint of this device's own ledger up to its newest batch,
     /// signed by the K6 in force (the new one after a rotation): the
     /// batches the old key signed stay readable through it (spec 92).
@@ -210,14 +223,10 @@ impl Engine {
             .f3
             .ledger
             .contribution(&me, head.seq, |id| self.key_for3(id))?;
-        let parts = self.f3.ledger.seal_checkpoint(
-            &me,
-            head.seq,
-            own,
-            &key,
-            &key_id,
-            &self.keys.signer,
-        )?;
+        let parts =
+            self.f3
+                .ledger
+                .seal_checkpoint(&me, head.seq, own, &key, &key_id, &self.keys.signer)?;
         for (_, backend) in self.metadata_storages(false)? {
             for p in &parts {
                 backend.put_if_absent(

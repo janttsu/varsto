@@ -94,9 +94,9 @@ mod placement;
 mod protection;
 mod quotas;
 mod records3_io;
-mod rotation;
 mod repair;
 mod restic_mirror;
+mod rotation;
 mod scrub;
 mod share_ops;
 mod share_roles;
@@ -121,7 +121,6 @@ pub use backups::{
 pub use block_cache::{BlockWriter, StagedFile, BLOCK_CACHE_DIR, EXPORT_DIR};
 pub use changes_ops::{ChangeView, ChangesQuery, ChangesReport};
 pub use devinfo::DeviceDetails;
-pub use rotation::RotationReport;
 pub use disk_fetch::{
     DiskFetchSettings, DiskStep, FetchPlan, FetchPlanReport, InsertAnswer, PlanDriver, PlanFile,
     RemoteOption, StepOutcome,
@@ -182,6 +181,7 @@ pub use repair::{
     Damage, DamageKind, RepairOptions, RepairReport, RepairStatus, RepairedCopy, Unrepairable,
 };
 pub use restic_mirror::{CheckOptions, SetupReport};
+pub use rotation::RotationReport;
 pub use scrub::ScrubOptions;
 pub use share_ops::{ShareMember, ShareMembers, ShareRevokeReport};
 pub use share_roles::{ShareRoleReport, KEPT_ASIDE_DIR};

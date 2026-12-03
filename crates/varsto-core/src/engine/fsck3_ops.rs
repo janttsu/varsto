@@ -67,7 +67,12 @@ impl Commit for Sink3<'_> {
             }
             // The new batch is not the only one this storage may lack: a
             // watermark that jumped to it would hide every gap below it.
-            super::ledger3_ops::push_contiguous(self.ledger, &self.me, backend.as_ref(), std::slice::from_ref(&pubkey))?;
+            super::ledger3_ops::push_contiguous(
+                self.ledger,
+                &self.me,
+                backend.as_ref(),
+                std::slice::from_ref(&pubkey),
+            )?;
         }
         Ok(())
     }

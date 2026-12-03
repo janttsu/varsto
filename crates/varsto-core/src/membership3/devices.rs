@@ -356,7 +356,10 @@ impl DeviceRegistry {
         let epoch = epoch.unwrap_or(0);
         let recipient = recipient.unwrap_or([0u8; 16]);
         for era in self.eras.get(device).into_iter().flatten() {
-            if era.cut(kind, scope, epoch, &recipient).is_some_and(|c| seq <= c) {
+            if era
+                .cut(kind, scope, epoch, &recipient)
+                .is_some_and(|c| seq <= c)
+            {
                 return VerifyingKey::from_bytes(&era.sign_pub).ok();
             }
         }

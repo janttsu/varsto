@@ -187,7 +187,9 @@ impl<'a> Membership<'a> {
         vault_kept: BTreeMap<u32, Id16>,
         admins: Option<BTreeSet<Id16>>,
     ) -> Result<Membership<'a>> {
-        Self::open_as(vault, None, storages, sign, kem, vault_keys, vault_kept, admins)
+        Self::open_as(
+            vault, None, storages, sign, kem, vault_keys, vault_kept, admins,
+        )
     }
 
     /// `open_with_admins` for a device whose id is `me`. A device that

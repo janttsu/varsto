@@ -68,7 +68,6 @@ pub mod trust;
 mod tests;
 
 pub use devices::{device_id, DeviceRecord, DeviceRegistry};
-pub use rotation::{DeviceKeyRecord, KeyEra};
 pub use epochs::{
     FolderEpochRecord, FolderEpochs, RemovalReport, Removed, RevocationRecord, VaultEpochRecord,
 };
@@ -81,6 +80,7 @@ pub use keys::{KeyRing, VaultKeys};
 pub use member_view::MemberView;
 pub use members::{MemberDevice, MemberRegistry};
 pub use requests::{fingerprint, PendingRequest, RequestRecord};
+pub use rotation::{DeviceKeyRecord, KeyEra};
 pub use session::{EpochStart, Membership, PendingKey};
 pub use store::{flush_outbox, flush_outbox_to, outbox_waiting, Flushed, Local, Taken};
 pub use trust::Trust;

@@ -937,7 +937,11 @@ impl Engine {
                             continue;
                         };
                         if *dev == me && seq > head.seq {
-                            if self.own_signing_keys3().iter().any(|k| rec.verify(k).is_ok()) {
+                            if self
+                                .own_signing_keys3()
+                                .iter()
+                                .any(|k| rec.verify(k).is_ok())
+                            {
                                 // Another copy of this identity published ahead of us.
                                 forks.insert(DeviceId::from_bytes(dev));
                                 self.forked_self = true;
@@ -1077,7 +1081,10 @@ impl Engine {
                     crate::record::MAX_PART_READ,
                 )?
                 .and_then(|b| crate::record::SignedRecord::decode(&b).ok())
-                .filter(|b| b.verify(&self.batch_signer3(dev, &b.scope, seq, pk)).is_ok())
+                .filter(|b| {
+                    b.verify(&self.batch_signer3(dev, &b.scope, seq, pk))
+                        .is_ok()
+                })
         } else {
             None
         };

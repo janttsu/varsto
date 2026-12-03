@@ -2027,3 +2027,319 @@ fn an_owner_re_keys_a_folder_the_remover_could_not() {
     // Done once: the folder no longer lists the removed device.
     assert!(mc.rekey_after_removals(None).unwrap().is_empty());
 }
+
+// ----- key rotation (spec 92) ---------------------------------------------
+
+use super::rotation::DeviceKeyRecord;
+
+/// Put the parts of a sealed note where a storage holds them.
+fn put_parts(st: &dyn Storage, parts: &[(String, Vec<u8>)]) {
+    for (n, b) in parts {
+        assert!(st.put_if_absent(n, b).unwrap());
+    }
+}
+
+/// A `device-key` record for `device` written by hand: the body signed by
+/// `old` (or by whoever `prev_signer` names), the envelope by `envelope`.
+#[allow(clippy::too_many_arguments)]
+fn write_rotation(
+    st: &[&dyn Storage],
+    keys: &VaultKeys,
+    device: Id16,
+    rotation: u64,
+    old: &SigningKey,
+    prev_signer: Option<&SigningKey>,
+    new: &Dev,
+    envelope: &SigningKey,
+) -> Result<u64> {
+    let mut body = DeviceKeyRecord::signed(
+        &VAULT,
+        device,
+        rotation,
+        old,
+        &new.sign.public(),
+        &new.kem.public(),
+        Vec::new(),
+        Stamp {
+            lamport: 1_000,
+            device,
+        },
+    );
+    if let Some(p) = prev_signer {
+        body.prev_signature = p.sign(&body.transcript(&VAULT));
+    }
+    Writer {
+        vault: VAULT,
+        storages: st,
+        local: None,
+        device,
+        key: envelope,
+    }
+    .write(
+        &KeyRing::vault_only(device, keys),
+        &DeviceKeyRecord::stream(device),
+        Some(rotation),
+        &KeyId::Registry(keys.newest_epoch()),
+        &body,
+    )
+}
+
+#[test]
+fn a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b) = (Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    ma.refresh().unwrap();
+    let f = ma.create_folder("Docs", BTreeMap::new(), None).unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    assert!(mb.read_my_grants().holds(&f, 0));
+    let b_id = mb.me;
+    // B (an editor, not an owner) wrote a note before the rotation.
+    let before = seal_note(&mb, &b, f, 0, 1, "before");
+    put_parts(&s, &before);
+
+    // B rotates its keys.
+    let n = Dev::new();
+    mb.rotate_keys(&n.sign, &n.kem).unwrap();
+    assert_eq!(mb.me, b_id, "the device id does not change");
+    assert_eq!(mb.devices.rotations_of(&b_id), 1);
+    assert!(
+        mb.read_my_grants().holds(&f, 0),
+        "folder keys are re-sealed to the new K8"
+    );
+    assert_eq!(mb.refused.total(), 0);
+
+    // Another device accepts the new keys, and the record the old key
+    // signed before the cut-off still verifies.
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 1);
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        n.sign.public().to_bytes()
+    );
+    assert_eq!(
+        ma.devices.kem_key(&b_id).unwrap().to_bytes(),
+        n.kem.public().to_bytes()
+    );
+    assert_eq!(open_note(&ma, &before).unwrap().text, "before");
+    // The old key signs nothing past the cut-off; the new one does.
+    let by_old = seal_note(&mb, &b, f, 0, 2, "old key, after the cut-off");
+    assert!(matches!(
+        open_note(&ma, &by_old),
+        Err(Refusal::Junk(Junk::BadSignature))
+    ));
+    let by_new = seal_note(&mb, &n, f, 0, 2, "new key");
+    assert_eq!(open_note(&ma, &by_new).unwrap().text, "new key");
+    // Nor does the new key sign the numbers the old one signed.
+    assert!(mb.devices.eras[&b_id][0]
+        .cut(Kind::Notes, &f, 0, &[0u8; 16])
+        .is_some_and(|c| c == 1));
+
+    // The rotated device opens again with its new keys and still holds
+    // the folder, without any refused record.
+    let mb2 = Membership::open_as(
+        VAULT,
+        Some(b_id),
+        &st,
+        &n.sign,
+        &n.kem,
+        keys.clone(),
+        BTreeMap::new(),
+        None,
+    )
+    .unwrap();
+    assert!(mb2.read_my_grants().holds(&f, 0));
+    assert_eq!(mb2.refused.total(), 0);
+    assert_eq!(mb2.role(&b_id, &f, 0), Some(Role::Editor));
+
+    // A device record the OLD key signs afterwards, with another K8, is
+    // not adopted: the chain is the only source of keys.
+    let evil = Dev::new();
+    let forged = DeviceRecord {
+        device: b_id,
+        name: "phone".into(),
+        sign_pub: b.sign.public().to_bytes(),
+        kem_pub: evil.kem.public().to_bytes(),
+        enrol_sign_pub: b.sign.public().to_bytes(),
+        stamp: Stamp {
+            lamport: 9_999,
+            device: b_id,
+        },
+        details: None,
+    };
+    Writer {
+        vault: VAULT,
+        storages: &st,
+        local: None,
+        device: b_id,
+        key: &b.sign,
+    }
+    .write(
+        &KeyRing::vault_only(b_id, &keys),
+        &DeviceRecord::stream(b_id),
+        None,
+        &KeyId::Registry(0),
+        &forged,
+    )
+    .unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(
+        ma.devices.kem_key(&b_id).unwrap().to_bytes(),
+        n.kem.public().to_bytes()
+    );
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        n.sign.public().to_bytes()
+    );
+
+    // A second rotation chains onto the first.
+    let n2 = Dev::new();
+    let mut mb3 = Membership::open_as(
+        VAULT,
+        Some(b_id),
+        &st,
+        &n.sign,
+        &n.kem,
+        keys.clone(),
+        BTreeMap::new(),
+        None,
+    )
+    .unwrap();
+    mb3.rotate_keys(&n2.sign, &n2.kem).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 2);
+    assert_eq!(open_note(&ma, &before).unwrap().text, "before");
+    let by_first = seal_note(&mb, &n, f, 0, 2, "first new key, after its cut-off");
+    assert!(open_note(&ma, &by_first).is_err());
+    let by_second = seal_note(&mb, &n2, f, 0, 2, "second new key");
+    assert_eq!(open_note(&ma, &by_second).unwrap().text, "second new key");
+}
+
+#[test]
+fn a_rotation_signed_by_one_key_only_is_refused() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b) = (Dev::new(), Dev::new());
+    let (mut ma, mb) = (
+        device(&st, &a, &keys, "laptop"),
+        device(&st, &b, &keys, "phone"),
+    );
+    let b_id = mb.me;
+    let new = Dev::new();
+    let stranger = SigningKey::generate();
+
+    // Only the new key signs: the old key's signature is a stranger's.
+    write_rotation(
+        &st,
+        &keys,
+        b_id,
+        1,
+        &b.sign,
+        Some(&stranger),
+        &new,
+        &new.sign,
+    )
+    .unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 0);
+    assert!(ma.refused.get(Kind::DeviceKey) > 0);
+    for name in s.list("vault/device-keys/").unwrap() {
+        s.delete(&name).unwrap();
+    }
+
+    // Only the old key signs: the envelope is signed by the old key while
+    // the body carries the new one.
+    write_rotation(&st, &keys, b_id, 1, &b.sign, None, &new, &b.sign).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 0);
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        b.sign.public().to_bytes()
+    );
+    for name in s.list("vault/device-keys/").unwrap() {
+        s.delete(&name).unwrap();
+    }
+
+    // A rotation that names a key that is not the one in force.
+    write_rotation(&st, &keys, b_id, 1, &stranger, None, &new, &new.sign).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 0);
+    for name in s.list("vault/device-keys/").unwrap() {
+        s.delete(&name).unwrap();
+    }
+
+    // Both sign: it counts.
+    write_rotation(&st, &keys, b_id, 1, &b.sign, None, &new, &new.sign).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 1);
+}
+
+#[test]
+fn a_removed_device_cannot_rotate_its_keys() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let k1 = RecoveryKey::generate();
+    let (a, b, c) = (Dev::new(), Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let mut mc = device(&st, &c, &keys, "desktop");
+    ma.refresh().unwrap();
+    let f = ma
+        .create_folder("Docs", BTreeMap::new(), Some(&k1))
+        .unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    ma.approve(&f, &mc.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    mc.refresh().unwrap();
+    let (b_id, c_id) = (mb.me, mc.me);
+
+    // C rotates while it belongs; then A removes B and C.
+    let c_new = Dev::new();
+    mc.rotate_keys(&c_new.sign, &c_new.kem).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+    ma.remove_device(&b_id, 11, false, Some(&k1)).unwrap();
+    ma.remove_device(&c_id, 11, false, Some(&k1)).unwrap();
+    // What C did before its removal stays (its cut-off lists the stream).
+    ma.refresh().unwrap();
+    assert!(ma.is_revoked(&c_id));
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+
+    // B reads its removal and cannot rotate.
+    mb.refresh().unwrap();
+    assert!(mb.own_revocation.is_some());
+    let b_new = Dev::new();
+    let err = mb.rotate_keys(&b_new.sign, &b_new.kem).unwrap_err();
+    assert!(format!("{err:#}").contains("removed"), "{err:#}");
+
+    // A modified client writes the rotation anyway (both keys sign): the
+    // devices that read the removal ignore it.
+    write_rotation(&st, &keys, b_id, 1, &b.sign, None, &b_new, &b_new.sign).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 0);
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        b.sign.public().to_bytes()
+    );
+    // ... and so is a second rotation C writes after its removal.
+    let c_newer = Dev::new();
+    write_rotation(
+        &st,
+        &keys,
+        c_id,
+        2,
+        &c_new.sign,
+        None,
+        &c_newer,
+        &c_newer.sign,
+    )
+    .unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+}

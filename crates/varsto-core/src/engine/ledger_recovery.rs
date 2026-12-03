@@ -1097,7 +1097,9 @@ impl Engine {
                 let Ok(theirs) = crate::record::SignedRecord::decode(&blob) else {
                     continue;
                 };
-                if theirs.body_hash != mine.body_hash && pks.iter().any(|k| theirs.verify(k).is_ok()) {
+                if theirs.body_hash != mine.body_hash
+                    && pks.iter().any(|k| theirs.verify(k).is_ok())
+                {
                     first_bad = Some(first_bad.map_or(seq, |f: u64| f.min(seq)));
                     break;
                 }
