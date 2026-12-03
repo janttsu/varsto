@@ -328,6 +328,9 @@ struct Book {
     seen: BTreeMap<String, i64>,
     #[serde(default)]
     events: u64,
+    /// The name on this person's card (empty: the device's name).
+    #[serde(default)]
+    name: String,
 }
 
 static LOCK: Mutex<()> = Mutex::new(());
@@ -914,7 +917,24 @@ impl Letterbox {
         Ok(out)
     }
 
-    // ---- policy, events
+    // ---- name, policy, events
+
+    /// The name on this person's card, if one was set.
+    pub fn own_name(&self) -> Option<String> {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        self.load().ok().map(|b| b.name).filter(|n| !n.is_empty())
+    }
+
+    pub fn set_own_name(&self, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() || name.len() > MAX_NAME || name.chars().any(char::is_control) {
+            bail!("a name is 1 to {MAX_NAME} bytes without control characters");
+        }
+        self.with_book(|b| {
+            b.name = name.to_string();
+            Ok(())
+        })
+    }
 
     pub fn accept(&self) -> Result<Accept> {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -962,8 +982,14 @@ impl Letterbox {
         if book.own.owner_seed.is_empty() {
             book.own.owner_seed = hex::encode(rand_bytes::<32>());
         }
+        // A name chosen for the card wins over the device's name.
+        let name = if book.name.is_empty() {
+            me.name.clone()
+        } else {
+            book.name.clone()
+        };
         let content = hex::encode(crypto::hash(&postcard::to_stdvec(&(
-            &me.name,
+            &name,
             &me.url,
             me.mailbox,
             &me.devices,
@@ -978,7 +1004,7 @@ impl Letterbox {
         book.own.content = content;
         book.own.serial += 1;
         let card = Card::new(
-            &me.name,
+            &name,
             &me.url,
             me.mailbox,
             book.own.serial,
@@ -1283,11 +1309,10 @@ impl Letterbox {
                 let secret = rand_bytes::<32>();
                 book.contacts[i].send_secret = Some(hex::encode(secret));
                 let preview = intro_preview(&text, format);
-                let code = {
-                    let own = self.make_card(book, me, now)?;
-                    card_view(book, &own)?.code
-                };
-                let intro = self.queue_intro(me, &contact, &card, secret, &preview, &code, now)?;
+                let own = self.make_card(book, me, now)?;
+                let code = card_view(book, &own)?.code;
+                let intro =
+                    self.queue_intro(me, &contact, &card, secret, &preview, &code, &own.name, now)?;
                 book.outbox.push(intro);
             }
             let secret = h32(book.contacts[i].send_secret.as_deref().unwrap_or_default())?;
@@ -1348,6 +1373,7 @@ impl Letterbox {
         secret: [u8; 32],
         preview: &str,
         code: &str,
+        intro_name: &str,
         now: i64,
     ) -> Result<OutRec> {
         let pair = Pair::new(secret);
@@ -1364,7 +1390,7 @@ impl Letterbox {
                 recipient_device: dev.id,
                 recipient_mailbox: card.mailbox,
                 sent: now,
-                name: me.name.clone(),
+                name: intro_name.to_string(),
                 code: code.to_string(),
                 secret,
                 text: preview.to_string(),

@@ -30,6 +30,8 @@ mod import;
 mod import_jobs;
 mod import_jobs_cmd;
 mod import_remote;
+mod letters_cmd;
+mod letters_service;
 mod logcmd;
 mod notifications;
 mod notify_api;
@@ -523,6 +525,18 @@ enum Cmd {
     Message {
         #[command(subcommand)]
         cmd: MessageCmd,
+    },
+    /// People you can write to without sharing anything with them: your
+    /// contact card and code, adding, verifying and removing contacts.
+    Contact {
+        #[command(subcommand)]
+        cmd: letters_cmd::ContactCmd,
+    },
+    /// Letters to those contacts, through the rendezvous service: send,
+    /// read, wait for new ones, and decide who may reach your inbox.
+    Letter {
+        #[command(subcommand)]
+        cmd: letters_cmd::LetterCmd,
     },
     /// Find files by their analysis, tags and path (every word must match).
     Search {
@@ -5610,6 +5624,8 @@ fn run(cli: &Cli) -> Result<()> {
         Cmd::Org { cmd } => run_org(cli, &home, cmd)?,
         Cmd::Analysis { cmd } => run_analysis(cli, &home, cmd)?,
         Cmd::Message { cmd } => run_message(cli, &home, cmd)?,
+        Cmd::Contact { cmd } => letters_cmd::run_contact(cli, &home, cmd)?,
+        Cmd::Letter { cmd } => letters_cmd::run_letter(cli, &home, cmd)?,
         Cmd::Search {
             query,
             folder,

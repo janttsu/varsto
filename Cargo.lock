@@ -4448,6 +4448,7 @@ dependencies = [
  "tiny_http",
  "tray-icon",
  "varsto-core",
+ "varsto-rendezvous",
  "walkdir",
  "windows-sys 0.59.0",
  "zeroize",

@@ -43,6 +43,7 @@ pub mod import_remote;
 pub mod kem;
 pub mod ledger;
 pub mod ledger3;
+pub mod letterapi;
 pub mod letterbox;
 pub mod logging;
 pub mod mailbox;
