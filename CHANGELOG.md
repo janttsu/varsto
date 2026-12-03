@@ -38,6 +38,10 @@ spec still names them because sections were written as the work was done.
 - `varsto p2p status`, `GET /api/p2p` (`paths[].tried`) and the P2P page say why a relayed peer is not reached directly, for example `relayed via rendezvous (direct: quic after a rendezvous punch: ...; tcp 192.168.1.5:17893: not on our network)`, and why an unreachable one failed. A failed rendezvous punch is logged at info level.
 - CI and infrastructure: a fast Android channel. Every push to `main` that touches the app builds a signed arm64 APK (no emulator, no x86_64) and publishes it within minutes to the rolling pre-release `fast` (`varsto-fast-android-arm64.apk`, `latest.json`, `SHA256SUMS` and a `SHA256SUMS.sig` made with the daily key and marked `channel:fast`, so it cannot be replayed as a daily list). Pull request CI runs are cancelled when a newer commit is pushed; main, tag and daily runs are not. [RELEASING.md](RELEASING.md), Fast Android channel.
 
+### Removed
+
+- The migration of alpha.16's clear `share-request.json` and `org-request.json`: only the sealed `share-request.enc` and `org-request.enc` are read. A device that still has a clear request file must request again. `reset` no longer lists the old file names.
+
 ### Fixed
 
 - `POST /api/device/conditions` (and `GET`) no longer waits behind a sync: it is answered on its own thread without the engine (`conditions: not posted: timeout` 231 times in a day on a phone; the service then ran on stale conditions).
