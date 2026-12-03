@@ -61,6 +61,7 @@ pub mod parverify;
 pub mod placement;
 pub mod policy;
 pub mod pool;
+pub mod pqkx;
 pub mod price;
 pub mod progress;
 pub mod providers;
