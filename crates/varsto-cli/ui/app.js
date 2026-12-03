@@ -1661,6 +1661,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       loadAdvice(); loadAutoVerify(); loadRepair(); loadScrub();
       updateFilesHead();
       var ul = $("storages"); ul.innerHTML = "";
+      $("rotatebanner").classList.toggle("hidden", !(s.credentials_to_rotate || []).length || !!s.member);
       s.storages.forEach(function (st) {
         var where = st.kind === "s3" ? st.endpoint + " bucket " + st.bucket + (st.prefix ? "/" + st.prefix : "") + (st.storage_class ? ", class " + st.storage_class : "") : (st.kind === "rclone" ? st.remote : st.kind === "pool" ? (st.disks || []).length + " disk" + ((st.disks || []).length === 1 ? "" : "s") + ", " + (st.reserve_percent || 5) + " % kept free" : st.path);
         var li = el("li"); li.dataset.storage = st.name; var ic = el("span", "li-icon"); ic.appendChild(icon("storages")); li.appendChild(ic);
@@ -1670,9 +1671,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         if (st.cold) { title.appendChild(pill("grey", "cold")); } if (st.carrier) { title.appendChild(pill("grey", dest.length ? "transferrer for " + dest.join(", ") : "transferrer")); }
         if (st.place) { title.appendChild(pill("grey", st.place)); }
         if (st.kind === "local-dir") { where = (where || "") + " \u00b7 keeps " + (st.min_free ? (/%$/.test(st.min_free) ? st.min_free.replace("%", " %") : fmtBytes(+st.min_free)) : "5 %") + " free"; }
+        var rotate = (s.credentials_to_rotate || []).indexOf(st.name) >= 0;
+        if (rotate) { title.appendChild(pill("risk", "replace credentials")); }
         body.appendChild(title); body.appendChild(el("div", "li-sub", where || "")); li.appendChild(body);
         if (!s.member) {
           var ra = el("div", "li-actions");
+          if (rotate) { var xb = el("button", "secondary", "I have replaced them"); xb.type = "button"; xb.onclick = function () { api("POST", "/api/storage/mark-rotated", { name: st.name }).then(function () { return refreshStatus(); }).catch(function (e) { alertBox(e.message); }); }; ra.appendChild(xb); }
           if (st.kind === "local-dir") { var mb = el("button", "secondary", "Free space\u2026"); mb.type = "button"; mb.title = "Free space kept on this storage's disk"; mb.onclick = function () { editMinFree("storage", st.name, st.min_free); }; ra.appendChild(mb); }
           if (st.carrier) { var cb = el("button", "secondary", "Destination\u2026"); cb.type = "button"; cb.onclick = function () { carrierDestination(st.name, dest); }; ra.appendChild(cb); }
           if (!st.carrier) { var db = el("button", "secondary drain-btn", "Drain\u2026"); db.type = "button"; db.title = "Empty this storage onto the others, without weakening any policy"; db.onclick = function () { drainStorage(st.name); }; ra.appendChild(db); }

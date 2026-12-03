@@ -2147,7 +2147,10 @@
   "Not safe to erase yet:": "Inte säkert att tömma än:",
   "pausing": "pausar",
   "deleting the copied files from the camera": "tar bort de kopierade filerna från kameran",
-  "waiting for the first listing": "väntar på första listan"
+  "waiting for the first listing": "väntar på första listan",
+  "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "En borttagen enhet kan fortfarande ha inloggningsuppgifterna för de lagringsplatser som är markerade nedan. Byt dem hos lagringsleverantören och bekräfta sedan här.",
+  "replace credentials": "byt inloggning",
+  "I have replaced them": "Jag har bytt dem"
  },
  "patterns": [
   [

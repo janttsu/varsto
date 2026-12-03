@@ -4178,6 +4178,12 @@ fn api_unlocked(
         (Method::Get, "/api/storage/known") => {
             Ok(serde_json::to_value(engine.storage_directory()?)?)
         }
+        // The user replaced the credentials of a storage at the provider after a
+        // device was removed: clear its mark (`varsto storage mark-rotated`).
+        (Method::Post, "/api/storage/mark-rotated") => {
+            engine.mark_credentials_rotated(&s(input, "name")?)?;
+            Ok(json!({"ok": true, "credentials_to_rotate": engine.credentials_to_rotate()}))
+        }
         (Method::Get, "/api/storage/costs") => Ok(serde_json::to_value(engine.storage_estimates()?)?),
         (Method::Post, "/api/storage/price") => {
             let name = s(input, "name")?;
