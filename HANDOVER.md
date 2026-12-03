@@ -448,7 +448,7 @@ two branches added functions at the same place (both kept).
 
 ## Remote-run YouTube and torrent imports (branch `feat/import-remote-run`)
 
-Section B of `/mnt/ssd/varsto-plans/gopro-yt-power.md`: a phone queues, a
+Section B of the GoPro/YouTube power plan: a phone queues, a
 computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
 [docs/torrents.md](docs/torrents.md) ("Run on another device").
 
@@ -610,7 +610,7 @@ computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
   uses the `VARSTO_ANDROID_*` secrets. The private keys live only on the
   maintainer's machine (`~/.config/varsto-release/`, mode 600) and are never
   printed or committed.
-- Local builds go to `/mnt/ssd/varsto-lab/cargo-target-<branch>` with
+- Local builds go to `<big-disk>/varsto-lab/cargo-target-<branch>` with
   `-j 2`; the root disk is nearly full. Prefer CI for anything heavier than a
   unit test. The packaging scripts read `<repo>/target`, so for them link
   `target` to that directory instead of setting `CARGO_TARGET_DIR`
