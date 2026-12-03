@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Varsto: шифрованная синхронизация и резервное копирование файлов в вашем собственном хранилище данных</title>
-<meta name="description" content="Varsto хранит зашифрованные копии ваших файлов в хранилище данных, которое у вас уже есть, и сообщает, когда у файла их уже недостаточно.">
+<meta name="description" content="Varsto синхронизирует ваши файлы между устройствами и хранит зашифрованные копии там, где вы решите: на диске дома, у выбранного вами облачного провайдера или в обоих местах. Менять можно в любой момент.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/ru/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Varsto: шифрованная синхронизация и резервное копирование файлов в вашем собственном хранилище данных">
-<meta property="og:description" content="Varsto хранит зашифрованные копии ваших файлов в хранилище данных, которое у вас уже есть, и сообщает, когда у файла их уже недостаточно.">
+<meta property="og:description" content="Varsto синхронизирует ваши файлы между устройствами и хранит зашифрованные копии там, где вы решите: на диске дома, у выбранного вами облачного провайдера или в обоих местах. Менять можно в любой момент.">
 <meta property="og:url" content="https://varsto.net/ru/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/ru/","description":"Varsto хранит зашифрованные копии ваших файлов в хранилище данных, которое у вас уже есть, и сообщает, когда у файла их уже недостаточно.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/ru/","description":"Varsto синхронизирует ваши файлы между устройствами и хранит зашифрованные копии там, где вы решите: на диске дома, у выбранного вами облачного провайдера или в обоих местах. Менять можно в любой момент.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../ru/blog/feed.xml">
 <link rel="stylesheet" href="../assets/css/site.css?v=c2d24e0110">
 <script src="../assets/js/theme.js?v=c66b8308e9"></script>
@@ -61,23 +61,45 @@
   <div class="wrap">
     <section class="hero">
       <canvas class="field" id="field" aria-hidden="true"></canvas>
-      <h1>Ваши файлы должны существовать больше чем в одном месте. Вы должны это видеть.</h1>
-      <p class="lead">NAS, бакет, за который вы уже платите, диски в ящике. Varsto держит там зашифрованные копии и сообщает, когда у файла их стало мало, раньше чем вы обнаружите это, потому что файл понадобился. Без учётной записи и без сервера, который хранит файлы.</p>
-      <div class="cta"><a class="button" href="how-it-works/">Как это устроено</a> <a class="button secondary" href="compare/syncthing/">В сравнении с Syncthing</a></div>
+      <h1>Ваши файлы, личные и в безопасности, в хранилище по вашему выбору.</h1>
+      <p class="lead">Varsto синхронизирует ваши файлы между компьютерами и телефоном. Зашифрованные копии он хранит там, где решите вы: на диске дома, у выбранного вами облачного провайдера или в обоих местах. Открыть их могут только ваши собственные устройства. Создавать учётную запись не нужно.</p>
+      <div class="cta"><a class="button" href="downloads/">Скачать тестовую версию</a> <a class="button secondary" href="use-cases/">Примеры из жизни</a></div>
     </section>
-    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-ru/desktop-where-dark.png?v=0" alt="Где ваши данные: Varsto прослеживает каждую папку до хранилищ данных и устройств, где лежат её блоки, и считает, сколько копий у каждого блока." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-ru/desktop-where-light.png?v=0" alt="Где ваши данные: Varsto прослеживает каждую папку до хранилищ данных и устройств, где лежат её блоки, и считает, сколько копий у каждого блока." width="976" height="669" loading="lazy"></picture></div></figure>
+    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-ru/desktop-where-dark.png?v=0" alt="Приложение Varsto показывает, где ваши данные: каждую папку, места, где она хранится, и сколько есть копий." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-ru/desktop-where-light.png?v=0" alt="Приложение Varsto показывает, где ваши данные: каждую папку, места, где она хранится, и сколько есть копий." width="976" height="669" loading="lazy"></picture></div></figure>
 
     <div class="home">
 
-    <h2>Зачем это вам</h2>
+    <h2>Что вы получаете</h2>
     <div class="grid">
-      <section class="card"><h3>Вы хотите знать, что копия действительно есть</h3><p>Каждое устройство подписывает, что оно сохранило и что проверило. Правило вроде «одна дома, одна в другом месте, проверена в этом месяце» предупреждает, когда оно перестаёт выполняться. <a href="features/#ledger">Журнал учёта и правила хранения</a>.</p></section>
-      <section class="card"><h3>Хранилище данных у вас уже есть</h3><p>Папка на этом компьютере, NAS, бакет S3, удалённое хранилище rclone. Они видят шифротекст и размеры, но не имена и не содержимое. Создавать учётную запись не нужно. <a href="features/#storage">Собственное хранилище данных</a>.</p></section>
-      <section class="card"><h3>Диск в ящике должен считаться</h3><p>Поставьте диск в док-станцию, пусть он заполнится тем, у чего меньше всего копий, и извлеките его, когда он сообщит, что это безопасно. Когда он вернётся, он по-прежнему считается копией дома. <a href="features/#disks">Пулы дисков</a>.</p></section>
-      <section class="card"><h3>Потерянный ноутбук не должен стать концом</h3><p>Ключи остаются на ваших устройствах, слова восстановления — на бумаге. Удалите потерянное устройство, и остальные продолжат работу. Чужой NAS может хранить копии, которые не может прочитать. <a href="features/#replicas">Копии, которые нельзя прочитать</a>.</p></section>
+      <section class="card"><h3>Ваши файлы остаются личными</h3><p>Файлы шифруются на вашем устройстве, прежде чем куда-либо уйти. Провайдер хранилища видит, что какие-то данные есть, и какого они размера. Имён файлов и содержимого он не видит. Ключи остаются на ваших устройствах. <a href="how-it-works/#visibility">Кто что видит</a>.</p></section>
+      <section class="card"><h3>Вы выбираете, где они хранятся</h3><p>Папка на вашем компьютере, домашний сервер, внешний диск или облачное хранилище выбранного вами провайдера. Можно использовать несколько сразу. Учётной записи Varsto нет, и у Varsto нет сервера, на котором лежали бы ваши файлы. <a href="features/#storage">Собственное хранилище данных</a>.</p></section>
+      <section class="card"><h3>Меняйте провайдера, когда захотите</h3><p>Нашли провайдера дешевле или перестали доверять прежнему? Добавьте новое хранилище, и Varsto перенесёт в него ваши файлы. Последнюю копию чего бы то ни было он никогда не удаляет. Файлы на ваших устройствах остаются как есть.</p></section>
+      <section class="card"><h3>На компьютере и на телефоне</h3><p>Linux, Windows, macOS и Android. Изменили файл на одном устройстве, и остальные получили изменение. Телефон может показать папку, не скачивая её целиком. Версия для iPhone пока экспериментальная.</p></section>
+      <section class="card"><h3>Работает, даже когда нет интернета</h3><p>Устройства в одной сети отправляют файлы прямо друг другу, совсем без интернета. Вдали от дома они тоже соединяются напрямую, когда могут. Хранилище догоняет, когда связь возвращается. <a href="features/#p2p">От устройства к устройству</a>.</p></section>
+      <section class="card"><h3>Проверяет ваши файлы и чинит их</h3><p>Диски изнашиваются, и файл может испортиться так, что никто не заметит. Varsto в фоне заново проверяет сохранённые копии. Пропавшая или повреждённая копия восстанавливается из другой, целой. Если это невозможно, Varsto вам сообщит.</p></section>
+      <section class="card"><h3>Вы видите, что копии существуют</h3><p>Задайте правило вроде «одна копия дома, одна в другом месте, проверена в этом месяце». Varsto показывает, где хранится каждая папка, и предупреждает, когда правило перестаёт выполняться, раньше чем вы узнаете об этом, потому что файл понадобился. <a href="features/#ledger">Правила и предупреждения</a>.</p></section>
+      <section class="card"><h3>Безопасный общий доступ для семьи и коллег</h3><p>Поделитесь папкой с другим пользователем Varsto. Открыть её смогут только те, кого вы одобрите. Вы оба сверяете шесть слов, по телефону или лично, чтобы убедиться, что это действительно тот человек. В команде может быть администратор, который впускает новых людей и убирает тех, кто ушёл. <a href="features/#replicas">Общий доступ</a>, <a href="features/#organizations">команды</a>.</p></section>
+      <section class="card"><h3>Потерянный ноутбук — не конец</h3><p>Удалите потерянное или украденное устройство с любого другого своего устройства. Храните слова восстановления на бумаге. С ними и вашим хранилищем новое устройство вернёт ваши файлы. <a href="features/#recovery">Восстановление</a>.</p></section>
+      <section class="card"><h3>Без привязки</h3><p>Ваши файлы лежат в хранилище, которое принадлежит вам, а не нам. Код открыт. Если проект Varsto завтра закроется, ваши устройства продолжат синхронизироваться. <a href="compare/">В сравнении с другими программами</a>.</p></section>
     </div>
 
-    <p>Это альфа-версия, и ни архитектура, ни код не проходили аудит. <a href="how-it-works/">Как устроено шифрование</a>, <a href="../docs/threat-model.html">модель угроз</a> (на английском) и <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">что изменилось в этой версии</a>. Сборки лежат на <a href="downloads/">странице загрузок</a>.</p>
+    <h2>Пример</h2>
+    <p>Анна хранит семейные фотографии на ноутбуке. Varsto кладёт одну зашифрованную копию на диск дома, а другую — к облачному провайдеру, которого она выбрала. Телефон показывает те же фотографии. Однажды файл на домашнем диске портится. Varsto замечает это, восстанавливает его из облачной копии и сообщает Анне. Через год Анна переходит к провайдеру подешевле. Её файлы и папки остаются точно такими же, как были. <a href="use-cases/">Другие примеры</a>.</p>
+
+    <h2>Как начать</h2>
+    <ul>
+      <li>Установите Varsto на компьютер, а если хотите, и на телефон.</li>
+      <li>Запишите слова восстановления, которые он покажет. Их больше ни у кого нет, поэтому это единственный путь назад, если вы потеряете все устройства.</li>
+      <li>Скажите Varsto, где хранить копии: на диске, на домашнем сервере, у облачного провайдера.</li>
+      <li>Выберите папки. Остальное Varsto делает в фоне.</li>
+    </ul>
+    <p>Сборки лежат на странице <a href="downloads/">загрузок</a>, а <a href="../docs/quick-start.html">быстрый старт</a> (на английском) проведёт вас через первую настройку.</p>
+
+    <h2>Прежде чем на него полагаться</h2>
+    <p>Varsto — это альфа-версия, то есть ранняя тестовая версия. В ней могут быть ошибки, из-за которых теряются данные. Никто вне проекта пока не проверял ни архитектуру, ни код. Не храните в Varsto единственную копию чего бы то ни было.</p>
+
+    <h2>Для тех, кого интересуют подробности</h2>
+    <p><a href="how-it-works/">Как это устроено</a> объясняет шифрование, ключи и синхронизацию. <a href="../docs/threat-model.html">Модель угроз</a> (на английском) говорит, от чего Varsto защищает, а от чего нет. <a href="features/">Возможности</a> перечисляет всё подробно, а <a href="compare/">Сравнение</a> ставит Varsto рядом с Syncthing, Resilio Sync и другими. Исходный код лежит на <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>. Смотрите также <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">что изменилось в последней версии</a>.</p>
 
     <h2>Последнее из блога</h2>
     <ul class="posts"><li><time datetime="2026-12-01">2026-12-01</time> <a href="blog/2026-12-01-post-quantum-encryption.html">Постквантовое шифрование: почему сейчас, что использует Varsto и остаётся ли оно надёжным</a><br><span class="note">Почему файлы, которые хранятся десятилетиями, нужно защищать от квантовых компьютеров уже сейчас, какие алгоритмы использует Varsto и что для них значат результаты о решётках, опубликованные вчера Anthropic.</span></li>
