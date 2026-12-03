@@ -8,7 +8,7 @@ English only, no personal data, no secrets.
 
 Crypto plan WP2 (updater): releases and daily builds carry Ed25519 AND
 SLH-DSA-SHAKE-256s (FIPS 205) signatures; the updater needs both. Spec
-section 88, RELEASING.md ("Two signatures"), CHANGELOG `## Unreleased`.
+section 89, RELEASING.md ("Two signatures"), CHANGELOG `## Unreleased`.
 
 - `crates/varsto-slhdsa/src/lib.rs` (format, verify, signing half),
   `update.rs` (`PublicKey` has both keys; `verify_signature` takes both

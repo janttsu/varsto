@@ -2976,7 +2976,7 @@ CLI's `folder_network_rule_waiting_line_and_do_it_now` and
 `upkeep_steps_have_classes_and_wait_for_the_charger`; the day's escape under
 power saving with the conditions' test clock (`advance_clock_for_tests`).
 
-## 88. Update verification: two signatures (Ed25519 and SLH-DSA-SHAKE-256s)
+## 89. Update verification: two signatures (Ed25519 and SLH-DSA-SHAKE-256s)
 
 Supersedes the single-signature description of section 67 and of "Self-update"
 for every signed file the updater trusts: the release `SHA256SUMS`, the release
