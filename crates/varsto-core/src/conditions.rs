@@ -602,12 +602,10 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
                 }
             }
             WifiNames::Except(names) => {
-                if !on_wifi {
-                    Go
-                } else if name.is_some_and(|s| !names.iter().any(|n| n == s)) {
+                // On a network left out, or one whose name is not known, it waits.
+                if !on_wifi || name.is_some_and(|s| !names.iter().any(|n| n == s)) {
                     Go
                 } else {
-                    // On a network left out, or one whose name is not known.
                     Wait(Reason::Ssid)
                 }
             }
@@ -1608,7 +1606,7 @@ mod tests {
         assert!(FolderNetwork::from_parts(true, "some", names(&["x"])).is_err());
         let r = FolderNetwork::only(true, names(&["HomeNet"]));
         assert_eq!(r.parts(), ("only", &names(&["HomeNet"])[..]));
-        assert_eq!(r.clone().with_mobile(false).mobile, false);
+        assert!(!r.clone().with_mobile(false).mobile);
         // What an older version stored still reads.
         for (json, want) in [
             ("\"any\"", FolderNetwork::Any),

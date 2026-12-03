@@ -14,20 +14,53 @@ the membership of the vault) are small and go on any network, so the other
 devices learn at once that you took a photo or renamed a file, and you see
 what they changed. Only the blocks, the contents of the files, wait.
 
-## Sync on: any network or Wi-Fi only
+## Sync on: mobile data and Wi-Fi networks
 
-Each folder has a "Sync on" setting on each device (Folders, the folder's
-menu, "Sync settings…"):
+Each folder has two choices on each device (Folders, the folder's menu,
+"Sync settings…"):
 
-- **Wi-Fi only** (the default on a phone): blocks of the folder move only on
-  a Wi-Fi or a wired network that does not charge by use. Mobile data, a
-  phone's hotspot and a Wi-Fi marked "metered" count as mobile data.
-- **Any network** (the default on a computer): blocks move whatever the
-  network.
+- **Sync over mobile data**, yes or no. **No** (the default on a phone): the
+  folder's blocks move only on a Wi-Fi or a wired network that does not
+  charge by use. Mobile data, a phone's hotspot and a Wi-Fi marked
+  "metered" count as mobile data. **Yes** (the default on a computer):
+  blocks move whatever the network.
+- **Wi-Fi networks**: any Wi-Fi network, only the networks on a list (an
+  allow-list: "only these"), or every network except those on a list (a
+  deny-list: "all except these"). Names are matched exactly, capital
+  letters included. The list is typed one name per line; where the device
+  can tell which Wi-Fi it is on, a button adds the connected network with
+  one tap. The names count for Wi-Fi only: with mobile data allowed, an
+  allow-list does not stop the folder on mobile data.
 
-From the command line: `varsto folder network <folder> any|wifi|default`.
-Rules by Wi-Fi network name are not supported yet (no device reports the
-name of its Wi-Fi).
+A folder waits (the Overview says "Waiting for a Wi-Fi network the folder
+allows") when the device is on a Wi-Fi the rule leaves out, or cannot tell
+the name of its Wi-Fi: a rule that cannot be checked is not assumed met,
+whether it is an allow-list or a deny-list. The folder goes on as soon as
+the name is known or the device is on another network.
+
+From the command line:
+
+```
+varsto folder network <folder> any|wifi|default
+varsto folder network <folder> ssid:HomeNet,Cabin          # only these, not on mobile data
+varsto folder network <folder> --mobile false --except Hotel # every Wi-Fi but Hotel, no mobile data
+varsto folder network <folder> --mobile true --only HomeNet  # mobile data, or HomeNet
+varsto folder network <folder> --any-wifi                    # take the list away
+```
+
+`--only` and `--except` are repeated for each name (a comma in a name is no
+problem there); the text forms take `any;only=<names>`,
+`wifi;except=<names>` and so on, with a backslash before a comma, a
+semicolon or a backslash inside a name. Flags that are left out keep what the
+folder has now.
+
+On Android, Android lets an app read the name of the connected Wi-Fi only
+with the location permission. Varsto asks for it only when you tap "Allow
+reading the Wi-Fi name" in a folder's settings, uses it for the name alone
+and never reads your location. Android hides the name from an app that is
+not shown, so the app keeps the name it read while it was shown for as long
+as the phone stays on that network; a name it never got to read counts as
+unknown. On a Linux computer the name comes from NetworkManager.
 
 A device that reports no network (iOS, macOS and Windows for now) enforces
 no rule; its folders show "any network".
@@ -53,9 +86,14 @@ over mobile data for this import" under Advanced to upload at once.
 On a phone:
 
 - Verification, the bit-rot check and repair, forwarding, drains, backups
-  and restic wait for the charger and an unmetered network. When a
-  folder's durability policy is not met, verification, the bit-rot check and
-  repair also run on a battery of at least 50 %.
+  and restic wait for the charger and an unmetered network (a metered Wi-Fi
+  or a hotspot is not one). When a folder's durability policy is not met,
+  verification, the bit-rot check and repair also run on a battery of at
+  least 50 % (still never on a metered network).
+- A verification, bit-rot check or repair that the service already started
+  stops at its next batch when the conditions stop allowing it (the charger
+  is unplugged, the phone leaves its Wi-Fi), and goes on from there at the
+  next run. A check you start yourself does not stop.
 - Uploads on battery need at least 30 %. A file held back for a day goes
   anyway (still only on the networks the folder allows).
 - Under 15 % on battery or with power saving on, only file names and changes
@@ -69,8 +107,9 @@ On a phone:
   them from the storages.
 
 On a Linux laptop on battery, verification, the bit-rot check and repair wait
-for the charger; syncing, backups and the rest do not. A computer without a battery behaves as it
-always has.
+for the charger; syncing, backups and the rest do not. On any computer, verification, the bit-rot check, repair and the other upkeep wait
+on a network that charges by use (mobile data, a hotspot, a Wi-Fi marked metered).
+A computer without a battery on an ordinary network behaves as it always has.
 
 ## Do it now
 
@@ -91,17 +130,37 @@ camera is let go, the app posts the new conditions and a round starts at once.
 
 ## Where the conditions come from
 
-- **Android:** the app reads the default network (so a camera's own Wi-Fi
-  without internet never counts as Wi-Fi; behind a VPN the network
-  underneath counts), the battery, power saving and the thermal state, and
-  posts them to the service on every change and every five minutes. The
+- **Android:** the app reads the network, the battery, power saving and the
+  thermal state, and posts them to the service on every change and every
+  five minutes. A Wi-Fi with validated internet wins: when Wi-Fi and mobile
+  data are both up, the service is pinned to the Wi-Fi (see below) and the
+  conditions describe the Wi-Fi, even when Android's default network is
+  mobile data. A camera's own Wi-Fi (no internet) never counts as Wi-Fi.
+  Behind a VPN nothing is pinned (that would route around the VPN) and the
+  network underneath counts. The
   service keeps the last ones in `state/device-conditions.json` on the
   phone; conditions older than 20 minutes count as the worst case (mobile
   data, on battery) until the app posts again.
 - **Linux:** the service reads `/sys/class/power_supply` and NetworkManager's
-  metered flag (`nmcli`, at most three seconds, once a minute). `VARSTO_CONDITIONS=off` turns this
+  metered flag and the connected Wi-Fi's name (`nmcli`, at most three seconds, once a minute). `VARSTO_CONDITIONS=off` turns this
   off.
 - **iOS, macOS, Windows:** nothing yet; everything runs as before.
+
+### Wi-Fi first on a phone
+
+The sync service is a child process of the Android app, so the app's own
+network binding does not reach it. The app picks the Wi-Fi it wants used (a
+network with validated internet that is not a VPN, never while joined to a
+camera's Wi-Fi) and posts its handle as `net_handle` with the conditions;
+the service binds itself to that network (`android_setprocnetwork` for every
+new socket and DNS lookup, `android_setsocknetwork` for the peer-to-peer
+socket that exists already) and lets go when the phone posts none, or when it
+has heard nothing from the phone for twenty minutes. With a Wi-Fi that has no
+validated internet, nothing is pinned and the default network is reported as
+it is: a folder that must stay off mobile data then waits, and nothing of it
+is sent over mobile data. File names and changes still go on any network.
+Connections the service already had open when the binding changed (a storage
+connection kept alive) end on their own; new ones use the new network.
 
 The camera upload of earlier versions had an "Only on Wi-Fi" switch. It is
 gone: the camera folder's "Sync on" decides. "Only while charging" stays.
@@ -109,9 +168,14 @@ gone: the camera folder's "Sync on" decides. "Only while charging" stays.
 ## For developers
 
 `POST /api/device/conditions` takes `{network: none|wifi|ethernet|cellular|unknown,
-metered, roaming, data_saver, ssid, charging, battery_pct, power_save,
+metered, roaming, data_saver, ssid, net_handle, charging, battery_pct, power_save,
 thermal, camera_link, updated_utc}` and answers what is in force; `GET` shows it.
-`POST /api/folder/network {folder, network}`; `POST /api/sync {"now": true}`
+`POST /api/folder/network {folder, network}` (`any`, `wifi`, `ssid:<names>`,
+`any;except=<names>` ..., or `default`) or `{folder, mobile, wifi: any|only|except,
+ssids: [names]}` (parts left out keep their value; names as a list need no
+escaping); every folder row of `GET /api/status` carries `network`,
+`network_text`, `network_mobile`, `network_wifi` and `network_ssids`.
+`POST /api/sync {"now": true}`
 is "Do it now". The route is answered on its own thread, without the engine or the state lock,
 so it works during a sync. `GET /api/service/busy` (also engine-free) says whether a job, a task or an upload runs
 (`busy`, `job`, `tasks`, `uploads`, `camera_link`); the Android app holds its wake lock by it. `GET /api/status` and `GET /api/service` carry `waiting`
