@@ -4,6 +4,17 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/format4-core` (2026-12-03)
+
+Work package 1 of the crypto plan: storage format 4 core. Spec section 88; sections 11 and 77 point to it.
+
+- `algs.rs` is the registry (ids 0 classical-only, 1 format 3, 2 current; everything else refused). `record::FORMAT` is 4. `sig_alg` is in the signed message, the KEM tag is the first byte of a `kem:` body and the first AAD field (`body_aad(..., kem_alg)`), `Junk::BadAlgorithm` is the refusal.
+- ML-DSA-87 and ML-KEM-1024 (`crypto.rs`, `kem.rs`, `record/envelope.rs` constants). Known-answer data in `crates/varsto-core/src/testdata/` was made with OpenSSL 4.1 (`genpkey -pkeyopt hexseed:`, `pkeyutl -sign -pkeyopt deterministic:1`, `-encap`); the seeds are in the tests.
+- `PassphraseParams::new()` gives 256 MiB (t=3) on desktop and the 64 MiB floor on Android/iOS and in this crate's own unit tests (so the suite is quick). `desktop()` is the explicit 256 MiB form; the floor check in `passphrase_key` is unchanged, so existing 64 MiB files unlock. Integration tests and the CLI use the 256 MiB default and are slower.
+- RUSTSEC-2026-0620 fixed by `ed25519-dalek` 3, `curve25519-dalek` 5.1 and `spake2 =0.5.0-pre.0` (features `getrandom`, `std`); one `curve25519-dalek` is left in the tree. `ed25519-dalek` 3 wants `rand_core` 0.10, so keys are made from `OsRng` seed bytes (`from_bytes`), not `generate`. Watch for a stable `spake2` 0.5 and move to it.
+- Not done here (other work packages): hybrid ids on the transport, pairing, rendezvous owner keys, device-key rotation, the updater's SLH-DSA signature. The legacy 32-byte Ed25519-only key type is still in `crypto.rs` for alpha-0 ledger objects; records never accept it.
+- The post-quantum crates are unaudited (RustCrypto `ml-kem`, `ml-dsa`).
+
 ## Branch `fix/android-keepalive` (2026-12-02)
 
 From real phone logs (Samsung, Android 17, travelling): the app log and the
