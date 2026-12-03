@@ -4,6 +4,48 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/folder-network-rules` (2026-12-03)
+
+A folder's network rule is two choices, and the Android service is pinned to
+the Wi-Fi. User guide `docs/battery-and-mobile-data.md`, spec section 87.
+
+- `FolderNetwork` is now `{mobile: bool, wifi: Any | Only(names) | Except(names)}`
+  (`conditions.rs`); `FolderNetwork::Any` and `::WifiOnly` are consts, so call
+  sites are unchanged; old stored values (`"any"`, `"wifi-only"`,
+  `{"ssids": [..]}`) still read. Text form for the command line
+  (`any`, `wifi`, `ssid:a,b`, `any;except=a,b`, backslash escapes), arrays for
+  the API and the page (`RuleEdit` merges parts onto the rule in force).
+  `decide`: mobile off and on mobile data or a metered network waits (`wifi`);
+  then the names, for Wi-Fi only; an unknown name waits (`ssid`) for both
+  lists; an allow-list waits on Ethernet. Upkeep and Check now wait on a
+  metered network on a computer too.
+- A change of Wi-Fi name, network or metered flag sets `round_due`.
+- Checks the service starts (`CheckGate`, thread-local, put up around the
+  verify/scrub/repair steps in `run_upkeep`) stop between results in
+  `parverify::run_ordered`, `scrub3::scrub_packs` and the repair queue; the
+  sweeps are not marked done on an early stop. A person's run has no gate.
+  `Pool::verify_disk`/`verify_objects` are not reachable from a gated step
+  (only `disk check` and disk insertion call them); if that changes, guard
+  `last_verified_utc` on the handed count.
+- `netbind.rs`: the service is a child process of the app, so the app's
+  `bindProcessToNetwork` does not reach it. The app posts `net_handle`; the
+  service calls `android_setprocnetwork` / `android_setsocknetwork` (dlopen of
+  `libandroid.so`; the QUIC socket follows through `netbind::follow`, and is
+  cleared with network 0 when the pin goes). A failed bind makes the posted
+  conditions cellular/metered (`DeviceConditions::pin_failed`); release is
+  after the new conditions are posted; a service that hears nothing for 20
+  minutes lets go. Kept-alive S3 connections (ureq: idle 15 s) and requests in
+  flight stay on the network they started on.
+- Android: `Conditions.kt` picks a validated, non-VPN Wi-Fi (never under a
+  VPN or on the camera link), reports it and its name, pins the service to it.
+  The name needs `ACCESS_FINE_LOCATION`, asked only from the folder settings
+  (`VarstoAndroid.requestWifiNameAccess`); the last name read is kept per
+  network handle. Linux reads the name with `nmcli`.
+- Not built locally (no Android SDK here; CI builds it) and not tried on a
+  phone. To try: both radios up, Wi-Fi without validated internet, Wi-Fi
+  dropped mid-sync, the name in the background and with location services off,
+  `libandroid.so` from the exec'd service, loopback while bound.
+
 ## Branch `fix/android-keepalive` (2026-12-02)
 
 From real phone logs (Samsung, Android 17, travelling): the app log and the
@@ -171,8 +213,7 @@ Section C of the GoPro/YouTube/power plan: device conditions. User guide
   otherwise `waiting_network`, files stay in the spool). The per-job
   "Upload over mobile data for this import" (`mobile_data`, `--mobile-data`,
   the Advanced checkbox) lifts the folder's network rule for that job.
-- Open: the SSID allow-list (the enum exists; the CLI and API refuse
-  `ssid:` until a provider reports SSIDs); iOS/macOS/Windows providers; Linux reads no SSID; the camera
+- Open: iOS/macOS/Windows providers; the camera
   upload's old "Only on Wi-Fi" choice is not carried into the folder rule
   (the phone default is Wi-Fi only, which is what it asked for; a user who
   had it off gets Wi-Fi only too, by the owner's decision).

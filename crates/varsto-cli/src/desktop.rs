@@ -1825,13 +1825,25 @@ fn device_conditions(method: &Method, input: &Value) -> Result<Value> {
     if *method == Method::Post {
         if input.get("clear").and_then(|v| v.as_bool()) == Some(true) {
             c.clear();
-            netbind_apply(None);
+            netbind_release();
         } else {
-            let posted: varsto_core::conditions::DeviceConditions =
+            let mut posted: varsto_core::conditions::DeviceConditions =
                 serde_json::from_value(input.clone()).context("device conditions")?;
-            // The phone pins the service to the Wi-Fi it chose (or lets go).
-            netbind_apply(posted.net_handle);
+            // The phone pinned the service to the Wi-Fi it reports: bind first, and
+            // only a binding that holds lets the conditions say so (none made: the
+            // traffic may ride mobile data, which is what they then say).
+            if let Some(handle) = posted.net_handle {
+                if let Err(e) = varsto_core::netbind::apply(Some(handle)) {
+                    log::warn!("could not bind to the network the phone chose: {e}");
+                    posted = posted.pin_failed();
+                }
+            }
+            let pinned = posted.net_handle.is_some();
             freed = c.post(posted).freed;
+            // Let go after the new conditions are in force, not before.
+            if !pinned {
+                netbind_release();
+            }
         }
     }
     let mut v = serde_json::to_value(c.view())?;
@@ -1839,11 +1851,10 @@ fn device_conditions(method: &Method, input: &Value) -> Result<Value> {
     Ok(v)
 }
 
-/// Bind the service's traffic to the network the phone chose, or let go
-/// (`netbind`); a failure is logged, and the conditions still count.
-fn netbind_apply(handle: Option<u64>) {
-    if let Err(e) = varsto_core::netbind::apply(handle) {
-        log::warn!("could not bind to the network the phone chose: {e}");
+/// Let go of the network the service is bound to (`netbind`).
+fn netbind_release() {
+    if let Err(e) = varsto_core::netbind::apply(None) {
+        log::warn!("could not let go of the network binding: {e}");
     }
 }
 

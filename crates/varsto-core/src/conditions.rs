@@ -113,6 +113,18 @@ impl DeviceConditions {
         }
     }
 
+    /// What the phone's conditions come to when the service could not be
+    /// bound to the Wi-Fi they describe: the traffic may ride anything, so
+    /// the worst is assumed (mobile data, no name, no handle) and a folder
+    /// that must stay off mobile data waits.
+    pub fn pin_failed(mut self) -> Self {
+        self.network = Network::Cellular;
+        self.metered = true;
+        self.ssid = None;
+        self.net_handle = None;
+        self
+    }
+
     /// Traffic costs mobile data. On a phone a network of unknown kind
     /// counts as mobile data; on a computer as not.
     pub fn on_mobile_data(&self, mobile: bool) -> bool {

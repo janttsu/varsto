@@ -18,8 +18,13 @@
 //! service that hears nothing from the phone lets go on its own
 //! ([`release_if_unheard`]).
 //!
-//! Nothing here does anything off Android: the handle is remembered, so that
-//! the tests and the interface see it, and no socket is touched.
+//! Pinning must not fail open: the phone reports the Wi-Fi as the network in
+//! use only because the service is bound to it. When the binding cannot be
+//! made (no NDK calls, the network gone) [`apply`] says so and the caller
+//! takes the pinned description back (`DeviceConditions::pin_failed`).
+//!
+//! Off Android nothing is bound: the handle is remembered, so that the tests
+//! and the interface see it, and no socket is touched.
 
 use std::sync::{Arc, Mutex};
 
@@ -70,8 +75,18 @@ pub fn apply(handle: Option<u64>) -> std::io::Result<bool> {
         }
         (g.binder.clone(), g.hooks.clone())
     };
-    if let Some(b) = &binder {
-        b.process(handle.unwrap_or(0))?;
+    match &binder {
+        Some(b) => b.process(handle.unwrap_or(0))?,
+        // On Android a binding that cannot be made is an error, never a
+        // silent "bound": the conditions would claim a Wi-Fi the traffic
+        // does not use.
+        None if cfg!(target_os = "android") && handle.is_some() => {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "the network binding calls of Android are not available",
+            ));
+        }
+        None => {}
     }
     lock().handle = handle;
     match handle {
@@ -112,12 +127,15 @@ pub fn follow(bind: impl Fn(Option<u64>) -> bool + Send + Sync + 'static) {
     }
 }
 
-/// Bind the socket `fd` to the network `handle`, when there is one.
+/// Bind the socket `fd` to the network `handle`; none clears an earlier
+/// binding of the socket (`NETWORK_UNSPECIFIED`), so that a socket does not
+/// stay marked for a network that is gone.
 #[cfg(unix)]
 pub fn bind_socket(fd: std::os::fd::RawFd, handle: Option<u64>) {
-    let (Some(h), Some(b)) = (handle, lock().binder.clone()) else {
+    let Some(b) = lock().binder.clone() else {
         return;
     };
+    let h = handle.unwrap_or(0);
     if let Err(e) = b.socket(h, fd) {
         log::warn!("could not bind a socket to network {h}: {e}");
     }
@@ -274,8 +292,9 @@ mod tests {
         {
             bind_socket(3, Some(4));
             assert_eq!(*fake.socks.lock().unwrap(), [4]);
+            // Let go: the socket is cleared (network 0), not left on the old one.
             bind_socket(3, None);
-            assert_eq!(fake.socks.lock().unwrap().len(), 1, "nothing to bind to");
+            assert_eq!(*fake.socks.lock().unwrap(), [4, 0]);
         }
         use_binder_for_tests(None);
     }

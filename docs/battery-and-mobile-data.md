@@ -32,7 +32,8 @@ Each folder has two choices on each device (Folders, the folder's menu,
   one tap. The names count for Wi-Fi only: with mobile data allowed, an
   allow-list does not stop the folder on mobile data.
 
-A folder waits (the Overview says "Waiting for a Wi-Fi network the folder
+An allow-list also waits on a wired network (it names Wi-Fi networks, and the
+device is on none). A folder waits (the Overview says "Waiting for a Wi-Fi network the folder
 allows") when the device is on a Wi-Fi the rule leaves out, or cannot tell
 the name of its Wi-Fi: a rule that cannot be checked is not assumed met,
 whether it is an allow-list or a deny-list. The folder goes on as soon as
@@ -159,8 +160,11 @@ has heard nothing from the phone for twenty minutes. With a Wi-Fi that has no
 validated internet, nothing is pinned and the default network is reported as
 it is: a folder that must stay off mobile data then waits, and nothing of it
 is sent over mobile data. File names and changes still go on any network.
-Connections the service already had open when the binding changed (a storage
-connection kept alive) end on their own; new ones use the new network.
+Connections the service already had open when the binding changed are not
+moved: an idle storage connection is dropped after 15 seconds, one in the
+middle of a request ends there, and every new one uses the new network. If the
+binding cannot be made at all, the phone's conditions are taken as mobile data
+and a folder that must stay off it waits.
 
 The camera upload of earlier versions had an "Only on Wi-Fi" switch. It is
 gone: the camera folder's "Sync on" decides. "Only while charging" stays.
