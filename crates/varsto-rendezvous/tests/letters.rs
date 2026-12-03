@@ -284,7 +284,7 @@ fn body(p: &Pair, id: u8, text: &str, format: &str) -> LetterBody {
 
 fn put_by_hand(p: &Pair, vault_field: Id16, b: &LetterBody, tamper: Tamper) -> Result<(), String> {
     let card = craft::contact_card(&p.ann.lb, "Bea").unwrap();
-    let ts = varsto_core::rendezvous::now() + 1_000_000_000 % 1000 + b.id[0] as u64;
+    let ts = varsto_core::rendezvous::now() + b.id[0] as u64;
     let put = craft::letter_put(
         &p.ann.id,
         &card,

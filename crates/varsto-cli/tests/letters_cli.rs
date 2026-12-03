@@ -146,10 +146,7 @@ fn two_vaults_write_to_each_other_by_cli_and_by_the_http_api() {
 
     // Ann does not know her: the first contact waits in quarantine.
     let rep = api(&ann, "POST", "/api/letters/sync", Some(json!({})));
-    assert!(
-        rep["errors"].as_array().map_or(true, Vec::is_empty),
-        "{rep}"
-    );
+    assert!(rep["errors"].as_array().is_none_or(Vec::is_empty), "{rep}");
     let q = api(&ann, "GET", "/api/letters/quarantine", None);
     assert_eq!(q.as_array().unwrap().len(), 1, "{q}");
     assert!(

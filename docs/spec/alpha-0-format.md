@@ -3032,7 +3032,6 @@ A slot's owner is a hybrid key, version 2 of the protocol (`VERSION` is 2; the s
 ### 91.3 Tests
 
 `pair::v3::tests`: transcript, code and SPAKE2 key without the KEM secret cannot open the bundle (a wrong secret, another transcript or ciphertext give other keys); a swapped K8 changes the six words and the offerer refuses; a hello without `eph` is ignored; the joining and offering sides show the same words, which depend on the name and each key. `rendezvous::proto::tests`: a classical-only put, a put with either half damaged, a key that does not hash to the id, and an Ed25519-only claim and delete are refused; the owner id covers both halves. `varsto-rendezvous` `selftest`: a classical-only put is refused with `bad_signature`.
-||||||| 9294f16b
 
 
 ## 92. Device key rotation: stable device id and the `device-key` record
@@ -3058,3 +3057,46 @@ A device can replace its signing key (K6) and its key-exchange key (K8) without 
 **Limits.** A member device of another person's vault (section 77.6) is identified by the keys in its request code; rotating the keys of such a device is not supported, and a member's view of a rotated device of the owner's vault verifies only its current key. Batches fetched from peers (`p2p_catch_up`) are verified with the key in force. The old K8 secret is not kept after a rotation: what was sealed to it (old grants on the storages) can be read by whoever holds it, which a rotation cannot change.
 
 **Tests.** `membership3::tests` (`a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off`, `a_rotation_signed_by_one_key_only_is_refused`, `a_removed_device_cannot_rotate_its_keys`) and `crates/varsto-core/tests/rotation.rs` (three devices rotate, peers accept the new and refuse the old key after the cut-off, a device that joins later reads the old history; a rotation signed by only one key is refused; a removed device cannot rotate).
+
+## 93. Letters between users who share nothing
+
+Work package 6 of the crypto plan. A letter can go to any Varsto user, with no shared vault, folder or storage, through the rendezvous server named in the recipient's contact card. Builds on sections 88 (hybrid signatures and KEM), 91 (hybrid slot owners) and 92. The older storage-based letters (`messages.rs`) are unchanged except for the body's `format` field. User reference: `docs/api-letters.md`.
+
+### 93.1 Contact card and short code (`contacts.rs`)
+
+A card is `{version 1, name (at most 64 bytes), rendezvous URL, mailbox id (16 random bytes), serial, up to 8 devices}` where a device is `{id, K6 public key + sig_alg, K8 public key + kem_alg}`, signed by one of the card's own K6 keys (hybrid Ed25519 + ML-DSA-87; a card with a classical-only or unknown algorithm id is refused). It is too large for a QR code, so it is put sealed in a `card` slot (below) and the person hands out the short code `vcc1.<base64url url>.<hex card tag>.<hex BLAKE3 of the card>` (also as `varsto://contact?code=`). A fetcher reads the slot, checks the hash against the code and the signature against the card. The **six words** are derived from the card hash. A contact is `unverified` until its person says the words matched (`verify`, with the words or a confirmation); a card update signed by a key of the card already held is accepted silently; any other update is held as `card_changed` with its new six words and replaces the card only after the person verifies it. (The plan's rotation chain for cards is not implemented: a device key change reaches a contact through this check.)
+
+### 93.2 Slot kinds (`rendezvous/proto.rs`, `varsto-rendezvous`)
+
+| kind | tag | slots | blob | life | who may write |
+|---|---|---|---|---|---|
+| `card` | `bound_tag(owner)` | 1 (`PAIR_SLOT`) | 64 KiB | 48 h | the owner whose id the tag hashes from |
+| `letter_intro` | public: `H("letter-intro", mailbox id)` | 32, oldest replaced | 16 KiB | 48 h | anyone with a hybrid slot key |
+| `letter` | `bound_tag(owner)` of the pair secret | 16 | 96 KiB | 7 days | the owner derived from the pair secret |
+
+`bound_tag(owner)` = BLAKE3 keyed derivation of the 32-byte owner id; the server checks it for `card` and `letter`, so a stranger who knows a tag still cannot write under it (it would need the owner key, which only the holders of the secret can derive). An intro tag is public by design, hence its small caps and FIFO eviction: a flood of strangers can only push out the oldest intro. The server keeps a cap on the memory of all letter-kind slots (`--max-letter-bytes`, default 128 MiB), evicting the oldest, and the existing per-address and per-tag rate limits apply. Everything is in memory; a restart empties it.
+
+### 93.3 Intro, letters and receipts (`letterbox.rs`)
+
+For each direction the sender picks a random 32-byte **pair secret**. From it (BLAKE3 `derive_key`, one context each) come the letter owner key and tag, the receipt owner key and tag, the slot ids and an outer AEAD key.
+
+- **Intro** (`VLI1`): a compact blob, KEM-sealed to each recipient device and signed (hybrid) by the sender's K6, carrying the sender's short code, the pair secret and at most 2 KiB of text, put into the recipient's intro tag, one slot per recipient device. A recipient who does not hold the sender as a contact keeps it in quarantine; a contact whose card lists the signing key takes the secret at once.
+- **Letter**: a `letter` SignedRecord (hybrid signature, body sealed `kem:<recipient device>`, the envelope's `vault` field is the recipient's mailbox id so the recipient is inside the signature and the AAD), one per recipient device, sealed once more under the outer key, put in the letter tag.
+- **Receipt**: a signed, sealed record in the receipt tag when a device took a letter (or an intro from a contact).
+- The sender puts every slot again every 6 hours until each recipient device has a receipt; a letter lives 7 days. The recipient refuses, and does not fetch again: a bad seal, a signature that is not hybrid or not by a device of the contact's card, another recipient, a blob larger than its class, an age over the TTL or more than 10 minutes in the future, a letter id already seen (the replay set is pruned after the TTL plus 2 days).
+
+### 93.4 Pickup, policy, formats
+
+The service looks up the own intro tag and every learned letter tag on the existing three-minute rendezvous cycle (up to three passes while something new arrives). `letters.accept` is `contacts` (default; strangers' intros wait in quarantine), `quarantine` (every sender waits) or `nobody`; the quarantine holds at most 20 entries, the oldest dropped. The letter body gained `format`: `text/plain` or `text/x-varsto-html` (a small HTML subset). The sender writes what it is given; the receiver always sanitises with `sanitize.rs`: allow-list of `p br b i u s h1 h2 h3 ul ol li blockquote code pre a`, `a` only with http, https or mailto `href` and a forced `rel`, no attributes otherwise, scripts, styles, frames, images and other embeds dropped with their content, depth at most 24, re-serialised. The CLI and API default to plain. The stored body keeps the 64 KiB class.
+
+### 93.5 Interface
+
+CLI `varsto contact card|add|verify|list|rename|remove` and `varsto letter send|list|read|mark-read|mark-unread|delete|quarantine|policy|sync|wait`, all with `--json`; the same routes on the service's local API (`/api/contacts*`, `/api/letters*`, engine-free routes with their own threads, a worker thread on the 180 s cycle, a long-poll `wait` and the event `letters.changed`); a Contacts page in the desktop interface with a plain or formatted-text editor. Reference and examples: `docs/api-letters.md`.
+
+### 93.6 Tests
+
+`sanitize` (scripts, event handlers, `javascript:` links, remote images, nesting), `contacts` (code round trip, tampered card, hash mismatch), `crates/varsto-rendezvous/tests/letters.rs` (two vaults sharing nothing exchange letters both ways through a local server; a non-contact's intro is quarantined and accepted; a tampered body, another recipient, a replay, a classical-only signature and an oversize blob are refused; a stranger cannot write under a pairwise tag; delivery survives a server restart; the quarantine cap), the registry's letter-cap tests, and `crates/varsto-cli/tests/letters_cli.rs` (two vaults, one by the command line with `--json` and one by the HTTP API like a script, with a long poll, quarantine, verification, a formatted letter stripped of script and image, and the policy).
+
+### 93.7 Not done
+
+The plan's rotation chain for contact cards (a changed card is handled by the words check), per-device receipts shown in the interface (only `status`), letters through a relay when the recipient's server is down (the sender keeps trying for 7 days), and any directory of users.

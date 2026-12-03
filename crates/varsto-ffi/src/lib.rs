@@ -37,6 +37,8 @@ mod filemanager;
 mod import_jobs;
 #[path = "../../varsto-cli/src/import_remote.rs"]
 mod import_remote;
+#[path = "../../varsto-cli/src/letters_service.rs"]
+mod letters_service;
 #[path = "../../varsto-cli/src/notify_api.rs"]
 mod notify_api;
 #[path = "../../varsto-cli/src/readcache.rs"]

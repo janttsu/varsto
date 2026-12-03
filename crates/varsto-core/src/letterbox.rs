@@ -857,12 +857,7 @@ pub struct Letterbox {
     home: PathBuf,
 }
 
-fn find_prefix<'a, T>(
-    items: &'a [T],
-    id: impl Fn(&T) -> &str,
-    want: &str,
-    what: &str,
-) -> Result<usize> {
+fn find_prefix<T>(items: &[T], id: impl Fn(&T) -> &str, want: &str, what: &str) -> Result<usize> {
     let want = want.trim().to_lowercase();
     if want.len() < 4 {
         bail!("give at least 4 digits of the {what} id");
@@ -1024,7 +1019,7 @@ impl Letterbox {
     pub fn card(&self, me: &Identity, now: i64) -> Result<CardView> {
         self.with_book(|book| {
             let card = self.make_card(book, me, now)?;
-            Ok(card_view(book, &card)?)
+            card_view(book, &card)
         })
     }
 

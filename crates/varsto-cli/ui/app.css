@@ -1317,3 +1317,11 @@ body[data-mobile="1"] button.mail-person, body[data-mobile="1"] button.mail-cont
 body[data-mobile="1"] .mail-bubble { max-width: 88%; }
 body[data-mobile="1"] .nt-row button { flex: 1 1 30%; }
 body[data-mobile="1"] .nt-card { max-height: 92vh; }
+
+/* Contacts page (letters to people who share nothing with this vault) */
+.mono-box { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+.pair-words { font-weight: 600; letter-spacing: 0.02em; }
+.rich-editor { min-height: 8rem; border: 1px solid var(--border, #8884); border-radius: 6px; padding: 8px; background: var(--surface, transparent); }
+.rich-bar { margin-bottom: 6px; }
+.rich-body, .letter-plain { white-space: normal; overflow-wrap: anywhere; margin: 6px 0; }
+.letter-plain { white-space: pre-wrap; }

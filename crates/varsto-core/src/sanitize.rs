@@ -226,7 +226,9 @@ fn events(input: &str) -> Vec<Ev> {
 
 /// Parse a tag starting at `rest[0] == '<'`, name at `name_start`: the
 /// length of the whole tag, its lower-case name and its attributes.
-fn parse_tag(rest: &str, name_start: usize) -> Option<(usize, String, Vec<(String, String)>)> {
+type ParsedTag = (usize, String, Vec<(String, String)>);
+
+fn parse_tag(rest: &str, name_start: usize) -> Option<ParsedTag> {
     let b = rest.as_bytes();
     let mut i = name_start;
     let ns = i;

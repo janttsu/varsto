@@ -4,6 +4,17 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/letters-any-user` (2026-12-03)
+
+Work package 6 of the crypto plan (spec section 93, `docs/api-letters.md`), stacked on `feat/format4-core` (#186), `feat/pairing-rendezvous-hybrid` (#187) and `feat/device-key-rotation` (#190): retarget the PR to `main` once those merge. Does not depend on the transport package.
+
+- Core: `contacts.rs` (card, short code `vcc1.`, six words), `letterbox.rs` (everything stateful: contacts, letters, quarantine, outbox, pickup `cycle`, `craft` helpers for tests, state in `state/letterbox.json` and `state/letterbox-out/`), `sanitize.rs` (the receiver's HTML allow-list), `letterapi.rs` (the routes, shared by the service and the direct CLI path, `Hooks` supplies the identity), `engine/letters.rs` (`letter_identity`). `messages.rs` `LetterBody.format`.
+- Rendezvous: slot kinds `card`, `letter_intro`, `letter` in `rendezvous/proto.rs`, tag binding `bound_tag`, per-kind caps, the server's global letter cap (`--max-letter-bytes`) and oldest-first eviction in `registry.rs`.
+- CLI/service: `letters_cmd.rs` (`contact`, `letter`; without a service the command runs the API handler itself and delivers at once), `letters_service.rs` (engine-free routes, cached `Identity` snapshot because the state may be busy, worker thread on the 180 s cycle, `letters.changed` event). UI: Contacts page (`ui/index.html`, `app.js`, strings in the five `i18n/*.json`).
+- Deviations from the plan: separate Kinds instead of one kind with two cap sets; the intro is a compact custom blob, not a SignedRecord; "stranger cannot fill a tag" is done by binding the tag to the owner key hash; intro tag cap 32 (not 8) with FIFO eviction; no rotation chain for cards (a changed card needs the words compared again).
+- Tests: `crates/varsto-rendezvous/tests/letters.rs` (10), `crates/varsto-cli/tests/letters_cli.rs` (about 90 s: engine starts with 256 MiB Argon2id), unit tests in the new modules.
+- Not verified: Android/iOS builds, a real public rendezvous server, the Contacts page in a browser (JS syntax checked, strings covered by `interface_translations_cover_the_page`, no screenshot).
+
 ## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
 
 Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
@@ -12,7 +23,6 @@ Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-co
 - Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
 - Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
 
-||||||| 9294f16b
 
 ## Branch `feat/device-key-rotation` (2026-12-03)
 
