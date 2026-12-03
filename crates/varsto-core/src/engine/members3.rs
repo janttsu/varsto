@@ -293,6 +293,12 @@ pub(crate) enum Reach {
     /// This device's copy alone, no network (falls back to
     /// `StoragesOrLocal` while the copy knows no device).
     Local,
+    /// Reads from this device's copy alone (as `Local`), but the records
+    /// written go to the storages that answer at once (a few puts, no
+    /// reads), the rest to the outbox. For changes that need no fresh
+    /// read, such as a new folder: they do not wait on a slow link for
+    /// every record of the vault.
+    LocalWrite,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -461,7 +467,7 @@ impl Engine {
         let outbox = self.records_outbox()?;
         // A copy that knows no device yet cannot stand in for the storages.
         let reach = match reach {
-            Reach::Local
+            Reach::Local | Reach::LocalWrite
                 if mirror
                     .list("vault/devices/")
                     .map(|l| l.is_empty())
@@ -489,7 +495,8 @@ impl Engine {
         // Spec 27: revocations are judged against the administrator list.
         // Read the organization first when a storage is in reach, then
         // again after a new vault key (below, in `refresh_members`).
-        if reach != Reach::Local && !self.vault.member && self.removal.is_none() {
+        let local_reads = matches!(reach, Reach::Local | Reach::LocalWrite);
+        if !local_reads && !self.vault.member && self.removal.is_none() {
             if let Err(e) = self.sync_org() {
                 log::warn!("organization not read before the membership: {e:#}");
             }
@@ -517,7 +524,7 @@ impl Engine {
                 bail!("this device has no KEM key (K8); it cannot take part in format-3 folders");
             };
             let mut offline = reach == Reach::Local;
-            let mut m = if offline {
+            let mut m = if local_reads {
                 Membership::open_with_admins(
                     vault,
                     &only_local,
@@ -590,7 +597,7 @@ impl Engine {
                 }
             }
             let ready = m.own_revocation.is_none() && m.unresolved_vault_forks().is_empty();
-            if !offline && ready && !pending.is_empty() {
+            if !offline && !local_reads && ready && !pending.is_empty() {
                 match m.resume_pending(&pending) {
                     Ok(done) => {
                         for d in &done {
