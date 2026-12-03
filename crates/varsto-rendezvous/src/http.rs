@@ -198,7 +198,9 @@ pub async fn bind(cfg: Config) -> Result<Bound> {
         udp_addr.map(|a| vec![a.to_string()]).unwrap_or_default()
     };
     let shared = Arc::new(Shared {
-        registry: Mutex::new(Registry::new(cfg.max_slots, cfg.max_bytes)),
+        registry: Mutex::new(
+            Registry::new(cfg.max_slots, cfg.max_bytes).with_letter_cap(cfg.max_letter_bytes),
+        ),
         hub: Mutex::new(Hub::default()),
         relays: Mutex::new(RelayTable::new(cfg.limits.relay_per_tag)),
         observed: Mutex::new(Observed::default()),

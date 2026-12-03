@@ -1,0 +1,678 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//! Letters between users who share nothing (spec 93), through a real
+//! rendezvous server on loopback: two vaults that have never met exchange
+//! letters in both directions, and the refusals the plan lists happen at the
+//! pickup, not in a unit call.
+
+use varsto_core::letterbox::craft::{self, Tamper};
+use varsto_core::letterbox::{Accept, Identity, Letterbox, QUARANTINE_MAX};
+use varsto_core::messages::{LetterBody, FORMAT_PLAIN, FORMAT_RICH};
+use varsto_core::record::Id16;
+use varsto_core::rendezvous::proto::{self, ErrorCode, Kind};
+use varsto_core::rendezvous::RvClient;
+use varsto_rendezvous::Server;
+
+fn now() -> i64 {
+    varsto_core::util::now_utc()
+}
+
+struct Person {
+    id: Identity,
+    lb: Letterbox,
+    _dir: tempfile::TempDir,
+}
+
+impl Person {
+    fn new(name: &str, url: &str) -> Person {
+        let dir = tempfile::tempdir().unwrap();
+        Person {
+            id: Identity::generate(name, url),
+            lb: Letterbox::open(dir.path()),
+            _dir: dir,
+        }
+    }
+    fn cycle(&self) -> varsto_core::letterbox::CycleReport {
+        self.lb.cycle(&self.id, now(), false)
+    }
+    fn code(&self) -> String {
+        self.lb.card(&self.id, now()).unwrap().code
+    }
+    /// Publish the card and learn the code.
+    fn publish(&self) -> String {
+        let code = self.code();
+        let rep = self.cycle();
+        assert!(rep.errors.is_empty(), "{rep:?}");
+        code
+    }
+    fn add(&self, code: &str) -> String {
+        self.lb.add_contact(&self.id, code, None, now()).unwrap().id
+    }
+}
+
+/// Run cycles of both until nothing new arrives (a few rounds).
+fn settle(a: &Person, b: &Person) {
+    for _ in 0..4 {
+        a.cycle();
+        b.cycle();
+    }
+}
+
+fn spawn() -> (String, varsto_rendezvous::Handle) {
+    let (url, _udp, h) = Server::spawn_for_tests();
+    (url, h)
+}
+
+#[test]
+fn two_vaults_sharing_nothing_exchange_letters_both_ways() {
+    let (url, _h) = spawn();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    // Ann has Bea's code, Bea does not have Ann's yet.
+    ann.add(&bea_code);
+    let sent = ann
+        .lb
+        .send(&ann.id, "Bea", "Hello Bea, it is Ann", FORMAT_PLAIN, now())
+        .unwrap();
+    assert_eq!(sent.status, "queued");
+    settle(&ann, &bea);
+    // Bea does not know Ann: the intro waits in quarantine, and no letter
+    // reached the inbox.
+    assert!(bea.lb.letters(Some("inbox")).unwrap().is_empty());
+    let q = bea.lb.quarantine().unwrap();
+    assert_eq!(q.len(), 1);
+    assert_eq!(q[0].kind, "intro");
+    assert_eq!(q[0].name, "Ann");
+    assert_eq!(q[0].text, "Hello Bea, it is Ann");
+    assert_eq!(q[0].code, ann_code);
+    // Ann's sent letter is not delivered yet (no device confirmed).
+    assert_eq!(ann.lb.letters(Some("sent")).unwrap()[0].status, "queued");
+
+    // Bea accepts: Ann becomes an unverified contact and her letter arrives.
+    bea.lb.quarantine_accept(&bea.id, &q[0].id, now()).unwrap();
+    settle(&ann, &bea);
+    let inbox = bea.lb.letters(Some("inbox")).unwrap();
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox[0].body, "Hello Bea, it is Ann");
+    assert_eq!(inbox[0].contact_name, "Ann");
+    assert!(inbox[0].unread);
+    let ann_as_contact = &bea.lb.contacts().unwrap()[0];
+    assert_eq!(ann_as_contact.state, "unverified");
+    // The receipt came back: Ann's copy is delivered.
+    assert_eq!(ann.lb.letters(Some("sent")).unwrap()[0].status, "delivered");
+
+    // And the other way round: Bea answers. Ann has no contact for Bea
+    // other than the one she added, so the intro is taken at once.
+    bea.lb
+        .send(&bea.id, "Ann", "Hi Ann, got it", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    let got = ann.lb.letters(Some("inbox")).unwrap();
+    assert_eq!(got.len(), 1, "{:?}", ann.lb.quarantine().unwrap());
+    assert_eq!(got[0].body, "Hi Ann, got it");
+    assert!(ann.lb.quarantine().unwrap().is_empty());
+    assert_eq!(bea.lb.letters(Some("sent")).unwrap()[0].status, "delivered");
+    // A second letter in each direction needs no intro.
+    ann.lb
+        .send(&ann.id, "Bea", "second", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 2);
+
+    // Reading marks it read; delete removes it from this device.
+    let id = got[0].id.clone();
+    assert!(ann.lb.letters(Some("inbox")).unwrap()[0].unread);
+    assert!(!ann.lb.read(&id[..8], true).unwrap().unread);
+    assert!(!ann.lb.letters(Some("inbox")).unwrap()[0].unread);
+    ann.lb.delete(&id).unwrap();
+    assert!(ann.lb.letters(Some("inbox")).unwrap().is_empty());
+    // The server copy (if any is left) is not shown again.
+    settle(&ann, &bea);
+    assert!(ann.lb.letters(Some("inbox")).unwrap().is_empty());
+}
+
+#[test]
+fn a_known_contact_needs_no_quarantine_and_verification_is_explicit() {
+    let (url, _h) = spawn();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+    ann.lb
+        .send(&ann.id, "Bea", "hi", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    assert!(bea.lb.quarantine().unwrap().is_empty());
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 1);
+
+    // The six words come from the card hash and bind the contact.
+    let c = &bea.lb.contacts().unwrap()[0];
+    assert_eq!(c.state, "unverified");
+    assert_eq!(c.words.split(' ').count(), 6);
+    assert_eq!(c.words, ann.lb.card(&ann.id, now()).unwrap().words);
+    assert!(bea
+        .lb
+        .verify_contact("Ann", Some("wrong words here now ok yes"), false)
+        .is_err());
+    assert!(bea.lb.verify_contact("Ann", None, false).is_err());
+    let v = bea
+        .lb
+        .verify_contact("Ann", Some(&c.words.to_uppercase()), false)
+        .unwrap();
+    assert_eq!(v.state, "verified");
+    bea.lb.remove_contact("Ann").unwrap();
+    assert!(bea.lb.contacts().unwrap().is_empty());
+}
+
+#[test]
+fn unknown_senders_are_quarantined_up_to_twenty_and_the_oldest_goes() {
+    let (url, _h) = spawn();
+    let target = Person::new("Target", &url);
+    let code = target.publish();
+    let mut first_name = String::new();
+    for i in 0..QUARANTINE_MAX + 2 {
+        let s = Person::new(&format!("Stranger {i}"), &url);
+        s.publish();
+        s.add(&code);
+        s.lb.send(&s.id, "Target", &format!("note {i}"), FORMAT_PLAIN, now())
+            .unwrap();
+        s.cycle();
+        target.cycle();
+        if i == 0 {
+            first_name = s.id.name.clone();
+        }
+    }
+    let q = target.lb.quarantine().unwrap();
+    assert_eq!(q.len(), QUARANTINE_MAX);
+    assert!(
+        q.iter().all(|e| e.name != first_name),
+        "the oldest is dropped"
+    );
+    assert!(target.lb.letters(Some("inbox")).unwrap().is_empty());
+    // Dropping one removes it; a dropped intro is not put back by the
+    // sender's six-hourly re-put.
+    target.lb.quarantine_drop(&q[0].id).unwrap();
+    assert_eq!(target.lb.quarantine().unwrap().len(), QUARANTINE_MAX - 1);
+    target.lb.cycle(&target.id, now() + 7 * 3600, true);
+    assert_eq!(target.lb.quarantine().unwrap().len(), QUARANTINE_MAX - 1);
+}
+
+#[test]
+fn the_policy_decides_who_reaches_the_inbox() {
+    let (url, _h) = spawn();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+
+    // quarantine: even a contact's letter waits for the person.
+    bea.lb.set_accept(Accept::Quarantine).unwrap();
+    ann.lb
+        .send(&ann.id, "Bea", "held", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    assert!(bea.lb.letters(Some("inbox")).unwrap().is_empty());
+    let q = bea.lb.quarantine().unwrap();
+    assert_eq!(q.len(), 1);
+    assert_eq!(q[0].kind, "letter");
+    bea.lb.quarantine_accept(&bea.id, &q[0].id, now()).unwrap();
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap()[0].body, "held");
+
+    // nobody: nothing is picked up, and what waits is read once the person
+    // lets contacts in again.
+    bea.lb.set_accept(Accept::Nobody).unwrap();
+    ann.lb
+        .send(&ann.id, "Bea", "later", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 1);
+    bea.lb.set_accept(Accept::Contacts).unwrap();
+    settle(&ann, &bea);
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 2);
+}
+
+/// A recipient that knows the sender and holds its pair secret, for the
+/// refusal tests that put blobs by hand.
+struct Pair {
+    ann: Person,
+    bea: Person,
+    secret: [u8; 32],
+    url: String,
+    _h: varsto_rendezvous::Handle,
+}
+
+fn pair_with_secret() -> Pair {
+    let (url, h) = spawn();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+    ann.lb
+        .send(&ann.id, "Bea", "first", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 1);
+    let hexs = craft::send_secret(&ann.lb, "Bea").unwrap().unwrap();
+    let secret: [u8; 32] = hex::decode(hexs).unwrap().try_into().unwrap();
+    Pair {
+        ann,
+        bea,
+        secret,
+        url,
+        _h: h,
+    }
+}
+
+fn body(p: &Pair, id: u8, text: &str, format: &str) -> LetterBody {
+    let card = craft::contact_card(&p.ann.lb, "Bea").unwrap();
+    LetterBody {
+        id: [id; 16],
+        sender: p.ann.id.device,
+        recipient: card.devices[0].id,
+        sent_utc: now(),
+        format: format.into(),
+        text: text.into(),
+    }
+}
+
+fn put_by_hand(p: &Pair, vault_field: Id16, b: &LetterBody, tamper: Tamper) -> Result<(), String> {
+    let card = craft::contact_card(&p.ann.lb, "Bea").unwrap();
+    let ts = varsto_core::rendezvous::now() + 1_000_000_000 % 1000 + b.id[0] as u64;
+    let put = craft::letter_put(
+        &p.ann.id,
+        &card,
+        &card.devices[0],
+        &p.secret,
+        b,
+        vault_field,
+        tamper,
+        ts,
+    )
+    .map_err(|e| e.to_string())?;
+    RvClient::new(&p.url)
+        .unwrap()
+        .put(&put)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[test]
+fn tampered_misaddressed_replayed_forged_and_oversize_letters_are_refused() {
+    let p = pair_with_secret();
+    let bea_box = p.bea.id.mailbox;
+    let before = p.bea.lb.letters(Some("inbox")).unwrap().len();
+
+    // A good one by hand is taken: the helpers write what the real sender does.
+    put_by_hand(
+        &p,
+        bea_box,
+        &body(&p, 10, "by hand", FORMAT_PLAIN),
+        Tamper::None,
+    )
+    .unwrap();
+    let rep = p.bea.cycle();
+    assert_eq!(rep.letters, 1, "{rep:?}");
+    assert!(rep.refused.is_empty(), "{rep:?}");
+
+    // Tampered body: the signature covers the body hash.
+    put_by_hand(
+        &p,
+        bea_box,
+        &body(&p, 11, "tampered", FORMAT_PLAIN),
+        Tamper::FlipBody,
+    )
+    .unwrap();
+    // Wrong recipient: signed and sealed to the right device, but for
+    // another mailbox.
+    put_by_hand(
+        &p,
+        [0x77; 16],
+        &body(&p, 12, "elsewhere", FORMAT_PLAIN),
+        Tamper::None,
+    )
+    .unwrap();
+    // The key id rewritten to name another device: signature and AAD break.
+    put_by_hand(
+        &p,
+        bea_box,
+        &body(&p, 13, "rewritten", FORMAT_PLAIN),
+        Tamper::KeyIdTo([5; 16]),
+    )
+    .unwrap();
+    // A classical-only signature with the Ed25519 algorithm id.
+    put_by_hand(
+        &p,
+        bea_box,
+        &body(&p, 14, "classical", FORMAT_PLAIN),
+        Tamper::ClassicalSig,
+    )
+    .unwrap();
+    // A body over the 60 KiB limit (the real sender refuses to write it).
+    let big = "x".repeat(60 * 1024 + 1);
+    put_by_hand(&p, bea_box, &body(&p, 15, &big, FORMAT_PLAIN), Tamper::None).unwrap();
+    // A body in a format nobody writes.
+    put_by_hand(
+        &p,
+        bea_box,
+        &body(&p, 16, "odd", "application/x-evil"),
+        Tamper::None,
+    )
+    .unwrap();
+    // A letter dated a month ago (older than a letter lives).
+    let mut old = body(&p, 17, "old", FORMAT_PLAIN);
+    old.sent_utc = now() - 30 * 24 * 3600;
+    put_by_hand(&p, bea_box, &old, Tamper::None).unwrap();
+    let rep = p.bea.cycle();
+    assert_eq!(rep.letters, 0, "{rep:?}");
+    // Seven were put; the one that names another device in its key id is
+    // not for this device and is left alone (it opens for nobody here).
+    assert_eq!(rep.refused.len(), 6, "{rep:?}");
+    let all = rep.refused.join("\n");
+    for needle in [
+        "another mailbox",
+        "signature",
+        "algorithm",
+        "at most",
+        "format",
+        "older",
+    ] {
+        assert!(all.to_lowercase().contains(needle), "{needle} not in {all}");
+    }
+    assert_eq!(p.bea.lb.letters(Some("inbox")).unwrap().len(), before + 1);
+
+    // A replay: the same letter id again, in a fresh blob (a new slot).
+    let first = body(&p, 20, "once", FORMAT_PLAIN);
+    put_by_hand(&p, bea_box, &first, Tamper::None).unwrap();
+    assert_eq!(p.bea.cycle().letters, 1);
+    p.bea.lb.delete(&hex::encode([20u8; 16])).unwrap();
+    let mut again = first.clone();
+    again.sent_utc += 1;
+    put_by_hand(&p, bea_box, &again, Tamper::None).unwrap();
+    let rep = p.bea.cycle();
+    assert_eq!(rep.letters, 0, "{rep:?}");
+    assert!(
+        rep.refused.iter().any(|r| r.contains("replayed")),
+        "{rep:?}"
+    );
+    assert!(p
+        .bea
+        .lb
+        .letters(Some("inbox"))
+        .unwrap()
+        .iter()
+        .all(|l| l.id != hex::encode([20u8; 16])));
+
+    // The real sender refuses an oversize letter before anything is queued.
+    assert!(p
+        .ann
+        .lb
+        .send(&p.ann.id, "Bea", &big, FORMAT_PLAIN, now())
+        .is_err());
+    assert!(p
+        .ann
+        .lb
+        .send(&p.ann.id, "Bea", "  ", FORMAT_PLAIN, now())
+        .is_err());
+    assert!(p
+        .ann
+        .lb
+        .send(&p.ann.id, "Bea", "x", "text/evil", now())
+        .is_err());
+    // And the server refuses a blob over the letter slot cap.
+    let card = craft::contact_card(&p.ann.lb, "Bea").unwrap();
+    let _ = card;
+    let owner = craft::letter_owner(&p.secret);
+    let put = proto::PutSlot::sign(
+        Kind::Letter,
+        craft::letter_tag(&p.secret),
+        [9; 16],
+        &owner,
+        varsto_core::rendezvous::now() + 5000,
+        3600,
+        vec![0; proto::LETTER_BLOB_MAX + 1],
+    );
+    let e = RvClient::new(&p.url).unwrap().put(&put).unwrap_err();
+    assert_eq!(e.code(), Some(ErrorCode::TooLarge));
+}
+
+#[test]
+fn a_stranger_cannot_fill_a_pairwise_tag_even_knowing_it() {
+    let p = pair_with_secret();
+    let tag = craft::letter_tag(&p.secret);
+    let rv = RvClient::new(&p.url).unwrap();
+    // A stranger signs with their own key: the server wants the tag to be
+    // the one that hashes from that key's id.
+    for n in 0..20u8 {
+        let stranger = ed25519_dalek::SigningKey::from_bytes(&[n + 1; 32]);
+        let put = proto::PutSlot::sign(
+            Kind::Letter,
+            tag,
+            [n; 16],
+            &stranger,
+            varsto_core::rendezvous::now(),
+            3600,
+            vec![n; 64],
+        );
+        let e = rv.put(&put).unwrap_err();
+        assert_eq!(e.code(), Some(ErrorCode::BadRequest), "write {n}");
+    }
+    let found = rv.lookup(&tag).unwrap();
+    assert!(
+        found.iter().all(|e| e.blob.0.len() > 64),
+        "no stranger slot is there"
+    );
+    // The same holds for a card tag and for a tag nobody ever wrote.
+    let stranger = ed25519_dalek::SigningKey::from_bytes(&[99; 32]);
+    let put = proto::PutSlot::sign(
+        Kind::Card,
+        [3; 16],
+        proto::PAIR_SLOT,
+        &stranger,
+        varsto_core::rendezvous::now(),
+        3600,
+        vec![1; 64],
+    );
+    assert_eq!(
+        rv.put(&put).unwrap_err().code(),
+        Some(ErrorCode::BadRequest)
+    );
+    // The owner can write the tag of its key: the slot is its own.
+    let owner = craft::letter_owner(&p.secret);
+    let put = proto::PutSlot::sign(
+        Kind::Letter,
+        tag,
+        [200; 16],
+        &owner,
+        varsto_core::rendezvous::now(),
+        3600,
+        vec![7; 64],
+    );
+    rv.put(&put).unwrap();
+    // A different key cannot take over that slot either.
+    let put = proto::PutSlot::sign(
+        Kind::Letter,
+        tag,
+        [200; 16],
+        &stranger,
+        varsto_core::rendezvous::now() + 5,
+        3600,
+        vec![8; 64],
+    );
+    assert!(rv.put(&put).is_err());
+    // The recipient reads the junk slot and refuses it without trouble.
+    let rep = p.bea.cycle();
+    assert_eq!(rep.letters, 0);
+}
+
+#[test]
+fn delivery_survives_a_server_restart_and_stops_after_the_receipt() {
+    let (url, _udp, h) = Server::spawn_for_tests();
+    let addr = h.http;
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+    ann.lb
+        .send(&ann.id, "Bea", "before the restart", FORMAT_PLAIN, now())
+        .unwrap();
+    // The letter is put once, then the server loses everything.
+    let t0 = now();
+    let rep = ann.lb.cycle(&ann.id, t0, false);
+    assert!(rep.put >= 2, "{rep:?}");
+    h.stop();
+    let (_u, _udp, h2) = Server::spawn_for_tests_with(|c| c.listen = addr);
+    assert_eq!(h2.http, addr);
+    // Nothing is there to read.
+    assert_eq!(bea.cycle().letters, 0);
+    assert!(bea.lb.letters(Some("inbox")).unwrap().is_empty());
+    // Not due yet: nothing is put again an hour later ...
+    let rep = ann.lb.cycle(&ann.id, t0 + 3600, false);
+    assert_eq!(rep.put, 0, "{rep:?}");
+    // ... but after six hours the sender puts it again, and it arrives.
+    let rep = ann.lb.cycle(&ann.id, t0 + 6 * 3600 + 5, false);
+    assert!(rep.put >= 2, "{rep:?}");
+    bea.cycle();
+    bea.cycle();
+    let inbox = bea.lb.letters(Some("inbox")).unwrap();
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox[0].body, "before the restart");
+    // The receipt arrives, and the sender stops putting it again.
+    let rep = ann.lb.cycle(&ann.id, t0 + 6 * 3600 + 20, false);
+    assert_eq!(rep.delivered, 1, "{rep:?}");
+    assert_eq!(ann.lb.letters(Some("sent")).unwrap()[0].status, "delivered");
+    let rep = ann.lb.cycle(&ann.id, t0 + 13 * 3600, false);
+    assert_eq!(rep.put, 0, "{rep:?}");
+    drop(h2);
+}
+
+#[test]
+fn a_letter_for_a_contact_that_never_answers_expires_after_seven_days() {
+    let (url, _h) = spawn();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let bea_code = bea.publish();
+    ann.publish();
+    ann.add(&bea_code);
+    ann.lb
+        .send(&ann.id, "Bea", "into the void", FORMAT_PLAIN, now())
+        .unwrap();
+    let t0 = now();
+    assert!(ann.lb.cycle(&ann.id, t0, false).put >= 2);
+    let rep = ann.lb.cycle(&ann.id, t0 + 8 * 24 * 3600, false);
+    assert_eq!(rep.put, 0, "{rep:?}");
+    assert_eq!(ann.lb.letters(Some("sent")).unwrap()[0].status, "expired");
+}
+
+#[test]
+fn a_formatted_letter_is_sanitised_by_the_receiver_not_trusted() {
+    let p = pair_with_secret();
+    let nasty = "<p onclick=\"x()\">Hi <b>there</b></p><script>alert(1)</script>\
+                 <img src=\"https://tracker.example/p.gif\">\
+                 <a href=\"javascript:alert(1)\">bad</a> <a href=\"https://example.org/\">ok</a>";
+    put_by_hand(
+        &p,
+        p.bea.id.mailbox,
+        &body(&p, 30, nasty, FORMAT_RICH),
+        Tamper::None,
+    )
+    .unwrap();
+    assert_eq!(p.bea.cycle().letters, 1);
+    let l = p
+        .bea
+        .lb
+        .letters(Some("inbox"))
+        .unwrap()
+        .into_iter()
+        .find(|l| l.id == hex::encode([30u8; 16]))
+        .unwrap();
+    assert_eq!(l.format, FORMAT_RICH);
+    for bad in ["script", "onclick", "javascript", "img", "tracker"] {
+        assert!(!l.body.contains(bad), "{bad} in {}", l.body);
+    }
+    assert!(l.body.contains("<b>there</b>"));
+    assert!(l.body.contains("https://example.org/"));
+    assert!(l.text.starts_with("Hi there"));
+    assert!(!l.text.contains('<'));
+
+    // The real sender sanitises too, and a plain letter stays as written.
+    p.ann
+        .lb
+        .send(
+            &p.ann.id,
+            "Bea",
+            "<p>from <i>ann</i><script>x</script></p>",
+            FORMAT_RICH,
+            now(),
+        )
+        .unwrap();
+    p.ann
+        .lb
+        .send(
+            &p.ann.id,
+            "Bea",
+            "1 < 2 <b>not bold</b>",
+            FORMAT_PLAIN,
+            now(),
+        )
+        .unwrap();
+    settle(&p.ann, &p.bea);
+    let inbox = p.bea.lb.letters(Some("inbox")).unwrap();
+    let rich = inbox.iter().find(|l| l.body.contains("from")).unwrap();
+    assert_eq!(rich.body, "<p>from <i>ann</i></p>");
+    let plain = inbox.iter().find(|l| l.body.contains("not bold")).unwrap();
+    assert_eq!(plain.body, "1 < 2 <b>not bold</b>");
+    assert_eq!(plain.format, FORMAT_PLAIN);
+}
+
+#[test]
+fn a_card_that_changes_waits_for_the_person_unless_a_known_key_signed_it() {
+    let (url, _h) = spawn();
+    let mut ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    bea.publish();
+    bea.add(&ann_code);
+    // Ann renames herself: same key, new card, newer serial: taken at the
+    // next refresh without asking.
+    ann.id.name = "Anna".into();
+    let code2 = ann.code();
+    assert_ne!(code2, ann_code);
+    ann.cycle();
+    bea.lb.cycle(&bea.id, now() + 2 * 24 * 3600, true);
+    let c = &bea.lb.contacts().unwrap()[0];
+    assert_eq!(c.card_changed, None);
+    // The device rotates its keys (same device id, new K6 and K8): the new
+    // card is signed by a key nobody vouched for, so it waits for the
+    // person, who compares the new six words.
+    let fresh = Identity::generate("x", &url);
+    ann.id.signing = fresh.signing;
+    ann.id.kem = fresh.kem;
+    let mut dev = fresh.devices[0].clone();
+    dev.id = ann.id.device;
+    ann.id.devices = vec![dev];
+    let new_words = ann.lb.card(&ann.id, now()).unwrap().words;
+    ann.cycle();
+    bea.lb.cycle(&bea.id, now() + 4 * 24 * 3600, true);
+    let c = &bea.lb.contacts().unwrap()[0];
+    assert_eq!(c.card_changed.as_deref(), Some(new_words.as_str()));
+    assert_ne!(c.words, new_words, "the card kept is still the old one");
+    // Nothing sent to her goes to the unseen key: the kept card is used
+    // until the person agrees.
+    assert!(bea.lb.verify_contact("Ann", Some("wrong"), false).is_err());
+    let v = bea
+        .lb
+        .verify_contact("Ann", Some(&new_words), false)
+        .unwrap();
+    assert_eq!(v.state, "verified");
+    assert_eq!(v.card_changed, None);
+    assert_eq!(v.words, new_words);
+}

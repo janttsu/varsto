@@ -75,6 +75,7 @@ impl Engine {
             sender: me,
             recipient,
             sent_utc,
+            format: crate::messages::FORMAT_PLAIN.into(),
             text: text.clone(),
         };
         // Never a seq this device already wrote to the recipient: a deleted
@@ -566,6 +567,7 @@ mod tests {
                     sender: me,
                     recipient: to,
                     sent_utc: 0,
+                    format: crate::messages::FORMAT_PLAIN.into(),
                     text: "a".repeat(4 << 20),
                 },
             )
