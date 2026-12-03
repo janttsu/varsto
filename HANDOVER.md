@@ -4,6 +4,50 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/drain-upload-first` (2026-12-03)
+
+`varsto storage drain` minimises downloads (egress). Per pack on the drained
+storage (`engine/drain.rs`, spec section 44 "Upload first, download last"):
+drop only (copies elsewhere suffice) -> upload first (devices produce the
+missing blocks from their own files as ordinary sync uploads; the pack waits,
+unread, until the copies appear) -> download (only a pack with a block no
+device holds, copied whole from the cheapest holder). In `CHANGELOG.md`
+Unreleased.
+
+- Nothing new was needed to make devices upload: `upload_missing` already
+  writes every block of a current file that a wanted storage lacks, and a
+  drained or draining storage is not wanted (`WriteTargets::closed`), so the
+  replacement storage receives replicas of existing blocks. The driver pushes
+  its own folders first in a run (`DrainRunLimits::skip_push`; the service
+  sets it, it has just synced).
+- Who can supply a pack: `DrainItem::objects` (new, `storages3/drain.rs`, only
+  when the block map explains the pack) against the manifests' `held` flags
+  (`pack_supply`: `Nobody` / `Mine` / `Others`). `UploadMode::{Off, Estimate,
+  Run}` in `drain_work`: removal uses `Off` (whole-pack copies as before),
+  `--plan` estimates, a run decides. `Others` waits until
+  `UPLOAD_GRACE_SECS` (3 days) pass with no pack leaving the storage
+  (`DrainState::progress_utc`/`last_left`); `Mine` that the push did not upload
+  is downloaded unless the device's conditions held the push (`held_for`).
+- Reads from the source are counted in `MoveReport::bytes_read_source`
+  (`Runner::source_read`); reads from other storages in `drain_packs`
+  (`other_read`). Readers are tried cheapest first by `read_cost(1 GiB)`
+  (unknown = free = configured order); the drained storage is read when its
+  price is not higher.
+- New report/status fields: plan `blocks_upload_first`, `packs_upload_first`,
+  `packs_to_download`; run `packs_dropped`, `packs_waiting_upload`,
+  `blocks_waiting_upload`, `packs_downloaded`, `bytes_downloaded`; status the
+  same totals from the driver's `state/drains.json`. UI: drain dialog facts and
+  the storage row (strings in de/es/fi/ru/sv).
+- `storages3::drain_plan` `replace` (a drain keeps the number of copies) now
+  copies a pack to a target only when some needed block has no live place
+  there; blocks that another pack (a device's upload) put there need no copy of
+  this pack.
+- Limits: a pack is downloaded whole even when only one block cannot be
+  supplied; a non-driver device shows zero totals; waiting is by time since
+  progress, not by whether a device is online. Tests:
+  `tests/drain_upload_first.rs`; `tests/storage_drain.rs` adjusted
+  (`skip_push`, upload-first plan counts).
+
 ## Branch `fix/android-keepalive` (2026-12-02)
 
 From real phone logs (Samsung, Android 17, travelling): the app log and the
