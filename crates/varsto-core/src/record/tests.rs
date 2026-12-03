@@ -311,7 +311,8 @@ fn stream_for(kind: Kind, a: Id16, b: Id16) -> (StreamRef, KeyId, u64) {
         | Kind::OrgRoster
         | Kind::OrgLog
         | Kind::Mailbox
-        | Kind::ImportRemote => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
+        | Kind::ImportRemote
+        | Kind::StorageRequest => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
         Kind::Strongroom => (StreamRef::new(kind, FOLDER, a), KeyId::Registry(0), seq),
         Kind::Epoch => (StreamRef::new(kind, [0; 16], a), KeyId::Epoch(0), 1),
         Kind::ShareEpoch => (
@@ -324,6 +325,7 @@ fn stream_for(kind: Kind, a: Id16, b: Id16) -> (StreamRef, KeyId, u64) {
         ),
         Kind::Grant => (StreamRef::grant(FOLDER, 2, b, a), KeyId::Kem(b), 1),
         Kind::Letter => (StreamRef::letter(b, a), KeyId::Kem(b), seq),
+        Kind::StorageGrant => (crate::storage_share::grant_stream(b, a), KeyId::Kem(b), seq),
         Kind::Revocation => (StreamRef::new(kind, b, a), KeyId::Registry(0), 1),
         Kind::Checkpoint => (StreamRef::new(kind, [0; 16], a), KeyId::Ledger(0), seq),
         Kind::Batch => (StreamRef::new(kind, [0; 16], a), KeyId::Ledger(0), seq),
@@ -401,7 +403,7 @@ fn every_kind_code_has_a_name_and_round_trips() {
         assert_eq!(Kind::from_code(k.code()), Some(*k));
     }
     assert_eq!(Kind::from_code(0), None);
-    assert_eq!(Kind::from_code(31), None);
+    assert_eq!(Kind::from_code(33), None);
     let (a, b) = ([0xa1; 16], [0xb2; 16]);
     for k in Kind::ALL {
         let (stream, _, seq) = stream_for(k, a, b);
