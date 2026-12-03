@@ -3400,6 +3400,10 @@ fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
                 st.service.waiting.reason.get_or_insert(r);
                 continue;
             }
+            // Checks the service starts stop between batches when the charger
+            // goes or the network turns costly, not only at their start.
+            let _gate = (upkeep_class(step.name) == varsto_core::conditions::WorkClass::Check)
+                .then(|| e.conditions().gate_checks());
             (step.run)(&mut st.service, e);
         }
     }

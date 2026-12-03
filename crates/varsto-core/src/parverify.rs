@@ -174,7 +174,8 @@ struct Sched<L, R> {
 /// in the jobs' order, on this thread. `load` runs on reader threads (the
 /// I/O), `check` on hasher threads (the hashing). `consume` returns false
 /// to stop: nothing more is started and results not handed back are
-/// dropped. Returns the number of results handed back.
+/// dropped. Returns the number of results handed back; fewer than there are
+/// jobs when `consume` stopped or a check gate (`conditions::CheckGate`) did.
 pub fn run_ordered<I, L, R>(
     jobs: &[Job<I>],
     lanes: &[LanePlan],
@@ -332,6 +333,12 @@ where
                 st = changed.wait(st).unwrap();
                 continue;
             };
+            // A run of the service's checks stops between two results when
+            // the conditions no longer allow it (`conditions::CheckGate`).
+            if crate::conditions::check_stop_reason().is_some() {
+                st.results.clear();
+                break;
+            }
             st.consumed += 1;
             drop(st);
             changed.notify_all();
@@ -724,5 +731,56 @@ mod tests {
             "2000 x 256 KiB: plain loop {plain:?}, one reader + hasher {seq:?}, {} readers {par:?}, 8 readers {par8:?}",
             default_ssd_readers()
         );
+    }
+
+    /// The service's checks stop between two results when the conditions
+    /// stop allowing them (the charger unplugged half-way); a run without
+    /// a gate goes on.
+    #[test]
+    fn a_check_gate_stops_the_run_between_results() {
+        use crate::conditions::{Conditions, DeviceConditions, Network};
+        let c = std::sync::Arc::new(Conditions::new(true));
+        let post = |charging: bool| {
+            c.post(DeviceConditions {
+                network: Network::Wifi,
+                charging,
+                battery_pct: Some(80),
+                ..Default::default()
+            })
+        };
+        let all = jobs(20, 1, 10);
+        let lanes = [LanePlan::sequential(Media::SolidState)];
+        post(true);
+        let gate = c.gate_checks();
+        let mut seen = Vec::new();
+        let handed = run_ordered(
+            &all,
+            &lanes,
+            |&i| i,
+            |_, i| i,
+            |_, &i, _| {
+                seen.push(i);
+                if i == 4 {
+                    post(false); // unplugged during the fifth
+                }
+                true
+            },
+        );
+        assert_eq!(seen, [0, 1, 2, 3, 4], "nothing after the change");
+        assert_eq!(handed, 5);
+        drop(gate);
+        // Without a gate the same run goes on to the end.
+        let mut n = 0;
+        let handed = run_ordered(
+            &all,
+            &lanes,
+            |&i| i,
+            |_, i| i,
+            |_, _, _| {
+                n += 1;
+                true
+            },
+        );
+        assert_eq!((handed, n), (20, 20));
     }
 }

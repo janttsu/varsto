@@ -664,6 +664,40 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
     }
 }
 
+thread_local! {
+    static CHECK_GATE: std::cell::RefCell<Option<Arc<Conditions>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// While alive, the checks (verification, the bit-rot check, repair) run by
+/// this thread stop at their next batch when the conditions stop allowing
+/// work of class [`WorkClass::Check`] (the charger unplugged, the phone left
+/// its Wi-Fi). The service puts one up around the checks of its upkeep: a
+/// run a person asked for has none, and goes on whatever the battery says.
+pub struct CheckGate(());
+
+impl Drop for CheckGate {
+    fn drop(&mut self) {
+        CHECK_GATE.with(|g| *g.borrow_mut() = None);
+    }
+}
+
+impl Conditions {
+    /// Put up the gate of [`CheckGate`] for this thread.
+    pub fn gate_checks(self: &Arc<Self>) -> CheckGate {
+        CHECK_GATE.with(|g| *g.borrow_mut() = Some(self.clone()));
+        CheckGate(())
+    }
+}
+
+/// Why the checks of this thread must stop now (none: they may go on, or no
+/// gate is up). Looked at between batches (`parverify`, the sweeps).
+pub fn check_stop_reason() -> Option<Reason> {
+    let c = CHECK_GATE.with(|g| g.borrow().clone())?;
+    c.decide(WorkClass::Check, &FolderNetwork::Any, None)
+        .reason()
+}
+
 /// What changed with a post: the service syncs at once when work that
 /// waited may go now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1872,6 +1906,42 @@ mod tests {
         // Leaving every network is not a reason to look.
         c.post(phone(Network::None, false, true, 90));
         assert!(!c.take_round_due());
+    }
+
+    #[test]
+    fn a_gate_stops_checks_when_the_conditions_stop_allowing_them() {
+        let c = Arc::new(Conditions::new(true));
+        c.post(phone(Network::Wifi, false, true, 90));
+        // No gate: never a stop.
+        assert_eq!(check_stop_reason(), None);
+        {
+            let _gate = c.gate_checks();
+            assert_eq!(check_stop_reason(), None, "on the charger and Wi-Fi");
+            // The charger is unplugged.
+            c.post(phone(Network::Wifi, false, false, 90));
+            assert_eq!(check_stop_reason(), Some(Reason::Charger));
+            // Plugged in again, but on a metered network.
+            c.post(phone(Network::Wifi, true, true, 90));
+            assert_eq!(check_stop_reason(), Some(Reason::Wifi));
+            // Left Wi-Fi for mobile data.
+            c.post(phone(Network::Cellular, true, true, 90));
+            assert_eq!(check_stop_reason(), Some(Reason::Wifi));
+            // Well charged and at risk: the existing escape keeps them going.
+            c.set_at_risk(true);
+            c.post(phone(Network::Wifi, false, false, 90));
+            assert_eq!(check_stop_reason(), None);
+            // "Do it now" lets them go too.
+            c.set_at_risk(false);
+            assert_eq!(check_stop_reason(), Some(Reason::Charger));
+            c.force_for(600);
+            assert_eq!(check_stop_reason(), None);
+        }
+        // The gate goes with its guard, and is this thread's own.
+        c.post(phone(Network::Cellular, true, false, 90));
+        assert_eq!(check_stop_reason(), None);
+        let _gate = c.gate_checks();
+        let other = std::thread::spawn(check_stop_reason).join().unwrap();
+        assert_eq!(other, None);
     }
 
     #[test]
