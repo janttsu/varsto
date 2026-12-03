@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What we changed after the NSA advisory and the lattice papers: Varsto</title>
+<meta name="description" content="What was published this week, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what format 4 changes.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="What we changed after the NSA advisory and the lattice papers: Varsto">
+<meta property="og:description" content="What was published this week, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what format 4 changes.">
+<meta property="og:url" content="https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What we changed after the NSA advisory and the lattice papers","description":"What was published this week, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what format 4 changes.","datePublished":"2026-12-03","url":"https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"en","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../blog/feed.xml">
+<link rel="stylesheet" href="../assets/css/site.css?v=c2d24e0110">
+<script src="../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha software, not for production data.</strong> Bugs can cause data loss, formats may change without migration, and the cryptography has not been independently audited. Keep your own backups and check that you can restore from them.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <nav class="main" aria-label="Main">
+      <a href="../features/">Features</a>
+      <a href="../how-it-works/">How it works</a>
+      <a href="../compare/">Compare</a>
+      <a href="../docs/">Docs</a>
+      <a href="../blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Language">EN</summary>
+        <nav class="pop-body langs" aria-label="Language"><a href="../blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="en" lang="en" aria-current="true">English</a><a href="../fi/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="fi" lang="fi">Suomi</a><a href="../sv/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="sv" lang="sv">Svenska</a><a href="../fr/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="fr" lang="fr">Français</a><a href="../de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="de" lang="de">Deutsch</a><a href="../es/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="es" lang="es">Español</a><a href="../ru/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../">Project</a><a href="../features/">Features</a><a href="../use-cases/">Use cases</a><a href="../compare/">Compare</a><a href="../how-it-works/">How it works</a><a href="../screenshots/">Screenshots</a><a href="../docs/">Docs</a><a href="../downloads/">Downloads</a><a href="../blog/" aria-current="page">Blog</a><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>What we changed after the NSA advisory and the lattice papers</h1><p class="note"><time datetime="2026-12-03">2026-12-03</time></p>
+<p>This week brought two sets of news about cryptography. In <a href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">our earlier post</a> we explained why Varsto uses post-quantum algorithms. This post is about what we found when we looked at the rest of the system, and what this release changes. It is a precaution, not a reaction to a known break.</p>
+<h2 id="what-was-published">What was published</h2>
+<ul>
+<li>On 2 December 2026 the Office of the National Cyber Director (ONCD), the NSA and CISA issued a joint statement. It says that discoveries by AI companies affect the security of some cryptography in use, and that the agencies assess these do not present an immediate and widespread threat. It names no algorithm.</li>
+<li>The NSA also published an advisory called "Immediate Actions to Push Toward Post-Quantum". It urges a move to post-quantum algorithms and sets no new deadline. We could not read the document itself. Our account of it relies on the joint statement and on public analysis.</li>
+<li>On 30 November 2026 Anthropic published four theoretical papers on lattice cryptography. The main result is a quantum algorithm for some structured-lattice problems. The authors describe it as asymptotic ("galactic") and not practical for the parameter sets of ML-KEM and ML-DSA. No classical improvement was reported. The Cryptography Incident Review Group advises continuing the post-quantum transition, using the highest parameter sets and designing for replaceable algorithms.</li>
+<li>Hash-based signatures and symmetric primitives, which includes XChaCha20-Poly1305, BLAKE3 and Argon2id, are not affected by anything published.</li>
+</ul>
+<h2 id="what-is-not-confirmed">What is not confirmed</h2>
+<p>The cryptographer Filippo Valsorda reads the wording of the advisory as a hint that 256-bit elliptic curves (P-256, X25519 and Ed25519) may be weaker than believed. The NSA has not confirmed this, and no agency says so. We do not know whether he is right. We mention it because it is the reason we did not want any part of Varsto to depend on those curves alone.</p>
+<h2 id="what-varsto-already-had">What Varsto already had</h2>
+<p>Stored data and the signed record chain already needed both a classical and a post-quantum algorithm: Ed25519 together with ML-DSA, and X25519 together with ML-KEM. An attacker had to break both. So no stored data is known to be at risk either way.</p>
+<h2 id="what-we-found">What we found</h2>
+<p>Going through the system with the question "what still relies on classical curves alone", we found five places:</p>
+<ul>
+<li>update signatures</li>
+<li>peer-to-peer transport</li>
+<li>the pairing exchange</li>
+<li>discovery beacons</li>
+<li>rendezvous slot ownership</li>
+</ul>
+<p>None of these holds stored file data. They decide whether you can trust an update, a peer or a new device, and that is reason enough to treat them the same way.</p>
+<h2 id="what-changes-in-format-4">What changes in format 4</h2>
+<p>This describes what the release contains. Alpha vaults must be re-created, because there is no backward compatibility.</p>
+<ul>
+<li><strong>Updates.</strong> Releases and daily builds carry two signatures: Ed25519 and the hash-based SLH-DSA-SHAKE-256s. The updater installs nothing unless both verify.</li>
+<li><strong>Peer-to-peer connections.</strong> They use a hybrid key exchange of X25519 and ML-KEM-1024, in pure Rust with no new native dependency. Each connection is also bound to the device's hybrid key, so a stolen TLS certificate alone is not enough.</li>
+<li><strong>Larger parameters.</strong> ML-KEM-1024 and ML-DSA-87 replace ML-KEM-768 and ML-DSA-65.</li>
+<li><strong>Replaceable algorithms.</strong> Algorithms are tagged in records, and device keys can be rotated, so a future algorithm change does not need new devices.</li>
+<li><strong>Pairing.</strong> It adds an ML-KEM exchange and requires you to confirm six words.</li>
+<li><strong>Rendezvous.</strong> Slot owners are hybrid-signed.</li>
+<li><strong>Discovery beacons.</strong> They use a symmetric MAC.</li>
+<li><strong>Passphrases.</strong> The default memory cost of Argon2id on desktop rises to 256 MiB.</li>
+<li><strong>Dependencies.</strong> A dependency security advisory was resolved.</li>
+</ul>
+<h2 id="honest-limits">Honest limits</h2>
+<ul>
+<li>The post-quantum libraries we use (RustCrypto ml-kem, ml-dsa and slh-dsa) have not been independently audited.</li>
+<li>Varsto itself is alpha software and has not been independently audited.</li>
+<li>HTTPS connections to storage providers depend on the providers' servers, not on Varsto. File contents are encrypted before they leave your device, but the connection itself is theirs to protect.</li>
+<li>Nobody can say what mathematics will find in ten years. This change reduces how much we depend on any one assumption. It is not a guarantee.</li>
+</ul>
+<h2 id="what-you-can-do">What you can do</h2>
+<ol type="1">
+<li>Update to the release that contains format 4.</li>
+<li>Re-create your vault. Alpha vaults of an earlier format are not migrated.</li>
+<li>Tell us if you find a problem. Ordinary bugs go to the <a href="https://github.com/janttsu/varsto/issues">issues page</a>. For a security problem, please follow the <a href="../docs/security-policy.html">security policy</a> and do not open a public issue.</li>
+</ol>
+<p>We will keep following the advisory, the review of the papers and what NIST recommends, and we will write again if the advice changes.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Encrypted file sync and backup on your own storage.</p></div>
+    <div><h2>Product</h2><nav aria-label="Product"><a href="../">Project</a><a href="../features/">Features</a><a href="../use-cases/">Use cases</a><a href="../screenshots/">Screenshots</a><a href="../downloads/">Downloads</a></nav></div>
+    <div><h2>Learn</h2><nav aria-label="Learn"><a href="../how-it-works/">How it works</a><a href="../compare/">Compare</a><a href="../docs/">Docs</a><a href="../blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Community</h2><nav aria-label="Community"><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
+    <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
+    <span><a href="../docs/security-policy.html">Security policy</a> · <a href="../docs/licence.html">Licence</a> · <a href="../docs/trademark.html">Trademark</a></span>
+  </div>
+</footer>
+<script src="../assets/js/field.js?v=c342154328" defer></script>
+<script src="../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>
