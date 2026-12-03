@@ -155,8 +155,9 @@ fn device_id_is_the_hash_of_k6() {
     let body = DeviceRecord {
         device: fake,
         name: "impostor".into(),
-        sign_pub: raw,
+        sign_pub: raw.clone(),
         kem_pub: a.kem.public().to_bytes(),
+        enrol_sign_pub: raw,
         stamp: Stamp {
             lamport: 9,
             device: fake,
@@ -827,6 +828,7 @@ fn body_parsers_survive_random_bytes() {
             name: "x".into(),
             sign_pub: d.sign.public().to_bytes(),
             kem_pub: d.kem.public().to_bytes()[..64].to_vec(),
+            enrol_sign_pub: d.sign.public().to_bytes(),
             stamp,
             details: None,
         },

@@ -94,6 +94,7 @@ mod placement;
 mod protection;
 mod quotas;
 mod records3_io;
+mod rotation;
 mod repair;
 mod restic_mirror;
 mod scrub;
@@ -120,6 +121,7 @@ pub use backups::{
 pub use block_cache::{BlockWriter, StagedFile, BLOCK_CACHE_DIR, EXPORT_DIR};
 pub use changes_ops::{ChangeView, ChangesQuery, ChangesReport};
 pub use devinfo::DeviceDetails;
+pub use rotation::RotationReport;
 pub use disk_fetch::{
     DiskFetchSettings, DiskStep, FetchPlan, FetchPlanReport, InsertAnswer, PlanDriver, PlanFile,
     RemoteOption, StepOutcome,

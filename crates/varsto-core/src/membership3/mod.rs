@@ -58,6 +58,7 @@ pub mod keys;
 pub mod member_view;
 pub mod members;
 pub mod requests;
+pub mod rotation;
 mod session;
 mod store;
 pub mod strongrooms;
@@ -67,6 +68,7 @@ pub mod trust;
 mod tests;
 
 pub use devices::{device_id, DeviceRecord, DeviceRegistry};
+pub use rotation::{DeviceKeyRecord, KeyEra};
 pub use epochs::{
     FolderEpochRecord, FolderEpochs, RemovalReport, Removed, RevocationRecord, VaultEpochRecord,
 };

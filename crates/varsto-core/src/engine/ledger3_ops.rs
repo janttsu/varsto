@@ -125,7 +125,7 @@ pub(super) fn push_contiguous(
     ledger: &mut ledger3::LedgerStore,
     me: &Id16,
     backend: &dyn Storage,
-    pubkey: &crypto::VerifyingKey,
+    pubkeys: &[crypto::VerifyingKey],
 ) -> Result<u64> {
     let storage = backend.name();
     let head = ledger.head(me);
@@ -176,7 +176,7 @@ pub(super) fn push_contiguous(
                 let theirs = backend
                     .get_bounded(&key, crate::record::MAX_PART_READ)?
                     .and_then(|b| crate::record::SignedRecord::decode(&b).ok());
-                if theirs.is_some_and(|r| r.verify(pubkey).is_ok()) {
+                if theirs.is_some_and(|r| pubkeys.iter().any(|k| r.verify(k).is_ok())) {
                     bail!("ledger fork: storage {} already holds a different batch {} of this device (restored from an old copy?)", storage, seq);
                 }
                 log::warn!(storage = storage, seq = seq; "ledger: junk under this device's batch name");
@@ -739,14 +739,41 @@ impl Engine {
     /// Push every own batch a hot metadata storage does not have yet. A
     /// storage that holds another batch under one of this device's numbers
     /// (a copy of this identity restored from an old backup) stops it.
+    /// Every K6 this device signed its ledger with: the ones it replaced
+    /// (spec 92) and the one in force.
+    pub(crate) fn own_signing_keys3(&self) -> Vec<crypto::VerifyingKey> {
+        let mut keys = self.f3.members.devices.signing_keys(&self.me3());
+        let now = self.keys.signer.public();
+        if !keys.iter().any(|k| k.to_bytes() == now.to_bytes()) {
+            keys.push(now);
+        }
+        keys
+    }
+
+    /// The K6 that signed batch `seq` of `dev`: the key in force at that
+    /// number (a rotated device's cut-off, spec 92), else `current`.
+    pub(crate) fn batch_signer3(
+        &self,
+        dev: &Id16,
+        scope: &Id16,
+        seq: u64,
+        current: &crypto::VerifyingKey,
+    ) -> crypto::VerifyingKey {
+        self.f3
+            .members
+            .devices
+            .signing_key_at(dev, crate::record::Kind::Batch, scope, seq, None, None)
+            .unwrap_or_else(|| current.clone())
+    }
+
     pub(crate) fn push_own_batches3(&mut self) -> Result<()> {
         let me = self.me3();
-        let pubkey = self.keys.signer.public();
+        let pubkeys = self.own_signing_keys3();
         // Transferrers carry the ledger too (F-048).
         for (spec, backend) in self.metadata_storages(false)? {
             // One storage that cannot be reached is left as it is: the
             // batches are sealed here and go there at a later push (`health`).
-            let pushed = push_contiguous(&mut self.f3.ledger, &me, backend.as_ref(), &pubkey);
+            let pushed = push_contiguous(&mut self.f3.ledger, &me, backend.as_ref(), &pubkeys);
             if let Err(ref e) = pushed {
                 if format!("{e:#}").contains("ledger fork:") {
                     self.forked_self = true;
@@ -910,7 +937,7 @@ impl Engine {
                             continue;
                         };
                         if *dev == me && seq > head.seq {
-                            if rec.verify(pk).is_ok() {
+                            if self.own_signing_keys3().iter().any(|k| rec.verify(k).is_ok()) {
                                 // Another copy of this identity published ahead of us.
                                 forks.insert(DeviceId::from_bytes(dev));
                                 self.forked_self = true;
@@ -918,10 +945,13 @@ impl Engine {
                             continue;
                         }
                         let key = self.key_for3(&rec.key_id);
+                        // A device that rotated its K6 signed the batches up
+                        // to its cut-off with the key it replaced.
+                        let pk_at = self.batch_signer3(dev, &rec.scope, seq, pk);
                         match self
                             .f3
                             .ledger
-                            .ingest_named(&name, rec, pk, key.as_ref(), limit)
+                            .ingest_named(&name, rec, &pk_at, key.as_ref(), limit)
                         {
                             Ok(Ingest::Fork) => {
                                 forks.insert(DeviceId::from_bytes(dev));
@@ -1047,7 +1077,7 @@ impl Engine {
                     crate::record::MAX_PART_READ,
                 )?
                 .and_then(|b| crate::record::SignedRecord::decode(&b).ok())
-                .filter(|b| b.verify(pk).is_ok())
+                .filter(|b| b.verify(&self.batch_signer3(dev, &b.scope, seq, pk)).is_ok())
         } else {
             None
         };
