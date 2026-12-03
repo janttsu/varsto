@@ -126,6 +126,7 @@ h3 { font-size: 1.12rem; margin: 2rem 0 .5rem; letter-spacing: -.01em; font-weig
 .hero .lead { text-wrap: balance; margin: 0 auto 2rem; font-size: clamp(1.05rem, 1.6vw, 1.22rem); }
 .hero .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
 .hero .cta a.button { margin: .25rem; }
+@media (max-width: 40rem) { section.hero { padding-top: 1.75rem; } .hero h1 { font-size: 1.85rem; max-width: none; margin-bottom: 1rem; } .hero .lead { font-size: 1rem; line-height: 1.5; margin-bottom: 1.3rem; } }
 .platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem; margin-top: 1.6rem; font: 400 .82rem var(--mono); }
 .platforms a { color: var(--faint); text-decoration: none; }
 .platforms a:hover { color: var(--text); }
