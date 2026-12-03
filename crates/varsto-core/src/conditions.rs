@@ -1944,6 +1944,36 @@ mod tests {
         assert_eq!(other, None);
     }
 
+    /// What the phone posts when Wi-Fi and mobile data are both up and it
+    /// pinned the service to the Wi-Fi: the conditions describe that
+    /// network, not the one Android would route over, and carry its handle.
+    #[test]
+    fn a_pinned_wifi_is_what_the_conditions_say() {
+        let body = r#"{"network":"wifi","metered":false,"ssid":"HomeNet","net_handle":123456789012,"charging":true}"#;
+        let c: DeviceConditions = serde_json::from_str(body).unwrap();
+        assert_eq!(c.net_handle, Some(123_456_789_012));
+        assert_eq!(c.ssid.as_deref(), Some("HomeNet"));
+        let back: DeviceConditions =
+            serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        // Mobile data allowed or not, the folder is judged by the Wi-Fi.
+        for rule in [FolderNetwork::Any, FolderNetwork::WifiOnly] {
+            assert_eq!(decide(&c, Upload, &rule, &PHONE), Go);
+        }
+        // Not pinned (an older app, no validated Wi-Fi): no handle, and the
+        // default network is what counts.
+        let plain: DeviceConditions =
+            serde_json::from_str(r#"{"network":"cellular","metered":true}"#).unwrap();
+        assert_eq!(plain.net_handle, None);
+        assert_eq!(
+            decide(&plain, Upload, &FolderNetwork::WifiOnly, &PHONE),
+            Wait(Reason::Wifi)
+        );
+        assert!(!serde_json::to_string(&plain)
+            .unwrap()
+            .contains("net_handle"));
+    }
+
     #[test]
     fn the_connected_wifi_is_read_from_nmcli() {
         assert_eq!(

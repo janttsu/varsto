@@ -2876,6 +2876,9 @@ pub fn run(opts: Options) -> Result<()> {
                 }
             }
         }
+        // A phone that stopped posting may have lost the network the service
+        // is bound to: let go of it (the posted conditions are stale then).
+        varsto_core::netbind::release_if_unheard(conditions.view().stale);
         if conditions.take_round_due() {
             state.lock().unwrap().service.sync_requested = true;
         }

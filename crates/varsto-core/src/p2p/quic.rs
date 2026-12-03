@@ -811,6 +811,19 @@ impl Node {
         let (side_tx, side_rx) = mpsc::channel(SIDE_QUEUE);
         let _enter = rt.enter(); // tokio::net and the endpoint driver need the context
         let sock = Arc::new(SharedSocket::new(std_sock, side_tx)?);
+        // On a phone pinned to its Wi-Fi (`netbind`): this socket too, now and at every change.
+        #[cfg(unix)]
+        {
+            let weak = Arc::downgrade(&sock);
+            crate::netbind::follow(move |handle| {
+                let Some(sock) = weak.upgrade() else {
+                    return false;
+                };
+                use std::os::fd::AsRawFd;
+                crate::netbind::bind_socket(sock.io.as_raw_fd(), handle);
+                true
+            });
+        }
         let local_addr = sock.io.local_addr()?;
         let endpoint = quinn::Endpoint::new_with_abstract_socket(
             quinn::EndpointConfig::default(),

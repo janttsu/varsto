@@ -1825,15 +1825,26 @@ fn device_conditions(method: &Method, input: &Value) -> Result<Value> {
     if *method == Method::Post {
         if input.get("clear").and_then(|v| v.as_bool()) == Some(true) {
             c.clear();
+            netbind_apply(None);
         } else {
             let posted: varsto_core::conditions::DeviceConditions =
                 serde_json::from_value(input.clone()).context("device conditions")?;
+            // The phone pins the service to the Wi-Fi it chose (or lets go).
+            netbind_apply(posted.net_handle);
             freed = c.post(posted).freed;
         }
     }
     let mut v = serde_json::to_value(c.view())?;
     v["freed"] = json!(freed);
     Ok(v)
+}
+
+/// Bind the service's traffic to the network the phone chose, or let go
+/// (`netbind`); a failure is logged, and the conditions still count.
+fn netbind_apply(handle: Option<u64>) {
+    if let Err(e) = varsto_core::netbind::apply(handle) {
+        log::warn!("could not bind to the network the phone chose: {e}");
+    }
 }
 
 /// What `pair_join` is doing now, for `GET /api/pair/join-status`.

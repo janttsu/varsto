@@ -49,6 +49,7 @@ pub mod media;
 pub mod membership3;
 pub mod messages;
 pub mod names;
+pub mod netbind;
 pub mod netif;
 pub mod notify;
 pub mod org;
