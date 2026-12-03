@@ -42,6 +42,22 @@ lto = "thin"
 codegen-units = 1
 panic = "unwind"
 
+# SLH-DSA-SHAKE-256s (the updater's second signature) signs with millions of
+# SHAKE-256 calls: unoptimised, one test signature takes minutes. Optimise the
+# hash code in dev and test builds (only these crates; the rest stays debuggable).
+[profile.dev.package.varsto-slhdsa]
+opt-level = 3
+[profile.dev.package.slh-dsa]
+opt-level = 3
+[profile.dev.package.sha3]
+opt-level = 3
+[profile.dev.package.keccak]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.hybrid-array]
+opt-level = 3
+
 # Accepted sockets need a read and a write timeout. Published tiny_http
 # never sets one, and setting it on the listening socket makes `accept` fail.
 [patch.crates-io]

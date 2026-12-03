@@ -5,7 +5,8 @@
 Runs on the web server from cron (see ops/site/README.md). The daily workflow
 (.github/workflows/daily.yml) publishes every build as the assets of the
 rolling GitHub pre-release "daily": the varsto-daily-* files, SHA256SUMS, its
-signature SHA256SUMS.sig (daily key) and latest.json. This script
+signature SHA256SUMS.sig (daily key), its SLH-DSA signature SHA256SUMS.slh
+(mirrored, shape-checked only) and latest.json. This script
 
   1. reads the pre-release metadata from the public GitHub API,
   2. downloads SHA256SUMS and SHA256SUMS.sig and VERIFIES the signature with
@@ -65,13 +66,22 @@ DAILY_PUBLIC_KEY = """untrusted comment: minisign public key 4385DC16C115A671
 RWRxphXBFtyFQ0aTGjjipZHeP6fEyWAyyL37i2jpj2IErmxOnefFd5e/
 """
 
+# The daily SLH-DSA-SHAKE-256s public key (the same as /daily-key-slh.pub and
+# the one built into `varsto update --daily`). The server does NOT verify this
+# second signature (there is no SLH-DSA verifier here; the updater on every
+# client does): it only checks that SHA256SUMS.slh is a well-formed signature
+# file made with the daily SLH-DSA key, and mirrors it. Key id in the comment.
+DAILY_SLH_PUBLIC_KEY = """untrusted comment: Varsto SLH-DSA-SHAKE-256s daily public key 92b134d1dd0bdf04 -- PLACEHOLDER, no private key exists, replace before merging (RELEASING.md)
+U3CSsTTR3QvfBOG/+r+KYW9rXKbnbDLl6LOerNN7fTXsj6cIUXwUEJTx/ETzC1TC438hJBUubYYwcgJq4om1w1qZdtrp9Hzngks=
+"""
+
 BUILD_ID = re.compile(r"^[0-9]{8}-[0-9a-f]{7,40}$")
 ASSET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 DAILY_FILE = re.compile(r"^varsto-daily-[A-Za-z0-9._-]{1,100}$")
 SUMS_LINE = re.compile(r"^([0-9a-f]{64})  (varsto-daily-[A-Za-z0-9._-]{1,100})$")
 SHOT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\.png$")
 SCREENSHOTS = "varsto-daily-screenshots.tar.gz"
-CONTROL = ("SHA256SUMS", "SHA256SUMS.sig", "latest.json")
+CONTROL = ("SHA256SUMS", "SHA256SUMS.sig", "SHA256SUMS.slh", "latest.json")
 
 
 class SyncError(Exception):
@@ -154,6 +164,23 @@ def ed25519_verify(pk: bytes, msg: bytes, sig: bytes) -> bool:
         return True
     except (InvalidSignature, ValueError):
         return False
+
+
+def check_slh_file(slh_text: str, slh_pub_text: str = DAILY_SLH_PUBLIC_KEY) -> None:
+    """Shape check of SHA256SUMS.slh (the SLH-DSA-SHAKE-256s signature): the
+    right tag, length and key id for the pinned daily SLH-DSA key. The signature
+    itself is verified by the updater, not here."""
+    try:
+        pub = base64.b64decode(slh_pub_text.strip().split("\n")[1], validate=True)
+        sig = base64.b64decode(slh_text.strip().split("\n")[1], validate=True)
+    except (ValueError, IndexError):
+        raise SyncError("malformed SLH-DSA signature file") from None
+    if len(pub) != 74 or pub[:2] != b"Sp":
+        raise SyncError("the pinned SLH-DSA public key is malformed")
+    if len(sig) != 2 + 8 + 29792 or sig[:2] != b"Ss":
+        raise SyncError("not an SLH-DSA-SHAKE-256s signature")
+    if sig[2:10] != pub[2:10]:
+        raise SyncError("the SLH-DSA signature is made with a different key than the daily SLH-DSA key")
 
 
 def verify_list(data: bytes, sig_text: str, pub_text: str = DAILY_PUBLIC_KEY, verifier=ed25519_verify) -> dict:
@@ -302,9 +329,9 @@ def index_page(meta: dict, shots: list[str]) -> str:
         f'<title>Varsto daily build {e(meta["id"])}</title>'
         f'<h1>Varsto daily build {e(meta["id"])}</h1>'
         '<p>Development build, not a release. See <a href="../../">the daily builds page</a>. '
-        'The list is signed with the daily key (SHA256SUMS.sig).</p>'
+        'The list is signed with the daily key twice: Ed25519 (SHA256SUMS.sig) and SLH-DSA-SHAKE-256s (SHA256SUMS.slh).</p>'
         f'<ul>{rows}<li><a href="SHA256SUMS">SHA256SUMS</a> '
-        '(<a href="SHA256SUMS.sig">signature</a>) · <a href="latest.json">latest.json</a></ul>\n'
+        '(<a href="SHA256SUMS.sig">signature</a>, <a href="SHA256SUMS.slh">SLH-DSA signature</a>) · <a href="latest.json">latest.json</a></ul>\n'
         + (f'<p>Screenshots: {pics}</p>\n' if shots else "")
     )
 
@@ -312,7 +339,8 @@ def index_page(meta: dict, shots: list[str]) -> str:
 # ----- the sync ------------------------------------------------------------------
 
 def sync(site: pathlib.Path, fetch=http_fetch, api: str = API, download: str = DOWNLOAD,
-         verifier=ed25519_verify, pub_text: str = DAILY_PUBLIC_KEY, log=print) -> str | None:
+         verifier=ed25519_verify, pub_text: str = DAILY_PUBLIC_KEY, log=print,
+         slh_pub_text: str = DAILY_SLH_PUBLIC_KEY) -> str | None:
     """Returns the id of the build that was installed, None when nothing changed."""
     daily = site / "daily"
     builds, latest = daily / "builds", daily / "latest"
@@ -320,10 +348,11 @@ def sync(site: pathlib.Path, fetch=http_fetch, api: str = API, download: str = D
         d.mkdir(parents=True, exist_ok=True)
     with (daily / ".sync.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # BlockingIOError: another run is active
-        return _sync(daily, fetch, api, download, verifier, pub_text, log)
+        return _sync(daily, fetch, api, download, verifier, pub_text, log, slh_pub_text)
 
 
-def _sync(daily: pathlib.Path, fetch, api: str, download: str, verifier, pub_text: str, log) -> str | None:
+def _sync(daily: pathlib.Path, fetch, api: str, download: str, verifier, pub_text: str, log,
+          slh_pub_text: str = DAILY_SLH_PUBLIC_KEY) -> str | None:
     builds, latest = daily / "builds", daily / "latest"
     for stale in builds.glob(".incoming-*"):  # a run that died
         if time.time() - stale.stat().st_mtime > 3600:
@@ -341,7 +370,7 @@ def _sync(daily: pathlib.Path, fetch, api: str, download: str, verifier, pub_tex
                 and isinstance(size, int) and 0 < size <= MAX_FILE:
             assets[name] = size
     if any(c not in assets for c in CONTROL):
-        raise SyncError("the daily pre-release lacks SHA256SUMS, SHA256SUMS.sig or latest.json (still being published?)")
+        raise SyncError("the daily pre-release lacks SHA256SUMS, SHA256SUMS.sig, SHA256SUMS.slh or latest.json (still being published?)")
 
     work = builds / f".incoming-{os.getpid()}"
     shutil.rmtree(work, ignore_errors=True)
@@ -351,6 +380,7 @@ def _sync(daily: pathlib.Path, fetch, api: str, download: str, verifier, pub_tex
             fetch(download + name, work / name, 1 << 20)
         sums_bytes = (work / "SHA256SUMS").read_bytes()
         fields = verify_list(sums_bytes, (work / "SHA256SUMS.sig").read_text(), pub_text, verifier)
+        check_slh_file((work / "SHA256SUMS.slh").read_text(), slh_pub_text)
         build_id = fields["build"]
         log(f"signature ok: build {build_id}")
 
@@ -412,8 +442,9 @@ def _sync(daily: pathlib.Path, fetch, api: str, download: str, verifier, pub_tex
             atomic_symlink(f"../builds/{build_id}/{name}", latest / name)
         atomic_write(latest / "SHA256SUMS", (bdir / "SHA256SUMS").read_bytes())
         atomic_write(latest / "SHA256SUMS.sig", (bdir / "SHA256SUMS.sig").read_bytes())
+        atomic_write(latest / "SHA256SUMS.slh", (bdir / "SHA256SUMS.slh").read_bytes())
         for p in latest.iterdir():  # names of an older build that are gone now
-            if p.name not in names and p.name not in ("SHA256SUMS", "SHA256SUMS.sig") and not p.name.startswith("."):
+            if p.name not in names and p.name not in ("SHA256SUMS", "SHA256SUMS.sig", "SHA256SUMS.slh") and not p.name.startswith("."):
                 p.unlink()
         # Prune, newest build ids first; the served one is never removed.
         ids = sorted((p.name for p in builds.iterdir() if BUILD_ID.match(p.name) and p.is_dir()), reverse=True)
