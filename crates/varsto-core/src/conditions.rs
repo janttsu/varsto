@@ -60,6 +60,12 @@ pub struct DeviceConditions {
     /// The Wi-Fi network's name, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ssid: Option<String>,
+    /// The handle of the Android network this device's service process is
+    /// bound to (`Network.getNetworkHandle()`), when the phone pinned it to
+    /// a Wi-Fi network: everything the service sends goes over it, never
+    /// over mobile data. The conditions above then describe that network.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub net_handle: Option<u64>,
     /// Mobile data while roaming.
     #[serde(default)]
     pub roaming: bool,
@@ -155,17 +161,120 @@ pub enum WorkClass {
     P2p,
 }
 
-/// On which networks a folder's blocks move on this device (a local
-/// setting, `FolderMount::network`). Absent: `WifiOnly` on a phone, `Any`
-/// elsewhere ([`FolderNetwork::default_for`]).
+/// Which Wi-Fi networks a folder's blocks may move on (by name).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum FolderNetwork {
+pub enum WifiNames {
+    /// Every Wi-Fi network.
     Any,
-    /// Not on mobile data, a metered Wi-Fi or a hotspot.
+    /// Only these (an allow-list).
+    Only(Vec<String>),
+    /// Every network but these (a deny-list).
+    Except(Vec<String>),
+}
+
+/// On which networks a folder's blocks move on this device (a local
+/// setting, `FolderMount::network`). Two independent choices: whether
+/// mobile data (and any metered network: a hotspot, a Wi-Fi marked
+/// metered) may be used, and which Wi-Fi networks. Absent: `WifiOnly` on a
+/// phone, `Any` elsewhere ([`FolderNetwork::default_for`]).
+///
+/// The names apply to Wi-Fi only. Where the device cannot tell the name of
+/// its Wi-Fi (no permission, no provider) both an allow-list and a
+/// deny-list wait: a rule that cannot be checked is not assumed met.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FolderNetwork {
+    /// Mobile data and metered networks may be used.
+    pub mobile: bool,
+    pub wifi: WifiNames,
+}
+
+/// What a stored rule may look like: the current form, or the enum an
+/// older version wrote (`"any"`, `"wifi-only"`, `{"ssids": [...]}`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredRule {
+    Current { mobile: bool, wifi: WifiNames },
+    Old(OldRule),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum OldRule {
+    Any,
     WifiOnly,
-    /// Only on these Wi-Fi networks (by name).
     Ssids(Vec<String>),
+}
+
+impl<'de> Deserialize<'de> for FolderNetwork {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match StoredRule::deserialize(d)? {
+            StoredRule::Current { mobile, wifi } => FolderNetwork { mobile, wifi },
+            StoredRule::Old(OldRule::Any) => FolderNetwork::Any,
+            StoredRule::Old(OldRule::WifiOnly) => FolderNetwork::WifiOnly,
+            StoredRule::Old(OldRule::Ssids(n)) => FolderNetwork::only(false, n),
+        })
+    }
+}
+
+/// Split `a,b,c` where `\,` `\;` and `\\` are a comma, a semicolon and a
+/// backslash inside a name.
+fn split_names(s: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        match c {
+            ',' => out.push(String::new()),
+            '\\' => match it.next() {
+                Some(n) => out.last_mut().unwrap().push(n),
+                None => out.last_mut().unwrap().push('\\'),
+            },
+            c => out.last_mut().unwrap().push(c),
+        }
+    }
+    out.iter()
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .collect()
+}
+
+fn join_names(names: &[String]) -> String {
+    names
+        .iter()
+        .map(|n| {
+            n.replace('\\', "\\\\")
+                .replace(',', "\\,")
+                .replace(';', "\\;")
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// A list without empty names and repeats, in the order given.
+fn clean_names(names: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for n in names {
+        if !n.is_empty() && !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+// The two rules every device knows by name keep the names they had as
+// variants of an enum (`FolderNetwork::Any`).
+#[allow(non_upper_case_globals)]
+impl FolderNetwork {
+    /// Any network, mobile data too.
+    pub const Any: FolderNetwork = FolderNetwork {
+        mobile: true,
+        wifi: WifiNames::Any,
+    };
+    /// Not on mobile data, a metered Wi-Fi or a hotspot; any other Wi-Fi.
+    pub const WifiOnly: FolderNetwork = FolderNetwork {
+        mobile: false,
+        wifi: WifiNames::Any,
+    };
 }
 
 impl FolderNetwork {
@@ -177,7 +286,75 @@ impl FolderNetwork {
         }
     }
 
-    /// `any`, `wifi` or `ssid:<name>[,<name>...]`.
+    /// Only on these Wi-Fi networks (`mobile`: or on mobile data). An empty
+    /// list is no restriction on the Wi-Fi.
+    pub fn only(mobile: bool, names: Vec<String>) -> Self {
+        let names = clean_names(names);
+        FolderNetwork {
+            mobile,
+            wifi: if names.is_empty() {
+                WifiNames::Any
+            } else {
+                WifiNames::Only(names)
+            },
+        }
+    }
+
+    /// Every Wi-Fi network but these.
+    pub fn except(mobile: bool, names: Vec<String>) -> Self {
+        let names = clean_names(names);
+        FolderNetwork {
+            mobile,
+            wifi: if names.is_empty() {
+                WifiNames::Any
+            } else {
+                WifiNames::Except(names)
+            },
+        }
+    }
+
+    /// The same names with mobile data on or off.
+    pub fn with_mobile(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
+    /// From the parts the interface and the API carry: `mode` is `any`,
+    /// `only` or `except`; the names of `any` are ignored, and `only`
+    /// needs at least one.
+    pub fn from_parts(mobile: bool, mode: &str, names: Vec<String>) -> anyhow::Result<Self> {
+        let names = clean_names(names);
+        match mode.trim().to_ascii_lowercase().as_str() {
+            "any" | "" => Ok(FolderNetwork {
+                mobile,
+                wifi: WifiNames::Any,
+            }),
+            "only" if names.is_empty() => {
+                anyhow::bail!("name at least one Wi-Fi network to sync on")
+            }
+            "only" => Ok(FolderNetwork::only(mobile, names)),
+            "except" if names.is_empty() => {
+                anyhow::bail!("name at least one Wi-Fi network to leave out")
+            }
+            "except" => Ok(FolderNetwork::except(mobile, names)),
+            other => anyhow::bail!("the Wi-Fi mode must be any, only or except, not {other:?}"),
+        }
+    }
+
+    /// The Wi-Fi mode and names, as `from_parts` takes them.
+    pub fn parts(&self) -> (&'static str, &[String]) {
+        match &self.wifi {
+            WifiNames::Any => ("any", &[]),
+            WifiNames::Only(n) => ("only", n),
+            WifiNames::Except(n) => ("except", n),
+        }
+    }
+
+    /// `any`, `wifi`, `ssid:<name>[,<name>...]` (not on mobile data, only
+    /// these Wi-Fi networks), or a base (`any` or `wifi`: mobile data on or
+    /// off) with a list: `any;only=<names>`, `wifi;except=<names>`. A comma,
+    /// a semicolon or a backslash inside a name is written with a backslash
+    /// before it.
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let s = s.trim();
         match s.to_ascii_lowercase().as_str() {
@@ -186,46 +363,99 @@ impl FolderNetwork {
             _ => {}
         }
         if let Some(rest) = s.strip_prefix("ssid:") {
-            let names: Vec<String> = rest
-                .split(',')
-                .map(|n| n.trim().to_string())
-                .filter(|n| !n.is_empty())
-                .collect();
+            let names = split_names(rest);
             if !names.is_empty() {
-                return Ok(FolderNetwork::Ssids(names));
+                return Ok(FolderNetwork::only(false, names));
+            }
+            anyhow::bail!("ssid: needs at least one Wi-Fi network name");
+        }
+        if let Some((base, list)) = s.split_once(';') {
+            let mobile = match base.trim().to_ascii_lowercase().as_str() {
+                "any" => true,
+                "wifi" | "wi-fi" | "wifi-only" => false,
+                _ => anyhow::bail!("{base:?} is not any or wifi"),
+            };
+            if let Some((mode, names)) = list.trim().split_once('=') {
+                return Self::from_parts(mobile, mode, split_names(names));
             }
         }
-        anyhow::bail!("network rule must be any, wifi or ssid:<name>, not {s:?}")
+        anyhow::bail!(
+            "network rule must be any, wifi, ssid:<name>, any;only=<names>, wifi;only=<names>, any;except=<names> or wifi;except=<names>, not {s:?}"
+        )
     }
 
-    /// `parse` for a setting made by a person (command line, interface):
-    /// a rule of Wi-Fi network names is refused while no device reports
-    /// the name of its Wi-Fi (it could never be met).
+    /// `parse` for a setting made by a person (command line, interface).
     pub fn parse_setting(s: &str) -> anyhow::Result<Self> {
-        let r = Self::parse(s)?;
-        if matches!(r, FolderNetwork::Ssids(_)) {
-            anyhow::bail!(
-                "rules by Wi-Fi network name (ssid:) are not supported yet: no device reports the name of its Wi-Fi; use any or wifi"
-            );
-        }
-        Ok(r)
+        Self::parse(s)
     }
 
-    /// The setting as `parse` takes it.
+    /// The setting as `parse` takes it (one form for each rule).
     pub fn setting(&self) -> String {
-        match self {
-            FolderNetwork::Any => "any".into(),
-            FolderNetwork::WifiOnly => "wifi".into(),
-            FolderNetwork::Ssids(n) => format!("ssid:{}", n.join(",")),
+        let base = if self.mobile { "any" } else { "wifi" };
+        match &self.wifi {
+            WifiNames::Any => base.into(),
+            WifiNames::Only(n) if !self.mobile => format!("ssid:{}", join_names(n)),
+            WifiNames::Only(n) => format!("{base};only={}", join_names(n)),
+            WifiNames::Except(n) => format!("{base};except={}", join_names(n)),
         }
     }
 
     pub fn describe(&self) -> String {
-        match self {
-            FolderNetwork::Any => "any network".into(),
-            FolderNetwork::WifiOnly => "Wi-Fi only".into(),
-            FolderNetwork::Ssids(n) => format!("only on Wi-Fi {}", n.join(", ")),
+        let list = |n: &[String]| n.join(", ");
+        match (&self.wifi, self.mobile) {
+            (WifiNames::Any, true) => "any network".into(),
+            (WifiNames::Any, false) => "Wi-Fi only".into(),
+            (WifiNames::Only(n), false) => format!("only on Wi-Fi {}", list(n)),
+            (WifiNames::Only(n), true) => format!("mobile data, or Wi-Fi {}", list(n)),
+            (WifiNames::Except(n), true) => format!("any network except Wi-Fi {}", list(n)),
+            (WifiNames::Except(n), false) => format!("Wi-Fi only, except {}", list(n)),
         }
+    }
+}
+
+/// A change of a folder's network rule as the command line and the API
+/// carry it: a whole rule as text (`network`: `default` resets it), or
+/// parts that replace those of the rule in force (`mobile`, the Wi-Fi mode
+/// `wifi` with its `ssids`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RuleEdit {
+    pub network: Option<String>,
+    pub mobile: Option<bool>,
+    pub wifi: Option<String>,
+    pub ssids: Option<Vec<String>>,
+}
+
+impl RuleEdit {
+    /// The rule the folder gets (`None`: none of its own, the device's
+    /// default), `current` being the rule in force now.
+    pub fn apply(&self, current: &FolderNetwork) -> anyhow::Result<Option<FolderNetwork>> {
+        let parts = self.mobile.is_some() || self.wifi.is_some() || self.ssids.is_some();
+        if let Some(text) = &self.network {
+            if parts {
+                anyhow::bail!(
+                    "give the rule as one text or as parts (mobile, Wi-Fi mode, names), not both"
+                );
+            }
+            return match text.trim() {
+                "" | "default" => Ok(None),
+                t => Ok(Some(FolderNetwork::parse_setting(t)?)),
+            };
+        }
+        if !parts {
+            anyhow::bail!("give a rule: any, wifi, default, ssid:<names>, or its parts");
+        }
+        let mobile = self.mobile.unwrap_or(current.mobile);
+        let (mode, names) = match (&self.wifi, &self.ssids) {
+            (Some(m), names) => (m.clone(), names.clone().unwrap_or_default()),
+            (None, None) => {
+                let (m, n) = current.parts();
+                (m.to_string(), n.to_vec())
+            }
+            (None, Some(_)) => {
+                anyhow::bail!("name the Wi-Fi mode (any, only or except) with the names")
+            }
+        };
+        Ok(Some(FolderNetwork::from_parts(mobile, &mode, names)?))
     }
 }
 
@@ -241,7 +471,7 @@ pub enum Reason {
     Battery,
     /// The device is too hot.
     Hot,
-    /// Not on one of the folder's Wi-Fi networks.
+    /// Not on a Wi-Fi network the folder allows (or its name is not known).
     Ssid,
     /// The phone is joined to a camera's Wi-Fi: no other network.
     Camera,
@@ -265,7 +495,7 @@ impl Reason {
             Reason::Charger => "waiting for the charger",
             Reason::Battery => "waiting for more battery",
             Reason::Hot => "waiting for the device to cool down",
-            Reason::Ssid => "waiting for one of the folder's Wi-Fi networks",
+            Reason::Ssid => "waiting for a Wi-Fi network the folder allows",
             Reason::Camera => "paused while connected to the camera",
         }
     }
@@ -350,18 +580,34 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
         }
     }
     let network_rule = || -> Decision {
-        match rule {
-            FolderNetwork::Any => Go,
-            FolderNetwork::WifiOnly if mobile_data => Wait(Reason::Wifi),
-            FolderNetwork::WifiOnly => Go,
-            FolderNetwork::Ssids(names) => {
-                let on = c.network == Network::Wifi
-                    && c.ssid
-                        .as_ref()
-                        .is_some_and(|s| names.iter().any(|n| n == s));
-                if on {
+        if mobile_data && !rule.mobile {
+            return Wait(Reason::Wifi);
+        }
+        let on_wifi = c.network == Network::Wifi;
+        let name = c.ssid.as_deref();
+        match &rule.wifi {
+            WifiNames::Any => Go,
+            WifiNames::Only(names) => {
+                if on_wifi {
+                    if name.is_some_and(|s| names.iter().any(|n| n == s)) {
+                        Go
+                    } else {
+                        Wait(Reason::Ssid)
+                    }
+                } else if rule.mobile && mobile_data {
+                    // The names are for Wi-Fi; mobile data was allowed.
                     Go
                 } else {
+                    Wait(Reason::Ssid)
+                }
+            }
+            WifiNames::Except(names) => {
+                if !on_wifi {
+                    Go
+                } else if name.is_some_and(|s| !names.iter().any(|n| n == s)) {
+                    Go
+                } else {
+                    // On a network left out, or one whose name is not known.
                     Wait(Reason::Ssid)
                 }
             }
@@ -388,10 +634,18 @@ pub fn decide(c: &DeviceConditions, class: WorkClass, rule: &FolderNetwork, f: &
             }
         }
         WorkClass::Upkeep | WorkClass::Check => {
+            // Bulk work does not use a network that charges by use: mobile
+            // data, a phone's hotspot, a Wi-Fi marked metered (also on a
+            // computer, where only the battery used to matter).
+            let costly = if f.mobile {
+                mobile_data
+            } else {
+                c.network == Network::Cellular || c.metered
+            };
+            if costly {
+                return Wait(Reason::Wifi);
+            }
             if f.mobile {
-                if mobile_data {
-                    return Wait(Reason::Wifi);
-                }
                 if c.on_battery() {
                     let well_charged = c.battery_pct.is_some_and(|b| b >= BATTERY_AT_RISK);
                     if class == WorkClass::Check && f.at_risk && well_charged {
@@ -627,6 +881,14 @@ impl Conditions {
             // "Do it now" was for the network it was asked on.
             g.forced_until = 0;
         }
+        // Another Wi-Fi (or none, or a hotspot) may let a folder's blocks go
+        // that the fixed probes below cannot see (a folder's own list of
+        // names): look at once, whichever folder it is.
+        let moved =
+            g.posted.as_ref().is_some_and(|p| {
+                p.network != c.network || p.metered != c.metered || p.ssid != c.ssid
+            }) && c.network != Network::None
+                && !c.camera_link;
         let worth_saving = g.from_disk
             || g.posted.as_ref().is_none_or(|p| {
                 let mut a = p.clone();
@@ -644,7 +906,7 @@ impl Conditions {
             .iter()
             .zip(&before)
             .any(|((k, r), was)| !was && Self::decide_in(&g, now, *k, r, None).is_go());
-        if freed {
+        if freed || moved {
             self.round_due
                 .store(true, std::sync::atomic::Ordering::SeqCst);
         }
@@ -911,7 +1173,7 @@ mod tests {
     fn the_decision_table() {
         let wifi = FolderNetwork::WifiOnly;
         let any = FolderNetwork::Any;
-        let home = FolderNetwork::Ssids(vec!["home".into()]);
+        let home = FolderNetwork::only(false, vec!["home".into()]);
         let cell = phone(Network::Cellular, true, false, 80);
         let wlan = phone(Network::Wifi, false, false, 80);
         let wlan_charging = phone(Network::Wifi, false, true, 80);
@@ -1200,27 +1462,377 @@ mod tests {
 
     #[test]
     fn folder_rules_parse_and_print() {
-        for (s, want) in [
-            ("any", FolderNetwork::Any),
-            ("wifi", FolderNetwork::WifiOnly),
+        let names = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        for (s, want, canonical) in [
+            ("any", FolderNetwork::Any, "any"),
+            ("wifi", FolderNetwork::WifiOnly, "wifi"),
             (
-                "ssid:home, cabin",
-                FolderNetwork::Ssids(vec!["home".into(), "cabin".into()]),
+                "ssid:HomeNet, Cabin",
+                FolderNetwork::only(false, names(&["HomeNet", "Cabin"])),
+                "ssid:HomeNet,Cabin",
+            ),
+            (
+                "wifi;only=HomeNet",
+                FolderNetwork::only(false, names(&["HomeNet"])),
+                "ssid:HomeNet",
+            ),
+            (
+                "any;only=HomeNet,Cabin",
+                FolderNetwork::only(true, names(&["HomeNet", "Cabin"])),
+                "any;only=HomeNet,Cabin",
+            ),
+            (
+                "wifi;except=Hotel",
+                FolderNetwork::except(false, names(&["Hotel"])),
+                "wifi;except=Hotel",
+            ),
+            (
+                "any;except=Hotel WiFi,Cafe",
+                FolderNetwork::except(true, names(&["Hotel WiFi", "Cafe"])),
+                "any;except=Hotel WiFi,Cafe",
+            ),
+            (
+                "any;except=Net\\, the one,A\\;B",
+                FolderNetwork::except(true, names(&["Net, the one", "A;B"])),
+                "any;except=Net\\, the one,A\\;B",
             ),
         ] {
             let r = FolderNetwork::parse(s).unwrap();
-            assert_eq!(r, want);
-            assert_eq!(FolderNetwork::parse(&r.setting()).unwrap(), want);
+            assert_eq!(r, want, "{s}");
+            assert_eq!(r.setting(), canonical, "{s}");
+            assert_eq!(FolderNetwork::parse(&r.setting()).unwrap(), want, "{s}");
+            // The JSON a folder's mount keeps.
+            let json = serde_json::to_string(&r).unwrap();
+            assert_eq!(serde_json::from_str::<FolderNetwork>(&json).unwrap(), want);
         }
         assert!(FolderNetwork::parse("ssid:").is_err());
-        assert!(FolderNetwork::parse_setting("ssid:home").is_err());
-        assert_eq!(
-            FolderNetwork::parse_setting("wifi").unwrap(),
-            FolderNetwork::WifiOnly
-        );
+        assert!(FolderNetwork::parse("any;only=").is_err());
+        assert!(FolderNetwork::parse("any;except= , ").is_err());
         assert!(FolderNetwork::parse("cellular").is_err());
-        let json = serde_json::to_string(&FolderNetwork::WifiOnly).unwrap();
-        assert_eq!(json, "\"wifi-only\"");
+        assert!(FolderNetwork::parse("mobile;only=x").is_err());
+        assert!(FolderNetwork::parse("any;sometimes=x").is_err());
+        assert_eq!(
+            FolderNetwork::parse_setting("ssid:HomeNet").unwrap(),
+            FolderNetwork::only(false, names(&["HomeNet"]))
+        );
+        // Repeats and empty names are dropped; an empty list is any Wi-Fi.
+        assert_eq!(
+            FolderNetwork::only(true, names(&["A", "", "A", "B"])).wifi,
+            WifiNames::Only(names(&["A", "B"]))
+        );
+        assert_eq!(FolderNetwork::only(false, vec![]), FolderNetwork::WifiOnly);
+        // Parts, as the API and the interface carry them.
+        assert_eq!(
+            FolderNetwork::from_parts(false, "except", names(&["Hotel"])).unwrap(),
+            FolderNetwork::except(false, names(&["Hotel"]))
+        );
+        assert_eq!(
+            FolderNetwork::from_parts(true, "any", names(&["ignored"])).unwrap(),
+            FolderNetwork::Any
+        );
+        assert!(FolderNetwork::from_parts(true, "only", vec![]).is_err());
+        assert!(FolderNetwork::from_parts(true, "except", vec![]).is_err());
+        assert!(FolderNetwork::from_parts(true, "some", names(&["x"])).is_err());
+        let r = FolderNetwork::only(true, names(&["HomeNet"]));
+        assert_eq!(r.parts(), ("only", &names(&["HomeNet"])[..]));
+        assert_eq!(r.clone().with_mobile(false).mobile, false);
+        // What an older version stored still reads.
+        for (json, want) in [
+            ("\"any\"", FolderNetwork::Any),
+            ("\"wifi-only\"", FolderNetwork::WifiOnly),
+            (
+                "{\"ssids\":[\"HomeNet\"]}",
+                FolderNetwork::only(false, names(&["HomeNet"])),
+            ),
+        ] {
+            assert_eq!(serde_json::from_str::<FolderNetwork>(json).unwrap(), want);
+        }
+        assert_eq!(
+            FolderNetwork::except(true, names(&["Hotel"])).describe(),
+            "any network except Wi-Fi Hotel"
+        );
+    }
+
+    /// A phone with both radios up, whichever one it uses: the rule is
+    /// judged by the transport reported (the one the service is bound to).
+    #[test]
+    fn mobile_toggle_and_wifi_names_across_the_matrix() {
+        let n = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let on = |net: Network, metered: bool, ssid: Option<&str>| {
+            let mut c = phone(net, metered, true, 80);
+            c.ssid = ssid.map(|s| s.to_string());
+            c
+        };
+        let cell = on(Network::Cellular, true, None);
+        let home = on(Network::Wifi, false, Some("HomeNet"));
+        let cafe = on(Network::Wifi, false, Some("Cafe"));
+        let nameless = on(Network::Wifi, false, None);
+        let hotspot = on(Network::Wifi, true, Some("HomeNet"));
+        let eth = on(Network::Ethernet, false, None);
+        let none = on(Network::None, false, None);
+        let any_mobile = FolderNetwork::Any;
+        let wifi_only = FolderNetwork::WifiOnly;
+        let only_home = FolderNetwork::only(false, n(&["HomeNet"]));
+        let only_home_or_mobile = FolderNetwork::only(true, n(&["HomeNet"]));
+        let not_cafe = FolderNetwork::except(false, n(&["Cafe"]));
+        let not_cafe_mobile = FolderNetwork::except(true, n(&["Cafe"]));
+        let rows: Vec<(&str, &DeviceConditions, &FolderNetwork, Decision)> = vec![
+            ("any on mobile data", &cell, &any_mobile, Go),
+            (
+                "wifi-only on mobile data",
+                &cell,
+                &wifi_only,
+                Wait(Reason::Wifi),
+            ),
+            ("wifi-only on wifi", &cafe, &wifi_only, Go),
+            ("any on metered wifi", &hotspot, &any_mobile, Go),
+            (
+                "wifi-only on metered wifi",
+                &hotspot,
+                &wifi_only,
+                Wait(Reason::Wifi),
+            ),
+            ("allow-list on its network", &home, &only_home, Go),
+            (
+                "allow-list elsewhere",
+                &cafe,
+                &only_home,
+                Wait(Reason::Ssid),
+            ),
+            (
+                "allow-list, name unknown",
+                &nameless,
+                &only_home,
+                Wait(Reason::Ssid),
+            ),
+            (
+                "allow-list on mobile data, mobile off",
+                &cell,
+                &only_home,
+                Wait(Reason::Wifi),
+            ),
+            (
+                "allow-list on ethernet",
+                &eth,
+                &only_home,
+                Wait(Reason::Ssid),
+            ),
+            (
+                "allow-list on metered listed wifi, mobile off",
+                &hotspot,
+                &only_home,
+                Wait(Reason::Wifi),
+            ),
+            (
+                "allow-list or mobile: mobile",
+                &cell,
+                &only_home_or_mobile,
+                Go,
+            ),
+            (
+                "allow-list or mobile: listed wifi",
+                &home,
+                &only_home_or_mobile,
+                Go,
+            ),
+            (
+                "allow-list or mobile: other wifi",
+                &cafe,
+                &only_home_or_mobile,
+                Wait(Reason::Ssid),
+            ),
+            (
+                "allow-list or mobile: metered listed wifi",
+                &hotspot,
+                &only_home_or_mobile,
+                Go,
+            ),
+            (
+                "deny-list on a left-out network",
+                &cafe,
+                &not_cafe,
+                Wait(Reason::Ssid),
+            ),
+            ("deny-list on another network", &home, &not_cafe, Go),
+            (
+                "deny-list, name unknown",
+                &nameless,
+                &not_cafe,
+                Wait(Reason::Ssid),
+            ),
+            (
+                "deny-list on mobile data, mobile off",
+                &cell,
+                &not_cafe,
+                Wait(Reason::Wifi),
+            ),
+            (
+                "deny-list on mobile data, mobile on",
+                &cell,
+                &not_cafe_mobile,
+                Go,
+            ),
+            ("deny-list on ethernet", &eth, &not_cafe, Go),
+            (
+                "deny-list on a left-out network, mobile on",
+                &cafe,
+                &not_cafe_mobile,
+                Wait(Reason::Ssid),
+            ),
+            (
+                "deny-list on metered wifi, mobile off",
+                &hotspot,
+                &not_cafe,
+                Wait(Reason::Wifi),
+            ),
+        ];
+        for (what, c, rule, want) in rows {
+            for class in [Upload, Download] {
+                assert_eq!(decide(c, class, rule, &PHONE), want, "{what} ({class:?})");
+            }
+            // Records go on any network.
+            assert_eq!(decide(c, Metadata, rule, &PHONE), Go, "{what}: records");
+        }
+        // No network at all: an allow-list waits, nothing else is to be had.
+        assert_eq!(
+            decide(&none, Upload, &only_home, &PHONE),
+            Wait(Reason::Ssid)
+        );
+        // A computer follows the same rules.
+        assert_eq!(
+            decide(&cafe, Download, &not_cafe, &DESK),
+            Wait(Reason::Ssid)
+        );
+        assert_eq!(decide(&home, Download, &only_home, &DESK), Go);
+    }
+
+    #[test]
+    fn a_rule_edit_replaces_parts_of_the_rule_in_force() {
+        let names = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let cur = FolderNetwork::except(false, names(&["Hotel"]));
+        let edit =
+            |network: Option<&str>, mobile, wifi: Option<&str>, ssids: Option<&[&str]>| RuleEdit {
+                network: network.map(String::from),
+                mobile,
+                wifi: wifi.map(String::from),
+                ssids: ssids.map(names),
+            };
+        // Text: the whole rule, or the default.
+        assert_eq!(
+            edit(Some("any"), None, None, None).apply(&cur).unwrap(),
+            Some(FolderNetwork::Any)
+        );
+        assert_eq!(
+            edit(Some("default"), None, None, None).apply(&cur).unwrap(),
+            None
+        );
+        assert!(edit(Some("any"), Some(true), None, None)
+            .apply(&cur)
+            .is_err());
+        assert!(edit(None, None, None, None).apply(&cur).is_err());
+        // Parts: only what is given changes.
+        assert_eq!(
+            edit(None, Some(true), None, None).apply(&cur).unwrap(),
+            Some(FolderNetwork::except(true, names(&["Hotel"])))
+        );
+        assert_eq!(
+            edit(None, None, Some("only"), Some(&["HomeNet"]))
+                .apply(&cur)
+                .unwrap(),
+            Some(FolderNetwork::only(false, names(&["HomeNet"])))
+        );
+        assert_eq!(
+            edit(None, Some(true), Some("any"), None)
+                .apply(&cur)
+                .unwrap(),
+            Some(FolderNetwork::Any)
+        );
+        assert!(edit(None, None, None, Some(&["HomeNet"]))
+            .apply(&cur)
+            .is_err());
+        assert!(edit(None, None, Some("only"), None).apply(&cur).is_err());
+    }
+
+    #[test]
+    fn checks_and_upkeep_wait_on_a_metered_network() {
+        let mut metered_wifi = phone(Network::Wifi, true, true, 90);
+        metered_wifi.ssid = Some("HomeNet".into());
+        let wifi = phone(Network::Wifi, false, true, 90);
+        let cell = phone(Network::Cellular, true, true, 90);
+        let at_risk = Facts {
+            at_risk: true,
+            ..PHONE
+        };
+        let any = FolderNetwork::Any;
+        for class in [Check, Upkeep] {
+            // A hotspot or a metered Wi-Fi counts as mobile data: on a phone ...
+            assert_eq!(
+                decide(&metered_wifi, class, &any, &PHONE),
+                Wait(Reason::Wifi),
+                "{class:?}"
+            );
+            // ... and on a computer.
+            assert_eq!(
+                decide(&metered_wifi, class, &any, &DESK),
+                Wait(Reason::Wifi),
+                "{class:?}"
+            );
+            assert_eq!(
+                decide(&cell, class, &any, &DESK),
+                Wait(Reason::Wifi),
+                "{class:?}"
+            );
+            assert_eq!(decide(&wifi, class, &any, &DESK), Go, "{class:?}");
+            assert_eq!(decide(&wifi, class, &any, &PHONE), Go, "{class:?}");
+        }
+        // At risk on a well charged battery: checks still never use a metered network.
+        let mut unplugged = metered_wifi.clone();
+        unplugged.charging = false;
+        assert_eq!(
+            decide(&unplugged, Check, &any, &at_risk),
+            Wait(Reason::Wifi)
+        );
+        // The existing escape: on unmetered Wi-Fi, at risk, battery >= 50 %.
+        let mut battery = wifi.clone();
+        battery.charging = false;
+        assert_eq!(decide(&battery, Check, &any, &at_risk), Go);
+        assert_eq!(decide(&battery, Check, &any, &PHONE), Wait(Reason::Charger));
+        assert_eq!(
+            decide(&battery, Upkeep, &any, &at_risk),
+            Wait(Reason::Charger)
+        );
+        battery.battery_pct = Some(49);
+        assert_eq!(
+            decide(&battery, Check, &any, &at_risk),
+            Wait(Reason::Charger)
+        );
+        // The laptop on battery: only checks wait for the charger.
+        assert_eq!(decide(&battery, Upkeep, &any, &DESK), Go);
+        assert_eq!(decide(&battery, Check, &any, &DESK), Wait(Reason::Charger));
+        // Records and the person's own request still go.
+        assert_eq!(decide(&metered_wifi, Metadata, &any, &DESK), Go);
+        assert_eq!(decide(&metered_wifi, Interactive, &any, &DESK), Go);
+    }
+
+    #[test]
+    fn a_change_of_wifi_asks_for_a_round_whatever_the_rules() {
+        let c = Conditions::new(true);
+        let at = |ssid: &str| {
+            let mut x = phone(Network::Wifi, false, true, 90);
+            x.ssid = Some(ssid.into());
+            c.post(x)
+        };
+        let _ = at("Cafe"); // the first post
+        let _ = c.take_round_due();
+        // The same network again: nothing new.
+        let _ = at("Cafe");
+        assert!(!c.take_round_due());
+        // Another network may be one a folder allows.
+        let _ = at("HomeNet");
+        assert!(c.take_round_due());
+        // Leaving every network is not a reason to look.
+        c.post(phone(Network::None, false, true, 90));
+        assert!(!c.take_round_due());
     }
 
     #[test]
