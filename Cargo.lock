@@ -4614,6 +4614,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "varsto-core",
+ "varsto-slhdsa",
  "walkdir",
  "zeroize",
 ]
