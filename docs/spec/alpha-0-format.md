@@ -2975,3 +2975,80 @@ upload; an encrypted folder's blocks not freed; `any` and "Do it now"), the
 CLI's `folder_network_rule_waiting_line_and_do_it_now` and
 `upkeep_steps_have_classes_and_wait_for_the_charger`; the day's escape under
 power saving with the conditions' test clock (`advance_clock_for_tests`).
+
+## 89. Update verification: two signatures (Ed25519 and SLH-DSA-SHAKE-256s)
+
+Supersedes the single-signature description of section 67 and of "Self-update"
+for every signed file the updater trusts: the release `SHA256SUMS`, the release
+`manifest.json`, and the daily and fast `SHA256SUMS`. No older signature form is
+accepted (alpha: no compatibility).
+
+**Rule.** A file is trusted only when BOTH of these verify, against public keys
+pinned in the binary (`release-key.pub` + `release-key-slh.pub` for releases,
+`daily-key.pub` + `daily-key-slh.pub` for the daily and fast channels):
+
+1. The minisign Ed25519 signature (`<file>.sig`, `manifest.json.minisig`),
+   unchanged: prehashed `ED`, Ed25519 over BLAKE2b-512 of the file, plus a
+   signed trusted comment.
+2. An SLH-DSA-SHAKE-256s signature (FIPS 205, pure mode with a context string)
+   in `<file>.slh` (`SHA256SUMS.slh`, `manifest.json.slh`).
+
+A missing, malformed or wrong-key second signature refuses the file exactly as
+a bad Ed25519 one does, whichever half is missing or damaged.
+
+**What the SLH-DSA signature covers.**
+
+```
+message = trusted comment of the Ed25519 signature (UTF-8, one line) || 0x0A || file bytes
+context = "varsto-release-v1"   (release key)      "varsto-daily-v1" (daily key; channel daily and fast)
+```
+
+Binding the trusted comment (which carries version or channel, build id, file
+name and signing time) means a genuine old signature cannot be combined with a
+fresh comment, and a list signed for one channel is not valid for another even
+before the key pinning. The Ed25519 signature is verified first and yields the
+trusted comment; the same checks on that comment as before follow (version,
+channel, build id, signing time).
+
+**Files** (text; the second line is standard base64, one line):
+
+```
+untrusted comment: <free text>
+"Sp" || key id (8) || public key (64)        release-key-slh.pub, daily-key-slh.pub
+"Ss" || key id (8) || signature (29 792)     <file>.slh
+"Sk" || key id (8) || secret key (128)       secret key file of tools/varsto-slh
+```
+
+The key id is the first 8 bytes of SHA-256 of the 64-byte public key; a public
+key file whose id does not match is refused at start-up. A signature made with
+another key id is refused before any hashing. Release and daily keys are
+separate pairs and are never interchangeable: the pinned key is chosen by the
+channel, and the context string differs as well.
+
+**Code.** `crates/varsto-slhdsa/src/lib.rs` (parse, verify, and the signing half
+shared with the tool), `update.rs` (`PublicKey` holds both keys;
+`verify_signature(key, data, sig, slh_sig)` is the only way to obtain a trusted
+comment; callers: manifest and checksum list of `check_with` /
+`download_verified`, `check_daily_with`, `verify_release`). The signing tool is
+`tools/varsto-slh` (own workspace and lock file; `keygen`, `public`, `sign`,
+`verify`); `scripts/sign-release.sh` and `scripts/sign-daily.sh` call it after
+the minisign signature and refuse a secret key that does not match the pinned
+public key. `varsto verify-release` checks both (`--slh-sig` names the file).
+The web server's `ops/site/daily-sync.py` mirrors `SHA256SUMS.slh` and checks
+its shape and key id, but does not verify the signature (no verifier there).
+
+**Implementation and limits.** SLH-DSA-SHAKE-256s from the RustCrypto
+`slh-dsa` crate (0.2.0-rc.5, pure Rust, no native dependency); it is a release
+candidate and has not been independently audited. SHAKE-256s signatures are
+about 30 KB and signing takes seconds; they are made only for the few files
+above, never per record. Hash-based signatures are the one scheme here that
+survives both a break of elliptic curves and of lattices; Ed25519 is kept so
+that a flaw in the new implementation alone cannot authorise an update.
+
+Tests: `update::tests` (valid Ed25519 with a missing, damaged, wrong-key,
+other-channel-key or replayed-under-another-comment SLH-DSA signature refused,
+and valid SLH-DSA with a missing, damaged or wrong-key Ed25519 one; the same
+for the manifest, the daily list and `verify-release`; release and daily keys
+not interchangeable; an update site that serves a correctly Ed25519-signed
+forged archive without a valid SLH-DSA signature is not installed, tested over
+HTTP against a local site), `varsto-slhdsa::tests` (key files, sign and verify round trip, every change refused), the signing scripts' refusals checked by hand, `ops/site/test_daily_sync.py`.

@@ -21,18 +21,24 @@
 # release-key.pub` verifies it as well as `varsto verify-release`. Signing
 # uses OpenSSL 3 (LibreSSL lacks raw Ed25519); set OPENSSL to pick a binary.
 #
+# Every file gets a SECOND signature, SLH-DSA-SHAKE-256s (FIPS 205), made by
+# tools/varsto-slh: SHA256SUMS.slh (and manifest.json.slh), over the trusted
+# comment of the minisign signature and the file. The updater needs both.
 # The private key is the maintainer's release key, kept offline: a PEM file
 # (VARSTO_RELEASE_KEY) and its 8-byte key id in hex in the same place with
-# the extension .id. See RELEASING.md.
+# the extension .id, plus the SLH-DSA secret key file (VARSTO_RELEASE_SLH_KEY,
+# made with `varsto-slh keygen`). See RELEASING.md.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 key="${VARSTO_RELEASE_KEY:-}"
 pub="$root/release-key.pub"
+slhpub="$root/release-key-slh.pub"
+slhkey="${VARSTO_RELEASE_SLH_KEY:-}"
 mode=sign
 case "${1:-}" in
   --verify) mode=verify; shift ;;
   --public-key) mode=public; shift ;;
-  -h|--help) sed -n '3,20p' "$0"; exit 0 ;;
+  -h|--help) sed -n '3,30p' "$0"; exit 0 ;;
 esac
 sums="${1:-$root/website/public/downloads/SHA256SUMS}"
 
@@ -45,6 +51,21 @@ pick_openssl() {
   exit 1
 }
 ossl="$(pick_openssl)"
+
+# The SLH-DSA-SHAKE-256s half of the signature (FIPS 205, hash based). The
+# tool is tools/varsto-slh; VARSTO_SLH points at a built binary, otherwise it is
+# built here with `cargo build --release --locked` (a few seconds, no native code).
+slh_tool() {
+  if [ -n "${VARSTO_SLH:-}" ]; then
+    [ -x "$VARSTO_SLH" ] || { echo "VARSTO_SLH=$VARSTO_SLH is not an executable" >&2; exit 1; }
+    echo "$VARSTO_SLH"; return
+  fi
+  command -v cargo >/dev/null 2>&1 || { echo "the SLH-DSA tool is needed: install Rust (cargo) or set VARSTO_SLH to a built tools/varsto-slh binary" >&2; exit 1; }
+  local tdir="${CARGO_TARGET_DIR:-$root/tools/varsto-slh/target}"
+  CARGO_TARGET_DIR="$tdir" cargo build --release --locked --quiet --manifest-path "$root/tools/varsto-slh/Cargo.toml" >&2 \
+    || { echo "cannot build tools/varsto-slh" >&2; exit 1; }
+  echo "$tdir/release/varsto-slh"
+}
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -65,9 +86,9 @@ public_key() {
   echo
 }
 
-# verify FILE SIGFILE
+# verify FILE SIGFILE SLHFILE
 verify_one() {
-  local sums="$1" sigf="$2"
+  local sums="$1" sigf="$2" slhf="$3"
   [ -f "$sigf" ] || { echo "missing $sigf" >&2; return 1; }
   sed -n 2p "$pub" | unb64 > "$tmp/pub.bin"
   sed -n 2p "$sigf" | unb64 > "$tmp/sig.bin"
@@ -86,20 +107,22 @@ verify_one() {
   { cat "$tmp/s"; printf '%s' "$trusted"; } > "$tmp/g"
   "$ossl" pkeyutl -verify -pubin -keyform DER -inkey "$tmp/pub.der" -rawin -in "$tmp/g" -sigfile "$tmp/gsig.bin" >/dev/null \
     || { echo "BAD signature on the trusted comment of $sigf" >&2; return 1; }
-  echo "good signature: $sums ($trusted)"
+  "$slh" verify --kind release --pub "$slhpub" --minisig "$sigf" --sig "$slhf" "$sums" >/dev/null \
+    || { echo "BAD or missing SLH-DSA signature $slhf for $sums" >&2; return 1; }
+  echo "good signatures (Ed25519 and SLH-DSA): $sums ($trusted)"
 }
 
 verify() {
-  verify_one "$sums" "$sums.sig" || return 1
+  verify_one "$sums" "$sums.sig" "$sums.slh" || return 1
   local manifest; manifest="$(dirname "$sums")/manifest.json"
   if [ -f "$manifest" ]; then
-    verify_one "$manifest" "$manifest.minisig" || return 1
+    verify_one "$manifest" "$manifest.minisig" "$manifest.slh" || return 1
   fi
 }
 
-# sign_one FILE SIGFILE: the minisign-compatible signature of FILE.
+# sign_one FILE SIGFILE SLHFILE: the minisign-compatible signature of FILE, then the SLH-DSA one.
 sign_one() {
-  local file="$1" sigf="$2" trusted
+  local file="$1" sigf="$2" slhf="$3" trusted
   trusted="$(printf 'timestamp:%s\tfile:%s\tversion:%s' "$(date +%s)" "$(basename "$file")" "$version")"
   "$ossl" dgst -blake2b512 -binary "$file" > "$tmp/h"
   "$ossl" pkeyutl -sign -inkey "$key" -rawin -in "$tmp/h" -out "$tmp/s"
@@ -112,15 +135,17 @@ sign_one() {
     b64 < "$tmp/gs"; echo
   } > "$sigf.new"
   mv "$sigf.new" "$sigf"
+  "$slh" sign --kind release --secret "$slhkey" --pub "$slhpub" --minisig "$sigf" --out "$slhf" "$file"
 }
 
 case "$mode" in
   public) public_key; exit 0 ;;
-  verify) verify; exit $? ;;
+  verify) slh="$(slh_tool)"; verify; exit $? ;;
 esac
 
 [ -f "$sums" ] || { echo "no $sums" >&2; exit 1; }
 [ -n "$key" ] && [ -f "$key" ] || { echo "no release key (set VARSTO_RELEASE_KEY to the private key file); $sums stays unsigned" >&2; exit 1; }
+[ -n "$slhkey" ] && [ -f "$slhkey" ] || { echo "no SLH-DSA release key (set VARSTO_RELEASE_SLH_KEY to the secret key file made by varsto-slh keygen, RELEASING.md); $sums stays unsigned: the updater refuses a release without it" >&2; exit 1; }
 dir="$(cd "$(dirname "$sums")" && pwd)"
 # Everything listed must be here and match; anything unlisted is reported.
 (cd "$dir" && sha256sum --version >/dev/null 2>&1 && sha256sum -c --quiet "$(basename "$sums")") \
@@ -128,13 +153,14 @@ dir="$(cd "$(dirname "$sums")" && pwd)"
   || { echo "files do not match $sums; not signing" >&2; exit 1; }
 for f in "$dir"/*; do
   n="$(basename "$f")"
-  case "$n" in SHA256SUMS|SHA256SUMS.sig|manifest.json|manifest.json.minisig|release-key.pub) continue ;; esac
+  case "$n" in SHA256SUMS|SHA256SUMS.sig|SHA256SUMS.slh|manifest.json|manifest.json.minisig|manifest.json.slh|release-key.pub|release-key-slh.pub) continue ;; esac
   grep -q "  $n\$" "$sums" || echo "note: $n is not listed in $(basename "$sums") (not covered by the signature)" >&2
 done
 [ "$(public_key)" = "$(cat "$pub")" ] || { echo "the key at $key does not match release-key.pub" >&2; exit 1; }
 
+slh="$(slh_tool)"
 version="$(grep -m1 '^version' "$root/Cargo.toml" | sed 's/.*"\(.*\)".*/\1/')"
-sign_one "$sums" "$sums.sig"
+sign_one "$sums" "$sums.sig" "$sums.slh"
 manifest="$dir/manifest.json"
-[ -f "$manifest" ] && sign_one "$manifest" "$manifest.minisig"
+[ -f "$manifest" ] && sign_one "$manifest" "$manifest.minisig" "$manifest.slh"
 verify
