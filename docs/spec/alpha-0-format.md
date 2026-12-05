@@ -3070,3 +3070,85 @@ A slot's owner is a hybrid key, version 2 of the protocol (`VERSION` is 2; the s
 ### 91.3 Tests
 
 `pair::v3::tests`: transcript, code and SPAKE2 key without the KEM secret cannot open the bundle (a wrong secret, another transcript or ciphertext give other keys); a swapped K8 changes the six words and the offerer refuses; a hello without `eph` is ignored; the joining and offering sides show the same words, which depend on the name and each key. `rendezvous::proto::tests`: a classical-only put, a put with either half damaged, a key that does not hash to the id, and an Ed25519-only claim and delete are refused; the owner id covers both halves. `varsto-rendezvous` `selftest`: a classical-only put is refused with `bad_signature`.
+
+## 94. Long transfers let other requests in
+
+A sync round of the background service, and the push behind a request such
+as `/api/upload`, hold the engine for as long as they run; a pull of a few
+gigabytes or a camera folder uploaded at 1 MB/s holds it for many minutes.
+Since this section they stop at a safe point when something else waits for
+the engine, and go on afterwards (`varsto_core::yielding`). Nothing of it is
+synced; no record format changes.
+
+**Opt-in.** Only two kinds of work may stop early: the folders' pulls and
+pushes of `Engine::sync_part` (the service's rounds), and code a caller runs
+inside `yielding::allowing` (the push behind `/api/upload`). Everything else
+runs to its end whatever waits: `Engine::sync` (the command line, `POST
+/api/sync`, restic), `pull` and `push` called directly, and internal steps
+that trust a pull or push to be complete afterwards (a Strongroom
+conversion, placement changes, trash restores, history restores, imports),
+which also run inside `yielding::holding` so that an allowed scope around
+them changes nothing.
+
+**When.** A process may install a probe (`yielding::set_probe`). A run stops
+at a safe point only after it made progress in this part (a file applied, a
+pack handed to the writer threads, a folder synced to its end) and has worked
+for at least a second since its first safe point (what comes before, reading
+the ledger and records and scanning the folder, does not count), and when the
+probe, told how long that is, says so. Without a probe nothing stops early.
+The service's probe: its round stops once it has worked 4 s and a request
+that waits at least 5 s for the engine waits (`checkout_within`,
+`lock_idle_within`; a shorter wait, such as a thumbnail's 2 s, gives up before
+a stop could help it, and a route that only needs the state lock does not
+count); a request stops for such a request or a job of the service. While the
+round stops for them, those requests wait up to 180 s longer than their own
+limit, so the stop is not wasted on a request that has gone. A job of the
+service that has waited 10 s while requests held the engine goes before new
+requests (each job counts on its own; time while another job of the service
+holds the engine does not count), so a stream of requests cannot keep a round
+from going on.
+
+**Push** (`PushReport.yielded`). Checked before each file and each block of
+the upload; a file read to its end, or a pack handed to the writers, is
+progress. On a stop after a pack went to the writers in this push: the
+blocks collected for the next pack are not written (their quota room is
+given back) and the batches queued for the writer threads are dropped
+unwritten; on a stop before any pack went out, what is collected goes out
+as a smaller pack, so every part stores something. Then the packs being
+written are waited for, and
+the push ends through its normal end: map record of the packs stored, file
+list, trash record, one ledger batch, the folder's state saved. The second
+pass of thumbnails is left out. The next push finds the remaining blocks
+missing on the storages (nothing claims them) and uploads them, each once.
+The wait after a stop is the time to finish the packs being written, at most
+the upload budget (`upload_budget`) on a slow link.
+
+**Pull** (`PullReport.yielded`). Checked before each file that waited
+(`pending_remote`) and before each file of a writer's changes, while no block
+fetched ahead waits to be used. On a stop the files not tried stay in
+`pending_remote`, and the writer whose files were being applied (and every
+writer after it) is not marked as applied (`last_seen`): the next pull scans
+the folder first and merges that writer's whole file list again. Files
+already taken merge as unchanged; a file written here meanwhile (an upload
+into the same folder) is a local edit and meets the incoming version as a
+conflict, never written over. What a pull does after the files (filling the
+block cache of a folder kept encrypted here, the restores of deletions a
+failed pull deferred, emptying transferrers) waits for the pull that runs to
+its end; there a pull stops only between folders.
+
+**Sync** (`Engine::sync_part`, `SyncCursor`, `SyncPart {reports, more}`).
+Checked between folders; a folder whose pull or push stopped ends the part,
+its push not run after a stopped pull. The ledger batch of the part is
+sealed, and the steps after the folders (healing partial writes, device
+details, ledger upkeep, access records, analyses, letters, manifest upkeep,
+trash records) wait for the part that ends the sync. The caller keeps the
+cursor (folders synced to their end, and over every part how many folders
+synced and the first failure: the sync fails only when every folder of the
+whole sync failed) and calls again with it. The service does that within one
+round: one `sync.started`, one `record_sync` with every part's reports (a
+folder reported again counts what waits for the device's conditions once),
+one upkeep after the last part; between parts it hands the engine over
+(`requeue`), and stops the round when the vault was locked or the service
+paused meanwhile. A later part that fails as a whole keeps the reports of
+the parts before it (unless the device was removed). A request whose push
+stopped early asks for a round when it hands the engine back.

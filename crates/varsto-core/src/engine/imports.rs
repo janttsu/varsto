@@ -991,7 +991,7 @@ impl Engine {
     /// Bring a folder up to date before an import, but go on with the local
     /// import when a storage cannot be reached; the sync catches up later.
     fn pull_best_effort(&mut self, name: &str) {
-        if let Err(e) = self.pull(name) {
+        if let Err(e) = crate::yielding::holding(|| self.pull(name)) {
             log::warn!("{name}: not up to date before the import ({e:#}); importing locally");
         }
     }
