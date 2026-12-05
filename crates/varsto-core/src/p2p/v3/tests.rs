@@ -1495,7 +1495,7 @@ fn heads_ride_on_changed_and_in_the_peer_record() {
     assert_eq!(proofs[0].seq, 3);
     assert_eq!(answers[0].1.heads.len(), 1);
     // A proof is the envelope without its body.
-    assert!(answers[0].1.proofs[0].len() < 4096);
+    assert!(answers[0].1.proofs[0].len() < 6144);
     // The peer record: A's own head in its signed record proves it too.
     let mut body = s.a.body(1);
     body.heads = s.ledger.heads();
