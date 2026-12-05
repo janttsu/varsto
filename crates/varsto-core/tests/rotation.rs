@@ -85,6 +85,16 @@ fn three_devices(lab: &Lab) -> (Engine, Engine, Engine, String) {
     (a, b, c, key)
 }
 
+/// `b` rotates; in a vault with other devices that waits until `a`
+/// endorses the rotation, then `b` finishes.
+fn rotate_endorsed(b: &mut Engine, a: &mut Engine) -> varsto_core::engine::RotationReport {
+    let err = b.rotate_device_keys(PASS).unwrap_err();
+    assert!(format!("{err:#}").contains("endorse"), "{err:#}");
+    a.endorse_device_rotation(&b.device_id().to_string(), None)
+        .unwrap();
+    b.rotate_device_keys(PASS).unwrap()
+}
+
 fn id_of(e: &Engine) -> Id16 {
     id16(e.device_id()).unwrap()
 }
@@ -122,6 +132,7 @@ fn forge_rotation(
         old,
         &new_sign.public(),
         &new_kem.public(),
+        Vec::new(),
         Vec::new(),
         Stamp {
             lamport: 5_000_000,
@@ -187,7 +198,7 @@ fn a_rotated_device_is_accepted_by_its_peers_and_history_still_verifies() {
     assert_eq!(a.device_key_state(&b_hex), Some((0, old_fp.clone())));
 
     // B rotates.
-    let report = b.rotate_device_keys(PASS).unwrap();
+    let report = rotate_endorsed(&mut b, &mut a);
     assert_eq!(report.rotation, 1);
     assert_eq!(report.device_id, b_hex, "the id does not change");
     assert!(report.ledger_checkpoint > 0, "the ledger is re-anchored");
@@ -291,8 +302,9 @@ fn a_rotation_signed_by_one_key_only_changes_nothing() {
     {
         lab.storage.open().unwrap().delete(&n).unwrap();
     }
-    // Both sign: accepted (the check that the two cases above are refused
-    // for the signatures, not for the shape of the record).
+    // Both sign: it waits for another device's endorsement (the check that
+    // the two cases above are refused for the signatures, not for the shape
+    // of the record), and counts once one gives it.
     forge_rotation(
         &lab,
         &vault,
@@ -304,6 +316,9 @@ fn a_rotation_signed_by_one_key_only_changes_nothing() {
         &attacker_new,
         &attacker_new,
     );
+    a.sync(None).unwrap();
+    assert_eq!(a.device_key_state(&b_hex), Some((0, old_fp.clone())));
+    a.endorse_device_rotation(&b_hex, None).unwrap();
     a.sync(None).unwrap();
     assert_eq!(
         a.device_key_state(&b_hex),
@@ -340,5 +355,36 @@ fn a_removed_device_cannot_rotate() {
     b.sync(None).unwrap();
     for e in [&a, &b] {
         assert_eq!(e.device_key_state(&c_hex), Some((0, c_fp.clone())));
+    }
+}
+
+#[test]
+fn a_rotated_device_keeps_its_folders_across_restarts() {
+    let lab = Lab::new();
+    let (mut a, mut b, _c, _key) = three_devices(&lab);
+    rotate_endorsed(&mut b, &mut a);
+    // Close and reopen from disk twice: the folder keys come back from the
+    // device's own keyring and the grant it wrote to itself, with the old
+    // K8 gone.
+    for round in 0..2 {
+        drop(b);
+        b = small(Engine::open(&lab.home("b"), PASS).unwrap());
+        b.sync(None).unwrap();
+        let name = format!("round{round}.txt");
+        fs::write(lab.dir("a").join(&name), format!("from a, round {round}")).unwrap();
+        a.sync(None).unwrap();
+        b.sync(None).unwrap();
+        assert_eq!(
+            fs::read(lab.dir("b").join(&name)).unwrap(),
+            format!("from a, round {round}").into_bytes()
+        );
+        fs::write(lab.dir("b").join(format!("b{round}.txt")), b"from b").unwrap();
+        b.sync(None).unwrap();
+        a.sync(None).unwrap();
+        assert_eq!(
+            fs::read(lab.dir("a").join(format!("b{round}.txt"))).unwrap(),
+            b"from b"
+        );
+        assert_eq!(b.records_refused3(), 0);
     }
 }

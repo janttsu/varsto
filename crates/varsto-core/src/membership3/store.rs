@@ -125,13 +125,15 @@ pub(crate) fn numbered(
     vault: Id16,
     kind: Kind,
     prefix: &str,
-    signer: &dyn Fn(&Id16) -> Vec<VerifyingKey>,
+    signer: &dyn Fn(&Id16, &Id16, u64) -> Vec<VerifyingKey>,
 ) -> Result<BTreeMap<u64, Vec<Numbered>>> {
     let mut out: BTreeMap<u64, Vec<Numbered>> = BTreeMap::new();
     for storage in storages {
         let mut by_seq: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+        let mut scope = [0u8; 16];
         for name in storage.list(prefix)? {
             if let Some(n) = RecordName::parse_as(kind, &name) {
+                scope = n.scope;
                 by_seq.entry(n.seq).or_default().push(name);
             }
         }
@@ -162,7 +164,7 @@ pub(crate) fn numbered(
             }
             // A device that rotated its keys signed each number with one of
             // the keys it had.
-            let pks = signer(&e0.device);
+            let pks = signer(&e0.device, &scope, seq);
             if envs
                 .iter()
                 .any(|e| !pks.iter().any(|pk| e.verify(pk).is_ok()))

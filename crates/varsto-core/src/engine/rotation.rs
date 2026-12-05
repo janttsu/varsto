@@ -192,6 +192,25 @@ impl Engine {
         })
     }
 
+    /// Counter-sign the pending key rotation of another device of this
+    /// vault (`device` is its name or id; `fingerprint` names the new key
+    /// when several rotation records are visible). Check the fingerprint
+    /// with the owner of that device first: the endorsement is what
+    /// tells a real rotation from one made with a stolen retired key.
+    pub fn endorse_device_rotation(
+        &mut self,
+        device: &str,
+        fingerprint: Option<&str>,
+    ) -> Result<String> {
+        self.ensure_active()?;
+        let fp = fingerprint.map(str::to_owned);
+        self.with_members3(|m| {
+            let id = super::membership3_ops::find_device(m, device)?;
+            m.endorse_rotation(&id, fp.as_deref())
+        })?
+        .ok_or_else(|| anyhow!("this device has no storage to publish the endorsement to"))
+    }
+
     /// What this device knows of the keys of `device` (a name or an id):
     /// how many times it rotated them, and the first 16 hex digits of the
     /// BLAKE3 hash of the K6 in force (to tell keys apart in a listing).

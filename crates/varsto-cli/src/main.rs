@@ -605,6 +605,20 @@ enum DeviceCmd {
         #[arg(long)]
         yes: bool,
     },
+    /// Counter-sign another device's pending key rotation. A rotation of a
+    /// device in a vault with other devices counts only once one of them
+    /// has done this: it is what tells the real rotation from one made with
+    /// a stolen retired key. Compare the fingerprint with the owner of the
+    /// device first. Key rotation does NOT recover from a stolen current
+    /// key (the thief can rotate first): remove the device instead.
+    EndorseRotation {
+        /// The device (name or id).
+        device: String,
+        /// The first hex digits of the BLAKE3 hash of its new signing key,
+        /// when several rotations are pending.
+        #[arg(long)]
+        fingerprint: Option<String>,
+    },
     /// Two devices wrote the same key epoch at once (each removing a
     /// device): keep the epoch of one of them. Until then this device signs
     /// nothing.
@@ -5231,6 +5245,17 @@ fn run(cli: &Cli) -> Result<()> {
                             format!("still to choose: key epochs {:?}", f.unresolved())
                         }
                     )
+                })?;
+            }
+            DeviceCmd::EndorseRotation {
+                device,
+                fingerprint,
+            } => {
+                let pass = passphrase()?;
+                let mut engine = Engine::open(&home, &pass)?;
+                let fp = engine.endorse_device_rotation(device, fingerprint.as_deref())?;
+                print(cli, &fp, |f| {
+                    format!("endorsed the rotation to the key {f}")
                 })?;
             }
             DeviceCmd::RotateKeys { yes } => {

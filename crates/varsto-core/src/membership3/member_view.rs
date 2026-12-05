@@ -470,8 +470,8 @@ impl MemberView {
             .prefix()
             .unwrap_or_default();
         let devices = &self.devices;
-        let envs = store::numbered(storages, vault, Kind::ShareEpoch, &prefix, &|d| {
-            devices.signing_keys(d)
+        let envs = store::numbered(storages, vault, Kind::ShareEpoch, &prefix, &|d, sc, n| {
+            devices.numbered_signer(d, Kind::ShareEpoch, sc, n)
         })?;
         let mut ep = FolderEpochs::default();
         let empty = VaultKeys::default();

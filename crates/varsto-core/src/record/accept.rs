@@ -276,9 +276,9 @@ pub trait RecordTrust {
     /// Step (2) for one record: the K6 keys the record may be signed with.
     /// A device that rotated its keys (`device-key` record) signed the
     /// numbers up to the cut-off it declared with the key it replaced, so
-    /// for a stream named by its device the one key that was in force at
-    /// `seq`; for the numbered kinds (vault and folder epochs, one record
-    /// per number) every key the device had. `epoch` and `recipient` come
+    /// the one key that was in force at `seq`; this holds for the numbered
+    /// kinds (vault and folder epochs) too, whose cut-off is the highest
+    /// epoch number the old key signed. `epoch` and `recipient` come
     /// from the storage name. The default is the one current key.
     #[allow(clippy::too_many_arguments)]
     fn signer_keys_at(
