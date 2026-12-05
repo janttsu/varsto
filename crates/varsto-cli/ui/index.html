@@ -292,6 +292,7 @@
         <div class="table-wrap">
         <table id="folders"><thead><tr><th>Folder</th><th class="num">Files</th><th class="num">Size</th><th class="num">Chunks</th><th class="num">Without storage copy</th><th class="num">Verified elsewhere</th><th>Policy</th><th></th></tr></thead><tbody></tbody></table>
         </div>
+        <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-folders"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
         <div id="folders-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-folders"/></svg></div><p class="empty-title">No folders yet</p><p class="muted">Add a folder under Files to start protecting it.</p></div>
       </div>
 
@@ -357,6 +358,7 @@
         <div class="card files-main" id="filesmain" data-screen="list">
           <!-- Phone: the Files tab opens with the vault's folders as cards; one tap opens a folder. -->
           <div id="folderlist" class="folder-cards" aria-label="Folders"></div>
+          <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-folders"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
           <div id="folderlist-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-folders"/></svg></div><p class="empty-title">No folders yet</p><p class="muted">Add a folder to start protecting it.</p></div>
           <div class="actions folderlist-actions"><button id="folderlist-add" type="button" class="secondary"><svg class="icon"><use href="#i-plus"/></svg>Add folder</button></div>
           <div class="files-head">
@@ -535,6 +537,7 @@
         <h2 class="card-title">Storages</h2>
         <p class="muted small">Encrypted objects are written to every storage. Varsto never sends a key anywhere; a storage sees only sealed blocks.</p>
         <ul id="storages" class="list"></ul>
+        <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
         <div id="storages-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">No storage yet</p><p class="muted">Add a folder, an S3 bucket, an rclone remote or a pool of removable disks below.</p></div>
       </div>
       <div id="pools"></div>
@@ -825,6 +828,7 @@
         <div class="table-scroll desktop-only"><table id="policygrid"><thead><tr></tr></thead><tbody></tbody></table></div>
         <div class="actions desktop-only"><button id="policysave" type="button" disabled>Save policies</button><button id="policycancel" type="button" class="secondary" disabled>Cancel</button><span class="muted small">0 means no rule; a row of zeros removes the folder's policy.</span></div>
         <ul id="policylist" class="list mobile-only"></ul>
+        <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-policies"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
         <div id="policylist-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-policies"/></svg></div><p class="empty-title">No folders yet</p><p class="muted">Policies are set per folder.</p></div>
       </div>
       <div class="card" id="autoverify">
@@ -866,6 +870,7 @@
             <button type="button" class="secondary mail-filter" data-filter="unread">Unread</button>
           </div>
           <ul id="letterpeople" class="mail-people-list"></ul>
+          <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-bell"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
           <div id="letter-empty" class="empty-state hidden">
             <div class="empty-icon"><svg class="icon"><use href="#i-bell"/></svg></div>
             <p class="empty-title">No letters yet</p>
