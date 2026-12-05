@@ -1893,7 +1893,7 @@ fn pair_join(state: &Shared, input: &Value) -> Result<Value> {
     // This device's keys: the other device shows their six words to its
     // person before it lets this one join, and the page shows them here.
     let keys = varsto_core::pair::v3::PairingKeys::generate();
-    let words = keys.fingerprint();
+    let words = keys.fingerprint(&name);
     set_join_step(json!({"active": true, "step": "start", "tried": [], "fingerprint": words}));
     let mut tried: Vec<String> = Vec::new();
     // The link's `rv=` token (from a scanned link), and the rendezvous a
@@ -7361,6 +7361,7 @@ mod tests {
         use varsto_core::pair::v3;
         let sk = varsto_core::crypto::SigningKey::generate();
         let dk = varsto_core::kem::DecapsKey::generate();
+        let eph = varsto_core::kem::DecapsKey::generate();
         let sk_pub = sk.public().to_bytes();
         let device = hex::encode(varsto_core::membership3::device_id(&sk.public()));
         let h = std::thread::spawn(move || {
@@ -7368,6 +7369,7 @@ mod tests {
                 name,
                 signing_pub: sk_pub,
                 kem: &dk,
+                eph: &eph,
             };
             let addr: std::net::SocketAddr = ([127, 0, 0, 1], port).into();
             v3::fetch(&code, &keys, addr)
