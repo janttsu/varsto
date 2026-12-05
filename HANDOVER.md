@@ -14,7 +14,6 @@ Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/fo
 - Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
 - Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
 
-||||||| 9294f16b
 ## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
 
 Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
