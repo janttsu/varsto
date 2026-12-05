@@ -284,7 +284,11 @@ fn body(p: &Pair, id: u8, text: &str, format: &str) -> LetterBody {
 
 fn put_by_hand(p: &Pair, vault_field: Id16, b: &LetterBody, tamper: Tamper) -> Result<(), String> {
     let card = craft::contact_card(&p.ann.lb, "Bea").unwrap();
-    let ts = varsto_core::rendezvous::now() + b.id[0] as u64;
+    // Strictly increasing across calls: a slot rejects a put whose stamp is
+    // not newer than the one it holds, so wall-clock seconds are not enough.
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let ts =
+        varsto_core::rendezvous::now() + SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let put = craft::letter_put(
         &p.ann.id,
         &card,
