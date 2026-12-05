@@ -18,6 +18,36 @@ and the banner/row button on the Storages page; three new strings in all
 five dictionaries. Test: `tests/revocation.rs` (needs `rclone serve s3`, else
 skipped; `tests/common/s3server.rs`).
 
+## Branch `feat/p2p-hybrid-transport` (2026-12-03)
+
+Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.
+
+- `pqkx.rs`: `Hybrid<P>` is a rustls `SupportedKxGroup` over the ring X25519 group and `ml-kem` (generic over `Mlkem768`/`Mlkem1024`). `X25519MLKEM768` (`0x11EC`) is in `https_provider()` (first, then ring's classical groups, with the X25519 share sent beside it); `X25519MLKEM1024` (private code point `P2P_GROUP_CODEPOINT` `0xFE4B`) is the only group of `p2p_provider()`, which `p2p::quic::provider()` returns for QUIC, TCP and relayed TLS. `ureq_tls()` plugs the HTTPS provider into a `ureq` agent (S3, rendezvous client, notifications); the rendezvous WebSocket's `tls_config()` uses it too. Not converted: GoPro and Transmission clients (LAN devices), the updater (`curl`).
+- `p2p/v3/bind.rs`: session binding. `Binder` (device id, hybrid K6, K6 public keys of trusted devices) is made by `Engine::p2p_binder()` and shared by `Responder::new(.., binder)` and `Client::new(.., binder)`; the service refreshes its keys with `responder.binder().set_keys(e.full_device_keys())` in `install_directory`, beside `set_directory` (tests: `common::p2p::quic_table`). `GET /p2p/bind` with `X-Varsto-Bind` is the first request of a connection; `ConnInfo::bound` holds the device a connection proved, `Responder::authorize` refuses unless it equals the device of the certificate. TCP/relay bind in `tls::connect`/`connect_stream`, QUIC in `Node::connect` (before caching). A registration connection is bound by `Node::connect` and served as bound to the relay.
+- `p2p/v3/beacon.rs`: `VARSTO4 tag device port seq epoch mac`, MAC under `derive(K3, "beacon")` of the newest epoch (`SharedKey`, set by the service from `Engine::p2p_beacon_key()` at every refresh); only the newest epoch is accepted, the device must still be a trusted full device.
+- Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
+- Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
+
+||||||| 9294f16b
+## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
+
+Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
+
+- Pairing (`pair/v3.rs`): hello `v` 4 with an ephemeral hybrid KEM key `eph` (held by `PairingKeys`, passed to `JoinKeys.eph`); the offerer answers `kem_ct`; `mixed_key` derives the session key from the SPAKE2 key, KEM secret, ciphertext and transcript. `words_of_hello` gives the six words; `PairingKeys::fingerprint(name)` now takes the device name. Callers of `JoinKeys` literals must add `eph`.
+- Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
+- Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
+
+## Branch `feat/format4-core` (2026-12-03)
+
+Work package 1 of the crypto plan: storage format 4 core. Spec section 88; sections 11 and 77 point to it.
+
+- `algs.rs` is the registry (ids 0 classical-only, 1 format 3, 2 current; everything else refused). `record::FORMAT` is 4. `sig_alg` is in the signed message, the KEM tag is the first byte of a `kem:` body and the first AAD field (`body_aad(..., kem_alg)`), `Junk::BadAlgorithm` is the refusal.
+- ML-DSA-87 and ML-KEM-1024 (`crypto.rs`, `kem.rs`, `record/envelope.rs` constants). Known-answer data in `crates/varsto-core/src/testdata/` was made with OpenSSL 4.1 (`genpkey -pkeyopt hexseed:`, `pkeyutl -sign -pkeyopt deterministic:1`, `-encap`); the seeds are in the tests.
+- `PassphraseParams::new()` gives 256 MiB (t=3) on desktop and the 64 MiB floor on Android/iOS and in this crate's own unit tests (so the suite is quick). `desktop()` is the explicit 256 MiB form; the floor check in `passphrase_key` is unchanged, so existing 64 MiB files unlock. Integration tests and the CLI use the 256 MiB default and are slower.
+- RUSTSEC-2026-0620 fixed by `ed25519-dalek` 3, `curve25519-dalek` 5.1 and `spake2 =0.5.0-pre.0` (features `getrandom`, `std`); one `curve25519-dalek` is left in the tree. `ed25519-dalek` 3 wants `rand_core` 0.10, so keys are made from `OsRng` seed bytes (`from_bytes`), not `generate`. Watch for a stable `spake2` 0.5 and move to it.
+- Not done here (other work packages): hybrid ids on the transport, pairing, rendezvous owner keys, device-key rotation, the updater's SLH-DSA signature. The legacy 32-byte Ed25519-only key type is still in `crypto.rs` for alpha-0 ledger objects; records never accept it.
+- The post-quantum crates are unaudited (RustCrypto `ml-kem`, `ml-dsa`).
+
 ## Branch `fix/android-keepalive` (2026-12-02)
 
 From real phone logs (Samsung, Android 17, travelling): the app log and the
@@ -424,6 +454,16 @@ two branches added functions at the same place (both kept).
 - #110 `fix/default-policy-own-disks`: a folder on the default policy in a
   vault without a disk pool or directory storage shows a warning ("no own
   disk") with the reason under the bar, instead of "violated".
+- `fix/reads-while-busy`: pages show their data while a sync holds the
+  engine. `Busy.folders` (the folder list when the job took the engine)
+  answers `/api/folders`; `readcache` also keeps `DISK_ROUTES` answers in
+  `<home>/state/readcache/` (emptied by `invalidate`, so by any change, lock
+  or `invalidate_all`; no file names on disk) and `read_while_busy` serves
+  them stale (a status whose folder ids differ from the job's list is
+  dropped). With such a fallback a read waits `FRESH_WAIT`, not `BUSY_WAIT`.
+  The UI shows a placeholder (`body[data-loading]`) and retries on a busy
+  answer; `/api/files` is memory-cache only. Test:
+  `scripts/test/busy-ui.test.js`.
 - #111 `fix/list-thumbnails`: thumbnails in the file list on phones;
   `/api/thumb` answers 503 with `Retry-After` while the engine is busy.
 - #113 `fix/pause-stops-p2p`: pausing the service stops peer-to-peer too,
@@ -462,7 +502,7 @@ two branches added functions at the same place (both kept).
 
 ## Remote-run YouTube and torrent imports (branch `feat/import-remote-run`)
 
-Section B of `/mnt/ssd/varsto-plans/gopro-yt-power.md`: a phone queues, a
+Section B of the GoPro/YouTube power plan: a phone queues, a
 computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
 [docs/torrents.md](docs/torrents.md) ("Run on another device").
 
@@ -624,7 +664,7 @@ computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
   uses the `VARSTO_ANDROID_*` secrets. The private keys live only on the
   maintainer's machine (`~/.config/varsto-release/`, mode 600) and are never
   printed or committed.
-- Local builds go to `/mnt/ssd/varsto-lab/cargo-target-<branch>` with
+- Local builds go to `<big-disk>/varsto-lab/cargo-target-<branch>` with
   `-j 2`; the root disk is nearly full. Prefer CI for anything heavier than a
   unit test. The packaging scripts read `<repo>/target`, so for them link
   `target` to that directory instead of setting `CARGO_TARGET_DIR`

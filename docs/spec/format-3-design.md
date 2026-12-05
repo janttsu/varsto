@@ -347,7 +347,7 @@ Work packages, each a branch and a PR against main behind a `format3` cargo feat
 
 | WP | Content | Modules | Depends on | Size | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| 1 | SignedRecord envelope, kinds, parts, key_id table, `record::accept` skeleton, fuzz targets | new `record.rs` (replaces `record_shim.rs`), `crypto.rs`, `storage.rs` read limits | none | 3 | tests 1 (envelope parts) |
+| 1 | SignedRecord envelope, kinds, parts, key_id table, `record::accept` skeleton, fuzz targets | new `record.rs`, `crypto.rs`, `storage.rs` read limits | none | 3 | tests 1 (envelope parts) |
 | 2 | Size classes, padding, target-set pack builder, first-fit fill, imports across files | `packs.rs`, `pack.rs`, `engine/imports.rs`, `storage.rs` (`MAX_PACK`) | none | 3 | tests 3, 4 |
 | 3 | Binary batch body, tagged events, pack events, `record_published`, pack-level view, checkpoints, scopes | `ledger.rs`, `ledger/`, `engine/ledger_upkeep.rs`, `engine/view.rs` | 1 | 4 | test 5; existing ledger tests ported |
 | 4 | Folder block map: body, writer path in push, local table, reader lookup, base/delta, pruning | new `blockmap.rs`, `engine.rs` push and fetch, `engine/fetch.rs` | 1, 2, 3 | 4 | test 6 |
