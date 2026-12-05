@@ -181,6 +181,14 @@ impl RecordBody for DeviceBody {
     fn embedded_signing_key(&self) -> Option<Vec<u8>> {
         Some(self.key.clone())
     }
+    fn check(&self, meta: &RecordMeta) -> Result<(), String> {
+        // The binding of a device record's key to its id is the body's own
+        // (the real one hashes the enrolment key).
+        if crate::crypto::hash(&self.key)[..16] != meta.device {
+            return Err("the device id is not the hash of its key".into());
+        }
+        Ok(())
+    }
 }
 
 fn body(seq: u64, data: &[u8]) -> Body {
@@ -311,7 +319,9 @@ fn stream_for(kind: Kind, a: Id16, b: Id16) -> (StreamRef, KeyId, u64) {
         | Kind::OrgRoster
         | Kind::OrgLog
         | Kind::Mailbox
-        | Kind::ImportRemote => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
+        | Kind::ImportRemote
+        | Kind::DeviceKey
+        | Kind::DeviceKeyEndorse => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
         Kind::Strongroom => (StreamRef::new(kind, FOLDER, a), KeyId::Registry(0), seq),
         Kind::Epoch => (StreamRef::new(kind, [0; 16], a), KeyId::Epoch(0), 1),
         Kind::ShareEpoch => (
@@ -401,7 +411,7 @@ fn every_kind_code_has_a_name_and_round_trips() {
         assert_eq!(Kind::from_code(k.code()), Some(*k));
     }
     assert_eq!(Kind::from_code(0), None);
-    assert_eq!(Kind::from_code(31), None);
+    assert_eq!(Kind::from_code(33), None);
     let (a, b) = ([0xa1; 16], [0xb2; 16]);
     for k in Kind::ALL {
         let (stream, _, seq) = stream_for(k, a, b);
@@ -473,7 +483,7 @@ fn a_record_of_every_kind_round_trips() {
     for k in Kind::ALL {
         let (stream, key, seq) = stream_for(k, w.a.id, w.b.id);
         let b = body(seq, format!("{k} body").as_bytes());
-        let sealed = if k == Kind::Device {
+        let sealed = if matches!(k, Kind::Device | Kind::DeviceKey) {
             // A device record is signed by the key it carries.
             let d = Dev::self_named();
             let db = DeviceBody {
@@ -505,10 +515,10 @@ fn a_record_of_every_kind_round_trips() {
             let s = wr
                 .seal(&StreamRef::new(k, [0; 16], wrong.id), 1, 1, &key, &db)
                 .unwrap();
-            assert_eq!(
+            assert!(matches!(
                 expect_junk(w.acceptor().accept::<DeviceBody>(&s.parts)),
-                Junk::BadSignature
-            );
+                Junk::BadBody(_)
+            ));
             continue;
         } else {
             w.seal(&stream, seq, &key, &b)
@@ -601,7 +611,17 @@ fn bodies_land_on_size_classes_with_random_tails() {
     let s2 = w.seal(&manifest_stream(w.a.id), 1, &meta0(), &b);
     let open = |s: &SealedRecord| {
         let e = SignedRecord::decode(&s.parts[0].1).unwrap();
-        let aad = envelope::body_aad(Kind::Manifest, &VAULT, &FOLDER, &w.a.id, 1, 0, 1, &e.key_id);
+        let aad = envelope::body_aad(
+            Kind::Manifest,
+            &VAULT,
+            &FOLDER,
+            &w.a.id,
+            1,
+            0,
+            1,
+            &e.key_id,
+            0,
+        );
         crate::crypto::decrypt(&key, &aad, &e.body).unwrap()
     };
     let (p1, p2) = (open(&s1), open(&s2));
@@ -713,6 +733,7 @@ fn resign(bytes: &[u8], sk: &SigningKey, f: impl FnOnce(&mut SignedRecord)) -> V
         e.parts,
         &e.key_id,
         &e.body_hash,
+        e.sig_alg,
     ));
     e.encode()
 }
@@ -740,6 +761,11 @@ fn refusals() {
     assert_eq!(
         expect_junk(acc.accept::<Body>(&one(&name, m))),
         Junk::WrongFormat(2)
+    );
+    let m = mutate(&bytes, |e| e.format = 3);
+    assert_eq!(
+        expect_junk(acc.accept::<Body>(&one(&name, m))),
+        Junk::WrongFormat(3)
     );
     // Trailing bytes.
     let mut m = bytes.clone();
@@ -932,7 +958,7 @@ fn refusals() {
     let m = mutate(&bytes, |e| e.sig_alg = 0);
     assert_eq!(
         expect_junk(acc.accept::<Body>(&one(&name, m))),
-        Junk::BadSignature
+        Junk::BadAlgorithm(crate::algs::AlgRefusal::ClassicalOnly(0))
     );
     let m = mutate(&bytes, |e| e.sig.truncate(64));
     assert_eq!(
@@ -1576,5 +1602,167 @@ mod letter_limits {
             ),
             "{generic:?}"
         );
+    }
+}
+
+// ---- Format 4: the algorithm registry, tags and sizes ----
+
+mod format4 {
+    use super::*;
+    use crate::algs::{self, AlgRefusal};
+
+    fn grant_stream(w: &World) -> StreamRef {
+        StreamRef::grant(FOLDER, 1, w.b.id, w.a.id)
+    }
+
+    fn sealed_grant(w: &World) -> (String, Vec<u8>) {
+        let s = w.seal(&grant_stream(w), 1, &KeyId::Kem(w.b.id), &body(1, b"key"));
+        w.trust.announce(w.a.id, &s.published);
+        s.parts[0].clone()
+    }
+
+    #[test]
+    fn format_is_4_and_a_format_3_record_is_refused() {
+        assert_eq!(FORMAT, 4);
+        let w = World::new();
+        let (name, bytes) = sealed_grant(&w);
+        let e = SignedRecord::decode(&bytes).unwrap();
+        assert_eq!(e.format, 4);
+        assert_eq!(e.sig_alg, algs::sig::ED25519_MLDSA87);
+        assert_eq!(e.sig.len(), 64 + 4627);
+        let old = mutate(&bytes, |e| e.format = 3);
+        assert_eq!(
+            SignedRecord::decode(&old).unwrap_err(),
+            Junk::WrongFormat(3)
+        );
+        assert_eq!(
+            expect_junk(w.acceptor().accept::<Body>(&[(name, old)])),
+            Junk::WrongFormat(3)
+        );
+    }
+
+    #[test]
+    fn kem_bodies_carry_the_tag_and_open() {
+        let w = World::new();
+        let (name, bytes) = sealed_grant(&w);
+        let e = SignedRecord::decode(&bytes).unwrap();
+        assert_eq!(e.body[0], algs::kem::X25519_MLKEM1024);
+        expect_accepted(w.acceptor().accept::<Body>(&[(name, bytes)]));
+    }
+
+    #[test]
+    fn a_flipped_kem_tag_breaks_signature_and_aead() {
+        let w = World::new();
+        let (name, bytes) = sealed_grant(&w);
+        // Flipped on the stored record: the body hash no longer matches
+        // the signed one.
+        let flipped = mutate(&bytes, |e| e.body[0] ^= 1);
+        assert_eq!(
+            expect_junk(w.acceptor().accept::<Body>(&[(name.clone(), flipped)])),
+            Junk::BadSignature
+        );
+        // Flipped by a writer holding a device key (hash and signature
+        // redone): the registry refuses the tag before anything opens.
+        for tag in [0u8, 1, 3, 255] {
+            let resigned = resign(&bytes, &w.a.sk, |e| e.body[0] = tag);
+            let e = SignedRecord::decode(&resigned).unwrap();
+            let err = e.open_part(&w.keys_b).unwrap_err();
+            assert!(matches!(err, Junk::BadAlgorithm(_)), "tag {tag}: {err}");
+            expect_junk(w.acceptor().accept::<Body>(&[(name.clone(), resigned)]));
+        }
+        // The tag is in the AAD too: the ciphertext opens under the tag it
+        // was sealed with and under no other.
+        let e = SignedRecord::decode(&bytes).unwrap();
+        let rest = &e.body[1..];
+        let ct = &rest[..crate::kem::CIPHERTEXT_LEN];
+        let secret = w.keys_b.kem_decapsulate(&w.b.id, ct).unwrap().unwrap();
+        let aad = |tag: u8| {
+            envelope::body_aad(
+                Kind::Grant,
+                &VAULT,
+                &FOLDER,
+                &w.a.id,
+                1,
+                0,
+                1,
+                &e.key_id,
+                tag,
+            )
+        };
+        let sealed = &rest[crate::kem::CIPHERTEXT_LEN..];
+        assert!(crate::crypto::decrypt(&secret, &aad(2), sealed).is_ok());
+        for tag in [0u8, 1, 3] {
+            assert!(crate::crypto::decrypt(&secret, &aad(tag), sealed).is_err());
+        }
+    }
+
+    #[test]
+    fn the_signature_covers_sig_alg() {
+        let m = |alg| {
+            envelope::signed_message(
+                1, &VAULT, &FOLDER, &[1; 16], 1, 0, 1, "meta:x", &[0; 32], alg,
+            )
+        };
+        assert_ne!(m(2), m(1));
+        assert_ne!(m(2), m(0));
+    }
+
+    #[test]
+    fn classical_retired_and_unknown_signature_ids_are_refused() {
+        let w = World::new();
+        let (name, bytes) = sealed_grant(&w);
+        for (id, why) in [
+            (0u8, AlgRefusal::ClassicalOnly(0)),
+            (1, AlgRefusal::Retired(1)),
+            (3, AlgRefusal::Unknown(3)),
+            (200, AlgRefusal::Unknown(200)),
+        ] {
+            // Even re-signed with the writer's own key (the id is in the
+            // signed message): a downgrade is refused by the registry.
+            let m = resign(&bytes, &w.a.sk, |e| e.sig_alg = id);
+            assert_eq!(
+                SignedRecord::decode(&m).unwrap_err(),
+                Junk::BadAlgorithm(why)
+            );
+            assert_eq!(
+                expect_junk(w.acceptor().accept::<Body>(&[(name.clone(), m)])),
+                Junk::BadAlgorithm(why)
+            );
+        }
+        // A classical-only signature (64 bytes) under the current id.
+        let m = mutate(&bytes, |e| e.sig.truncate(64));
+        assert_eq!(SignedRecord::decode(&m).unwrap_err(), Junk::BadSignature);
+        // A classical-only key cannot verify a record either.
+        let legacy = crate::crypto::SigningKey::from_bytes(&[5u8; 32]).unwrap();
+        let e = SignedRecord::decode(&bytes).unwrap();
+        assert_eq!(e.verify(&legacy.public()), Err(Junk::BadSignature));
+    }
+
+    #[test]
+    fn old_size_signatures_and_ciphertexts_are_refused() {
+        let w = World::new();
+        let (name, bytes) = sealed_grant(&w);
+        // An ML-DSA-65 sized signature (64 + 3309) with the old id and
+        // with the current one.
+        for alg in [1u8, 2] {
+            let m = mutate(&bytes, |e| {
+                e.sig_alg = alg;
+                e.sig.truncate(64 + 3309);
+            });
+            assert!(SignedRecord::decode(&m).is_err());
+        }
+        // An ML-KEM-768 sized KEM ciphertext in the body: opens to nothing.
+        let m = resign(&bytes, &w.a.sk, |e| {
+            let mut b = vec![algs::kem::X25519_MLKEM1024];
+            b.extend_from_slice(&vec![0u8; 32 + 1088 + 40]);
+            e.body = b;
+        });
+        let e = SignedRecord::decode(&m);
+        // The body is not a size class, or it does not open.
+        match e {
+            Err(_) => {}
+            Ok(e) => assert!(e.open_part(&w.keys_b).is_err()),
+        }
+        let _ = name;
     }
 }

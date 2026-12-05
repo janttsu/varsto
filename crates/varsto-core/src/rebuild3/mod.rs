@@ -246,6 +246,18 @@ impl RecordTrust for WithView<'_> {
     ) -> Option<VerifyingKey> {
         self.inner.signer_key(device, kind, scope)
     }
+    fn signer_keys_at(
+        &self,
+        device: &Id16,
+        kind: crate::record::Kind,
+        scope: &Id16,
+        seq: u64,
+        epoch: Option<u32>,
+        recipient: Option<Id16>,
+    ) -> Vec<crate::crypto::VerifyingKey> {
+        self.inner
+            .signer_keys_at(device, kind, scope, seq, epoch, recipient)
+    }
     fn may_write(
         &self,
         device: &Id16,

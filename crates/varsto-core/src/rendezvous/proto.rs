@@ -4,8 +4,8 @@
 //! This file is shared word for word by the client (`varsto-core`) and the
 //! server (`crates/varsto-rendezvous`, which includes it with `#[path]` so
 //! that the server does not link the whole core library). It therefore uses
-//! no `crate::` item: only serde, hex, base64, blake3, ed25519-dalek and
-//! rand.
+//! no `crate::` item: only serde, hex, base64, blake3, ed25519-dalek,
+//! ml-dsa and rand.
 //!
 //! Three channels:
 //!
@@ -19,14 +19,14 @@
 //! the JSON text, so that field order and escaping cannot matter.
 
 use base64::Engine as _;
-use ed25519_dalek::{Signer as _, SigningKey, VerifyingKey};
+use ed25519_dalek::{SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// Protocol version carried in every message (`v`). A server answers a
 /// higher version with [`ErrorCode::Version`]; a lower one than it supports
 /// likewise.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// The default service, used when `p2p.rendezvous` is not set.
 pub const DEFAULT_URL: &str = "https://varsto.net/rv";
 /// The default UDP port of a self-hosted server. Clients never assume it:
@@ -55,7 +55,7 @@ pub const MAX_BODY: usize = 192 * 1024;
 /// Largest lookup answer a client reads: every slot of a full tag.
 pub const MAX_LOOKUP_ANSWER: usize = MAX_SLOTS_PER_TAG * (MAX_BLOB.div_ceil(3) * 4 + 1024);
 /// Largest control message (one WebSocket text frame).
-pub const MAX_CONTROL_MSG: usize = 16 * 1024;
+pub const MAX_CONTROL_MSG: usize = 128 * 1024;
 /// Most claims in one `hello` or `claim`.
 pub const MAX_CLAIMS: usize = 8;
 /// Largest relay frame (one WebSocket binary message).
@@ -269,7 +269,7 @@ fn push_id(out: &mut Vec<u8>, b: &[u8]) {
 }
 
 /// The bytes a [`PutSlot`] signs:
-/// `"varsto-rv/1 put\0" | kind (1) | tag (16) | slot (16) | owner (32) |
+/// `"varsto-rv/2 put\0" | kind (1) | tag (16) | slot (16) | owner (32) |
 /// ts (u64 LE) | ttl (u32 LE) | BLAKE3(blob) (32)`.
 pub fn put_signed_bytes(
     kind: Kind,
@@ -281,7 +281,7 @@ pub fn put_signed_bytes(
     blob: &[u8],
 ) -> Vec<u8> {
     let mut out = Vec::with_capacity(16 + 1 + 16 + 16 + 32 + 8 + 4 + 32);
-    out.extend_from_slice(b"varsto-rv/1 put\0");
+    out.extend_from_slice(b"varsto-rv/2 put\0");
     out.push(kind.byte());
     push_id(&mut out, tag);
     push_id(&mut out, slot);
@@ -293,10 +293,10 @@ pub fn put_signed_bytes(
 }
 
 /// The bytes a [`DeleteSlot`] signs:
-/// `"varsto-rv/1 delete\0" | tag (16) | slot (16) | owner (32) | ts (u64 LE)`.
+/// `"varsto-rv/2 delete\0" | tag (16) | slot (16) | owner (32) | ts (u64 LE)`.
 pub fn delete_signed_bytes(tag: &Tag, slot: &Slot, owner: &[u8; 32], ts: u64) -> Vec<u8> {
     let mut out = Vec::with_capacity(19 + 16 + 16 + 32 + 8);
-    out.extend_from_slice(b"varsto-rv/1 delete\0");
+    out.extend_from_slice(b"varsto-rv/2 delete\0");
     push_id(&mut out, tag);
     push_id(&mut out, slot);
     push_id(&mut out, owner);
@@ -305,7 +305,7 @@ pub fn delete_signed_bytes(tag: &Tag, slot: &Slot, owner: &[u8; 32], ts: u64) ->
 }
 
 /// The bytes a [`Claim`] signs:
-/// `"varsto-rv/1 claim\0" | challenge (32) | tag (16) | slot (16) | owner (32)`.
+/// `"varsto-rv/2 claim\0" | challenge (32) | tag (16) | slot (16) | owner (32)`.
 pub fn claim_signed_bytes(
     challenge: &[u8; 32],
     tag: &Tag,
@@ -313,7 +313,7 @@ pub fn claim_signed_bytes(
     owner: &[u8; 32],
 ) -> Vec<u8> {
     let mut out = Vec::with_capacity(18 + 32 + 16 + 16 + 32);
-    out.extend_from_slice(b"varsto-rv/1 claim\0");
+    out.extend_from_slice(b"varsto-rv/2 claim\0");
     push_id(&mut out, challenge);
     push_id(&mut out, tag);
     push_id(&mut out, slot);
@@ -321,11 +321,76 @@ pub fn claim_signed_bytes(
     out
 }
 
-fn verify_sig(owner: &[u8; 32], msg: &[u8], sig: &[u8; 64]) -> Result<(), ErrorCode> {
-    let key = VerifyingKey::from_bytes(owner).map_err(|_| ErrorCode::BadSignature)?;
-    let sig = ed25519_dalek::Signature::from_bytes(sig);
-    key.verify_strict(msg, &sig)
-        .map_err(|_| ErrorCode::BadSignature)
+/// Length of an owner public key: Ed25519 (32) then ML-DSA-87 (2592).
+pub const OWNER_KEY_LEN: usize = 32 + 2592;
+/// Length of an owner signature: Ed25519 (64) then ML-DSA-87 (4627).
+pub const OWNER_SIG_LEN: usize = 64 + 4627;
+
+/// The ML-DSA-87 half of an owner key: derived from the Ed25519 seed, so an
+/// owner key is still one 32-byte secret (`keys::owner_key`) and a client
+/// that holds the Ed25519 key signs with both.
+fn owner_pq(key: &SigningKey) -> ml_dsa::SigningKey<ml_dsa::MlDsa87> {
+    let mut seed = blake3::derive_key("varsto-rv/2 owner ml-dsa seed", &key.to_bytes());
+    let pq = ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed(&ml_dsa::Seed::from(seed));
+    seed.fill(0);
+    pq
+}
+
+/// The hybrid public key of an owner: Ed25519 key, then ML-DSA-87 key.
+pub fn owner_public(key: &SigningKey) -> Vec<u8> {
+    use ml_dsa::Keypair as _;
+    let mut out = key.verifying_key().to_bytes().to_vec();
+    out.extend_from_slice(owner_pq(key).verifying_key().encode().as_slice());
+    out
+}
+
+/// The 32-byte id of an owner: what the registry stores and what the
+/// signed messages name. A hash of the whole hybrid public key, so the id
+/// fixes both halves.
+pub fn owner_id(owner_public: &[u8]) -> [u8; 32] {
+    blake3::derive_key("varsto-rv/2 owner id", owner_public)
+}
+
+/// The owner id of `key`.
+pub fn owner_id_of(key: &SigningKey) -> [u8; 32] {
+    owner_id(&owner_public(key))
+}
+
+/// Sign with both halves: Ed25519 signature, then ML-DSA-87 signature.
+fn sign_owner(key: &SigningKey, msg: &[u8]) -> Vec<u8> {
+    use ml_dsa::Signer as _;
+    let mut out = key.sign(msg).to_bytes().to_vec();
+    let sig: ml_dsa::Signature<ml_dsa::MlDsa87> = owner_pq(key).sign(msg);
+    out.extend_from_slice(sig.encode().as_slice());
+    out
+}
+
+/// Check an owner's signature: the public key must hash to the owner id,
+/// and both the Ed25519 and the ML-DSA-87 signature must verify. Anything
+/// shorter (a classical-only key or signature) is refused by length.
+fn verify_sig(owner: &[u8; 32], owner_key: &[u8], msg: &[u8], sig: &[u8]) -> Result<(), ErrorCode> {
+    use ml_dsa::Verifier as _;
+    let bad = || ErrorCode::BadSignature;
+    if owner_key.len() != OWNER_KEY_LEN || sig.len() != OWNER_SIG_LEN {
+        return Err(bad());
+    }
+    if !ct_eq(&owner_id(owner_key), owner) {
+        return Err(bad());
+    }
+    let ed_pk: [u8; 32] = owner_key[..32].try_into().map_err(|_| bad())?;
+    let ed = VerifyingKey::from_bytes(&ed_pk).map_err(|_| bad())?;
+    let ed_sig: [u8; 64] = sig[..64].try_into().map_err(|_| bad())?;
+    ed.verify_strict(msg, &ed25519_dalek::Signature::from_bytes(&ed_sig))
+        .map_err(|_| bad())?;
+    let enc = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa87>::try_from(&owner_key[32..])
+        .map_err(|_| bad())?;
+    let pq = ml_dsa::VerifyingKey::<ml_dsa::MlDsa87>::decode(&enc);
+    let pq_sig = ml_dsa::Signature::<ml_dsa::MlDsa87>::try_from(&sig[64..]).map_err(|_| bad())?;
+    pq.verify(msg, &pq_sig).map_err(|_| bad())
+}
+
+fn ct_eq(a: &[u8; 32], b: &[u8; 32]) -> bool {
+    a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
 fn check_version(v: u32) -> Result<(), ErrorCode> {
@@ -347,15 +412,18 @@ pub struct PutSlot {
     pub kind: Kind,
     pub tag: Hex<16>,
     pub slot: Hex<16>,
-    /// Ed25519 public key that owns the slot.
+    /// Id of the key that owns the slot (`owner_id`).
     pub owner: Hex<32>,
+    /// The owner's hybrid public key (`owner_public`): Ed25519 and
+    /// ML-DSA-87. It must hash to `owner`.
+    pub owner_key: Blob,
     /// Unix seconds; inside the replay window and above the last write.
     pub ts: u64,
     /// Seconds the slot lives after this write (capped per kind).
     pub ttl: u32,
     pub blob: Blob,
-    /// Ed25519 over [`put_signed_bytes`].
-    pub sig: Hex<64>,
+    /// Ed25519 and ML-DSA-87 over [`put_signed_bytes`], both required.
+    pub sig: Blob,
 }
 
 impl PutSlot {
@@ -369,20 +437,23 @@ impl PutSlot {
         ttl: u32,
         blob: Vec<u8>,
     ) -> PutSlot {
-        let owner = key.verifying_key().to_bytes();
-        let sig = key
-            .sign(&put_signed_bytes(kind, &tag, &slot, &owner, ts, ttl, &blob))
-            .to_bytes();
+        let owner_key = owner_public(key);
+        let owner = owner_id(&owner_key);
+        let sig = sign_owner(
+            key,
+            &put_signed_bytes(kind, &tag, &slot, &owner, ts, ttl, &blob),
+        );
         PutSlot {
             v: VERSION,
             kind,
             tag: Hex(tag),
             slot: Hex(slot),
             owner: Hex(owner),
+            owner_key: Blob(owner_key),
             ts,
             ttl,
             blob: Blob(blob),
-            sig: Hex(sig),
+            sig: Blob(sig),
         }
     }
 
@@ -411,7 +482,7 @@ impl PutSlot {
             self.ttl,
             &self.blob.0,
         );
-        verify_sig(&self.owner.0, &msg, &self.sig.0)
+        verify_sig(&self.owner.0, &self.owner_key.0, &msg, &self.sig.0)
     }
 }
 
@@ -431,24 +502,25 @@ pub struct DeleteSlot {
     pub tag: Hex<16>,
     pub slot: Hex<16>,
     pub owner: Hex<32>,
+    pub owner_key: Blob,
     pub ts: u64,
-    /// Ed25519 over [`delete_signed_bytes`].
-    pub sig: Hex<64>,
+    /// Ed25519 and ML-DSA-87 over [`delete_signed_bytes`].
+    pub sig: Blob,
 }
 
 impl DeleteSlot {
     pub fn sign(tag: Tag, slot: Slot, key: &SigningKey, ts: u64) -> DeleteSlot {
-        let owner = key.verifying_key().to_bytes();
-        let sig = key
-            .sign(&delete_signed_bytes(&tag, &slot, &owner, ts))
-            .to_bytes();
+        let owner_key = owner_public(key);
+        let owner = owner_id(&owner_key);
+        let sig = sign_owner(key, &delete_signed_bytes(&tag, &slot, &owner, ts));
         DeleteSlot {
             v: VERSION,
             tag: Hex(tag),
             slot: Hex(slot),
             owner: Hex(owner),
+            owner_key: Blob(owner_key),
             ts,
-            sig: Hex(sig),
+            sig: Blob(sig),
         }
     }
 
@@ -458,7 +530,7 @@ impl DeleteSlot {
             return Err(ErrorCode::Stale);
         }
         let msg = delete_signed_bytes(&self.tag.0, &self.slot.0, &self.owner.0, self.ts);
-        verify_sig(&self.owner.0, &msg, &self.sig.0)
+        verify_sig(&self.owner.0, &self.owner_key.0, &msg, &self.sig.0)
     }
 }
 
@@ -560,21 +632,22 @@ pub struct Claim {
     pub tag: Hex<16>,
     pub slot: Hex<16>,
     pub owner: Hex<32>,
-    /// Ed25519 over [`claim_signed_bytes`].
-    pub sig: Hex<64>,
+    pub owner_key: Blob,
+    /// Ed25519 and ML-DSA-87 over [`claim_signed_bytes`].
+    pub sig: Blob,
 }
 
 impl Claim {
     pub fn sign(challenge: &[u8; 32], tag: Tag, slot: Slot, key: &SigningKey) -> Claim {
-        let owner = key.verifying_key().to_bytes();
-        let sig = key
-            .sign(&claim_signed_bytes(challenge, &tag, &slot, &owner))
-            .to_bytes();
+        let owner_key = owner_public(key);
+        let owner = owner_id(&owner_key);
+        let sig = sign_owner(key, &claim_signed_bytes(challenge, &tag, &slot, &owner));
         Claim {
             tag: Hex(tag),
             slot: Hex(slot),
             owner: Hex(owner),
-            sig: Hex(sig),
+            owner_key: Blob(owner_key),
+            sig: Blob(sig),
         }
     }
 
@@ -582,7 +655,7 @@ impl Claim {
     /// slot in its registry.
     pub fn verify(&self, challenge: &[u8; 32]) -> Result<(), ErrorCode> {
         let msg = claim_signed_bytes(challenge, &self.tag.0, &self.slot.0, &self.owner.0);
-        verify_sig(&self.owner.0, &msg, &self.sig.0)
+        verify_sig(&self.owner.0, &self.owner_key.0, &msg, &self.sig.0)
     }
 }
 
@@ -1056,7 +1129,7 @@ mod tests {
         forged.blob.0[0] ^= 1;
         assert_eq!(forged.verify(NOW), Err(ErrorCode::BadSignature));
         let mut other = p.clone();
-        other.owner = Hex(key(8).verifying_key().to_bytes());
+        other.owner = Hex(owner_id_of(&key(8)));
         assert_eq!(other.verify(NOW), Err(ErrorCode::BadSignature));
         let mut ttl = p.clone();
         ttl.ttl += 1;
@@ -1070,7 +1143,7 @@ mod tests {
             Err(ErrorCode::Stale)
         );
         let mut v = p.clone();
-        v.v = 2;
+        v.v = VERSION + 1;
         assert_eq!(v.verify(NOW), Err(ErrorCode::Version));
         let big = PutSlot::sign(
             Kind::Peer,
@@ -1113,7 +1186,7 @@ mod tests {
     fn the_signed_bytes_are_fixed() {
         let b = put_signed_bytes(Kind::Pair, &[1; 16], &[2; 16], &[3; 32], 5, 6, b"x");
         assert_eq!(b.len(), 16 + 1 + 16 + 16 + 32 + 8 + 4 + 32);
-        assert_eq!(&b[..16], b"varsto-rv/1 put\0");
+        assert_eq!(&b[..16], b"varsto-rv/2 put\0");
         assert_eq!(b[16], 2);
         assert_eq!(&b[81..89], &5u64.to_le_bytes());
         assert_eq!(&b[89..93], &6u32.to_le_bytes());
@@ -1126,6 +1199,85 @@ mod tests {
             claim_signed_bytes(&[0; 32], &[1; 16], &[2; 16], &[3; 32]).len(),
             18 + 96
         );
+    }
+
+    /// A put as a classical-only client of the earlier protocol would make
+    /// it: an Ed25519 key and signature, nothing else.
+    fn classical_put(k: &SigningKey) -> PutSlot {
+        use ed25519_dalek::Signer as _;
+        let owner_key = k.verifying_key().to_bytes().to_vec();
+        let owner = owner_id(&owner_key);
+        let blob = vec![1u8; 10];
+        let sig = k
+            .sign(&put_signed_bytes(
+                Kind::Peer,
+                &[1; 16],
+                &[2; 16],
+                &owner,
+                NOW,
+                60,
+                &blob,
+            ))
+            .to_bytes()
+            .to_vec();
+        PutSlot {
+            v: VERSION,
+            kind: Kind::Peer,
+            tag: Hex([1; 16]),
+            slot: Hex([2; 16]),
+            owner: Hex(owner),
+            owner_key: Blob(owner_key),
+            ts: NOW,
+            ttl: 60,
+            blob: Blob(blob),
+            sig: Blob(sig),
+        }
+    }
+
+    #[test]
+    fn a_classical_only_put_is_refused_and_both_halves_are_required() {
+        let k = key(7);
+        let c = classical_put(&k);
+        assert_eq!(c.verify(NOW), Err(ErrorCode::BadSignature));
+        // A hybrid key whose Ed25519 half is valid but whose ML-DSA half is
+        // garbage, and the other way round.
+        let good = PutSlot::sign(Kind::Peer, [1; 16], [2; 16], &k, NOW, 60, vec![1; 10]);
+        good.verify(NOW).unwrap();
+        assert_eq!(good.owner_key.0.len(), OWNER_KEY_LEN);
+        assert_eq!(good.sig.0.len(), OWNER_SIG_LEN);
+        let mut no_pq = good.clone();
+        no_pq.sig.0[64..].fill(0);
+        assert_eq!(no_pq.verify(NOW), Err(ErrorCode::BadSignature));
+        let mut no_ed = good.clone();
+        no_ed.sig.0[..64].fill(0);
+        assert_eq!(no_ed.verify(NOW), Err(ErrorCode::BadSignature));
+        // A signature of the right size made over other bytes.
+        let mut moved = good.clone();
+        moved.ts += 1;
+        assert_eq!(moved.verify(NOW), Err(ErrorCode::BadSignature));
+        // A key that does not hash to the owner id.
+        let mut swapped = good.clone();
+        swapped.owner_key = Blob(owner_public(&key(8)));
+        assert_eq!(swapped.verify(NOW), Err(ErrorCode::BadSignature));
+        // An Ed25519-only claim and delete are refused too.
+        let mut claim = Claim::sign(&[5; 32], [1; 16], [2; 16], &k);
+        claim.sig.0.truncate(64);
+        assert_eq!(claim.verify(&[5; 32]), Err(ErrorCode::BadSignature));
+        let mut del = DeleteSlot::sign([1; 16], [2; 16], &k, NOW);
+        del.owner_key.0.truncate(32);
+        assert_eq!(del.verify(NOW), Err(ErrorCode::BadSignature));
+    }
+
+    #[test]
+    fn the_owner_id_covers_both_halves_and_the_signed_bytes_are_version_2() {
+        let a = owner_public(&key(1));
+        assert_eq!(a.len(), OWNER_KEY_LEN);
+        assert_eq!(a, owner_public(&key(1)));
+        assert_ne!(owner_id(&a), owner_id_of(&key(2)));
+        // Flipping a bit of the ML-DSA half changes the id.
+        let mut b = a.clone();
+        b[100] ^= 1;
+        assert_ne!(owner_id(&a), owner_id(&b));
     }
 
     #[test]
@@ -1213,7 +1365,7 @@ mod tests {
             parse_to_server(&serde_json::to_string(&many).unwrap()),
             Err(ErrorCode::TooLarge)
         );
-        let v2 = r#"{"t":"hello","v":2,"claims":[]}"#;
+        let v2 = r#"{"t":"hello","v":3,"claims":[]}"#;
         assert_eq!(parse_to_server(v2), Err(ErrorCode::Version));
         assert_eq!(
             parse_to_server(r#"{"t":"nonsense"}"#),
