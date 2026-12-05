@@ -13,8 +13,8 @@
 //!   the token its offer is registered under at the rendezvous service
 //!   (section 83.3; versions before it refuse a link that carries it).
 //!
-//! Request codes carry a hybrid Ed25519 + ML-DSA-65 key and a hybrid
-//! X25519 + ML-KEM-768 key (about three kilobytes), so a link stores them in
+//! Request codes carry a hybrid Ed25519 + ML-DSA-87 key and a hybrid
+//! X25519 + ML-KEM-1024 key (about four kilobytes), so a link stores them in
 //! a compact binary form, Base32 encoded: the QR code then uses its
 //! alphanumeric mode (5.5 bits a character) for nearly all of it. One code
 //! cannot hold that, so the link is split into parts that Varsto shows and

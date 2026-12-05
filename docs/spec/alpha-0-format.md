@@ -237,17 +237,19 @@ A folder mount may be marked `encrypted` in `config.json` (phones default to it)
 
 Every place a public key is used now combines a classical and a post-quantum algorithm, so that stored data and signatures stay trustworthy if either is broken.
 
-### Signatures: Ed25519 + ML-DSA-65
+**Storage format 4 (section 88) raised both parameter sets: ML-DSA-65 became ML-DSA-87 and ML-KEM-768 became ML-KEM-1024.** The text below uses the format 4 sizes; the algorithm ids and the registry are in section 88.
 
-- A device signing key is an Ed25519 seed and an ML-DSA-65 (FIPS 204) seed, serialised as 64 bytes inside `keys.enc`. The public key is the Ed25519 key followed by the ML-DSA-65 encapsulation of the verifying key (32 + 1952 bytes) and is what the device record publishes; the device id is the keyed hash of these bytes.
-- A signature is the Ed25519 signature followed by the ML-DSA-65 signature over the same message (64 + 3309 bytes). `sig_alg` is `ed25519+ml-dsa-65`. Verification requires **both** parts; a batch whose post-quantum half is missing or damaged is rejected even if the Ed25519 half is valid.
+### Signatures: Ed25519 + ML-DSA-87
+
+- A device signing key is an Ed25519 seed and an ML-DSA-87 (FIPS 204) seed, serialised as 64 bytes inside `keys.enc`. The public key is the Ed25519 key followed by the ML-DSA-87 encoding of the verifying key (32 + 2592 bytes) and is what the device record publishes; the device id is the keyed hash of these bytes.
+- A signature is the Ed25519 signature followed by the ML-DSA-87 signature over the same message (64 + 4627 bytes). `sig_alg` is `ed25519+ml-dsa-87`. Verification requires **both** parts; a batch whose post-quantum half is missing or damaged is rejected even if the Ed25519 half is valid.
 - Downgrade protection: a key that carries a post-quantum part never accepts `sig_alg = "ed25519"`. Batches signed by alpha-0 devices (32-byte public keys, `sig_alg = "ed25519"`) remain valid for those devices; such a device keeps signing Ed25519-only until it is re-enrolled, because changing its key would change its device id. No stored object had to be rewritten: the algorithm identifier on every batch selects the verification rule.
-- Cost: about 3.3 KB per batch. Batches already group many events (model B), so the ledger grows by a few kilobytes per sync, not per file.
+- Cost: about 4.7 KB per batch. Batches already group many events (model B), so the ledger grows by a few kilobytes per sync, not per file.
 
-### Key encapsulation: X25519 + ML-KEM-768
+### Key encapsulation: X25519 + ML-KEM-1024
 
-- Used wherever a secret must reach another party's public key. Today that is the share token: the recipient runs `varsto share request`, which keeps a private key in its device directory (`share-request.enc`, sealed under the passphrase the device will have, Argon2id as `keys.enc`; alpha.16 wrote it in clear as `share-request.json`, which the next read seals and removes) and prints a request code `vsr1.<X25519 key || ML-KEM-768 key>` (1216 bytes, hex). The owner runs `share create <folder> --to <code>`.
-- The owner encapsulates to both halves, derives one key with `derive_key("e2ee-sync-format/0/hybrid-kem/x25519+ml-kem-768", len-prefixed(x25519_ss, mlkem_ss, ciphertext, encapsulation_key))`, and encrypts the folder key with XChaCha20-Poly1305 under associated data (`share-token`, vault id, folder id, name). The sealed token `vst1.<vault>.<folder>.<kem-alg>.<kem-ct>.<sealed-key>.<name>` carries only ciphertext and can travel over any channel; only the requesting device can open it. The plain token format of alpha.2 still exists and is marked as carrying the key.
+- Used wherever a secret must reach another party's public key. Today that is the share token: the recipient runs `varsto share request`, which keeps a private key in its device directory (`share-request.enc`, sealed under the passphrase the device will have, Argon2id as `keys.enc`; alpha.16 wrote it in clear as `share-request.json`, which the next read seals and removes) and prints a request code `vsr1.<X25519 key || ML-KEM-1024 key>` (1600 bytes, hex). The owner runs `share create <folder> --to <code>`.
+- The owner encapsulates to both halves, derives one key with `derive_key("e2ee-sync-format/0/hybrid-kem/x25519+ml-kem-1024", len-prefixed(x25519_ss, mlkem_ss, ciphertext, encapsulation_key))`, and encrypts the folder key with XChaCha20-Poly1305 under associated data (`share-token`, vault id, folder id, name). The sealed token `vst1.<vault>.<folder>.<kem-alg>.<kem-ct>.<sealed-key>.<name>` carries only ciphertext and can travel over any channel; only the requesting device can open it. The plain token format of alpha.2 still exists and is marked as carrying the key.
 - Confirming that a request code came from the intended person (a six-word fingerprint both sides compare), version-2 tokens, removing members and revoking tokens are in section 24. QR codes: section 51 (new in 0.0.1-alpha.14).
 
 ## 12. Remote storages: S3-compatible buckets and rclone remotes (0.0.1-alpha.3)
@@ -2015,9 +2017,11 @@ Tests: `crates/varsto-cli/tests/folder_approval_cli.rs` (the commands through th
 
 ## 77. Format 3 (shipped)
 
+**Format 4 (section 88) supersedes the algorithm parts of this section:** records bind format 4, `sig_alg` is 2 (`ed25519+ml-dsa-87`, signature 64 + 4627 bytes), a `kem:` body starts with a one-byte `kem_alg` tag, and a format 3 record is refused. Everything else below stands.
+
 **Status.** Storage format 3 is the format of every build: `FORMAT_VERSION` is 3, there is no cargo feature for it, and nothing older is read (no migration, 77.15). This section describes the code: a pack-level ledger, folder block maps and signed records. Where the code is silent the binding text is [format-3-design.md](format-3-design.md); a line marked **As built** names where the code and the design differ. 77.1 to 77.16 describe the parts as the work packages built them; 77.17 to 77.21 describe the switch of the engine to them, area by area; 77.22 says what is left of format 2; 77.23 describes three behaviours restored after it. Vaults are created fresh. Sections 75 and 76 describe the peers and the membership commands of the same series in their own words; this section repeats only what the other parts need.
 
-Notation is that of the design. Ids are binary on the wire: vault, device, folder and backup 16 bytes; chunk id, object name, pack id and body hash 32 bytes; hex only in object names on a storage. Integers are little-endian. "postcard" is the `postcard` 1.x encoding of the Rust struct as written, "zstd" is level 3, `aad(type, fields)` is `crypto::aad_for_format` (length-prefixed format number, AEAD id, type and fields; the records bind format 3, 77.5), `derive(K, purpose, scope...)` is BLAKE3 `derive_key` with the context `e2ee-sync-format/3/<purpose>` and length-prefixed scope ids (`membership3::derive3`).
+Notation is that of the design. Ids are binary on the wire: vault, device, folder and backup 16 bytes; chunk id, object name, pack id and body hash 32 bytes; hex only in object names on a storage. Integers are little-endian. "postcard" is the `postcard` 1.x encoding of the Rust struct as written, "zstd" is level 3, `aad(type, fields)` is `crypto::aad_for_format` (length-prefixed format number, AEAD id, type and fields; the records bind format 4, 77.5), `derive(K, purpose, scope...)` is BLAKE3 `derive_key` with the context `e2ee-sync-format/3/<purpose>` and length-prefixed scope ids (`membership3::derive3`).
 
 | Part | Where | Subsection |
 |---|---|---|
@@ -2191,16 +2195,16 @@ Every object a device publishes, except packs, is a SignedRecord (`record::Signe
 
 ```text
 SignedRecord {
-  format: u16 = 3, kind: u8, vault: [16], scope: [16] (zeros = vault-wide), device: [16],
-  seq: u64, part: u16, parts: u16, key_id: String, body_hash: [32], sig_alg: u8 (1 = ed25519+ml-dsa-65),
-  sig: bytes,   // 64 + 3309 bytes, over aad("record-signature", [kind, vault, scope, device, seq, part, parts, key_id, body_hash])
+  format: u16 = 4, kind: u8, vault: [16], scope: [16] (zeros = vault-wide), device: [16],
+  seq: u64, part: u16, parts: u16, key_id: String, body_hash: [32], sig_alg: u8 (2 = ed25519+ml-dsa-87),
+  sig: bytes,   // 64 + 4627 bytes, over aad("record-signature", [sig_alg, kind, vault, scope, device, seq, part, parts, key_id, body_hash])
   body: bytes,  // nonce || AEAD ciphertext || tag
 }
-body AAD = aad(<kind name>, [vault, scope, device, seq u64, part u16, parts u16, key_id])
+body AAD = aad(<kind name>, [kem_alg (0 unless a kem: body), vault, scope, device, seq u64, part u16, parts u16, key_id])
 body_hash = BLAKE3(body)
 ```
 
-`kem:` bodies are `KEM ciphertext || nonce || ciphertext || tag` (the AEAD key is the KEM secret, the AAD the generic one above), and `none` bodies are the framed plaintext without encryption. The byte fields are postcard byte strings (the same bytes as a `Vec<u8>`). The signature covers `body_hash`, so an envelope with an empty body proves that its signer wrote a record with that hash (head exchange, 77.8); `verify` refuses an empty body.
+`kem:` bodies are `kem_alg (1 byte) || KEM ciphertext (1600 bytes) || nonce || ciphertext || tag` (the AEAD key is the KEM secret, the AAD the generic one above, which contains the tag), and `none` bodies are the framed plaintext without encryption. The byte fields are postcard byte strings (the same bytes as a `Vec<u8>`). The signature covers `body_hash`, so an envelope with an empty body proves that its signer wrote a record with that hash (head exchange, 77.8); `verify` refuses an empty body.
 
 **Padding.** The plaintext of a part is `len: u32 || data || random padding`, where `len` is the length of the data (a slice of `zstd(postcard(body))`) and the padding is CSPRNG bytes chosen so that the length of `body` (nonce, KEM ciphertext, ciphertext and tag included) is a multiple of 64 KiB below 4 MiB and a multiple of 1 MiB from 4 MiB up (`record::pad`; a decoder refuses any other length: `"its body length <n> is not a size class"`). A reader takes `len` bytes after the length field and ignores the rest; a `len` past the end of the plaintext is junk. This applies to every kind, batches and checkpoints included.
 
@@ -2242,7 +2246,7 @@ The vault grant (zero scope) is named `vault/grants/vault/<epoch>/...`. `Kind::k
 
 **Acceptance rule.** One function, `record::Acceptor::accept` (`open` for steps 1 to 4 and `finish` for 5 and 6), for every kind:
 
-1. The envelope parses; `format` is 3; the kind is known; the key id is of the grammar and fits the kind; the signature algorithm is 1 and the signature has its length; `part` is below `parts` and `parts` at most 1024; the body is a size class of at most 32 MiB; `vault` is this vault; the name's prefix, scope (where the name has one), device (where it has one), seq, part and, for grants, recipient equal the envelope's; all parts of a record agree on every signed field.
+1. The envelope parses; `format` is 4; the kind is known; the key id is of the grammar and fits the kind; the signature algorithm is 2 and the signature has its length; `part` is below `parts` and `parts` at most 1024; the body is a size class of at most 32 MiB; `vault` is this vault; the name's prefix, scope (where the name has one), device (where it has one), seq, part and, for grants, recipient equal the envelope's; all parts of a record agree on every signed field.
 2. The signature verifies against the K6 public key of an accepted device record of the writer (for a `device` record, against the key in the body, whose BLAKE3 prefix must be the device id). A removed device's key is no longer asked for, except for folder-scoped `folder`, `share-epoch`, `grant` and `escrow` records, whose standing is decided on the body (77.6).
 3. The writer's role allows the kind in the scope (`record::section9_allows`, the matrix of 77.11) at the epoch the key id names.
 4. The body opens under the key the key id names (`RecordKeys`), with the AAD above, and decodes.
@@ -2748,7 +2752,7 @@ Lengths in bytes. `derive3(K, p)` is the format-3 derivation (context `e2ee-sync
 
 The registry maps tag → (kind, slots) and slot → (owner key, blob, last `ts`, expiry). Kind `peer` (a vault's devices: at most 64 slots per tag, TTL at most 48 h) or `pair` (one slot, all zero; TTL at most 600 s). A tag's kind is fixed by its first slot.
 
-- **Put** (`/v1/put`): `{v: 1, kind: "peer" | "pair", tag: 32 hex, slot: 32 hex, owner: 64 hex, ts: Unix s, ttl: s, blob: base64url without padding, sig: 128 hex}`. `sig` is Ed25519 by `owner` over the fixed string `"varsto-rv/1 put\0" | kind (1 byte: peer 1, pair 2) | tag (16) | slot (16) | owner (32) | ts (u64 LE) | ttl (u32 LE) | BLAKE3(blob) (32)`. Checked in this order: version; blob at most 128 KiB; `0 < ttl ≤` the kind's maximum; a pairing put names the zero slot; `|ts − now| ≤ 300 s`; the signature. Then: an absent or expired slot is created when the tag has room and is of the same kind (else `tag_full`); a live slot takes the write only from the same owner key (else `not_owner`) and with a `ts` above its last one (else `stale`: a write cannot be replayed even inside the window, and a client writes at most once a second per slot). Expiry is `now + ttl`. Answer `{expires, created}`. Global bounds (default 200 000 slots and 1 GiB of blobs): past them `unavailable`.
+- **Put** (`/v1/put`; section 91.2 gives the hybrid owner of protocol version 2, which replaces the Ed25519 `owner` and 128-hex `sig` described here): `{v: 1, kind: "peer" | "pair", tag: 32 hex, slot: 32 hex, owner: 64 hex, ts: Unix s, ttl: s, blob: base64url without padding, sig: 128 hex}`. `sig` is Ed25519 by `owner` over the fixed string `"varsto-rv/1 put\0" | kind (1 byte: peer 1, pair 2) | tag (16) | slot (16) | owner (32) | ts (u64 LE) | ttl (u32 LE) | BLAKE3(blob) (32)`. Checked in this order: version; blob at most 128 KiB; `0 < ttl ≤` the kind's maximum; a pairing put names the zero slot; `|ts − now| ≤ 300 s`; the signature. Then: an absent or expired slot is created when the tag has room and is of the same kind (else `tag_full`); a live slot takes the write only from the same owner key (else `not_owner`) and with a `ts` above its last one (else `stale`: a write cannot be replayed even inside the window, and a client writes at most once a second per slot). Expiry is `now + ttl`. Answer `{expires, created}`. Global bounds (default 200 000 slots and 1 GiB of blobs): past them `unavailable`.
 - **Delete** (`/v1/delete`): `{v, tag, slot, owner, ts, sig}`, `sig` over `"varsto-rv/1 delete\0" | tag | slot | owner | ts (u64 LE)`; the owner only, `ts` inside the window and not below the last write.
 - **Lookup** (`/v1/lookup`): `{v, tag}` → `{kind, slots: [{slot, ts, expires, blob}]}`, sorted by slot. An unknown tag answers an empty list, never "no such tag". Owner keys are not returned.
 
@@ -2977,3 +2981,56 @@ upload; an encrypted folder's blocks not freed; `any` and "Do it now"), the
 CLI's `folder_network_rule_waiting_line_and_do_it_now` and
 `upkeep_steps_have_classes_and_wait_for_the_charger`; the day's escape under
 power saving with the conditions' test clock (`advance_clock_for_tests`).
+
+## 88. Format 4 core: ML-KEM-1024, ML-DSA-87 and the algorithm registry
+
+Storage format 4 changes the record layer's cryptography and nothing else about a vault's layout. Vaults and records of format 3 are not read (no migration, no compatibility between alphas): the vault is created again.
+
+**Parameter sets.** Signatures are Ed25519 plus ML-DSA-87 (FIPS 204: public key 2592 bytes, signature 4627 bytes, so a device public key is 32 + 2592 = 2624 bytes and a hybrid signature 64 + 4627 = 4691 bytes). The hybrid KEM is X25519 plus ML-KEM-1024 (FIPS 203: encapsulation key and ciphertext 1568 bytes each, so a public key is 32 + 1568 = 1600 bytes and a ciphertext the same). Keys keep their seed forms (Ed25519 32 + ML-DSA 32 bytes; X25519 32 + ML-KEM 64 bytes). Keys, signatures and ciphertexts of the old sizes (ML-DSA-65: 1952 and 3309 bytes; ML-KEM-768: 1184 and 1088 bytes) are refused by length. The record format is 4 (`record::FORMAT`); the magic stays `VSR3`, and a record whose `format` is 3 is junk (`storage format 3, not 4`). Everything that binds `record::FORMAT` into its associated data (record signatures and bodies, beacons, tokens, pairing) changes with it.
+
+**The algorithm registry** (`algs`). A signature and a KEM body each name their algorithm with one byte. Ids are never reused.
+
+| Id | `sig_alg` | KEM tag | Status |
+|---|---|---|---|
+| 0 | Ed25519 | X25519 | classical-only: refused |
+| 1 | Ed25519 + ML-DSA-65 | X25519 + ML-KEM-768 | format 3, retired: refused |
+| 2 | Ed25519 + ML-DSA-87 | X25519 + ML-KEM-1024 | current: the only one accepted |
+| 3 to 255 | unknown: refused | unknown: refused | |
+
+- `sig_alg` is the envelope field and is part of the signed message (`aad("record-signature", [sig_alg, kind, vault, scope, device, seq, part, parts, key_id, body_hash])`). A reader refuses an id other than 2 before it looks at the signature (`Junk::BadAlgorithm`), so a record cannot be talked down to a classical-only or an older scheme, even one re-signed by a device key.
+- A `kem:` body is `kem_alg || KEM ciphertext || nonce || AEAD ciphertext || tag`. The tag is read and checked first, and it is the first field of the body's associated data (`0` for bodies that are not `kem:`), so a flipped tag fails twice: the body hash no longer matches the signature, and the AEAD does not open. The tag is inside the size class of the body.
+- The KEM secret is derived with context `e2ee-sync-format/0/hybrid-kem/x25519+ml-kem-1024` over the length-prefixed X25519 secret, ML-KEM secret, ciphertext and encapsulation key. Other users of the hybrid KEM (share tokens, organization and vault key wrapping) carry the algorithm name `x25519+ml-kem-1024` in their own text fields.
+- Alpha-0 ledger batches and the other JSON objects that still carry `sig_alg` as a string use `ed25519+ml-dsa-87`; a legacy 32-byte Ed25519-only key still verifies only its own legacy algorithm and never a record.
+
+**Passphrase hardening.** A new `keys.enc` is wrapped with Argon2id at 256 MiB, three passes, one lane on a desktop or server (`PassphraseParams::desktop`); phones keep the 64 MiB, t=3 floor (`ARGON2_M_KIB`). The parameters are stored with the file and a reader accepts anything at or above the floor, so a key file written with 64 MiB still unlocks; below the floor is refused.
+
+**Dependencies.** `ed25519-dalek` 3 and `curve25519-dalek` 5.1 (RUSTSEC-2026-0620 is fixed; the `deny.toml` exception is gone). `spake2` is `0.5.0-pre.0`, the first release on `curve25519-dalek` 5; it is a pre-release. The post-quantum crates (`ml-kem`, `ml-dsa`) are RustCrypto implementations that have not been independently audited.
+
+**Tests.** Known-answer vectors made by OpenSSL 4.1 (ML-DSA-87 key from a seed and a deterministic signature; ML-KEM-1024 key from a seed, a ciphertext and its shared secret); old-size keys, signatures and ciphertexts refused; a flipped KEM tag fails signature and AEAD; classical-only, retired and unknown ids refused, also when re-signed; a format 3 record refused; the 256 MiB default and the 64 MiB floor.
+
+## 91. Pairing with a post-quantum exchange, and hybrid rendezvous slot owners
+
+Work package 4 of the crypto plan. Both changes follow section 88 (format 4); there is no compatibility with the earlier protocols.
+
+### 91.1 Pairing (`pair/v3.rs`)
+
+Pairing keeps the SPAKE2 exchange over the nine-digit code (section 68) and adds an ephemeral hybrid KEM exchange (X25519 + ML-KEM-1024, the section 88 KEM) whose secret is mixed into the session key. The hello's protocol number `v` is 4.
+
+- The joining device makes an ephemeral KEM key per pairing attempt (`PairingKeys`) and sends its public half `eph` in the hello, beside `spake`, `name`, `k6` and `k8`. A hello without a valid `eph` is no hello (the offerer says nothing and asks nobody).
+- The offering device encapsulates to `eph` and answers `{spake, kem_ct, confirm}`.
+- The **transcript** is `BLAKE3(aad_for_format(FORMAT, "pair-hello", [name, k6, k8, eph]))`. Both key confirmations are keyed with the session key and bind it.
+- The **session key** is `K_spake.derive("pair-session-4", [kem_secret, kem_ct, transcript])`, where `K_spake` is the hash of the SPAKE2 output. The bundle is sealed under `session_key.derive("pair-bundle-4")` and, as before, the vault key inside it is also sealed to the joiner's K8. Whoever records the whole exchange and later learns the code (and, with a quantum computer, breaks the SPAKE2 group) still lacks the ephemeral KEM secret and cannot open the bundle; neither can an active attacker who swaps `eph`, K6, K8 or the name, because the confirmations bind the transcript.
+- The **six words** are `words(BLAKE3.derive_key("varsto format-4 pairing words v1", transcript))` (`words_of_hello`): over the name, K6, K8 and the ephemeral key. The joining device shows them from its own keys before it connects (`PairingKeys::fingerprint(name)`); the offering device shows the words of the hello it received (`Joiner::fingerprint`) and releases nothing until its person confirms they are the same (`Approve`). A device in the middle that substitutes any of the four shows other words, and the offerer is refused (`Declined`).
+
+### 91.2 Rendezvous slot owners (`rendezvous/proto.rs`, `varsto-rendezvous`)
+
+A slot's owner is a hybrid key, version 2 of the protocol (`VERSION` is 2; the signed strings begin `varsto-rv/2`).
+
+- An **owner key** is still one 32-byte secret (`keys::owner_key`, `keys::ephemeral_owner`): its Ed25519 half is that seed, its ML-DSA-87 half is made from `BLAKE3.derive_key("varsto-rv/2 owner ml-dsa seed", seed)`. The **owner public key** is the Ed25519 key then the ML-DSA-87 key (32 + 2592 bytes) and the **owner id** is `BLAKE3.derive_key("varsto-rv/2 owner id", owner public key)`. The registry stores the 32-byte id; the signed byte strings name the id.
+- `put`, `delete` and a control `claim` carry `owner` (the id, 64 hex), `owner_key` (base64url, 2624 bytes) and `sig` (base64url, 4691 bytes: Ed25519 then ML-DSA-87). The server checks the length of both, that the key hashes to the id, and both signatures; either failing is `bad_signature` (400). A classical-only put (a 32-byte key, a 64-byte signature) is refused by length. An existing slot still takes a write only from the same owner id.
+- A control message may now hold up to eight claims of about 10 KB each, so `MAX_CONTROL_MSG` is 128 KiB.
+- The server's self-test makes a classical-only put and requires its refusal.
+
+### 91.3 Tests
+
+`pair::v3::tests`: transcript, code and SPAKE2 key without the KEM secret cannot open the bundle (a wrong secret, another transcript or ciphertext give other keys); a swapped K8 changes the six words and the offerer refuses; a hello without `eph` is ignored; the joining and offering sides show the same words, which depend on the name and each key. `rendezvous::proto::tests`: a classical-only put, a put with either half damaged, a key that does not hash to the id, and an Ed25519-only claim and delete are refused; the owner id covers both halves. `varsto-rendezvous` `selftest`: a classical-only put is refused with `bad_signature`.

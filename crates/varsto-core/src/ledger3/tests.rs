@@ -1574,7 +1574,7 @@ fn full_devices_folder_events_follow_their_folder_roles() {
 /// acceptance rule of every record checks the name it was read under, and
 /// a relabelled key id is refused.
 #[test]
-fn batches_are_signed_records_bound_to_format_3() {
+fn batches_are_signed_records_bound_to_the_record_format() {
     let s = signer(1);
     let d = dev_of(&s);
     let key = SecretKey::random();
@@ -1592,13 +1592,14 @@ fn batches_are_signed_records_bound_to_format_3() {
             &s,
         )
         .unwrap();
-    assert_eq!(rec.format, 3);
+    assert_eq!(rec.format, 4);
     rec.verify(&s.public()).unwrap();
     let aad = |format: u16| {
         crate::crypto::aad_for_format(
             format,
             "batch",
             &[
+                &[0u8],
                 &rec.vault,
                 &rec.scope,
                 &rec.device,
@@ -1609,8 +1610,8 @@ fn batches_are_signed_records_bound_to_format_3() {
             ],
         )
     };
-    assert!(crate::crypto::decrypt(&key, &aad(3), &rec.body).is_ok());
-    assert!(crate::crypto::decrypt(&key, &aad(2), &rec.body).is_err());
+    assert!(crate::crypto::decrypt(&key, &aad(4), &rec.body).is_ok());
+    assert!(crate::crypto::decrypt(&key, &aad(3), &rec.body).is_err());
     let mut other = store(&dir, "other");
     // Read under another seq's name: refused by the acceptance rule.
     let wrong = checkpoint::batch_key(&d, 2);
