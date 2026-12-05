@@ -123,11 +123,11 @@ CC_aarch64_unknown_linux_musl=musl-gcc CFLAGS_aarch64_unknown_linux_musl="-U_FOR
 
 Rust builds are large: a workspace target directory runs to tens of GB, and a few branches' worth fills a small disk. A layout that works:
 
-- Keep the build output off the disk with the source. Give every branch its own cargo target directory on a disk with room, for example `/mnt/ssd/varsto-lab/cargo-target-<branch>` ([HANDOVER.md](HANDOVER.md) uses this one). Delete the directory when the branch is merged.
+- Keep the build output off the disk with the source. Give every branch its own cargo target directory on a disk with room, for example `<big-disk>/varsto-lab/cargo-target-<branch>` ([HANDOVER.md](HANDOVER.md) uses this one). Delete the directory when the branch is merged.
 - On a small machine limit parallelism: `cargo build -j 2` (or `CARGO_BUILD_JOBS=2`); a full release build with many jobs can run the machine out of memory.
 - Prefer CI for anything heavier than a unit test.
 
-How to point cargo at it: `export CARGO_TARGET_DIR=/mnt/ssd/varsto-lab/cargo-target-<branch>` works for `cargo build/test/clippy`. **The packaging scripts do not honour it**: `website/build-release.sh`, `apps/android/build.sh`, `apps/macos/build.sh` and the Xcode project (`apps/ios/project.yml`) read `<repo>/target/...`. For those, make `target` in the repository a symlink to the big directory instead (`ln -s /mnt/ssd/varsto-lab/cargo-target-<branch> target`; `target` is git-ignored) and leave `CARGO_TARGET_DIR` unset.
+How to point cargo at it: `export CARGO_TARGET_DIR=<big-disk>/varsto-lab/cargo-target-<branch>` works for `cargo build/test/clippy`. **The packaging scripts do not honour it**: `website/build-release.sh`, `apps/android/build.sh`, `apps/macos/build.sh` and the Xcode project (`apps/ios/project.yml`) read `<repo>/target/...`. For those, make `target` in the repository a symlink to the big directory instead (`ln -s <big-disk>/varsto-lab/cargo-target-<branch> target`; `target` is git-ignored) and leave `CARGO_TARGET_DIR` unset.
 
 Other git-ignored output: `dist/` (packages, screenshots, cloud-build and benchmark output), `test-results/`, `website/public/downloads/`.
 

@@ -181,6 +181,14 @@ impl RecordBody for DeviceBody {
     fn embedded_signing_key(&self) -> Option<Vec<u8>> {
         Some(self.key.clone())
     }
+    fn check(&self, meta: &RecordMeta) -> Result<(), String> {
+        // The binding of a device record's key to its id is the body's own
+        // (the real one hashes the enrolment key).
+        if crate::crypto::hash(&self.key)[..16] != meta.device {
+            return Err("the device id is not the hash of its key".into());
+        }
+        Ok(())
+    }
 }
 
 fn body(seq: u64, data: &[u8]) -> Body {
@@ -312,6 +320,8 @@ fn stream_for(kind: Kind, a: Id16, b: Id16) -> (StreamRef, KeyId, u64) {
         | Kind::OrgLog
         | Kind::Mailbox
         | Kind::ImportRemote
+        | Kind::DeviceKey
+        | Kind::DeviceKeyEndorse
         | Kind::StorageRequest => (StreamRef::new(kind, [0; 16], a), KeyId::Registry(0), seq),
         Kind::Strongroom => (StreamRef::new(kind, FOLDER, a), KeyId::Registry(0), seq),
         Kind::Epoch => (StreamRef::new(kind, [0; 16], a), KeyId::Epoch(0), 1),
@@ -399,8 +409,8 @@ fn key_ids_parse_and_format_one_spelling() {
 #[test]
 fn every_kind_code_has_a_name_and_round_trips() {
     for (i, k) in Kind::ALL.iter().enumerate() {
-        // Codes 1..=30 are contiguous; the storage-share kinds are 40 and 41.
-        let expected = if i < 30 { i + 1 } else { i + 10 };
+        // Codes 1..=32 are contiguous; the storage-share kinds are 40 and 41.
+        let expected = if i < 32 { i + 1 } else { i + 8 };
         assert_eq!(k.code() as usize, expected);
         assert_eq!(Kind::from_code(k.code()), Some(*k));
     }
@@ -477,7 +487,7 @@ fn a_record_of_every_kind_round_trips() {
     for k in Kind::ALL {
         let (stream, key, seq) = stream_for(k, w.a.id, w.b.id);
         let b = body(seq, format!("{k} body").as_bytes());
-        let sealed = if k == Kind::Device {
+        let sealed = if matches!(k, Kind::Device | Kind::DeviceKey) {
             // A device record is signed by the key it carries.
             let d = Dev::self_named();
             let db = DeviceBody {
@@ -509,10 +519,10 @@ fn a_record_of_every_kind_round_trips() {
             let s = wr
                 .seal(&StreamRef::new(k, [0; 16], wrong.id), 1, 1, &key, &db)
                 .unwrap();
-            assert_eq!(
+            assert!(matches!(
                 expect_junk(w.acceptor().accept::<DeviceBody>(&s.parts)),
-                Junk::BadSignature
-            );
+                Junk::BadBody(_)
+            ));
             continue;
         } else {
             w.seal(&stream, seq, &key, &b)

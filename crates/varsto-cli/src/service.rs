@@ -1349,6 +1349,9 @@ struct P2p {
     client: Arc<varsto_core::p2p::v3::Client>,
     /// K6 keys of the trusted full devices, for the beacon thread.
     beacon_keys: Arc<Mutex<BeaconKeys>>,
+    /// The beacon key of the newest vault epoch (`derive(K3ₑ, "beacon")`),
+    /// shared with the beacon thread.
+    beacon_key: varsto_core::p2p::v3::beacon::SharedKey,
     /// Latest accepted records of the other devices, for the relay thread.
     records: Arc<Mutex<Vec<varsto_core::p2p::v3::PeerBody>>>,
     nat: Arc<Mutex<NatInfo>>,
@@ -1453,8 +1456,15 @@ impl P2p {
                     return None;
                 }
             };
-            let responder = e.p2p_responder(&identity);
-            let client = e.p2p_client(identity.clone());
+            let binder = match e.p2p_binder() {
+                Ok(b) => b,
+                Err(err) => {
+                    log::warn!("p2p session binding unavailable, peer-to-peer off: {err:#}");
+                    return None;
+                }
+            };
+            let responder = e.p2p_responder(&identity, &binder);
+            let client = e.p2p_client(identity.clone(), binder);
             (
                 cfg,
                 identity,
@@ -1521,6 +1531,12 @@ impl P2p {
             Arc::new(Mutex::new(Vec::new()));
         let lan_new = Arc::new(AtomicBool::new(false));
         let beacon_keys: Arc<Mutex<BeaconKeys>> = Arc::new(Mutex::new(keys));
+        let beacon_key: varsto_core::p2p::v3::beacon::SharedKey = {
+            let st = state.lock().unwrap();
+            Arc::new(std::sync::RwLock::new(
+                st.engine.as_ref().and_then(|e| e.p2p_beacon_key()),
+            ))
+        };
         let peers_slot: Arc<Mutex<Option<Arc<varsto_core::p2p::Peers>>>> = Arc::default();
         let (lan2, stop3, lan_new2, keys2, peers2) = (
             lan_peers.clone(),
@@ -1531,7 +1547,9 @@ impl P2p {
         );
         let made = {
             let st = state.lock().unwrap();
-            st.engine.as_ref().map(|e| e.p2p_beacon(listen.port()))
+            st.engine
+                .as_ref()
+                .map(|e| e.p2p_beacon(listen.port(), beacon_key.clone()))
         };
         match made {
             Some(Ok(beacon)) => {
@@ -1544,12 +1562,13 @@ impl P2p {
                         > = Default::default();
                         while !stop3.load(std::sync::atomic::Ordering::Relaxed) {
                             beacon.announce();
-                            // Only beacons signed by a trusted full device
-                            // count; an address only suggests where the
-                            // pinned handshake then checks the device.
-                            let key_of = |d: &[u8; 16]| keys2.lock().unwrap().get(d).cloned();
-                            for p in beacon.listen(Duration::from_secs(5), &key_of) {
-                                // A signed beacon is a sign of life: a peer
+                            // Only beacons of a trusted full device, MACed
+                            // under this epoch's key, count; an address
+                            // only suggests where the pinned handshake
+                            // then checks the device.
+                            let known = |d: &[u8; 16]| keys2.lock().unwrap().contains_key(d);
+                            for p in beacon.listen(Duration::from_secs(5), &known) {
+                                // A beacon with a valid MAC is a sign of life: a peer
                                 // resting after a failure (it restarted) is
                                 // asked again at once.
                                 let table = peers2.lock().unwrap().clone();
@@ -1634,6 +1653,7 @@ impl P2p {
             responder,
             client,
             beacon_keys,
+            beacon_key,
             records,
             nat,
             peers: peers_slot,
@@ -2077,7 +2097,12 @@ impl P2p {
         let mut lan = self.lan_peers.lock().unwrap().clone();
         // A removed device may still send beacons: it is no peer.
         lan.retain(|p| !e.is_revoked(&p.device));
-        *self.beacon_keys.lock().unwrap() = e.full_device_keys();
+        let device_keys = e.full_device_keys();
+        // The beacon thread's trusted devices and the beacon key of the
+        // newest epoch (a rotation reaches the thread here). The K6 keys
+        // that bind sessions follow the directory in `install_directory`.
+        *self.beacon_keys.lock().unwrap() = device_keys;
+        *self.beacon_key.write().unwrap() = e.p2p_beacon_key();
         // A storage hiccup must not empty the directory: that would stop
         // the keeper's punches (so NAT mappings lapse and peers' punches
         // steal our port) and make both servers refuse every peer's
@@ -2123,6 +2148,9 @@ impl P2p {
     ) {
         let Some(e) = st.engine.as_mut() else { return };
         self.responder.set_directory(dir.clone());
+        // The K6 keys that bind sessions are read with the directory: a
+        // certificate it names always has its device's key beside it.
+        self.responder.binder().set_keys(e.full_device_keys());
         let mut flat = lan.clone();
         for i in dir.infos() {
             for addr in &i.tcp {

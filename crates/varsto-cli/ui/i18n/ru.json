@@ -1194,6 +1194,8 @@
     "Paste the recipient's request code or scan its QR code. An editor reads and writes this folder, a viewer only reads it: nothing a viewer changes is accepted by your devices or the editors.": "Вставьте код запроса получателя или отсканируйте его QR-код. Редактор читает и записывает эту папку, читатель только читает её: то, что меняет читатель, не принимают ни ваши устройства, ни редакторы.",
     "Reconnecting to the Varsto service…": "Повторное подключение к службе Varsto…",
     "The service is busy: showing what it last reported": "Служба занята: показано то, что она сообщила в последний раз",
+    "Varsto is busy": "Varsto занят",
+    "Varsto is busy fetching changes; the list appears in a moment.": "Varsto получает изменения; список появится через мгновение.",
     "Show more files": "Показать ещё файлы",
     "At least 12 characters": "Не менее 12 символов",
     "'s request?": " — запрос?",
