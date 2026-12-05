@@ -210,6 +210,40 @@ and iOS packages are not installed by the command line. A build installed this
 way shows as `daily build <id>` in `varsto --version` and `varsto status`; the
 background updater stays on releases and never installs a daily build.
 
+## Android in-app updates
+
+The Android app updates itself (`crates/varsto-cli/src/apk_update.rs`,
+`apps/android/.../AppUpdater.kt`; user text: [docs/android-updates.md](docs/android-updates.md)).
+The user picks the channel in Settings, Updates: **Release** or **Daily**.
+
+- **Release** reads the signed manifest and `SHA256SUMS` of the newest release
+  exactly as the desktop does (release key, signing time never backwards, the
+  GitHub copy must agree; no single-source fallback) and takes
+  `varsto-<version>-android.apk` (or the legacy `varsto-<version>-android-debug.apk`
+  of the same bytes). Only a version newer than the installed one is offered.
+- **Daily** takes the newer (build date, then signing time) of two lists signed
+  with the **daily key**: the daily list (`daily/latest/`, `varsto-daily-android-debug.apk`,
+  trusted comment `channel:daily`) and the fast list (the rolling `fast` pre-release,
+  `varsto-fast-android-arm64.apk`, `channel:fast`, arm64 phones only; it may not
+  exist yet). The daily APK keeps its old name but is the release build, signed
+  with the same Android keystore as releases, so it installs over a release and the
+  other way round (the version code is the limit: Android refuses a lower one). Each list has
+  its own freeze state (`update-state-android-daily.json`, `update-state-android-fast.json`);
+  a list signed before the last one seen of its kind, in the future or over 30 days old is refused,
+  and so is a list for the other channel.
+- The service downloads to `exports/updates/`, compares the SHA-256 with the signed
+  list and reports it at `GET /api/update/status` (`channel`, `available`, `downloaded`,
+  `verified`, `path`, `sha256`, `busy`). It never installs. The app re-checks package name,
+  version code, signing certificate and the SHA-256 (while copying into the install session)
+  before the system installer sees the file. Checks: every six hours (Release) or half hour
+  (Daily), on app resume (at most every five minutes) and **Check now**; one small signed list
+  per source. The big download waits for an unmetered network unless the user taps.
+- The installed build is known by the SHA-256 of the installed APK (`VARSTO_APK_PATH`)
+  matching a package the service fetched; otherwise the installed build is unknown
+  and any newer list is offered (Android still refuses a lower version code).
+- Nothing in the release process changes: keep `varsto-daily-android-debug.apk` as the
+  stable daily name, and publish `varsto-<version>-android.apk` in the manifest.
+
 ## Fast Android channel
 
 After every push to `main` that touches the app (`crates/`, `apps/android/`,

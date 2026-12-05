@@ -2615,6 +2615,9 @@ pub fn run(opts: Options) -> Result<()> {
     // is the only way in.
     {
         let restart_state = state.clone();
+        if crate::apk_update::enabled() {
+            crate::apk_update::spawn_periodic(opts.home.clone());
+        }
         crate::update::spawn_auto_update(
             opts.home.clone(),
             |title: &str, body: &str| notify(Category::Updates, title, body),

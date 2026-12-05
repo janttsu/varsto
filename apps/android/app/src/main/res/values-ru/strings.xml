@@ -8,6 +8,13 @@
     <string name="file_not_shareable">Этот файл нельзя передать другим приложениям: %1$s</string>
     <string name="camera_uploading">Отправка: %1$d из %2$d в %3$s</string>
     <string name="service_did_not_start">Служба Varsto не запустилась</string>
+    <string name="update_channel_name">Обновления</string>
+    <string name="update_ready_title">Обновление Varsto готово</string>
+    <string name="update_ready_text">Версия %1$s загружена и проверена.</string>
+    <string name="update_install_action">Установить</string>
+    <string name="update_available_title">Доступно обновление Varsto</string>
+    <string name="update_available_text">Доступна версия %1$s. Откройте Varsto, чтобы загрузить её.</string>
+    <string name="update_confirm_text">Android требует вашего подтверждения для установки обновления. Нажмите, чтобы продолжить.</string>
     <string name="share_logs_action">Поделиться логами</string>
     <string name="shortcut_share_logs_short">Поделиться логами</string>
     <string name="shortcut_share_logs_long">Поделиться логами Varsto</string>
