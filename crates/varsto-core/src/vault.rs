@@ -1290,6 +1290,11 @@ pub struct Config {
     /// (`varsto storage mark-rotated`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub credential_rotation: std::collections::BTreeSet<String>,
+    /// The removed devices (hex ids) this device has already marked its
+    /// credentials for. `None` until the first look at the registry: the
+    /// removals that exist then are the baseline, not news.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revocations_seen: Option<std::collections::BTreeSet<String>>,
     /// Backups this device is the source of: what it backs up and when.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub backups: Vec<BackupSource>,

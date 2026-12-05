@@ -4178,6 +4178,55 @@ fn api_unlocked(
         (Method::Get, "/api/storage/known") => {
             Ok(serde_json::to_value(engine.storage_directory()?)?)
         }
+        // Giving a storage to another device (`varsto storage share|request|approve`).
+        // Answers carry words and names, never a secret.
+        (Method::Get, "/api/storage/share") => Ok(serde_json::to_value(
+            engine.storage_share_overview(query_param(query, "all").is_some())?,
+        )?),
+        (Method::Post, "/api/storage/share/request") => Ok(serde_json::to_value(
+            engine.storage_request(
+                &s(input, "storage")?,
+                opt(input, "from").as_deref().filter(|f| !f.is_empty()),
+                input.get("valid_secs").and_then(|v| v.as_i64()),
+                input.get("refresh").and_then(|v| v.as_bool()).unwrap_or(false),
+            )?,
+        )?),
+        (Method::Post, "/api/storage/share/request/cancel") => {
+            Ok(serde_json::to_value(engine.storage_request_cancel(&s(input, "id")?)?)?)
+        }
+        // approve: true with the words the page showed; false declines.
+        (Method::Post, "/api/storage/share/answer") => {
+            let id = s(input, "id")?;
+            if input.get("approve").and_then(|v| v.as_bool()).unwrap_or(false) {
+                Ok(serde_json::to_value(engine.storage_approve(&id, &s(input, "words")?)?)?)
+            } else {
+                Ok(serde_json::to_value(engine.storage_deny(&id)?)?)
+            }
+        }
+        (Method::Post, "/api/storage/share/invite") => Ok(serde_json::to_value(
+            engine.storage_invite(
+                &s(input, "storage")?,
+                &s(input, "to")?,
+                input.get("valid_secs").and_then(|v| v.as_i64()),
+            )?,
+        )?),
+        (Method::Post, "/api/storage/share/invite/cancel") => {
+            engine.storage_invite_cancel(&s(input, "id")?)?;
+            Ok(json!({"ok": true}))
+        }
+        (Method::Post, "/api/storage/share/invite/accept") => {
+            Ok(serde_json::to_value(engine.storage_invite_accept(&s(input, "id")?)?)?)
+        }
+        (Method::Post, "/api/storage/share/invite/decline") => {
+            engine.storage_invite_decline(&s(input, "id")?)?;
+            Ok(json!({"ok": true}))
+        }
+        // The user replaced the credentials of a storage at the provider after a
+        // device was removed: clear its mark (`varsto storage mark-rotated`).
+        (Method::Post, "/api/storage/mark-rotated") => {
+            engine.mark_credentials_rotated(&s(input, "name")?)?;
+            Ok(json!({"ok": true, "credentials_to_rotate": engine.credentials_to_rotate()}))
+        }
         (Method::Get, "/api/storage/costs") => Ok(serde_json::to_value(engine.storage_estimates()?)?),
         (Method::Post, "/api/storage/price") => {
             let name = s(input, "name")?;

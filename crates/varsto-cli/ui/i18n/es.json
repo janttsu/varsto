@@ -198,6 +198,18 @@
     ]
   ],
   "patterns": [
+   ["^(.+) asks for the credentials of (.+)$", "$1 pide las credenciales de $2"],
+   ["^Approve only if the same six words are on the screen of (.+) right now\\.$", "Aprueba solo si las mismas seis palabras están ahora en la pantalla de $1."],
+   ["^(.+) will be able to read, write and delete on (.+) until you replace the credentials at the storage provider\\.$", "$1 podrá leer, escribir y borrar en $2 hasta que cambies las credenciales en el proveedor de almacenamiento."],
+   ["^This storage cannot be sent: (.+)$", "Este almacenamiento no se puede enviar: $1"],
+   ["^(\\d+) min left$", "quedan $1 min"],
+   ["^You asked (.+) for (.+)\\.$", "Pediste $2 a $1."],
+   ["^Open Varsto on (.+) and approve the request there\\. Compare these six words on both screens\\.$", "Abre Varsto en $1 y aprueba allí la solicitud. Compara estas seis palabras en las dos pantallas."],
+   ["^Ask (.+) for (.+)\\?$", "¿Pedir $2 a $1?"],
+   ["^(.+) offers the storage (.+)\\.$", "$1 ofrece el almacenamiento $2."],
+   ["^You offered (.+) to (.+)\\.$", "Ofreciste $1 a $2."],
+   ["^Sent (.+) to (.+)$", "$1 se envió a $2"],
+   ["^(.+) was added from (.+)\\.$", "$1 se añadió desde $2."],
   [
    "^Files to upload: (\\d+)$",
    "Archivos por subir: $1"
@@ -3267,6 +3279,22 @@
   "Not safe to erase yet:": "Aún no es seguro borrar:",
   "pausing": "pausando",
   "deleting the copied files from the camera": "borrando de la cámara los archivos copiados",
-  "waiting for the first listing": "esperando el primer listado"
+  "waiting for the first listing": "esperando el primer listado",
+   "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Un dispositivo eliminado puede conservar las credenciales de los almacenamientos marcados abajo. Cámbialas en el proveedor de almacenamiento y confírmalo después aquí.",
+   "replace credentials": "cambiar credenciales",
+   "I have replaced them": "Ya las he cambiado",
+   "Storage requests": "Solicitudes de almacenamiento",
+   "A device that asks for a storage shows six words. Send credentials only after comparing them with the words on the other device's screen; nothing is sent without that.": "Un dispositivo que pide un almacenamiento muestra seis palabras. Envía las credenciales solo después de compararlas con las palabras de la pantalla del otro dispositivo; sin eso no se envía nada.",
+   "Get from another device…": "Obtener de otro dispositivo…",
+   "Send to another device…": "Enviar a otro dispositivo…",
+   "Waiting for approval": "Esperando la aprobación",
+   "Cancel request": "Cancelar la solicitud",
+   "The words match: send": "Las palabras coinciden: enviar",
+   "Do not send": "No enviar",
+   "Withdraw offer": "Retirar la oferta",
+   "Ask": "Pedir",
+   "Offer": "Ofrecer",
+   "The other device shows a request with six words. Compare them with the six words shown here, and approve there only if they match. Nothing is sent before.": "El otro dispositivo muestra una solicitud con seis palabras. Compáralas con las seis palabras que se muestran aquí y apruébala allí solo si coinciden. Antes no se envía nada.",
+   "The other device is asked to accept, and you then approve its request here by comparing six words. Nothing is sent before.": "Se pide al otro dispositivo que acepte, y después apruebas aquí su solicitud comparando seis palabras. Antes no se envía nada."
   }
 }
