@@ -10,6 +10,7 @@
 //! by a sync on a slow or dead link (spec section 79.3).
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -111,6 +112,40 @@ struct Entry {
     body: Arc<String>,
 }
 
+/// The routes whose last answer is also kept on disk (`home/state/readcache`),
+/// so that the first answer after a restart, while a sync already holds the
+/// engine, is the last known one instead of "busy". Only summaries: no file
+/// names (a folder that is encrypted on this device keeps those out of plain
+/// files), and nothing larger than [`DISK_MAX`].
+pub const DISK_ROUTES: &[&str] = &[
+    "/api/status",
+    "/api/devices",
+    "/api/policy",
+    "/api/storage/known",
+    "/api/storage/costs",
+    "/api/storage/quotas",
+    "/api/ledger/health",
+    "/api/ledger/status",
+];
+/// The largest answer written to disk.
+const DISK_MAX: usize = 2 << 20;
+/// An answer already on disk is not rewritten more often than this.
+const DISK_REWRITE: Duration = Duration::from_secs(10);
+
+/// Whether the answer of `key` (path and query) is kept on disk.
+pub fn kept_on_disk(key: &str) -> bool {
+    DISK_ROUTES.contains(&key.split('?').next().unwrap_or(""))
+}
+
+/// The file of `key` in `dir`: a hash of the address, which the file repeats
+/// on its first line so that a hash collision is never believed.
+fn disk_file(dir: &Path, key: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut h);
+    dir.join(format!("{:016x}.json", h.finish()))
+}
+
 /// The cached answers, by address (path and query).
 #[derive(Default)]
 pub struct ReadCache {
@@ -119,9 +154,61 @@ pub struct ReadCache {
     generation: u64,
     /// The value of `EXTERNAL` the entries were kept under.
     external: u64,
+    /// Where [`DISK_ROUTES`] answers are also kept (emptied with the cache).
+    disk: Option<PathBuf>,
 }
 
 impl ReadCache {
+    /// A cache that also keeps the answers of [`DISK_ROUTES`] in `dir`. What
+    /// an earlier run left there stays (it is what a read answers while the
+    /// engine is out right after a start); any change empties it.
+    pub fn with_disk(dir: PathBuf) -> Self {
+        ReadCache {
+            disk: Some(dir),
+            ..Default::default()
+        }
+    }
+
+    /// The answer of `key` the last run (or this one) left on disk, and its
+    /// age.
+    pub fn get_disk(&self, key: &str) -> Option<(Duration, String)> {
+        let dir = self.disk.as_ref().filter(|_| kept_on_disk(key))?;
+        let file = disk_file(dir, key);
+        let text = std::fs::read_to_string(&file).ok()?;
+        let (first, body) = text.split_once('\n')?;
+        if first != key {
+            return None;
+        }
+        let age = std::fs::metadata(&file)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .unwrap_or_default();
+        Some((age, body.to_string()))
+    }
+
+    fn put_disk(&self, key: &str, body: &str) {
+        let Some(dir) = self.disk.as_ref().filter(|_| kept_on_disk(key)) else {
+            return;
+        };
+        if body.len() > DISK_MAX {
+            return;
+        }
+        let file = disk_file(dir, key);
+        let fresh_enough = std::fs::metadata(&file)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age < DISK_REWRITE);
+        if fresh_enough {
+            return;
+        }
+        let data = format!("{key}\n{body}");
+        if let Err(e) = varsto_core::util::write_atomic(&file, data.as_bytes()) {
+            log::debug!("read cache not written to disk: {e:#}");
+        }
+    }
+
     /// Changes when the cache is emptied: an answer computed before that is
     /// not kept.
     pub fn generation(&mut self) -> u64 {
@@ -143,6 +230,11 @@ impl ReadCache {
 
     /// Forget every answer (something was changed).
     pub fn invalidate(&mut self) {
+        if let Some(dir) = &self.disk {
+            if dir.exists() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
         self.entries.clear();
         self.bytes = 0;
         self.generation += 1;
@@ -175,6 +267,7 @@ impl ReadCache {
                 self.bytes -= e.body.len();
             }
         }
+        self.put_disk(key, &body);
         self.bytes += body.len();
         self.entries
             .insert(key.to_string(), Entry { at: now, body });
