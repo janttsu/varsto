@@ -31,6 +31,9 @@ pub enum Junk {
     BadMagic,
     Malformed(String),
     WrongFormat(u16),
+    /// A `sig_alg` or KEM tag the algorithm registry refuses (unknown,
+    /// classical-only or retired).
+    BadAlgorithm(crate::algs::AlgRefusal),
     UnknownKind(u8),
     WrongVault,
     /// The storage name and the envelope disagree (which field).
@@ -66,7 +69,8 @@ impl fmt::Display for Junk {
         match self {
             Junk::BadMagic => f.write_str("not a signed record"),
             Junk::Malformed(e) => write!(f, "the envelope does not parse ({e})"),
-            Junk::WrongFormat(v) => write!(f, "storage format {v}, not 3"),
+            Junk::WrongFormat(v) => write!(f, "storage format {v}, not 4"),
+            Junk::BadAlgorithm(r) => write!(f, "{r}"),
             Junk::UnknownKind(k) => write!(f, "unknown kind {k}"),
             Junk::WrongVault => f.write_str("it belongs to another vault"),
             Junk::NameMismatch(what) => {
