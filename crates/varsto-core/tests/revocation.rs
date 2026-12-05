@@ -202,14 +202,7 @@ fn revoked_device_is_cut_off_and_new_data_needs_new_keys() {
     assert!(a.revoke_device("c", false).is_err(), "already removed");
     let listed = a.devices_list();
     assert!(listed.iter().any(|d| d.name == "c" && d.revoked));
-    // Every storage is named: Varsto does not know which credentials C copied.
-    assert_eq!(a.credentials_to_rotate(), vec!["box".to_string()]);
-    assert_eq!(
-        a.status().unwrap().credentials_to_rotate,
-        vec!["box".to_string()]
-    );
-    assert!(a.mark_credentials_rotated("no-such").is_err());
-    a.mark_credentials_rotated("box").unwrap();
+    // A directory has no credentials to replace: nothing is marked.
     assert!(a.credentials_to_rotate().is_empty());
     assert!(a.mark_credentials_rotated("box").is_err());
 
@@ -600,4 +593,53 @@ fn two_epochs_under_one_number_keep_the_greater_issuer() {
         a.sync(None).unwrap();
         assert!(lab.dir("a").join("b-file.txt").exists());
     }
+}
+
+/// After a removal every remaining device marks the storages that have
+/// credentials, not only the device that removed; the mark is cleared one
+/// storage at a time and does not come back at the next look.
+#[test]
+fn every_remaining_device_marks_credentialed_storages_after_a_removal() {
+    if !common::s3server::available() {
+        eprintln!("rclone 1.65+ with `serve s3` not installed; skipping");
+        return;
+    }
+    let data = tempfile::tempdir().unwrap();
+    fs::create_dir_all(data.path().join("bucket1")).unwrap();
+    let server = common::s3server::S3Server::start(data.path());
+    let lab = Lab::new();
+    let (mut a, mut b, _c, _key) = three_devices(&lab);
+    for e in [&mut a, &mut b] {
+        e.add_storage_with_secret(
+            server.spec("bucket", "bucket1"),
+            Some(common::s3server::SECRET.into()),
+        )
+        .unwrap();
+    }
+    // The first look at the registry is the baseline: nothing is marked.
+    b.sync(None).unwrap();
+    assert!(b.credentials_to_rotate().is_empty());
+
+    a.revoke_device("c", false).unwrap();
+    assert_eq!(a.credentials_to_rotate(), vec!["bucket".to_string()]);
+    b.sync(None).unwrap();
+    assert_eq!(
+        b.credentials_to_rotate(),
+        vec!["bucket".to_string()],
+        "B did not remove C, and still marks its credentialed storage (not the directory)"
+    );
+    assert_eq!(
+        b.status().unwrap().credentials_to_rotate,
+        vec!["bucket".to_string()]
+    );
+    b.mark_credentials_rotated("bucket").unwrap();
+    b.sync(None).unwrap();
+    a.sync(None).unwrap();
+    assert!(
+        b.credentials_to_rotate().is_empty(),
+        "a cleared mark does not come back"
+    );
+    a.mark_credentials_rotated("bucket").unwrap();
+    a.sync(None).unwrap();
+    assert!(a.credentials_to_rotate().is_empty());
 }

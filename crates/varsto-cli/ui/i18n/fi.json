@@ -2149,7 +2149,10 @@
   "Not safe to erase yet:": "Ei vielä turvallista tyhjentää:",
   "pausing": "keskeytetään",
   "deleting the copied files from the camera": "poistetaan kopioidut tiedostot kamerasta",
-  "waiting for the first listing": "odotetaan ensimmäistä luetteloa"
+  "waiting for the first listing": "odotetaan ensimmäistä luetteloa",
+  "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Poistetulla laitteella voi yhä olla alla merkittyjen tallennuspaikkojen tunnukset. Vaihda ne palveluntarjoajalla ja vahvista sitten tässä.",
+  "replace credentials": "vaihda tunnukset",
+  "I have replaced them": "Olen vaihtanut ne"
  },
  "patterns": [
   [

@@ -781,6 +781,8 @@ impl Engine {
                 m.grant_missing_vault_keys()
             })?;
         }
+        // A removal another device made: mark this device's credentials too.
+        self.note_remote_revocations();
         Ok(())
     }
 

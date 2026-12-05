@@ -164,3 +164,4 @@ pub fn lose_all_objects(root: &Path) {
 }
 
 pub mod p2p;
+pub mod s3server;

@@ -3269,6 +3269,9 @@
   "Not safe to erase yet:": "Стирать пока небезопасно:",
   "pausing": "приостановка",
   "deleting the copied files from the camera": "удаляются скопированные файлы с камеры",
-  "waiting for the first listing": "ожидание первого списка"
+  "waiting for the first listing": "ожидание первого списка",
+   "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Удалённое устройство может по-прежнему хранить учётные данные отмеченных ниже хранилищ. Замените их у провайдера хранилища, затем подтвердите здесь.",
+   "replace credentials": "замените учётные данные",
+   "I have replaced them": "Я их заменил(а)"
   }
 }

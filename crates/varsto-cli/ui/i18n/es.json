@@ -3269,6 +3269,9 @@
   "Not safe to erase yet:": "Aún no es seguro borrar:",
   "pausing": "pausando",
   "deleting the copied files from the camera": "borrando de la cámara los archivos copiados",
-  "waiting for the first listing": "esperando el primer listado"
+  "waiting for the first listing": "esperando el primer listado",
+   "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Un dispositivo eliminado puede conservar las credenciales de los almacenamientos marcados abajo. Cámbialas en el proveedor de almacenamiento y confírmalo después aquí.",
+   "replace credentials": "cambiar credenciales",
+   "I have replaced them": "Ya las he cambiado"
   }
 }
