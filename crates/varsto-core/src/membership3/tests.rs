@@ -2678,3 +2678,46 @@ fn a_swapped_record_at_a_cut_freezes_only_when_the_old_key_signed_it() {
     ma.refresh().unwrap();
     assert!(ma.devices.is_frozen(&b_id));
 }
+
+#[test]
+fn a_device_removed_before_a_rotation_cannot_endorse_or_freeze_it() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let k1 = RecoveryKey::generate();
+    let (a, b, c) = (Dev::new(), Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let mut mc = device(&st, &c, &keys, "desktop");
+    ma.refresh().unwrap();
+    let f = ma
+        .create_folder("Docs", BTreeMap::new(), Some(&k1))
+        .unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    ma.approve(&f, &mc.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    mc.refresh().unwrap();
+    let (b_id, c_id) = (mb.me, mc.me);
+    ma.remove_device(&b_id, 11, false, Some(&k1)).unwrap();
+    ma.refresh().unwrap();
+    assert!(ma.is_revoked(&b_id));
+    // C's rotation arrives; the removed B names a made-up record (to freeze
+    // C) and then the real one (to push it through).
+    let cn = Dev::new();
+    write_rotation(&st, &keys, c_id, 1, &c.sign, None, &cn, &cn.sign).unwrap();
+    ma.refresh().unwrap();
+    let h = ma.devices.visible_rotations(&c_id, 1)[0].0;
+    write_endorsement(&st, &keys, b_id, &b.sign, c_id, 1, [5; 32], None).unwrap();
+    write_endorsement(&st, &keys, b_id, &b.sign, c_id, 1, h, None).unwrap();
+    ma.refresh().unwrap();
+    assert!(!ma.devices.is_frozen(&c_id));
+    assert_eq!(
+        ma.devices.rotations_of(&c_id),
+        0,
+        "B's endorsements do not count"
+    );
+    // A live device's does.
+    ma.endorse_rotation(&c_id, None).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+}

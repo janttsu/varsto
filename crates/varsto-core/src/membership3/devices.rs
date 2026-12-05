@@ -168,6 +168,9 @@ pub struct DeviceRegistry {
     /// Devices a record at the end of a cut-off was swapped for another
     /// one of (the rotation pinned its hash): treated like a fork.
     tampered: BTreeSet<Id16>,
+    /// Devices whose keys still changed when the rounds of reading
+    /// endorsements ran out: frozen.
+    unsettled: BTreeSet<Id16>,
 }
 
 /// Keys in force (device, K6, rotations) and the frozen devices.
@@ -180,30 +183,81 @@ struct Rotation {
     body: DeviceKeyRecord,
 }
 
-/// Endorsements verify under the endorser's key in force at their number
-/// (the old key up to the cut-off its rotation declared, the new one above).
-struct EndorseTrust<'a>(&'a DeviceRegistry);
-impl RecordTrust for EndorseTrust<'_> {
-    fn signer_key(&self, device: &Id16, _: Kind, _: &Id16) -> Option<VerifyingKey> {
-        self.0.signing_key(device)
+/// An endorsement as read once: its envelope, the stored bytes and the
+/// body. Whether it counts is decided per round from the endorser's key.
+struct RawEndorsement {
+    endorser: Id16,
+    seq: u64,
+    env: crate::record::SignedRecord,
+    bytes: Vec<u8>,
+    body: EndorseRecord,
+}
+
+/// Read the endorsements off every storage: one object each (an
+/// endorsement is small), opened with the registry keys, shape checked.
+/// Signatures are checked later, per round.
+fn read_endorsements(
+    storages: &[&dyn Storage],
+    vault: Id16,
+    keys: &dyn RecordKeys,
+) -> Result<Vec<RawEndorsement>> {
+    let mut out: Vec<RawEndorsement> = Vec::new();
+    for storage in storages {
+        for name in storage.list("vault/device-key-endorsements/")? {
+            let Some(n) = crate::record::RecordName::parse_as(Kind::DeviceKeyEndorse, &name) else {
+                continue;
+            };
+            let Some(endorser) = n.device else { continue };
+            if n.part != 0 {
+                continue;
+            }
+            let Ok(Some(bytes)) = storage.get_bounded(&name, crate::record::MAX_PART_READ) else {
+                continue;
+            };
+            let Ok(env) = crate::record::SignedRecord::decode(&bytes) else {
+                continue;
+            };
+            if env.vault != vault
+                || env.kind != Kind::DeviceKeyEndorse.code()
+                || env.device != endorser
+                || env.seq != n.seq
+                || env.part != 0
+                || env.parts != 1
+                || env.scope != VAULT_SCOPE
+                || !matches!(env.key(), Some(KeyId::Registry(_)))
+            {
+                continue;
+            }
+            if out.iter().any(|r| {
+                r.endorser == endorser && r.seq == n.seq && r.env.body_hash == env.body_hash
+            }) {
+                continue;
+            }
+            let compressed = match env.open_part(keys) {
+                Ok(c) => c,
+                Err(_) => {
+                    continue;
+                }
+            };
+            let body = match crate::record::envelope::decode_body::<EndorseRecord>(&compressed) {
+                Ok(c) => c,
+                Err(_) => {
+                    continue;
+                }
+            };
+            if body.device == endorser || body.rotation == 0 {
+                continue;
+            }
+            out.push(RawEndorsement {
+                endorser,
+                seq: n.seq,
+                env,
+                bytes,
+                body,
+            });
+        }
     }
-    fn signer_keys_at(
-        &self,
-        device: &Id16,
-        kind: Kind,
-        scope: &Id16,
-        seq: u64,
-        epoch: Option<u32>,
-        recipient: Option<Id16>,
-    ) -> Vec<VerifyingKey> {
-        self.0
-            .signing_key_at(device, kind, scope, seq, epoch, recipient)
-            .into_iter()
-            .collect()
-    }
-    fn may_write(&self, _: &Id16, kind: Kind, _: &Id16, _: &KeyId) -> bool {
-        kind == Kind::DeviceKeyEndorse
-    }
+    Ok(out)
 }
 
 /// Whether `env` (the decoded `bytes`) verifies under `key`. The answer is
@@ -297,36 +351,57 @@ impl DeviceRegistry {
         // chain, and a chain is as long as the rotations read, so a few
         // rounds end it; the bound keeps a stranger's records from looping.
         if !out.rotations.is_empty() {
+            // The endorsements come off the storages once; each round only
+            // verifies them again in memory under the keys that round gives.
+            let raw = read_endorsements(storages, vault, keys)?;
             let rounds = out.rotations.values().map(Vec::len).sum::<usize>() + 2;
             let mut last = out.state_key();
+            let mut settled = false;
+            let mut moved = BTreeSet::new();
             for _ in 0..rounds {
-                let endorsed: Vec<Record<EndorseRecord>> = store::read_all(
-                    storages,
-                    vault,
-                    Kind::DeviceKeyEndorse,
-                    "vault/device-key-endorsements/",
-                    keys,
-                    &EndorseTrust(&out),
-                    &mut RecordsRefused::default(),
-                )?;
-                out.endorsements = endorsed
-                    .into_iter()
+                out.endorsements = raw
+                    .iter()
+                    .filter(|r| {
+                        out.signing_key_at(
+                            &r.endorser,
+                            Kind::DeviceKeyEndorse,
+                            &VAULT_SCOPE,
+                            r.seq,
+                            None,
+                            None,
+                        )
+                        .is_some_and(|k| signed_by(&k, &r.env, &r.bytes))
+                    })
                     .map(|r| {
                         (
-                            r.meta.device,
+                            r.endorser,
                             r.body.device,
                             r.body.rotation,
                             r.body.hash,
-                            r.meta.seq,
+                            r.seq,
                         )
                     })
                     .collect();
                 out.rebuild(&BTreeSet::new());
                 let now = out.state_key();
                 if now == last {
+                    settled = true;
                     break;
                 }
+                // Devices whose keys moved this round.
+                moved = now
+                    .0
+                    .iter()
+                    .filter(|e| !last.0.contains(e))
+                    .map(|e| e.0)
+                    .chain(now.1.symmetric_difference(&last.1).copied())
+                    .collect();
                 last = now;
+            }
+            // Rounds ran out with keys still changing: freeze those devices
+            // (only now, so the rounds themselves saw them as they were).
+            if !settled {
+                out.unsettled = moved;
             }
         }
         out.check_tips(storages);
@@ -389,10 +464,10 @@ impl DeviceRegistry {
             return false;
         }
         if revoked.contains(endorser) {
-            // A revocation that predates the cut-offs lists none: its
-            // endorsements count as before. One that lists cut-offs counts
-            // only what its list reaches.
-            return self.registry_cuts.get(endorser).is_none_or(|cuts| {
+            // Endorsements are a newer kind than any revocation without
+            // cut-offs: a removal that lists no cut for the endorsement
+            // stream counts none of that device's endorsements.
+            return self.registry_cuts.get(endorser).is_some_and(|cuts| {
                 cuts.iter()
                     .find(|c| c.kind == Kind::DeviceKeyEndorse.code())
                     .is_some_and(|c| seq <= c.seq)
@@ -468,7 +543,9 @@ impl DeviceRegistry {
     /// Whether the device's keys are frozen (a forked chain or a swapped
     /// record at a cut-off).
     pub fn is_frozen(&self, device: &Id16) -> bool {
-        self.forked.contains(device) || self.tampered.contains(device)
+        self.forked.contains(device)
+            || self.tampered.contains(device)
+            || self.unsettled.contains(device)
     }
 
     /// Work out the keys in force of every device from the records read:

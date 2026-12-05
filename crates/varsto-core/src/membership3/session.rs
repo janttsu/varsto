@@ -20,7 +20,7 @@ use super::{derive3, Role, Stamp, VAULT_SCOPE};
 use crate::crypto::{self, SecretKey, SigningKey, VerifyingKey};
 
 /// What `rotate_keys` says when the rotation waits for a counter-signature.
-pub const AWAITS_ENDORSEMENT: &str = "the rotation is published but NOT in force: until another device endorses it (`varsto device endorse-rotation` there) the OLD key stays fully in force, here and on every device; run rotate-keys again after the endorsement";
+pub const AWAITS_ENDORSEMENT: &str = "the rotation is published but NOT in force: until another device endorses it (`varsto device endorse-rotation` there) the OLD key stays fully in force, here and on every device; run rotate-keys again after the endorsement. In a vault whose only other device was removed nobody can endorse: the current key keeps working, and recovery is to enrol a new device and endorse from it";
 use crate::kem::DecapsKey;
 use crate::record::{
     Id16, KeyId, Kind, Record, RecordName, RecordsRefused, SignedRecord, StreamRef,

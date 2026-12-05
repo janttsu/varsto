@@ -604,6 +604,8 @@ enum DeviceCmd {
     /// is NOT in force until another device endorses it (`device
     /// endorse-rotation`): until then the OLD key stays fully in force, and
     /// this command says so and stops; run it again after the endorsement.
+    /// If the only other device was removed nobody can endorse: the current
+    /// key keeps working; enrol a new device and endorse from it.
     RotateKeys {
         #[arg(long)]
         yes: bool,
