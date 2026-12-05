@@ -481,8 +481,7 @@ two branches added functions at the same place (both kept).
 - #120 `fix/share-request-keys-sealed`: a pending share request's K6/K8
   keys are sealed under the device passphrase (`share-request.enc`;
   review CRYPTO-2). `share request` asks for the passphrase and `share
-  accept` needs the same one; a clear `share-request.json` of alpha.16 is
-  sealed and removed by the next read. The organization request
+  accept` needs the same one. The organization request
   (`org.rs`, `org-request.enc`) is sealed the same way on the branch
   `fix/org-request-sealed`.
 

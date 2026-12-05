@@ -47,6 +47,7 @@ spec still names them because sections were written as the work was done.
 
 ### Removed
 
+- The migration of alpha.16's clear `share-request.json` and `org-request.json`: only the sealed `share-request.enc` and `org-request.enc` are read. A device that still has a clear request file must request again. `reset` no longer lists the old file names.
 - Dead format-2 code in `varsto-core`: the `record_shim` module and the unused pack helpers (`byte_groups`, `group_by_pack`, `read_members`, `Caches::record_pack`, `has_work`, `location_on`, `clear_place_sources`). Nothing referenced them.
 
 ### Fixed

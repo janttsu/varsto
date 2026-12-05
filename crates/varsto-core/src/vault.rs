@@ -96,13 +96,10 @@ pub struct RequestCode {
 impl ShareRequest {
     /// The sealed request.
     pub const FILE: &'static str = "share-request.enc";
-    /// The request as 0.0.1-alpha.16 and earlier wrote it, in clear: read
-    /// once with the passphrase, sealed into `FILE` and removed.
-    pub const LEGACY_FILE: &'static str = "share-request.json";
 
-    /// Whether `home` holds a pending request (sealed or legacy).
+    /// Whether `home` holds a pending request.
     pub fn exists(home: &Path) -> bool {
-        home.join(Self::FILE).exists() || home.join(Self::LEGACY_FILE).exists()
+        home.join(Self::FILE).exists()
     }
 
     /// Load or create the request keys for `home` and return the request
@@ -246,16 +243,6 @@ impl ShareRequest {
             )?);
             return Ok(Some(serde_json::from_slice(&plain)?));
         }
-        let legacy = home.join(Self::LEGACY_FILE);
-        if legacy.exists() {
-            let bytes = Zeroizing::new(std::fs::read(&legacy)?);
-            let r: ShareRequest = serde_json::from_slice(&bytes)?;
-            crypto::check_passphrase(passphrase)?;
-            r.save(home, passphrase)?;
-            std::fs::remove_file(&legacy)
-                .with_context(|| format!("remove {}", legacy.display()))?;
-            return Ok(Some(r));
-        }
         Ok(None)
     }
 
@@ -292,7 +279,6 @@ impl ShareRequest {
 
     pub fn clear(home: &Path) {
         let _ = std::fs::remove_file(home.join(Self::FILE));
-        let _ = std::fs::remove_file(home.join(Self::LEGACY_FILE));
     }
 }
 
@@ -1519,7 +1505,6 @@ mod tests {
         assert!(!ShareRequest::exists(home));
         let code = ShareRequest::code_for_named(home, Some("Robin"), pass).unwrap();
         assert!(home.join(ShareRequest::FILE).exists());
-        assert!(!home.join(ShareRequest::LEGACY_FILE).exists());
         // Nothing of the private keys is on disk in clear: the file is the
         // Argon2id parameters and a blob.
         let (sign, dk, name) = ShareRequest::device_keys(home, pass).unwrap();
@@ -1536,28 +1521,6 @@ mod tests {
             .unwrap();
         assert!(format!("{e:#}").contains("wrong passphrase"), "{e:#}");
         assert!(ShareRequest::fingerprint_for(home, "another passphrase here").is_err());
-        // A request a version before this one left in clear is sealed by
-        // the first read and the clear file removed; keys and code stay.
-        let legacy = dir.path().join("legacy");
-        std::fs::create_dir_all(&legacy).unwrap();
-        let r = ShareRequest {
-            kem_alg: crate::kem::KEM_ALG.to_string(),
-            secret_hex: hex::encode(dk.to_bytes()),
-            signing_hex: hex::encode(sign.to_bytes()),
-            name: "Robin".into(),
-        };
-        std::fs::write(
-            legacy.join(ShareRequest::LEGACY_FILE),
-            serde_json::to_vec(&r).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(ShareRequest::code_for(&legacy, pass).unwrap(), code);
-        assert!(!legacy.join(ShareRequest::LEGACY_FILE).exists());
-        assert!(legacy.join(ShareRequest::FILE).exists());
-        assert_eq!(
-            ShareRequest::fingerprint_for(&legacy, pass).unwrap(),
-            ShareRequest::fingerprint_for(home, pass).unwrap()
-        );
         ShareRequest::clear(home);
         assert!(!ShareRequest::exists(home));
     }
