@@ -97,6 +97,7 @@ mod quotas;
 mod records3_io;
 mod repair;
 mod restic_mirror;
+mod rotation;
 mod scrub;
 mod share_ops;
 mod share_roles;
@@ -181,6 +182,7 @@ pub use repair::{
     Damage, DamageKind, RepairOptions, RepairReport, RepairStatus, RepairedCopy, Unrepairable,
 };
 pub use restic_mirror::{CheckOptions, SetupReport};
+pub use rotation::RotationReport;
 pub use scrub::ScrubOptions;
 pub use share_ops::{ShareMember, ShareMembers, ShareRevokeReport};
 pub use share_roles::{ShareRoleReport, KEPT_ASIDE_DIR};
