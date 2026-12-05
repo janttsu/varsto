@@ -600,7 +600,10 @@ enum DeviceCmd {
     /// new ones. The device keeps its id; the other devices take the new
     /// keys from a record signed by both the old and the new key, and refuse
     /// the old key for anything written after the rotation. A removed device
-    /// cannot rotate its keys.
+    /// cannot rotate its keys. In a vault with other devices the rotation
+    /// is NOT in force until another device endorses it (`device
+    /// endorse-rotation`): until then the OLD key stays fully in force, and
+    /// this command says so and stops; run it again after the endorsement.
     RotateKeys {
         #[arg(long)]
         yes: bool,

@@ -159,8 +159,9 @@ pub struct DeviceRegistry {
     /// number): no key of theirs is in force until an owner removes them.
     forked: BTreeSet<Id16>,
     /// Counter-signatures over rotations, signature-checked:
-    /// (endorser, device, rotation, rotation record hash).
-    endorsements: Vec<(Id16, Id16, u64, [u8; 32])>,
+    /// (endorser, device, rotation, rotation record hash, the endorsement's
+    /// own number in the endorser's stream).
+    endorsements: Vec<(Id16, Id16, u64, [u8; 32], u64)>,
     /// Who may endorse (organization administrators); `None`: any other
     /// registered device.
     endorsers: Option<BTreeSet<Id16>>,
@@ -169,6 +170,9 @@ pub struct DeviceRegistry {
     tampered: BTreeSet<Id16>,
 }
 
+/// Keys in force (device, K6, rotations) and the frozen devices.
+type StateKey = (Vec<(Id16, Vec<u8>, usize)>, BTreeSet<Id16>);
+
 #[derive(Clone, Debug)]
 struct Rotation {
     seq: u64,
@@ -176,15 +180,54 @@ struct Rotation {
     body: DeviceKeyRecord,
 }
 
-/// Endorsements verify under the endorser's key in force.
+/// Endorsements verify under the endorser's key in force at their number
+/// (the old key up to the cut-off its rotation declared, the new one above).
 struct EndorseTrust<'a>(&'a DeviceRegistry);
 impl RecordTrust for EndorseTrust<'_> {
     fn signer_key(&self, device: &Id16, _: Kind, _: &Id16) -> Option<VerifyingKey> {
         self.0.signing_key(device)
     }
+    fn signer_keys_at(
+        &self,
+        device: &Id16,
+        kind: Kind,
+        scope: &Id16,
+        seq: u64,
+        epoch: Option<u32>,
+        recipient: Option<Id16>,
+    ) -> Vec<VerifyingKey> {
+        self.0
+            .signing_key_at(device, kind, scope, seq, epoch, recipient)
+            .into_iter()
+            .collect()
+    }
     fn may_write(&self, _: &Id16, kind: Kind, _: &Id16, _: &KeyId) -> bool {
         kind == Kind::DeviceKeyEndorse
     }
+}
+
+/// Whether `env` (the decoded `bytes`) verifies under `key`. The answer is
+/// remembered per record (a signature check of a hybrid key is the costly
+/// part of reading the registry again and again).
+fn signed_by(key: &VerifyingKey, env: &crate::record::SignedRecord, bytes: &[u8]) -> bool {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<[u8; 32], bool>>> = OnceLock::new();
+    let id = crate::crypto::hash(&[key.to_bytes().as_slice(), bytes].concat());
+    let mut id32 = [0u8; 32];
+    id32.copy_from_slice(&id[..32]);
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(v) = cache.lock().ok().and_then(|c| c.get(&id32).copied()) {
+        return v;
+    }
+    let ok = env.verify(key).is_ok();
+    if let Ok(mut c) = cache.lock() {
+        if c.len() >= 4096 {
+            c.clear();
+        }
+        c.insert(id32, ok);
+    }
+    ok
 }
 
 /// Device records verify themselves; any holder of the registry key may
@@ -248,22 +291,64 @@ impl DeviceRegistry {
                 });
         }
         out.rebuild(&BTreeSet::new());
-        let endorsed: Vec<Record<EndorseRecord>> = store::read_all(
-            storages,
-            vault,
-            Kind::DeviceKeyEndorse,
-            "vault/device-key-endorsements/",
-            keys,
-            &EndorseTrust(&out),
-            counter,
-        )?;
-        out.endorsements = endorsed
-            .into_iter()
-            .map(|r| (r.meta.device, r.body.device, r.body.rotation, r.body.hash))
-            .collect();
-        out.rebuild(&BTreeSet::new());
+        // Endorsements verify under the endorser's key in force, which the
+        // chain gives, and the chain depends on the endorsements: read and
+        // rebuild until nothing changes. Each round can only add links to a
+        // chain, and a chain is as long as the rotations read, so a few
+        // rounds end it; the bound keeps a stranger's records from looping.
+        if !out.rotations.is_empty() {
+            let rounds = out.rotations.values().map(Vec::len).sum::<usize>() + 2;
+            let mut last = out.state_key();
+            for _ in 0..rounds {
+                let endorsed: Vec<Record<EndorseRecord>> = store::read_all(
+                    storages,
+                    vault,
+                    Kind::DeviceKeyEndorse,
+                    "vault/device-key-endorsements/",
+                    keys,
+                    &EndorseTrust(&out),
+                    &mut RecordsRefused::default(),
+                )?;
+                out.endorsements = endorsed
+                    .into_iter()
+                    .map(|r| {
+                        (
+                            r.meta.device,
+                            r.body.device,
+                            r.body.rotation,
+                            r.body.hash,
+                            r.meta.seq,
+                        )
+                    })
+                    .collect();
+                out.rebuild(&BTreeSet::new());
+                let now = out.state_key();
+                if now == last {
+                    break;
+                }
+                last = now;
+            }
+        }
         out.check_tips(storages);
         Ok(out)
+    }
+
+    /// The keys in force and the frozen devices, to tell when a round of
+    /// endorsements changed nothing.
+    fn state_key(&self) -> StateKey {
+        (
+            self.devices
+                .iter()
+                .map(|(id, (r, _))| {
+                    (
+                        *id,
+                        r.sign_pub.clone(),
+                        self.eras.get(id).map_or(0, Vec::len),
+                    )
+                })
+                .collect(),
+            self.forked.clone(),
+        )
     }
 
     /// Who may endorse a rotation (`None`: any other registered device).
@@ -273,18 +358,47 @@ impl DeviceRegistry {
     }
 
     /// Whether a rotation of `device` needs a counter-signature: another
-    /// device that may give one exists.
-    pub fn endorsement_required(&self, device: &Id16, revoked: &BTreeSet<Id16>) -> bool {
+    /// device that may give one is registered. A removed one still counts:
+    /// removing the only other device must not let an unendorsed rotation
+    /// (a thief's, with the retired key) through.
+    pub fn endorsement_required(&self, device: &Id16, _revoked: &BTreeSet<Id16>) -> bool {
         self.candidates
             .keys()
-            .any(|e| self.may_endorse(e, device, revoked))
+            .any(|e| e != device && self.endorsers.as_ref().is_none_or(|s| s.contains(e)))
     }
 
-    fn may_endorse(&self, endorser: &Id16, device: &Id16, revoked: &BTreeSet<Id16>) -> bool {
-        endorser != device
-            && self.candidates.contains_key(endorser)
-            && !revoked.contains(endorser)
-            && self.endorsers.as_ref().is_none_or(|s| s.contains(endorser))
+    /// Whether the endorsement number `seq` of `endorser` counts: it is
+    /// another registered device (an administrator, in an organization), and
+    /// when it was removed the endorsement is within the cut-off its removal
+    /// recorded, so removing the endorser does not undo a rotation.
+    fn endorsement_counts(
+        &self,
+        endorser: &Id16,
+        seq: u64,
+        device: &Id16,
+        revoked: &BTreeSet<Id16>,
+    ) -> bool {
+        if endorser == device || !self.candidates.contains_key(endorser) {
+            return false;
+        }
+        if self
+            .endorsers
+            .as_ref()
+            .is_some_and(|s| !s.contains(endorser))
+        {
+            return false;
+        }
+        if revoked.contains(endorser) {
+            // A revocation that predates the cut-offs lists none: its
+            // endorsements count as before. One that lists cut-offs counts
+            // only what its list reaches.
+            return self.registry_cuts.get(endorser).is_none_or(|cuts| {
+                cuts.iter()
+                    .find(|c| c.kind == Kind::DeviceKeyEndorse.code())
+                    .is_some_and(|c| seq <= c.seq)
+            });
+        }
+        true
     }
 
     /// The rotation records of `device` under number `rotation` as read
@@ -307,17 +421,21 @@ impl DeviceRegistry {
     pub fn is_endorsed(&self, device: &Id16, rotation: u64, hash: &[u8; 32]) -> bool {
         self.endorsements
             .iter()
-            .any(|(_, d, n, h)| d == device && *n == rotation && h == hash)
+            .any(|(_, d, n, h, _)| d == device && *n == rotation && h == hash)
     }
 
     /// The record that ends each cut-off a rotation listed must still be the
     /// one the rotation pinned by hash; a device whose old key swapped one
-    /// is frozen like a forked one. A record a storage does not hold (yet)
-    /// is not a mismatch.
+    /// is frozen like a forked one. Only a record the key of that era signed
+    /// counts as a swap: bytes anyone could write do not freeze a device. A
+    /// record a storage does not hold (yet) is not a mismatch.
     fn check_tips(&mut self, storages: &[&dyn Storage]) {
         let mut bad = BTreeSet::new();
         for (device, eras) in &self.eras {
             for era in eras {
+                let Ok(era_key) = VerifyingKey::from_bytes(&era.sign_pub) else {
+                    continue;
+                };
                 for (cut, tip) in era.cuts.iter().zip(&era.tips) {
                     let Some(kind) = Kind::from_code(tip.kind) else {
                         continue;
@@ -334,10 +452,11 @@ impl DeviceRegistry {
                         else {
                             continue;
                         };
-                        if let Ok(env) = crate::record::SignedRecord::decode(&bytes) {
-                            if env.body_hash != tip.hash {
-                                bad.insert(*device);
-                            }
+                        let Ok(env) = crate::record::SignedRecord::decode(&bytes) else {
+                            continue;
+                        };
+                        if env.body_hash != tip.hash && signed_by(&era_key, &env, &bytes) {
+                            bad.insert(*device);
                         }
                     }
                 }
@@ -398,35 +517,40 @@ impl DeviceRegistry {
                 let mut endorsed: Vec<[u8; 32]> = self
                     .endorsements
                     .iter()
-                    .filter(|(e, d, n, _)| {
-                        d == id && *n == want && self.may_endorse(e, id, revoked)
+                    .filter(|(e, d, n, _, seq)| {
+                        d == id && *n == want && self.endorsement_counts(e, *seq, id, revoked)
                     })
-                    .map(|(_, _, _, h)| *h)
+                    .map(|(_, _, _, h, _)| *h)
                     .collect();
                 endorsed.sort();
                 endorsed.dedup();
                 let required = self.endorsement_required(id, revoked);
-                let pick = if !endorsed.is_empty() {
-                    // The counter-signed record counts, if it is the one
-                    // record the number holds that was counter-signed. One
-                    // that is missing (overwritten, withheld) or a second
-                    // counter-signed one freezes the device.
-                    let seen: Vec<&[u8; 32]> =
-                        hashes.iter().filter(|h| endorsed.contains(h)).collect();
-                    if endorsed.len() != 1 || seen.len() != 1 {
-                        forked.insert(*id);
-                        break;
-                    }
-                    *seen[0]
-                } else if hashes.len() > 1 {
-                    // Two rotations under one number and nobody vouches for
-                    // either: both may be a thief's. Neither counts, and no
-                    // key of the device is in force (fail closed).
+                let seen: Vec<[u8; 32]> = hashes
+                    .iter()
+                    .filter(|h| endorsed.contains(h))
+                    .copied()
+                    .collect();
+                let pick = if hashes.is_empty() {
+                    // Nothing to apply (an endorsement that names a record
+                    // nobody holds changes nothing).
+                    break;
+                } else if seen.len() == 1 {
+                    // The one counter-signed record the number holds counts.
+                    seen[0]
+                } else if seen.len() > 1 || !endorsed.is_empty() {
+                    // Two counter-signed records, or counter-signed ones
+                    // that are not the one held (overwritten): neither
+                    // counts, and no key of the device is in force.
                     forked.insert(*id);
                     break;
-                } else if hashes.is_empty() || required {
-                    // Nothing yet, or a rotation that waits for its
-                    // counter-signature: the chain stays where it is.
+                } else if hashes.len() > 1 {
+                    // Two rotations under one number and nobody vouches for
+                    // either: both may be a thief's (fail closed).
+                    forked.insert(*id);
+                    break;
+                } else if required {
+                    // A rotation that waits for its counter-signature: the
+                    // chain stays where it is.
                     break;
                 } else {
                     hashes[0]

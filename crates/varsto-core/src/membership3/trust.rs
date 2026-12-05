@@ -266,7 +266,7 @@ impl RecordTrust for Trust<'_> {
         // by the epoch number, not by a per-device stream.
         if !matches!(
             kind,
-            Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKey
+            Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKey | Kind::DeviceKeyEndorse
         ) {
             return true;
         }

@@ -20,7 +20,7 @@ use super::{derive3, Role, Stamp, VAULT_SCOPE};
 use crate::crypto::{self, SecretKey, SigningKey, VerifyingKey};
 
 /// What `rotate_keys` says when the rotation waits for a counter-signature.
-pub const AWAITS_ENDORSEMENT: &str = "the rotation is published and waits for another device to endorse it (`device endorse-rotation` there); run it again afterwards";
+pub const AWAITS_ENDORSEMENT: &str = "the rotation is published but NOT in force: until another device endorses it (`varsto device endorse-rotation` there) the OLD key stays fully in force, here and on every device; run rotate-keys again after the endorsement";
 use crate::kem::DecapsKey;
 use crate::record::{
     Id16, KeyId, Kind, Record, RecordName, RecordsRefused, SignedRecord, StreamRef,
@@ -2426,7 +2426,12 @@ impl<'a> Membership<'a> {
         }
         let mut found: BTreeMap<(u8, Id16, u32, Id16), BTreeSet<u64>> = BTreeMap::new();
         for storage in self.storages {
-            for prefix in ["vault/folders/", "vault/grants/", "vault/escrow/"] {
+            for prefix in [
+                "vault/folders/",
+                "vault/grants/",
+                "vault/escrow/",
+                "vault/device-key-endorsements/",
+            ] {
                 for name in storage.list(prefix)? {
                     let Some(n) = RecordName::parse(&name) else {
                         continue;
@@ -2434,7 +2439,10 @@ impl<'a> Membership<'a> {
                     if n.device != Some(device) {
                         continue;
                     }
-                    if !matches!(n.kind, Kind::Folder | Kind::Grant | Kind::Escrow) {
+                    if !matches!(
+                        n.kind,
+                        Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKeyEndorse
+                    ) {
                         continue;
                     }
                     if n.kind == Kind::Grant && n.scope == VAULT_SCOPE {
