@@ -539,7 +539,7 @@ mod tests {
         assert!(!b.created);
         assert_eq!(
             r.owner(&[1; 16], &[1; 16], NOW + 2),
-            Some(key(1).verifying_key().to_bytes())
+            Some(crate::proto::owner_id_of(&key(1)))
         );
         assert_eq!(r.counts().slots, 1);
     }

@@ -5458,7 +5458,7 @@ fn run(cli: &Cli) -> Result<()> {
                     // This device's keys: the other device shows their six
                     // words before it lets this one join.
                     let keys = varsto_core::pair::v3::PairingKeys::generate();
-                    eprintln!("This device's six words: {}", keys.fingerprint());
+                    eprintln!("This device's six words: {}", keys.fingerprint(name));
                     eprintln!(
                         "The other device shows the same words before it lets this one join."
                     );

@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Hybrid key encapsulation: X25519 and ML-KEM-768 (FIPS 203) combined into
+//! Hybrid key encapsulation: X25519 and ML-KEM-1024 (FIPS 203) combined into
 //! one shared secret, so that a secret sent to another party's public key
 //! stays private unless both algorithms are broken. Used wherever a key must
 //! travel to someone else's device; today that is the share token.
 //!
 //! Encoding. Public (encapsulation) key: X25519 key (32 bytes) followed by
-//! the ML-KEM-768 encapsulation key (1184 bytes). Ciphertext: X25519 ephemeral
-//! public key (32 bytes) followed by the ML-KEM ciphertext (1088 bytes). The
+//! the ML-KEM-1024 encapsulation key (1568 bytes). Ciphertext: X25519 ephemeral
+//! public key (32 bytes) followed by the ML-KEM ciphertext (1568 bytes). The
 //! shared secret is `derive_key(context, x25519_ss || mlkem_ss || ciphertext
 //! || encapsulation_key)`, binding the result to the transcript. The private
 //! key is serialised as its two seeds (32 + 64 bytes).
 
 use crate::crypto::{SecretKey, CONTEXT_PREFIX};
 use anyhow::{anyhow, bail, Result};
-use ml_kem::{Decapsulate, DecapsulationKey, EncapsulationKey, KeyExport, MlKem768};
+use ml_kem::{Decapsulate, DecapsulationKey, EncapsulationKey, KeyExport, MlKem1024};
 use rand::RngCore;
 use zeroize::Zeroize;
 
-pub const KEM_ALG: &str = "x25519+ml-kem-768";
+pub const KEM_ALG: &str = "x25519+ml-kem-1024";
 
 const X_LEN: usize = 32;
 const PQ_SEED_LEN: usize = 64;
-const PQ_EK_LEN: usize = 1184;
-const PQ_CT_LEN: usize = 1088;
+const PQ_EK_LEN: usize = 1568;
+const PQ_CT_LEN: usize = 1568;
 pub const ENCAPS_KEY_LEN: usize = X_LEN + PQ_EK_LEN;
 pub const CIPHERTEXT_LEN: usize = X_LEN + PQ_CT_LEN;
 
@@ -63,8 +63,8 @@ impl DecapsKey {
         out.extend_from_slice(&self.pq_seed);
         out
     }
-    fn pq(&self) -> DecapsulationKey<MlKem768> {
-        DecapsulationKey::<MlKem768>::from_seed(ml_kem::Seed::from(self.pq_seed))
+    fn pq(&self) -> DecapsulationKey<MlKem1024> {
+        DecapsulationKey::<MlKem1024>::from_seed(ml_kem::Seed::from(self.pq_seed))
     }
     pub fn public(&self) -> EncapsKey {
         EncapsKey {
@@ -79,7 +79,7 @@ impl DecapsKey {
         }
         let eph: [u8; X_LEN] = ct[..X_LEN].try_into().unwrap();
         let x_ss = self.x.diffie_hellman(&x25519_dalek::PublicKey::from(eph));
-        let pq_ct = ml_kem::Ciphertext::<MlKem768>::try_from(&ct[X_LEN..])
+        let pq_ct = ml_kem::Ciphertext::<MlKem1024>::try_from(&ct[X_LEN..])
             .map_err(|_| anyhow!("ml-kem ciphertext length"))?;
         // ML-KEM decapsulation never fails: an invalid ciphertext yields an
         // implicit-rejection secret, so a tampered token simply fails to open.
@@ -127,10 +127,10 @@ impl EncapsKey {
         out.extend_from_slice(&self.pq);
         out
     }
-    fn pq_key(raw: &[u8]) -> Result<EncapsulationKey<MlKem768>> {
-        let enc = ml_kem::Key::<EncapsulationKey<MlKem768>>::try_from(raw)
+    fn pq_key(raw: &[u8]) -> Result<EncapsulationKey<MlKem1024>> {
+        let enc = ml_kem::Key::<EncapsulationKey<MlKem1024>>::try_from(raw)
             .map_err(|_| anyhow!("ml-kem encapsulation key length"))?;
-        EncapsulationKey::<MlKem768>::new(&enc)
+        EncapsulationKey::<MlKem1024>::new(&enc)
             .map_err(|_| anyhow!("ml-kem encapsulation key: invalid encoding"))
     }
     /// Produce a ciphertext for the owner and the shared secret it carries.
@@ -193,5 +193,41 @@ mod tests {
         // Private key round-trips through its seeds.
         let dk2 = DecapsKey::from_bytes(&dk.to_bytes()).unwrap();
         assert_eq!(dk2.decapsulate(&ct).unwrap().to_hex(), k1.to_hex());
+    }
+
+    /// Known answer from an independent implementation (OpenSSL 4.1): the
+    /// ML-KEM-1024 key of the seed 0xab x 64, a ciphertext it encapsulated
+    /// and the shared secret it recovered.
+    #[test]
+    fn ml_kem_1024_known_answer() {
+        use sha2::{Digest, Sha256};
+        let seed = [0xabu8; PQ_SEED_LEN];
+        let dk = DecapsulationKey::<MlKem1024>::from_seed(ml_kem::Seed::from(seed));
+        let ek = dk.encapsulation_key().to_bytes();
+        assert_eq!(ek.len(), 1568);
+        assert_eq!(
+            hex::encode(Sha256::digest(ek.as_slice())),
+            "89bb1cfc3b68a1df6fa8d0cb7921833e616215f59190b2854d44b25226b3c049"
+        );
+        let ct = hex::decode(include_str!("testdata/ml-kem-1024-ct.hex").trim()).unwrap();
+        assert_eq!(ct.len(), 1568);
+        let ct = ml_kem::Ciphertext::<MlKem1024>::try_from(&ct[..]).unwrap();
+        let ss = dk.decapsulate(&ct);
+        assert_eq!(
+            hex::encode(ss.as_slice()),
+            "ea1a0f1b10572f8d3df441d480af39134b338b393485e7984d08140719a5d1dc"
+        );
+    }
+
+    #[test]
+    fn old_size_keys_and_ciphertexts_are_refused() {
+        assert_eq!(ENCAPS_KEY_LEN, 32 + 1568);
+        assert_eq!(CIPHERTEXT_LEN, 32 + 1568);
+        let dk = DecapsKey::generate();
+        // ML-KEM-768 sizes: key 32 + 1184, ciphertext 32 + 1088.
+        assert!(EncapsKey::from_bytes(&vec![3u8; 32 + 1184]).is_err());
+        assert!(EncapsKey::from_bytes(&dk.public().to_bytes()[..32 + 1184]).is_err());
+        assert!(dk.decapsulate(&vec![0u8; 32 + 1088]).is_err());
+        assert!(KEM_ALG.ends_with("ml-kem-1024"));
     }
 }
