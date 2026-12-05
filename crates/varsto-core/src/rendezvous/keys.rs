@@ -105,7 +105,11 @@ pub fn owner_key(signer_secret: &[u8], tag: &Tag) -> SigningKey {
 
 /// A fresh owner key for one pairing offer.
 pub fn ephemeral_owner() -> SigningKey {
-    SigningKey::generate(&mut rand::rngs::OsRng)
+    let mut seed = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut seed);
+    let key = SigningKey::from_bytes(&seed);
+    zeroize::Zeroize::zeroize(&mut seed);
+    key
 }
 
 /// Argon2id parameters of the pairing-code tag: 19 MiB, two passes, one

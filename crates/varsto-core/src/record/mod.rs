@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Signed records of storage format 3 (`docs/spec/format-3-design.md`,
+//! Signed records of storage format 4 (format 3 design: `docs/spec/format-3-design.md`,
 //! section 5; work package 1).
 //!
 //! Every object a device publishes, except packs, is a [`SignedRecord`]:
-//! `"VSR3" || postcard(envelope)`. The envelope names the kind, vault,
+//! `"VSR3" || postcard(envelope)` (the magic is unchanged; `format` is 4). The envelope names the kind, vault,
 //! scope, writing device, seq, part and part count and the `key_id` of the
 //! key that opens the body, and carries `body_hash` = BLAKE3(body) and an
-//! Ed25519 + ML-DSA-65 signature over all of these. The body is
+//! Ed25519 + ML-DSA-87 signature over all of these. The body is
 //! `nonce || XChaCha20-Poly1305 ciphertext || tag`, with the envelope's
 //! fields as associated data; its plaintext is `len: u32 LE ||` a slice of
 //! `zstd(postcard(body struct)) ||` random padding, so that every body
@@ -23,12 +23,12 @@
 //! holds no state of its own.
 //!
 //! Interpretations of the design (for review):
-//! - `aad(...)` of records binds format version 3
+//! - `aad(...)` of records binds format version 4
 //!   (`crypto::aad_for_format`), while the vault format is still 2.
 //! - A body's size class applies to the whole `body` field (nonce, KEM
 //!   ciphertext and tag included), as section 5's "Padding" says for
 //!   nonce and tag.
-//! - `kem:` bodies are `KEM ciphertext || nonce || ciphertext || tag`, the
+//! - `kem:` bodies are `kem_alg tag (1 byte) || KEM ciphertext || nonce || ciphertext || tag`, the
 //!   AEAD key being the KEM secret and the associated data the generic body
 //!   AAD; `none` bodies are the framed plaintext without encryption.
 //!   Escrow bodies are opened with the generic body AAD too, under the key
@@ -62,7 +62,7 @@ pub use kinds::{KeyId, Kind, RecordName, StreamRef, MAX_KEY_ID};
 pub type Id16 = [u8; 16];
 
 /// The storage format these records belong to.
-pub const FORMAT: u16 = 3;
+pub const FORMAT: u16 = 4;
 
 /// The 16 bytes of an id (`crate::ids::Id`), when it has exactly 16.
 pub fn id16(id: &crate::ids::Id) -> Option<Id16> {
