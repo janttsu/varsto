@@ -4,6 +4,10 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `fix/pair-answer-requires-words` (2026-12-05)
+
+Review finding on the pairing offer: the offerer's confirmation was not enforced. `answer_pair` (desktop.rs) now requires `words` on allow and compares them with `words_match` (pair/v3.rs); `ask` in the status no longer carries the fingerprint (the page keys its dialog on the device name); `pair offer` takes `--words` or reads the typed words from standard input (no `--yes`). Tests: `pair::v3` words_match, desktop `pair_answer` refusals (no words, empty, old `fingerprint` echo, wrong words), `pair_cli` (typed words, wrong `--words`, empty answer). The lab scenarios (`scripts/test/lab/scenarios.py`) use `offer_start` (offer with stdin on a FIFO) and `join_fed` (join in the background, read its words, write them to the FIFO); checked with `py_compile` only, the lab was not run.
+
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
 Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.
