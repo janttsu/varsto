@@ -157,6 +157,18 @@ impl RecordTrust for EngineTrust<'_> {
     ) -> Option<crate::crypto::VerifyingKey> {
         self.inner.signer_key(device, kind, scope)
     }
+    fn signer_keys_at(
+        &self,
+        device: &Id16,
+        kind: crate::record::Kind,
+        scope: &Id16,
+        seq: u64,
+        epoch: Option<u32>,
+        recipient: Option<Id16>,
+    ) -> Vec<crate::crypto::VerifyingKey> {
+        self.inner
+            .signer_keys_at(device, kind, scope, seq, epoch, recipient)
+    }
     fn may_write(&self, device: &Id16, kind: Kind, scope: &Id16, key_id: &KeyId) -> bool {
         self.inner.may_write(device, kind, scope, key_id)
     }
@@ -455,6 +467,7 @@ impl Engine {
             return Ok(None);
         }
         let vault = bin(&self.vault.vault_id)?;
+        let me = self.me3();
         // Every membership record read is kept in a local mirror, so that
         // a later process knows the membership without reading a storage.
         let mirror = self.records_mirror()?;
@@ -518,8 +531,9 @@ impl Engine {
             };
             let mut offline = reach == Reach::Local;
             let mut m = if offline {
-                Membership::open_with_admins(
+                Membership::open_as(
                     vault,
+                    Some(me),
                     &only_local,
                     &self.keys.signer,
                     kem,
@@ -528,8 +542,9 @@ impl Engine {
                     admins.clone(),
                 )?
             } else {
-                match Membership::open_with_admins(
+                match Membership::open_as(
                     vault,
+                    Some(me),
                     &with_local,
                     &self.keys.signer,
                     kem,
@@ -565,8 +580,9 @@ impl Engine {
                             "the storages could not be read ({e:#}); working from this device's copy of the membership, changes wait to upload"
                         );
                         offline = true;
-                        Membership::open_with_admins(
+                        Membership::open_as(
                             vault,
+                            Some(me),
                             &only_local,
                             &self.keys.signer,
                             kem,
@@ -707,14 +723,16 @@ impl Engine {
             return self.read_member3(&[&mirror]);
         }
         let vault = bin(&self.vault.vault_id)?;
+        let me = self.me3();
         let mirror = self.records_mirror()?;
         let refs: Vec<&dyn Storage> = vec![&mirror];
         let (snapshot, keys) = {
             let Some(kem) = self.epochs.kem.as_ref() else {
                 return Ok(());
             };
-            let m = Membership::open_with_admins(
+            let m = Membership::open_as(
                 vault,
+                Some(me),
                 &refs,
                 &self.keys.signer,
                 kem,
