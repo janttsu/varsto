@@ -4,6 +4,25 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/android-updater` (2026-12-02)
+
+Android updates itself: `crates/varsto-cli/src/apk_update.rs` (service side:
+looks, downloads to `exports/updates`, verifies, reports; never installs),
+`apps/android/.../AppUpdater.kt` (installs through PackageInstaller after its own
+checks), UI in Settings, Updates. Channel is the user's choice (`update-channel-choice`):
+release (signed manifest + GitHub cross-check, `varsto-<v>-android.apk`) or daily (newer of the
+daily list `varsto-daily-android-debug.apk` and the fast list `varsto-fast-android-arm64.apk`,
+both daily key, trusted comment `channel:daily|fast`). The daily APK is the release-signed build
+(same cert), so it installs over releases. The fast pre-release comes from PR #172 and may not exist yet
+(a missing fast list is not an error). Android has no curl: `update.rs` `Curl` uses ureq there.
+Installed build identity: SHA-256 of the installed APK (`VARSTO_APK_PATH`, set by VarstoService).
+Not built or run here: all Kotlin (no SDK), so CI is the first compile; needs a real-device test of
+the install session, the confirmation dialog, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, the notification
+button and the service restart after `MY_PACKAGE_REPLACED` (a dataSync foreground service started from a
+receiver on Android 14/15). Rust: 16 unit tests in `apk_update.rs`. Lab run `VARSTO_ANDROID_UPDATER=1`
+exercises the routes on a desktop. Known gap: the installed build is unknown after a release/sideload
+install, so a stale daily list may be offered; the app then shows "older" and refuses.
+
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
 Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.

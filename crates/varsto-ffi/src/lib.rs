@@ -24,6 +24,8 @@ use std::sync::Mutex;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+#[path = "../../varsto-cli/src/apk_update.rs"]
+mod apk_update;
 #[path = "../../varsto-cli/src/desktop.rs"]
 mod desktop;
 #[path = "../../varsto-cli/src/device_name.rs"]
