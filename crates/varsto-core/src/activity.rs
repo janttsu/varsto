@@ -1307,9 +1307,12 @@ mod tests {
         let cache = PeerCache::default();
         // A peer on a closed port of this machine.
         let addr: std::net::SocketAddr = "127.0.0.1:9".parse().unwrap();
+        let me = DeviceId::random();
+        let binder = crate::p2p::v3::Binder::untrusting(crate::record::id16(&me).unwrap());
         let client = crate::p2p::v3::Client::new(
-            DeviceId::random(),
+            me,
             crate::p2p::quic::Identity::generate().unwrap(),
+            binder,
         );
         let peers = Arc::new(crate::p2p::Peers::with_infos(
             client,

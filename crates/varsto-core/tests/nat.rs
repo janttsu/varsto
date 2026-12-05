@@ -256,7 +256,8 @@ fn wildcard_server_answers_from_the_address_it_was_reached_at() {
     let (mut a, key, _big) = seed(&lab, "a");
     let mut b = join(&lab, "b", "desk", &key, &mut a);
     let identity = a.p2p_identity().unwrap();
-    let responder = a.p2p_responder(&identity);
+    let binder = a.p2p_binder().unwrap();
+    let responder = a.p2p_responder(&identity, &binder);
     let node_a = p2p::quic::Node::start_v3(
         "0.0.0.0:0".parse().unwrap(),
         identity.clone(),
@@ -270,8 +271,10 @@ fn wildcard_server_answers_from_the_address_it_was_reached_at() {
     let qa = common::p2p::QuicDev {
         node: node_a.clone(),
         responder,
-        client: a.p2p_client(identity.clone()),
+        client: a.p2p_client(identity.clone(), binder),
     };
+    // B's session binding names A's certificate in its directory.
+    publish_quic(&a, &qa, true, false, &[]);
     let _peers_a = quic_table(&mut a, &qa);
     let _peers_b = quic_table(&mut b, &qb);
     let second: std::net::SocketAddr = format!("127.0.0.2:{}", node_a.local_addr.port())
