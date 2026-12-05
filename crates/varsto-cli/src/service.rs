@@ -1568,7 +1568,13 @@ impl P2p {
         ));
         let republish = Arc::new(std::sync::atomic::AtomicBool::new(false));
         if let Some(node) = &quic {
-            Self::spawn_nat_thread(node.clone(), cfg.clone(), nat.clone(), stop.clone());
+            Self::spawn_nat_thread(
+                node.clone(),
+                cfg.clone(),
+                records.clone(),
+                nat.clone(),
+                stop.clone(),
+            );
             Self::spawn_relay_thread(
                 node.clone(),
                 records.clone(),
@@ -1943,10 +1949,13 @@ impl P2p {
     }
 
     /// STUN at start and every ten minutes, then ask our own public address
-    /// whether it leads back to us.
+    /// whether it leads back to us. Not when that address is one another
+    /// device of the vault announces (a full-tunnel VPN into its network):
+    /// the probe would only meet that device.
     fn spawn_nat_thread(
         node: Arc<varsto_core::p2p::quic::Node>,
         cfg: varsto_core::vault::P2pConfig,
+        records: Arc<Mutex<Vec<varsto_core::p2p::v3::PeerBody>>>,
         nat: Arc<Mutex<NatInfo>>,
         stop: Arc<std::sync::atomic::AtomicBool>,
     ) {
@@ -1956,8 +1965,17 @@ impl P2p {
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
                     let probe = node.stun(&cfg.stun, Duration::from_millis(1500));
                     let last_probe = Instant::now();
+                    let peers = records.lock().unwrap().clone();
                     let reachable = !cfg.public_addrs.is_empty()
-                        || probe.public_addrs().iter().any(|a| node.probe_self(*a));
+                        || probe.public_addrs().iter().any(|a| {
+                            if varsto_core::p2p::public_addr_is_a_peers(*a, &peers) {
+                                log::debug!(
+                                    "self-probe {a} skipped: another device of the vault announces that address (a VPN into its network)"
+                                );
+                                return false;
+                            }
+                            node.probe_self(*a)
+                        });
                     log::debug!(
                         "stun {:?} nat {} reachable {reachable}",
                         probe.mapped,
@@ -2003,7 +2021,20 @@ impl P2p {
                     varsto_core::ids::DeviceId,
                     (Instant, Duration),
                 > = Default::default();
+                // Relays warned about since their last success: one warning
+                // per relay per outage, debug lines between.
+                let mut warned: std::collections::BTreeSet<varsto_core::ids::DeviceId> =
+                    Default::default();
+                // Another local address means another network: demoted relay
+                // addresses and waits from the old one end.
+                let mut local = varsto_core::p2p::local_ipv4_addrs();
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let current = varsto_core::p2p::local_ipv4_addrs();
+                    if current != local {
+                        local = current;
+                        node.network_changed();
+                        backoff.clear();
+                    }
                     let info = nat.lock().unwrap().clone();
                     let relays: Vec<varsto_core::p2p::PeerInfo> = records
                         .lock()
@@ -2026,6 +2057,7 @@ impl P2p {
                                 Ok(()) => {
                                     println!("Varsto p2p: registered with relay {}", r.name);
                                     backoff.remove(&r.device);
+                                    warned.remove(&r.device);
                                     republish.store(true, std::sync::atomic::Ordering::Relaxed);
                                 }
                                 Err(e) => {
@@ -2033,11 +2065,23 @@ impl P2p {
                                         .get(&r.device)
                                         .map(|(_, w)| *w)
                                         .unwrap_or(RELAY_RETRY_MIN);
-                                    log::warn!(
-                                        "relay registration with {} failed: {e:#}; next try in {} s",
-                                        r.name,
-                                        wait.as_secs()
+                                    let text = format!("{e:#}");
+                                    let resting = text.contains(
+                                        varsto_core::p2p::quic::RELAY_ADDRS_RESTING,
                                     );
+                                    if !resting && warned.insert(r.device.clone()) {
+                                        log::warn!(
+                                            "relay registration with {} failed: {text}; next try in {} s",
+                                            r.name,
+                                            wait.as_secs()
+                                        );
+                                    } else {
+                                        log::debug!(
+                                            "relay registration with {} failed: {text}; next try in {} s",
+                                            r.name,
+                                            wait.as_secs()
+                                        );
+                                    }
                                     backoff.insert(
                                         r.device.clone(),
                                         (

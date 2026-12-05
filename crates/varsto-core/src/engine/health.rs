@@ -9,11 +9,24 @@
 //!   answers every later call at once with `StorageDown` instead of waiting
 //!   for the network again. The marks end with the operation
 //!   (`finish_storages`) and are set afresh when a sync starts.
+//! - **Name lookups.** A name that does not resolve (DNS) fails at once
+//!   like any network error: nothing sleeps or asks again inside a call
+//!   (the engine lock is held, and the round's peer-to-peer work waits).
+//!   The storage rests `FIRST_REST_SECS`, doubling up to
+//!   `MAX_RESOLVE_REST_SECS`, shorter than other failures: a travelling
+//!   phone's lost lookups end soon, yet broken DNS does not cost every round.
+//! - **No network.** While the device's conditions say there is no network
+//!   at all (`conditions::Network::None`), a storage call fails at once
+//!   without being tried, nothing rests and nothing is warned about.
 //! - **Across runs.** A storage that failed rests: `state/storage-health.json`
 //!   keeps when it last failed and when it is tried next (30 s, doubling
 //!   up to 10 minutes). A sync that starts while it rests leaves it out
 //!   from the start; the first call that succeeds clears the entry.
 //!   `Engine::retry_storages_now` ends every rest (a "Retry" button).
+//! - **Warnings.** One warning per storage per outage (when it starts) and
+//!   one line when it answers again, with how long it was away; the
+//!   failures between are debug lines. `Health::warn_once` does the same
+//!   for other messages of an outage (the membership read).
 //! - **Partial writes heal.** A record or organization object that reached
 //!   only some storages is queued for the others (`heal`), and
 //!   `heal_partial_writes` copies it there once they answer again.
@@ -28,6 +41,9 @@ const HEALTH_FILE: &str = "storage-health.json";
 /// `MAX_REST_SECS`.
 const FIRST_REST_SECS: i64 = 30;
 const MAX_REST_SECS: i64 = 600;
+/// The longest rest after failed name lookups (they double from
+/// `FIRST_REST_SECS` like other failures, but stop sooner).
+const MAX_RESOLVE_REST_SECS: i64 = 240;
 /// At most this many objects wait per storage to be copied there later;
 /// beyond it, the oldest are dropped (`replicate_records3` and the
 /// readers' merging over all storages cover them too).
@@ -70,14 +86,31 @@ struct Inner {
     /// Storages marked down in this run: name -> why.
     dead: BTreeMap<String, String>,
     file: Option<HealthFile>,
-    /// Tests: storages that fail every call as if unreachable.
-    simulated: BTreeSet<String>,
+    /// Tests: storages that fail calls as if unreachable (`Fault`).
+    simulated: BTreeMap<String, Fault>,
+    /// Messages of an outage warned about already (`warn_once`); cleared
+    /// when a storage answers again.
+    warned: BTreeSet<String>,
+    /// The device's conditions: no network means no storage call, a
+    /// camera link no failure (`set_conditions`); none: the process's.
+    conditions: Option<Arc<crate::conditions::Conditions>>,
+    /// Warnings logged so far (tests of the rate limit).
+    warnings: u64,
+    /// Requests for records sent to peers: lists and gets (tests).
+    peer_asks: (u64, u64),
     /// `Some` while a sync round runs (`Engine::sync_round`): the forks
     /// the round's ledger pull found, once it pulled.
     round: Option<Option<Vec<DeviceId>>>,
-    /// The device's conditions, for the camera link (`set_conditions`);
-    /// none: the process's.
-    conditions: Option<Arc<crate::conditions::Conditions>>,
+}
+
+/// A simulated outage of a storage (tests).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// Every call fails like a refused connection.
+    Refused,
+    /// The next `n` calls fail like a name that does not resolve (DNS);
+    /// `u32::MAX` for every call.
+    Resolve(u32),
 }
 
 /// The health of the storages of one engine; cheap to clone (shared).
@@ -132,6 +165,7 @@ pub struct StorageHealth {
 /// Network trouble is tolerated per storage; anything else stops as before.
 /// One classifier for all of Varsto: `storage::is_network_error`.
 pub use crate::storage::is_network_error;
+use crate::storage::is_resolve_error;
 
 /// The rest after `failures` failures in a row.
 fn rest_secs(failures: u32) -> i64 {
@@ -145,6 +179,12 @@ impl Health {
             path: home.join("state").join(HEALTH_FILE),
             inner: Arc::new(Mutex::new(Inner::default())),
         }
+    }
+
+    pub(super) fn with_conditions(home: &Path, c: Arc<crate::conditions::Conditions>) -> Health {
+        let h = Health::new(home);
+        h.set_conditions(c);
+        h
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -184,6 +224,7 @@ impl Health {
         if !is_network_error(e) {
             return false;
         }
+        let offline = self.offline();
         let mut inner = self.lock();
         if inner.dead.contains_key(storage) {
             return true;
@@ -204,20 +245,40 @@ impl Health {
             return true;
         }
         let why = format!("{e:#}");
-        log::warn!(storage = storage; "storage unreachable, skipped for the rest of this run: {why}");
+        inner.dead.insert(storage.to_string(), why.clone());
+        if offline {
+            // No network at all: not the storage's fault, nothing rests
+            // and nothing is warned about.
+            log::debug!(storage = storage; "no network, storage skipped in this run: {why}");
+            return true;
+        }
         // A transfer that stalls now shows what it waits for (`activity`).
         crate::activity::note_trouble(crate::activity::WAIT_STORAGE, storage);
-        inner.dead.insert(storage.to_string(), why.clone());
         let now = util::now_utc();
         let f = self.file(&mut inner);
         let r = f.down.entry(storage.to_string()).or_default();
-        if r.failures == 0 {
+        // One warning per outage, when it starts.
+        let warned = r.failures == 0;
+        if warned {
             r.since_utc = now;
+            log::warn!(storage = storage; "storage unreachable, skipped for the rest of this run: {why}");
+        } else {
+            log::debug!(storage = storage; "storage still unreachable ({} failures since {}): {why}", r.failures + 1, r.since_utc);
         }
         r.failures = r.failures.saturating_add(1);
         r.last_failure_utc = now;
-        r.next_try_utc = now + rest_secs(r.failures);
+        // A name that does not resolve says this device's network is away:
+        // it rests shorter than a storage that refuses.
+        r.next_try_utc = now
+            + if is_resolve_error(e) {
+                rest_secs(r.failures).min(MAX_RESOLVE_REST_SECS)
+            } else {
+                rest_secs(r.failures)
+            };
         r.error = why;
+        if warned {
+            inner.warnings += 1;
+        }
         self.save(&mut inner);
         true
     }
@@ -225,11 +286,41 @@ impl Health {
     /// Note a call of `storage` that succeeded: a rest it was in ends.
     pub(super) fn succeeded(&self, storage: &str) {
         let mut inner = self.lock();
-        if self.file(&mut inner).down.remove(storage).is_some() {
+        if let Some(r) = self.file(&mut inner).down.remove(storage) {
             crate::activity::trouble_over(storage);
-            log::info!(storage = storage; "storage answers again");
+            let away = (util::now_utc() - r.since_utc).max(0);
+            log::info!(storage = storage; "storage answers again after {away} s away ({} failures)", r.failures);
+            inner.warned.clear();
             self.save(&mut inner);
         }
+    }
+
+    /// Warn about `message` once per outage (`key` names the message): a
+    /// debug line while it lasts, a warning again after a storage answered.
+    pub(super) fn warn_once(&self, key: &str, message: &str) {
+        let first = self.lock().warned.insert(key.to_string());
+        if first && !self.offline() {
+            log::warn!("{message}");
+            self.lock().warnings += 1;
+        } else {
+            log::debug!("{message}");
+        }
+    }
+
+    /// Count one request for records sent to a peer.
+    pub(super) fn note_peer_ask(&self, list: bool) {
+        let mut inner = self.lock();
+        if list {
+            inner.peer_asks.0 += 1;
+        } else {
+            inner.peer_asks.1 += 1;
+        }
+    }
+
+    /// Whether the device's conditions say there is no network at all.
+    fn offline(&self) -> bool {
+        let c = self.lock().conditions.clone();
+        c.is_some_and(|c| c.no_network())
     }
 
     /// A new run: forget this run's marks, read what another process of
@@ -266,16 +357,41 @@ impl Health {
     }
 
     pub(super) fn simulate_down(&self, storage: &str, down: bool) {
-        let mut inner = self.lock();
-        if down {
-            inner.simulated.insert(storage.to_string());
-        } else {
-            inner.simulated.remove(storage);
-        }
+        self.simulate(storage, down.then_some(Fault::Refused));
     }
 
-    fn simulated(&self, storage: &str) -> bool {
-        self.lock().simulated.contains(storage)
+    pub(super) fn simulate(&self, storage: &str, fault: Option<Fault>) {
+        let mut inner = self.lock();
+        match fault {
+            Some(f) => inner.simulated.insert(storage.to_string(), f),
+            None => inner.simulated.remove(storage),
+        };
+    }
+
+    /// The simulated failure of the next call of `storage`, if any.
+    fn simulated(&self, storage: &str) -> Option<anyhow::Error> {
+        let mut inner = self.lock();
+        let fault = inner.simulated.get_mut(storage)?;
+        Some(match fault {
+            Fault::Refused => anyhow::Error::new(std::io::Error::new(
+                std::io::ErrorKind::ConnectionRefused,
+                "simulated outage",
+            ))
+            .context(format!("storage {storage}")),
+            Fault::Resolve(0) => {
+                inner.simulated.remove(storage);
+                return None;
+            }
+            Fault::Resolve(n) => {
+                if *n != u32::MAX {
+                    *n -= 1;
+                }
+                crate::storage::network_unavailable(
+                    format!("GET {storage}"),
+                    "dns error: failed to lookup address information: Name or service not known (simulated)",
+                )
+            }
+        })
     }
 
     pub(super) fn remember_id(&self, storage: &str, id: &str) {
@@ -308,6 +424,20 @@ impl Health {
                 None => break,
             };
         }
+        self.save(&mut inner);
+    }
+
+    /// `names` reached every storage: no queue waits for them any more.
+    pub(super) fn forget_heal(&self, names: &BTreeSet<String>) {
+        if names.is_empty() {
+            return;
+        }
+        let mut inner = self.lock();
+        let f = self.file(&mut inner);
+        for q in f.heal.values_mut() {
+            q.retain(|n| !names.contains(n));
+        }
+        f.heal.retain(|_, q| !q.is_empty());
         self.save(&mut inner);
     }
 
@@ -434,16 +564,21 @@ impl HealthStorage {
                 reason,
             }));
         }
-        if self.health.simulated(&self.name) {
-            let e = anyhow::Error::new(std::io::Error::new(
-                std::io::ErrorKind::ConnectionRefused,
-                "simulated outage",
-            ))
-            .context(format!("storage {}", self.name));
+        if self.health.offline() {
+            let e = crate::storage::network_unavailable(
+                format!("storage {}", self.name),
+                "this device has no network",
+            );
             self.health.failed(&self.name, &e);
             return Err(e);
         }
-        match f(self.inner.as_ref()) {
+        // One try: a failure (a failed name lookup too) marks the storage
+        // down at once; the next round asks again after its rest.
+        let r = match self.health.simulated(&self.name) {
+            Some(e) => Err(e),
+            None => f(self.inner.as_ref()),
+        };
+        match r {
             Ok(v) => {
                 self.health.succeeded(&self.name);
                 Ok(v)
@@ -551,6 +686,20 @@ impl Engine {
         self.health.simulate_down(storage, down);
     }
 
+    /// Tests: make `storage` fail calls as `fault` says (`None`: answer
+    /// again).
+    #[doc(hidden)]
+    pub fn set_storage_fault_for_tests(&mut self, storage: &str, fault: Option<Fault>) {
+        self.health.simulate(storage, fault);
+    }
+
+    /// Tests: the requests for records sent to peers so far, as (lists,
+    /// gets).
+    #[doc(hidden)]
+    pub fn peer_record_asks_for_tests(&self) -> (u64, u64) {
+        self.health.lock().peer_asks
+    }
+
     /// Run `f` as one sync round: every step in it that pulls the ledger
     /// once (`pull_ledger_once`) reuses the round's first pull instead of
     /// listing every storage again. Nested rounds join the outer one.
@@ -568,11 +717,27 @@ impl Engine {
     /// may answer. Best effort: what fails stays queued.
     pub(super) fn heal_partial_writes(&self) -> Result<usize> {
         let queue = self.health.heal_queue();
-        if queue.is_empty() {
+        // Records sealed while no storage answered wait on this device;
+        // they are swept on their own (`heal_kept_records3`).
+        let pending = self.pending_records().ok();
+        let kept: BTreeSet<String> = pending
+            .as_ref()
+            .and_then(|p| p.list("").ok())
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        if queue.is_empty() && kept.is_empty() {
             return Ok(0);
         }
         let storages = self.metadata_storages(true)?;
         let mut copied = 0;
+        if !kept.is_empty() {
+            match self.heal_kept_records3(&storages) {
+                Ok(n) => copied += n,
+                Err(e) => log::warn!("records kept on this device not copied: {e:#}"),
+            }
+        }
+        let queue = self.health.heal_queue();
         for (target, names) in queue {
             let Some((_, to)) = storages.iter().find(|(s, _)| s.name() == target) else {
                 if !self.config.storages.iter().any(|s| s.name() == target) {
@@ -583,6 +748,13 @@ impl Engine {
             };
             let mut done = BTreeSet::new();
             'names: for name in names {
+                // A record still kept here is the sweep's (above).
+                if pending
+                    .as_ref()
+                    .is_some_and(|p| p.exists(&name).unwrap_or(false))
+                {
+                    continue;
+                }
                 // Hot storages first: a cold one is read only when no hot
                 // one has the object.
                 let mut sources: Vec<&(StorageSpec, Box<dyn Storage>)> = storages
@@ -693,6 +865,118 @@ mod tests {
         let h3 = Health::new(t.path());
         h3.begin_run();
         assert!(h3.dead("s3").is_none());
+    }
+
+    fn resolve_failure() -> anyhow::Error {
+        crate::storage::network_unavailable(
+            "GET s3",
+            "dns error: failed to lookup address information: Name or service not known",
+        )
+    }
+
+    /// An outage of many rounds warns once when it starts and once for the
+    /// membership, and again only after the storage answered.
+    #[test]
+    fn one_warning_per_outage() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("state")).unwrap();
+        let h = Health::new(t.path());
+        for _ in 0..50 {
+            h.begin_run();
+            h.end_run();
+            assert!(h.failed("s3", &resolve_failure()));
+            h.warn_once("membership", "membership not read");
+            h.end_run();
+        }
+        assert_eq!(h.lock().warnings, 2);
+        assert_eq!(h.report(&["s3".into()])[0].failures, 50);
+        h.succeeded("s3");
+        assert!(h.failed("s3", &resolve_failure()));
+        h.warn_once("membership", "membership not read");
+        assert_eq!(h.lock().warnings, 4);
+    }
+
+    /// A name that does not resolve rests 30 s, doubling to a few minutes
+    /// at most: broken DNS does not cost every round, and a lost lookup
+    /// soon ends.
+    #[test]
+    fn a_failed_name_lookup_rests_briefly() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("state")).unwrap();
+        let h = Health::new(t.path());
+        let mut rests = Vec::new();
+        for _ in 0..8 {
+            h.end_run();
+            assert!(h.failed("s3", &resolve_failure()));
+            let r = &h.report(&["s3".into()])[0];
+            rests.push(r.next_try_utc - r.last_failure_utc);
+        }
+        assert_eq!(rests, [30, 60, 120, 240, 240, 240, 240, 240]);
+        assert_eq!(rests[0], FIRST_REST_SECS);
+        assert_eq!(h.report(&["s3".into()])[0].failures, 8);
+        // Other network errors still double.
+        let refused = anyhow::Error::new(std::io::Error::new(
+            std::io::ErrorKind::ConnectionRefused,
+            "x",
+        ));
+        h.end_run();
+        assert!(h.failed("s3", &refused));
+        let r = &h.report(&["s3".into()])[0];
+        assert_eq!(r.next_try_utc - r.last_failure_utc, MAX_REST_SECS);
+        assert!(crate::storage::is_resolve_error(&resolve_failure()));
+        assert!(!crate::storage::is_resolve_error(&refused));
+    }
+
+    /// No network at all (the device's conditions): a call is not tried,
+    /// nothing rests and nothing is warned about.
+    #[test]
+    fn no_network_skips_quietly() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("state")).unwrap();
+        let c = Arc::new(crate::conditions::Conditions::new(true));
+        let mut none = crate::conditions::DeviceConditions::unrestricted();
+        none.network = crate::conditions::Network::None;
+        none.updated_utc = c.now();
+        c.post(none);
+        let h = Health::with_conditions(t.path(), c.clone());
+        let dir = tempfile::tempdir().unwrap();
+        let inner =
+            crate::storage::LocalDirStorage::new("box".into(), dir.path().to_path_buf()).unwrap();
+        let s = HealthStorage::new(Box::new(inner), h.clone());
+        assert!(is_network_error(&s.get("a").unwrap_err()));
+        assert!(h.report(&["box".into()]).iter().all(|r| r.failures == 0));
+        h.warn_once("membership", "membership not read");
+        assert_eq!(h.lock().warnings, 0);
+        // The network is back: the call goes.
+        let mut wifi = crate::conditions::DeviceConditions::unrestricted();
+        wifi.network = crate::conditions::Network::Wifi;
+        wifi.updated_utc = c.now();
+        c.post(wifi);
+        h.end_run();
+        assert_eq!(s.get("a").unwrap(), None);
+    }
+
+    /// A call whose name lookup fails is not asked again inside the call
+    /// (no sleep under the engine lock): the storage is down at once.
+    #[test]
+    fn a_failed_lookup_fails_at_once() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("state")).unwrap();
+        let h = Health::new(t.path());
+        let dir = tempfile::tempdir().unwrap();
+        let inner =
+            crate::storage::LocalDirStorage::new("box".into(), dir.path().to_path_buf()).unwrap();
+        let s = HealthStorage::new(Box::new(inner), h.clone());
+        s.put_if_absent("a", b"1").unwrap();
+        h.simulate("box", Some(Fault::Resolve(1)));
+        let started = std::time::Instant::now();
+        assert!(is_resolve_error(&s.get("a").unwrap_err()));
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        assert!(h.dead("box").is_some());
+        // The next run asks again (the rest ended: a "Retry").
+        h.clear();
+        h.begin_run();
+        assert_eq!(s.get("a").unwrap().unwrap(), b"1");
     }
 
     #[test]

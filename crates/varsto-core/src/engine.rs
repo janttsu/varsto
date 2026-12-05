@@ -90,6 +90,7 @@ mod notes;
 mod org_ops;
 mod p2p3;
 mod pack_upkeep;
+mod peer_records;
 mod placement;
 mod protection;
 mod quotas;
@@ -141,7 +142,7 @@ pub use gopro::{
     FileCounts as GoproFileCounts, FileStatus as GoproFileStatus, GoproAddOptions, GoproEnv,
     GoproFile, GoproJob, GoproSettings, GoproState, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
 };
-pub use health::{is_network_error, StorageDown, StorageHealth};
+pub use health::{is_network_error, Fault, StorageDown, StorageHealth};
 pub use help::{help_without_vault, HelpObserved};
 pub use history::{
     history_kept, parse_utc, FolderHistory, HistoryItem, HistoryList, HistoryRestoreReport,
@@ -2184,7 +2185,7 @@ impl Engine {
             chunker: ChunkerParams::DEFAULT,
             storage_calls: None,
             storages_open: Default::default(),
-            health: health::Health::new(home),
+            health: health::Health::with_conditions(home, crate::conditions::process()),
             view_cache: Default::default(),
             cycle: None,
             ledger_policy: Default::default(),
@@ -2301,7 +2302,7 @@ impl Engine {
             chunker: ChunkerParams::DEFAULT,
             storage_calls: None,
             storages_open: Default::default(),
-            health: health::Health::new(home),
+            health: health::Health::with_conditions(home, crate::conditions::process()),
             view_cache: Default::default(),
             cycle: None,
             ledger_policy: Default::default(),
@@ -7653,6 +7654,7 @@ impl Engine {
             heads,
             ledger_dir,
             fresh: self.fresh.clone(),
+            records: self.peer_record_source(),
         })
     }
 
