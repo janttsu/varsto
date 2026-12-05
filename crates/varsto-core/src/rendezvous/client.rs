@@ -174,6 +174,7 @@ impl RvClient {
     pub fn new(url: &str) -> Result<Arc<RvClient>> {
         let base = BaseUrl::parse(url)?;
         let agent: ureq::Agent = ureq::Agent::config_builder()
+            .tls_config(crate::pqkx::ureq_tls())
             .http_status_as_error(false)
             .timeout_resolve(Some(HTTP_TIMEOUT))
             .timeout_connect(Some(HTTP_TIMEOUT))
@@ -365,13 +366,12 @@ impl Write for Conn {
 fn tls_config() -> Result<Arc<rustls::ClientConfig>> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .context("tls versions")?
-    .with_root_certificates(roots)
-    .with_no_client_auth();
+    // X25519MLKEM768 first, classical groups after (`pqkx::https_provider`).
+    let cfg = rustls::ClientConfig::builder_with_provider(crate::pqkx::https_provider())
+        .with_safe_default_protocol_versions()
+        .context("tls versions")?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     Ok(Arc::new(cfg))
 }
 

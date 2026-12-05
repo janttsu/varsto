@@ -597,25 +597,52 @@ impl Engine {
         )
     }
 
-    /// The signed LAN beacon of this device on `port`.
-    pub fn p2p_beacon(&self, port: u16) -> Result<v3::beacon::Beacon> {
+    /// The beacon key of the newest vault epoch this device holds, with
+    /// that epoch (`derive(K3ₑ, "beacon")`).
+    pub fn p2p_beacon_key(&self) -> Option<(u32, crypto::SecretKey)> {
+        let keys = self.vault_keys3();
+        keys.newest().map(|(e, k)| (e, v3::beacon::beacon_key(k)))
+    }
+
+    /// The LAN beacon of this device on `port`, MACed under `key` (kept up
+    /// to date by the caller, `p2p_beacon_key`).
+    pub fn p2p_beacon(&self, port: u16, key: v3::beacon::SharedKey) -> Result<v3::beacon::Beacon> {
+        v3::beacon::Beacon::new(self.beacon_tag(), self.me3(), port, key)
+    }
+
+    /// This device's K6 and the trusted devices' K6 keys, which bind every
+    /// p2p session to a device (`v3::bind`). Share it between the answering
+    /// and the asking side and refresh its keys with `full_device_keys`.
+    pub fn p2p_binder(&self) -> Result<Arc<v3::Binder>> {
         let signer = crypto::SigningKey::from_bytes(&self.keys.signer.to_bytes())?;
-        v3::beacon::Beacon::new(self.beacon_tag(), self.me3(), port, Arc::new(signer))
+        v3::Binder::new(self.me3(), signer, self.full_device_keys())
     }
 
     /// The answering side of both transports for `identity`, with the
     /// directory saved on this device. No storage is asked, so the listener
     /// and the beacons start at once; the service merges the storages'
     /// records in before its first sync.
-    pub fn p2p_responder(&self, identity: &crate::p2p::quic::Identity) -> Arc<v3::Responder> {
-        let r = v3::Responder::new(self.vault.device_id.clone(), &identity.sha256);
+    pub fn p2p_responder(
+        &self,
+        identity: &crate::p2p::quic::Identity,
+        binder: &Arc<v3::Binder>,
+    ) -> Arc<v3::Responder> {
+        let r = v3::Responder::new(
+            self.vault.device_id.clone(),
+            &identity.sha256,
+            binder.clone(),
+        );
         r.set_directory(self.local_peer_directory());
         r
     }
 
     /// The asking side for `identity`.
-    pub fn p2p_client(&self, identity: crate::p2p::quic::Identity) -> Arc<v3::Client> {
-        v3::Client::new(self.vault.device_id.clone(), identity)
+    pub fn p2p_client(
+        &self,
+        identity: crate::p2p::quic::Identity,
+        binder: Arc<v3::Binder>,
+    ) -> Arc<v3::Client> {
+        v3::Client::new(self.vault.device_id.clone(), identity, binder)
     }
 
     /// A peer table over the directory, TLS over TCP only (command-line
@@ -634,8 +661,9 @@ impl Engine {
         if dir.infos().is_empty() {
             return None;
         }
+        let binder = self.p2p_binder().ok()?;
         Some(crate::p2p::Peers::build_v3(
-            self.p2p_client(identity),
+            self.p2p_client(identity, binder),
             dir,
             &[],
             None,
@@ -651,8 +679,9 @@ impl Engine {
             .ok()
             .flatten()?;
         let dir = self.local_peer_directory();
+        let binder = self.p2p_binder().ok()?;
         Some(
-            crate::p2p::Peers::build_v3(self.p2p_client(identity), &dir, &[], None)
+            crate::p2p::Peers::build_v3(self.p2p_client(identity, binder), &dir, &[], None)
                 .from_saved_directory(),
         )
     }
