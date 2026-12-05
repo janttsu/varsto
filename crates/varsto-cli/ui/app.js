@@ -1450,16 +1450,53 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     "send-only": "This device publishes its changes but never applies other devices' changes to its files (for a camera phone, say). Differences are listed; an override makes everyone match this device.",
     "receive-only": "This device applies other devices' changes but never publishes its own. Local changes are listed; a revert restores the vault's versions."
   };
-  // The choices of "Sync on" (blocks; records go on any network). A rule of
-  // chosen Wi-Fi networks, set elsewhere, stays a choice while it is set.
-  function networkOptions(current) {
-    var o = [["any", "Any network"], ["wifi", "Wi-Fi only"]];
-    if (current && current.indexOf("ssid:") === 0) { o.push([current, "Only on chosen Wi-Fi networks"]); }
-    return o;
+  // "Sync over mobile data" and "Wi-Fi networks" of a folder (blocks; records go on any
+  // network). The names are typed one per line, so that a comma in a name is no problem.
+  function ssidLines(text) {
+    var seen = {}, out = [];
+    String(text || "").split("\n").forEach(function (l) { var n = l.trim(); if (n && !seen[n]) { seen[n] = true; out.push(n); } });
+    return out;
+  }
+  function networkBody(folder, v) {
+    var wifi = v.wifi === "only" || v.wifi === "except" ? v.wifi : "any";
+    return { folder: folder, mobile: v.mobile === "yes", wifi: wifi, ssids: wifi === "any" ? [] : ssidLines(v.ssids) };
+  }
+  function networkSame(f, b) {
+    return !!f.network_mobile === b.mobile && (f.network_wifi || "any") === b.wifi && JSON.stringify(f.network_ssids || []) === JSON.stringify(b.ssids);
+  }
+  function addSsid(text, name) {
+    var l = ssidLines(text);
+    if (l.indexOf(name) < 0) { l.push(name); }
+    return l.join("\n");
+  }
+  // Under the list of names: the Wi-Fi the device is on now, to add with one tap, or why its name is not known
+  // (Android shows the name to an app only with the location permission, which is asked for here, with the reason).
+  function wifiNameRow(row, names) {
+    api("GET", "/api/device/conditions").catch(function () { return null; }).then(function (v) {
+      var c = (v && v.conditions) || {};
+      row.innerHTML = "";
+      if (c.network === "wifi" && c.ssid) {
+        row.appendChild(el("span", "", "Connected Wi-Fi:")); row.appendChild(document.createTextNode(" "));
+        var n = el("strong", null, c.ssid); n.setAttribute("data-no-i18n", ""); row.appendChild(n); row.appendChild(document.createTextNode(" "));
+        var add = el("button", "small", "Add to the list"); add.type = "button";
+        add.onclick = function () { names.value = addSsid(names.value, c.ssid); };
+        row.appendChild(add);
+        return;
+      }
+      if (droid && droid.hasWifiNameAccess && !droid.hasWifiNameAccess()) {
+        row.appendChild(el("p", "hint muted", "Android lets an app read the name of a Wi-Fi network only with the location permission. Varsto uses it for the name alone, never for your location."));
+        var ask = el("button", "small", "Allow reading the Wi-Fi name"); ask.type = "button";
+        ask.onclick = function () { window.varstoWifiNameAccess = function () { setTimeout(function () { wifiNameRow(row, names); }, 3000); }; droid.requestWifiNameAccess(); };
+        row.appendChild(ask);
+        return;
+      }
+      row.appendChild(el("span", "hint muted", c.network === "wifi" ? "The name of the connected Wi-Fi cannot be read now." : "Not connected to Wi-Fi now."));
+    });
   }
   function folderSettings(f) {
     folderAction(f, "pending").then(function (c) {
       var g = c.deletion_guard || {};
+      var wifiMode = f.network_wifi || "any";
       return dialog({
         title: "Sync settings of " + f.name,
         text: "These settings apply to this device only.",
@@ -1469,15 +1506,25 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           { name: "percent", label: "Share of the folder's files (%)", type: "number", value: g.percent },
           { name: "min_files", label: "and more than this many files", type: "number", value: g.min_files },
           { name: "max_files", label: "or more than this many files (0: no limit)", type: "number", value: g.max_files },
-          { name: "network", label: "Sync on", options: networkOptions(f.network), value: f.network || "any", hint: "File names and changes still sync on mobile data." }
+          { name: "mobile", label: "Sync over mobile data", options: [["yes", "Yes"], ["no", "No"]], value: f.network_mobile ? "yes" : "no", hint: "A metered Wi-Fi or a phone hotspot counts as mobile data. File names and changes still sync on mobile data." },
+          { name: "wifi", label: "Wi-Fi networks", options: [["any", "Any Wi-Fi network"], ["only", "Only these Wi-Fi networks"], ["except", "Every Wi-Fi network except these"]], value: wifiMode },
+          { name: "ssids", label: "Wi-Fi network names (one per line)", textarea: true, rows: 4, value: (f.network_ssids || []).join("\n"), hint: "Names must match exactly, capital letters included. While this device cannot read the name of its Wi-Fi, the folder waits." }
         ],
+        onopen: function (fs) {
+          var mode = fs.querySelector("select[name=wifi]"), names = fs.querySelector("textarea[name=ssids]");
+          var box = names.parentNode, row = el("div", "field-group"); box.parentNode.insertBefore(row, box.nextSibling);
+          var show = function () { var on = mode.value !== "any"; box.classList.toggle("hidden", !on); row.classList.toggle("hidden", !on); };
+          mode.onchange = show; show();
+          wifiNameRow(row, names);
+        },
         ok: "Save"
       }).then(function (r) {
         if (!r) { return; }
         var v = r.values;
         var guard = { enabled: v.guard !== "off", percent: Math.max(0, Math.floor(+v.percent) || 0), min_files: Math.max(0, Math.floor(+v.min_files) || 0), max_files: Math.max(0, Math.floor(+v.max_files) || 0) };
         var chain = Promise.resolve();
-        if (v.network && v.network !== (f.network || "any")) { chain = chain.then(function () { return api("POST", "/api/folder/network", { folder: f.name, network: v.network }); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
+        var net = networkBody(f.name, v);
+        if (!networkSame(f, net)) { chain = chain.then(function () { return api("POST", "/api/folder/network", net); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
         if (v.mode !== (c.mode || "normal")) { chain = chain.then(function () { return folderAction(f, "mode", { mode: v.mode }); }).then(function () { log(f.name + ": mode " + v.mode); }); }
         if (guard.enabled !== (g.enabled !== false) || guard.percent !== g.percent || guard.min_files !== g.min_files || guard.max_files !== g.max_files) {
           chain = chain.then(function () { return folderAction(f, "deletion-guard", { guard: guard }); }).then(function (x) { log(f.name + ": deletions are held when " + x.text); });
@@ -3345,7 +3392,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   // Work that waits for Wi-Fi, the charger or the battery (the device's
   // conditions): one line, each part translated on its own, and "Do it now".
-  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for one of the folder's Wi-Fi networks", camera: "Paused while connected to the camera" };
+  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for a Wi-Fi network the folder allows", camera: "Paused while connected to the camera" };
   function renderConditions(w) {
     var b = $("condbanner"), t = $("condbanner-text"); if (!b || !t) { return; }
     t.innerHTML = "";

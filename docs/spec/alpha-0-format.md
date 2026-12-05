@@ -2891,7 +2891,7 @@ temperature allow it now (`varsto_core::conditions`, user guide
 it is synced; no record format changes.
 
 **Conditions.** `DeviceConditions {network: none|wifi|ethernet|cellular|unknown,
-metered, ssid?, roaming, data_saver, charging, battery_pct?, power_save,
+metered, ssid?, net_handle?, roaming, data_saver, charging, battery_pct?, power_save,
 thermal?: none|light|moderate|severe|critical|emergency|shutdown, updated_utc}`.
 The Android app posts them (`POST /api/device/conditions`); the Linux service
 reads `/sys/class/power_supply` (mains or no battery: charging; peripheral
@@ -2913,16 +2913,31 @@ or power saving, makes the rest wait (`battery`) except an upload of a folder
 held for 24 hours (`held_since`, started by the first push that held it,
 cleared by one that held nothing); the escape never overrides the folder's
 network rule. Upload and Download
-follow the folder's rule `FolderMount.network` (`config.json`, absent: `wifi-only`
-on a phone, `any` elsewhere; JSON `"any"`, `"wifi-only"`, `{"ssids": [..]}`):
-`wifi-only` waits on mobile data (`wifi`), `ssids` waits unless on one of the
-named Wi-Fi networks (`ssid`; no provider reports the name yet, so the
-command line and the API refuse to set it); an upload on a phone on battery under 30 % waits
+follow the folder's rule `FolderMount.network` (`config.json`, absent: mobile data
+off and any Wi-Fi on a phone, mobile data on and any Wi-Fi elsewhere), two
+independent choices: `mobile` (mobile data and any metered network allowed)
+and `wifi`, `any`, `only` (an allow-list of names) or `except` (a deny-list).
+JSON `{"mobile": bool, "wifi": "any" | {"only": [..]} | {"except": [..]}}`
+(the first form, `"any"`, `"wifi-only"` and `{"ssids": [..]}`, still reads).
+Not `mobile` and on mobile data (or a metered network) waits (`wifi`). Then
+the names, which count for Wi-Fi only: on Wi-Fi, `only` waits unless the
+name is listed and `except` waits when it is, or when the name is not known
+(`ssid`; a rule that cannot be checked is not assumed met); not on Wi-Fi,
+`except` goes, and `only` waits unless mobile data is allowed and in use.
+Text form (`FolderNetwork::parse`, `setting`): `any`, `wifi`, `ssid:<names>`
+(not mobile, only these), `any;only=<names>`, `wifi;except=<names>`, ..., a
+backslash before a comma, semicolon or backslash inside a name; one text for
+each rule. The API and the interface carry the names as a list. An upload on a phone on battery under 30 % waits
 (`battery`) unless held for 24 hours. P2p (serving blocks) waits on a phone on
-mobile data. Upkeep and Check (verify, scrub, repair) on a phone need an
-unmetered network (`wifi`) and the charger (`charger`); Check also goes on a
-battery of 50 % or more while a policy is not fully met. A computer on
-battery defers Check only. "Do it now" (`POST
+mobile data. Upkeep and Check (verify, scrub, repair) need an unmetered
+network (`wifi`: not mobile data, not a metered Wi-Fi or hotspot, on a
+computer too) and, on a phone, the charger (`charger`); Check also goes on a
+battery of 50 % or more while a policy is not fully met (never on a metered
+network). A computer on battery defers Check only. A check the service
+started (`CheckGate`, put up around the verify, scrub and repair steps of its
+upkeep) stops between two results (`parverify::run_ordered`, the repair
+queue) when `decide` no longer lets it go, and its pass is not marked done;
+a check a person started has no gate. "Do it now" (`POST
 /api/sync {"now": true}`) makes every class go for six hours or until the
 network changes.
 
@@ -2969,10 +2984,28 @@ folder may run now; otherwise the files stay in the spool and the job is
 `waiting_network`. `GoproJob.mobile_data` (`--mobile-data`, `mobile_data` in
 `POST /api/import/start`; left out when false) decides by `any` instead of the
 folder's rule. `POST /api/folder/network {folder, network:
-any|wifi|ssid:<names>|default}`; `varsto folder network <folder> <rule>`.
+any|wifi|ssid:<names>|default}` or `{folder, mobile?, wifi?: any|only|except, ssids?: [..]}`;
+`varsto folder network <folder> [<rule>] [--mobile true|false] [--only <name>].. [--except <name>].. [--any-wifi]`.
+Every folder row of the status also carries `network_mobile`, `network_wifi`
+and `network_ssids`.
+
+**Pinning to the Wi-Fi (`netbind`).** The phone picks the Wi-Fi network with
+validated internet that is not a VPN (none under a VPN, none while joined to
+a camera's Wi-Fi), reports that network's kind, metered flag and name, and
+posts its handle (`net_handle`). The service, a child process of the app,
+binds its traffic to it with the NDK (`android_setprocnetwork`,
+`android_setsocknetwork` for the peer-to-peer UDP socket, which follows every
+change) and lets go when the post carries none or conditions go stale. The
+name of the Wi-Fi is read with the location permission (kept per network when
+Android hides it from a background app); an unknown name makes a folder with
+a list wait. A change of Wi-Fi name, network or metered flag starts a round.
 
 Tests: `conditions::tests` (the decision table, the escapes, stale and missing
-conditions, saved conditions, Linux power supplies), `crates/varsto-core/tests/conditions.rs`
+conditions, saved conditions, Linux power supplies, the mobile and Wi-Fi name
+matrix, metered networks for upkeep and checks, rule texts and old stored
+rules, the check gate), `netbind::tests`, `parverify::tests` (the gate stops
+between results), `crates/varsto-core/tests/scrub.rs` (a service run stops
+off the charger), `crates/varsto-core/tests/conditions.rs`
 (records pushed and zero blocks on mobile data, all blocks after Wi-Fi with no
 new change; a held pull keeps files and edits; leaving the Wi-Fi during an
 upload; an encrypted folder's blocks not freed; `any` and "Do it now"), the

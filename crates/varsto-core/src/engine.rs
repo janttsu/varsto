@@ -570,12 +570,22 @@ pub struct FolderStatus {
     #[serde(default)]
     pub min_free_text: String,
     /// On which networks the folder's blocks move here (`conditions`): its
-    /// rule ("any", "wifi", "ssid:<names>") or the device's default; and as
+    /// rule ("any", "wifi", "ssid:<names>", "any;except=<names>", ...) or
+    /// the device's default; and as
     /// text.
     #[serde(default)]
     pub network: String,
     #[serde(default)]
     pub network_text: String,
+    /// The same rule in parts, for the settings dialog: mobile data (and
+    /// metered networks) allowed, the Wi-Fi mode (`any`, `only`, `except`)
+    /// and the network names it lists.
+    #[serde(default)]
+    pub network_mobile: bool,
+    #[serde(default)]
+    pub network_wifi: String,
+    #[serde(default)]
+    pub network_ssids: Vec<String>,
 }
 
 /// See `Engine::plan_storage_removal`.
@@ -3435,6 +3445,13 @@ impl Engine {
             .ok_or_else(|| anyhow!("folder {} is not attached on this device", rec.name))?;
         m.network = rule;
         self.config.save(&self.home)?;
+        Ok(self.folder_network(&rec.folder_id))
+    }
+
+    /// The rule in force for a folder named or numbered: its own, or the
+    /// device's default (`set_folder_network` starts from it).
+    pub fn folder_network_of(&self, name_or_id: &str) -> Result<crate::conditions::FolderNetwork> {
+        let (rec, _) = self.resolve_folder(name_or_id)?;
         Ok(self.folder_network(&rec.folder_id))
     }
 
@@ -8372,6 +8389,13 @@ impl Engine {
                 min_free_text: self.folder_min_free(&rec.folder_id).describe(),
                 network: self.folder_network_shown(&rec.folder_id).setting(),
                 network_text: self.folder_network_shown(&rec.folder_id).describe(),
+                network_mobile: self.folder_network_shown(&rec.folder_id).mobile,
+                network_wifi: self
+                    .folder_network_shown(&rec.folder_id)
+                    .parts()
+                    .0
+                    .to_string(),
+                network_ssids: self.folder_network_shown(&rec.folder_id).parts().1.to_vec(),
             });
         }
         Ok(StatusReport {

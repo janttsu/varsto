@@ -1901,15 +1901,37 @@ fn device_conditions(method: &Method, input: &Value) -> Result<Value> {
     if *method == Method::Post {
         if input.get("clear").and_then(|v| v.as_bool()) == Some(true) {
             c.clear();
+            netbind_release();
         } else {
-            let posted: varsto_core::conditions::DeviceConditions =
+            let mut posted: varsto_core::conditions::DeviceConditions =
                 serde_json::from_value(input.clone()).context("device conditions")?;
+            // The phone pinned the service to the Wi-Fi it reports: bind first, and
+            // only a binding that holds lets the conditions say so (none made: the
+            // traffic may ride mobile data, which is what they then say).
+            if let Some(handle) = posted.net_handle {
+                if let Err(e) = varsto_core::netbind::apply(Some(handle)) {
+                    log::warn!("could not bind to the network the phone chose: {e}");
+                    posted = posted.pin_failed();
+                }
+            }
+            let pinned = posted.net_handle.is_some();
             freed = c.post(posted).freed;
+            // Let go after the new conditions are in force, not before.
+            if !pinned {
+                netbind_release();
+            }
         }
     }
     let mut v = serde_json::to_value(c.view())?;
     v["freed"] = json!(freed);
     Ok(v)
+}
+
+/// Let go of the network the service is bound to (`netbind`).
+fn netbind_release() {
+    if let Err(e) = varsto_core::netbind::apply(None) {
+        log::warn!("could not let go of the network binding: {e}");
+    }
 }
 
 /// What `pair_join` is doing now, for `GET /api/pair/join-status`.
@@ -4489,13 +4511,41 @@ fn api_unlocked(
             Ok(out)
         }
         (Method::Post, "/api/folder/network") => {
-            let rule = match opt(input, "network").as_deref() {
-                None | Some("default") => None,
-                Some(r) => Some(varsto_core::conditions::FolderNetwork::parse_setting(r)?),
+            // Whole (`network`: "any", "wifi", "default", "ssid:<names>", ...) or in
+            // parts: `mobile` (bool), `wifi` ("any", "only", "except") and `ssids`
+            // (an array of names, so that no name needs escaping).
+            let folder = s(input, "folder")?;
+            let ssids = match input.get("ssids") {
+                None | Some(Value::Null) => None,
+                Some(Value::Array(a)) => Some(
+                    a.iter()
+                        .map(|n| {
+                            n.as_str()
+                                .map(str::to_string)
+                                .ok_or_else(|| anyhow!("ssids must be names (text)"))
+                        })
+                        .collect::<Result<Vec<_>>>()?,
+                ),
+                Some(_) => bail!("ssids must be a list of network names"),
             };
-            let now = engine.set_folder_network(&s(input, "folder")?, rule)?;
+            let edit = varsto_core::conditions::RuleEdit {
+                network: opt(input, "network"),
+                mobile: input.get("mobile").and_then(|v| v.as_bool()),
+                wifi: opt(input, "wifi"),
+                ssids,
+            };
+            let rule = edit.apply(&engine.folder_network_of(&folder)?)?;
+            let now = engine.set_folder_network(&folder, rule)?;
             service.request_sync();
-            Ok(json!({"ok": true, "network": now.setting(), "text": now.describe()}))
+            let (mode, names) = now.parts();
+            Ok(json!({
+                "ok": true,
+                "network": now.setting(),
+                "text": now.describe(),
+                "mobile": now.mobile,
+                "wifi": mode,
+                "ssids": names,
+            }))
         }
         (Method::Post, "/api/folder/min-free") => {
             let m = min_free_input(input)?;
@@ -6553,15 +6603,71 @@ mod tests {
             &json!({"folder": "docs", "network": "cellular"})
         )
         .is_err());
-        let e = api(
+        // Rules by Wi-Fi network name: as text, or in parts (names as a list,
+        // so that a comma in a name is no problem).
+        let r = api(
             &mut st,
             Method::Post,
             "/api/folder/network",
             "",
-            &json!({"folder": "docs", "network": "ssid:home"}),
+            &json!({"folder": "docs", "network": "ssid:HomeNet"}),
         )
-        .unwrap_err();
-        assert!(format!("{e:#}").contains("not supported yet"), "{e:#}");
+        .unwrap();
+        assert_eq!(r["network"], "ssid:HomeNet");
+        assert_eq!(r["mobile"], false);
+        assert_eq!(r["wifi"], "only");
+        assert_eq!(r["ssids"], json!(["HomeNet"]));
+        let r = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "mobile": true, "wifi": "except", "ssids": ["Hotel, 2nd floor", "Cafe"]}),
+        )
+        .unwrap();
+        assert_eq!(r["mobile"], true);
+        assert_eq!(r["wifi"], "except");
+        assert_eq!(r["ssids"], json!(["Hotel, 2nd floor", "Cafe"]));
+        assert_eq!(r["network"], "any;except=Hotel\\, 2nd floor,Cafe");
+        let v = status(&mut st);
+        let f = &v["folders"][0];
+        assert_eq!(f["network"], "any;except=Hotel\\, 2nd floor,Cafe");
+        assert_eq!(f["network_mobile"], true);
+        assert_eq!(f["network_wifi"], "except");
+        assert_eq!(f["network_ssids"], json!(["Hotel, 2nd floor", "Cafe"]));
+        // Parts that are given replace those in force; the rest stays.
+        let r = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "mobile": false}),
+        )
+        .unwrap();
+        assert_eq!(r["mobile"], false);
+        assert_eq!(r["wifi"], "except");
+        // Mistakes are refused and change nothing.
+        for bad in [
+            json!({"folder": "docs", "wifi": "only", "ssids": []}),
+            json!({"folder": "docs", "wifi": "some", "ssids": ["x"]}),
+            json!({"folder": "docs", "ssids": ["x"]}),
+            json!({"folder": "docs", "ssids": [1]}),
+            json!({"folder": "docs", "network": "any", "mobile": true}),
+        ] {
+            assert!(
+                api(&mut st, Method::Post, "/api/folder/network", "", &bad).is_err(),
+                "{bad}"
+            );
+        }
+        assert_eq!(status(&mut st)["folders"][0]["network_wifi"], "except");
+        api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "default"}),
+        )
+        .unwrap();
         std::fs::write(docs.join("b.bin"), vec![8u8; 50_000]).unwrap();
         let r = api(&mut st, Method::Post, "/api/sync", "", &json!({})).unwrap();
         assert_eq!(r[0]["push"]["held_by_conditions"], 1, "{r}");

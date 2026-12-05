@@ -22,6 +22,12 @@
     <!-- GoPro import: join the camera's own Wi-Fi as a second network (WifiNetworkSpecifier). -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- The name of the connected Wi-Fi (Android shows it to an app only with the location
+         permission), for a folder's list of Wi-Fi networks. Asked for only when the user
+         taps "Allow reading the Wi-Fi name" in a folder's settings; the location itself is
+         never read. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Scanning QR invitations and pairing codes in the page (getUserMedia in the WebView);
          asked for only when the user opens the scanner. -->
     <uses-permission android:name="android.permission.CAMERA" />
