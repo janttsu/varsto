@@ -709,6 +709,9 @@ fn handle_logged(fixed: &Fixed, request: Request) {
 /// The routes that need no engine (and no long hold of the state): each
 /// answered on a thread of its own, at once, also while a sync runs.
 pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
+    if crate::letters_service::is_route(path) {
+        return true;
+    }
     match method {
         Method::Get => matches!(
             path,
@@ -1708,6 +1711,16 @@ fn run_api(
     input: &Value,
 ) -> std::result::Result<Result<Value>, String> {
     let state = &fixed.state;
+    if crate::letters_service::is_route(path) {
+        return Ok(crate::letters_service::serve(
+            &fixed.home,
+            state,
+            method.as_str(),
+            path,
+            query,
+            input,
+        ));
+    }
     if engine_free(&method, path) {
         match (&method, path) {
             (Method::Get, "/api/update/check") => {

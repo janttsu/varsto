@@ -165,6 +165,9 @@ impl Hub {
         match reg.kind(tag, now) {
             None => Err(ErrorCode::NotFound),
             Some(Kind::Pair) => Ok(()),
+            // Cards, intros and letters are looked up over HTTP; they carry
+            // no claims and no punching.
+            Some(Kind::Card | Kind::LetterIntro | Kind::Letter) => Err(ErrorCode::NotOwner),
             Some(Kind::Peer) => {
                 let s = &self.sessions[&id];
                 if s.claims.iter().any(|(t, _)| t == tag) {

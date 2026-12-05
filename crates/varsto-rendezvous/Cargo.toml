@@ -36,3 +36,4 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 [dev-dependencies]
 ureq = "3"
 varsto-core = { path = "../varsto-core" }
+tempfile.workspace = true

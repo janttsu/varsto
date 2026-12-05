@@ -68,6 +68,27 @@ pub const PEER_TTL_MAX: u32 = 48 * 3600;
 pub const PAIR_TTL_MAX: u32 = 600;
 /// Most slots one peer tag may hold.
 pub const MAX_SLOTS_PER_TAG: usize = 64;
+/// Longest life of a contact card slot (the card is written again every
+/// six hours).
+pub const CARD_TTL_MAX: u32 = 48 * 3600;
+/// Longest life of a letter intro (a first contact, spec 93).
+pub const INTRO_TTL_MAX: u32 = 48 * 3600;
+/// Longest life of a pairwise letter or receipt slot.
+pub const LETTER_TTL_MAX: u32 = 7 * 24 * 3600;
+/// Largest blob of a card slot: up to eight devices with their keys.
+pub const CARD_BLOB_MAX: usize = 64 * 1024;
+/// Largest blob of an intro slot.
+pub const INTRO_BLOB_MAX: usize = 16 * 1024;
+/// Largest blob of a pairwise letter slot: one letter record in its 64 KiB
+/// size class, with its signature and the outer seal.
+pub const LETTER_BLOB_MAX: usize = 96 * 1024;
+/// Most slots one intro tag holds. A new intro takes the place of the
+/// oldest when the tag is full, so a flood of strangers cannot stop the
+/// next real intro, only push the oldest one out.
+pub const INTRO_SLOTS_MAX: usize = 32;
+/// Most slots one pairwise letter tag holds (letters and receipts are
+/// different tags).
+pub const LETTER_SLOTS_MAX: usize = 16;
 /// Most addresses in a pairing offer.
 pub const MAX_OFFER_ADDRS: usize = 16;
 /// The STUN attribute that carries the UDP binding token in an observe
@@ -82,6 +103,16 @@ pub enum Kind {
     Peer,
     /// A pairing offer: one slot, short-lived.
     Pair,
+    /// A contact card (spec 93): one sealed slot under a tag that is the
+    /// hash of the slot owner's id, so only the owner can write it.
+    Card,
+    /// The first contact of a stranger: intros under the public tag
+    /// `H("letter-intro", mailbox id)`. Anyone may write one.
+    LetterIntro,
+    /// Letters, or receipts, between two people who exchanged an intro:
+    /// one owner key, and a tag that is the hash of the owner's id, so
+    /// nobody without the pair secret can write here, even knowing the tag.
+    Letter,
 }
 
 impl Kind {
@@ -89,6 +120,9 @@ impl Kind {
         match self {
             Kind::Peer => 1,
             Kind::Pair => 2,
+            Kind::Card => 3,
+            Kind::LetterIntro => 4,
+            Kind::Letter => 5,
         }
     }
     /// Longest TTL this kind allows.
@@ -96,15 +130,52 @@ impl Kind {
         match self {
             Kind::Peer => PEER_TTL_MAX,
             Kind::Pair => PAIR_TTL_MAX,
+            Kind::Card => CARD_TTL_MAX,
+            Kind::LetterIntro => INTRO_TTL_MAX,
+            Kind::Letter => LETTER_TTL_MAX,
         }
     }
     /// Most slots one tag of this kind holds.
     pub fn slots_max(self) -> usize {
         match self {
             Kind::Peer => MAX_SLOTS_PER_TAG,
-            Kind::Pair => 1,
+            Kind::Pair | Kind::Card => 1,
+            Kind::LetterIntro => INTRO_SLOTS_MAX,
+            Kind::Letter => LETTER_SLOTS_MAX,
         }
     }
+    /// Largest blob a slot of this kind holds.
+    pub fn blob_max(self) -> usize {
+        match self {
+            Kind::Peer | Kind::Pair => MAX_BLOB,
+            Kind::Card => CARD_BLOB_MAX,
+            Kind::LetterIntro => INTRO_BLOB_MAX,
+            Kind::Letter => LETTER_BLOB_MAX,
+        }
+    }
+    /// Whether the tag must be [`bound_tag`] of the writer's owner id.
+    pub fn binds_tag(self) -> bool {
+        matches!(self, Kind::Card | Kind::Letter)
+    }
+    /// The kinds that count against the registry's letter memory cap.
+    pub fn is_letter(self) -> bool {
+        matches!(self, Kind::Card | Kind::LetterIntro | Kind::Letter)
+    }
+    /// A full tag of this kind makes room by dropping its oldest slot.
+    pub fn evicts_oldest(self) -> bool {
+        self == Kind::LetterIntro
+    }
+}
+
+/// The tag a slot of a [`Kind::binds_tag`] kind must live under: the first
+/// 16 bytes of `derive_key("varsto-rv/2 owner-bound tag", owner id)`.
+/// Whoever holds the owner key can compute it; nobody else can write under
+/// it, because a write must be signed by the key whose id it hashes from.
+pub fn bound_tag(owner: &[u8; 32]) -> Tag {
+    let h = blake3::derive_key("varsto-rv/2 owner-bound tag", owner);
+    let mut t = [0u8; ID_LEN];
+    t.copy_from_slice(&h[..ID_LEN]);
+    t
 }
 
 /// Why a request was refused. Carried in [`ErrorAnswer`] and
@@ -461,13 +532,16 @@ impl PutSlot {
     /// TTL cap, pairing slot, replay window, signature.
     pub fn verify(&self, now: u64) -> Result<(), ErrorCode> {
         check_version(self.v)?;
-        if self.blob.0.len() > MAX_BLOB {
+        if self.blob.0.len() > self.kind.blob_max() {
             return Err(ErrorCode::TooLarge);
+        }
+        if self.kind.binds_tag() && self.tag.0 != bound_tag(&self.owner.0) {
+            return Err(ErrorCode::BadRequest);
         }
         if self.ttl == 0 || self.ttl > self.kind.ttl_max() {
             return Err(ErrorCode::BadRequest);
         }
-        if self.kind == Kind::Pair && self.slot.0 != PAIR_SLOT {
+        if matches!(self.kind, Kind::Pair | Kind::Card) && self.slot.0 != PAIR_SLOT {
             return Err(ErrorCode::BadRequest);
         }
         if !within_window(self.ts, now) {

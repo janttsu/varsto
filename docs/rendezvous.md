@@ -97,6 +97,10 @@ keeps nothing on disk, logs no tags or addresses, and has no accounts.
   it is down, devices that are already connected stay connected, and everything
   that worked without it still works.
 
+## Letters between users who share nothing
+
+The server also keeps three kinds of slot for letters ([api-letters.md](api-letters.md), spec section 93): `card` (a person's contact card, one slot under a tag bound to the owner's key), `letter_intro` (a public intro tag with 32 slots of at most 16 KiB, the oldest replaced by a new one, 48 hours) and `letter` (a pairwise letter or receipt tag, 16 slots of at most 96 KiB, seven days). A tag of the kinds `card` and `letter` accepts writes only from the key its name is derived from, so nobody can fill another person's tag. The memory all letter slots may hold is capped (`--max-letter-bytes`, default 128 MiB); when it is full the oldest slots go first. Like everything here it is held in memory only: a restart empties it, and the senders put their slots again.
+
 ## Pairing across networks
 
 `Add a device` (and `varsto pair offer`) registers the offer with the service
