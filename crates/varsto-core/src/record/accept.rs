@@ -221,9 +221,9 @@ pub trait RecordBody: Serialize + DeserializeOwned {
     fn prev(&self) -> Option<[u8; 32]> {
         None
     }
-    /// For `device` records: the K6 public key the record carries, which
-    /// signs the record itself; the first 16 bytes of its BLAKE3 must be
-    /// the device id.
+    /// For `device` and `device-key` records: the K6 public key the record
+    /// carries, which signs the record itself. The body's own check ties it
+    /// to the device id (BLAKE3 of the enrolment K6, first 16 bytes).
     fn embedded_signing_key(&self) -> Option<Vec<u8>> {
         None
     }
@@ -273,6 +273,25 @@ pub trait RecordTrust {
     /// record (or its member device record for `scope`); `None` when the
     /// device is not trusted. Not asked for `device` records.
     fn signer_key(&self, device: &Id16, kind: Kind, scope: &Id16) -> Option<VerifyingKey>;
+    /// Step (2) for one record: the K6 keys the record may be signed with.
+    /// A device that rotated its keys (`device-key` record) signed the
+    /// numbers up to the cut-off it declared with the key it replaced, so
+    /// the one key that was in force at `seq`; this holds for the numbered
+    /// kinds (vault and folder epochs) too, whose cut-off is the highest
+    /// epoch number the old key signed. `epoch` and `recipient` come
+    /// from the storage name. The default is the one current key.
+    #[allow(clippy::too_many_arguments)]
+    fn signer_keys_at(
+        &self,
+        device: &Id16,
+        kind: Kind,
+        scope: &Id16,
+        _seq: u64,
+        _epoch: Option<u32>,
+        _recipient: Option<Id16>,
+    ) -> Vec<VerifyingKey> {
+        self.signer_key(device, kind, scope).into_iter().collect()
+    }
     /// Step (3): whether the device's role allows `kind` in `scope` at
     /// the epoch `key_id` names (section 9; `super::section9_allows` is the matrix).
     fn may_write(&self, device: &Id16, kind: Kind, scope: &Id16, key_id: &KeyId) -> bool;
@@ -443,14 +462,34 @@ impl Acceptor<'_> {
         }
         let kind = e0.kind().ok_or(junk0(Junk::UnknownKind(e0.kind)))?;
         let key_id = e0.key().ok_or(junk0(Junk::BadKeyId))?;
-        // (2) for every kind but `device`, whose key is in its body.
-        if kind != Kind::Device {
-            let pk = self
-                .trust
-                .signer_key(&e0.device, kind, &e0.scope)
-                .ok_or(junk0(Junk::UnknownSigner))?;
+        // (2) for every kind but `device` and `device-key`, whose key is in
+        // their body.
+        if !matches!(kind, Kind::Device | Kind::DeviceKey) {
+            let pks = self.trust.signer_keys_at(
+                &e0.device,
+                kind,
+                &e0.scope,
+                e0.seq,
+                n0.epoch,
+                n0.recipient,
+            );
+            if pks.is_empty() {
+                return Err(junk0(Junk::UnknownSigner));
+            }
             for (_, _, e) in &envs {
-                e.verify(&pk).map_err(junk0)?;
+                let mut failed = None;
+                for pk in &pks {
+                    match e.verify(pk) {
+                        Ok(()) => {
+                            failed = None;
+                            break;
+                        }
+                        Err(j) => failed = Some(j),
+                    }
+                }
+                if let Some(j) = failed {
+                    return Err(junk0(j));
+                }
             }
         }
         // (3)
@@ -486,13 +525,14 @@ impl Acceptor<'_> {
             compressed.extend_from_slice(&e.open_part(self.keys).map_err(junk0)?);
         }
         let body: T = decode_body_limited(&compressed, T::max_decoded()).map_err(junk0)?;
-        if c.kind == Kind::Device {
+        if matches!(c.kind, Kind::Device | Kind::DeviceKey) {
+            // The key the record carries signs it. That the key belongs to
+            // the device id is the body's check (the id is the hash of the
+            // enrolment key, which a rotated device no longer signs with)
+            // and the device registry's chain of `device-key` records.
             let raw = body
                 .embedded_signing_key()
                 .ok_or(junk0(Junk::BadBody("no signing key".into())))?;
-            if crate::crypto::hash(&raw)[..16] != e0.device {
-                return Err(junk0(Junk::BadSignature));
-            }
             let pk = VerifyingKey::from_bytes(&raw).map_err(|_| junk0(Junk::BadSignature))?;
             for e in &c.envelopes {
                 e.verify(&pk).map_err(junk0)?;
