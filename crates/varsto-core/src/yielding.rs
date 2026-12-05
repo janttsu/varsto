@@ -1,4 +1,4 @@
-//! Long transfers that let other work in (spec section 88).
+//! Long transfers that let other work in (spec section 94).
 //!
 //! A sync of a big folder, or a push that uploads hundreds of megabytes on
 //! a slow link, holds the engine for minutes. The process that runs the

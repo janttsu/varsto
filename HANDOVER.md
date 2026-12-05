@@ -6,7 +6,7 @@ English only, no personal data, no secrets.
 
 ## Branch `perf/yield-transfers` (2026-12-02)
 
-Long syncs let other requests in between files. Spec section 88, entry in
+Long syncs let other requests in between files. Spec section 94, entry in
 `## Unreleased` / Changed of CHANGELOG.md.
 
 - Core: `crates/varsto-core/src/yielding.rs`: process-wide probe told how
@@ -65,6 +65,142 @@ Long syncs let other requests in between files. Spec section 88, entry in
   Tests: `crates/varsto-core/tests/yield_transfers.rs`,
   `crates/varsto-cli/tests/yield_cli.rs`. Not tried on a real phone.
 
+## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
+
+Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
+
+- Pairing (`pair/v3.rs`): hello `v` 4 with an ephemeral hybrid KEM key `eph` (held by `PairingKeys`, passed to `JoinKeys.eph`); the offerer answers `kem_ct`; `mixed_key` derives the session key from the SPAKE2 key, KEM secret, ciphertext and transcript. `words_of_hello` gives the six words; `PairingKeys::fingerprint(name)` now takes the device name. Callers of `JoinKeys` literals must add `eph`.
+- Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
+- Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
+
+## Branch `feat/format4-core` (2026-12-03)
+
+Work package 1 of the crypto plan: storage format 4 core. Spec section 88; sections 11 and 77 point to it.
+
+- `algs.rs` is the registry (ids 0 classical-only, 1 format 3, 2 current; everything else refused). `record::FORMAT` is 4. `sig_alg` is in the signed message, the KEM tag is the first byte of a `kem:` body and the first AAD field (`body_aad(..., kem_alg)`), `Junk::BadAlgorithm` is the refusal.
+- ML-DSA-87 and ML-KEM-1024 (`crypto.rs`, `kem.rs`, `record/envelope.rs` constants). Known-answer data in `crates/varsto-core/src/testdata/` was made with OpenSSL 4.1 (`genpkey -pkeyopt hexseed:`, `pkeyutl -sign -pkeyopt deterministic:1`, `-encap`); the seeds are in the tests.
+- `PassphraseParams::new()` gives 256 MiB (t=3) on desktop and the 64 MiB floor on Android/iOS and in this crate's own unit tests (so the suite is quick). `desktop()` is the explicit 256 MiB form; the floor check in `passphrase_key` is unchanged, so existing 64 MiB files unlock. Integration tests and the CLI use the 256 MiB default and are slower.
+- RUSTSEC-2026-0620 fixed by `ed25519-dalek` 3, `curve25519-dalek` 5.1 and `spake2 =0.5.0-pre.0` (features `getrandom`, `std`); one `curve25519-dalek` is left in the tree. `ed25519-dalek` 3 wants `rand_core` 0.10, so keys are made from `OsRng` seed bytes (`from_bytes`), not `generate`. Watch for a stable `spake2` 0.5 and move to it.
+- Not done here (other work packages): hybrid ids on the transport, pairing, rendezvous owner keys, device-key rotation, the updater's SLH-DSA signature. The legacy 32-byte Ed25519-only key type is still in `crypto.rs` for alpha-0 ledger objects; records never accept it.
+- The post-quantum crates are unaudited (RustCrypto `ml-kem`, `ml-dsa`).
+
+## Branch `fix/android-keepalive` (2026-12-02)
+
+From real phone logs (Samsung, Android 17, travelling): the app log and the
+service log stopped mid-sync four times for 62-78 minutes without a shutdown
+line and the service came back only when the app was opened; `conditions: not
+posted: timeout` 231 times; "no best-network callback" at every start; the
+GoPro camera network took the hotel Wi-Fi away for two minutes and the sync
+marked files unavailable; thumbnail posts retried every minute for a day.
+In `## Unreleased` of CHANGELOG.md.
+
+- Foreground service type is `specialUse` (manifest property
+  `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`, permission
+  `FOREGROUND_SERVICE_SPECIAL_USE`; `startForeground` passes the type on
+  API 34+). Reason: targetSdk 35 / Android 15 stops a `dataSync` service
+  after 6 h in 24 (`Service.onTimeout`) and does not let it start again until
+  the user opens the app. `connectedDevice` needs Bluetooth/USB-style
+  permissions Varsto does not use. specialUse is sideloaded-only fine (Play
+  would review the subtype text).
+- `KeepAlive.kt`: polls `GET /api/service/busy` every 15 s; busy -> partial
+  wake lock `varsto:sync` for 30 min, renewed at every busy poll, released
+  after two quiet polls; a failed poll neither extends nor drops it (the 30
+  min timeout bounds a hung service). Every 5 min: `keepalive: alive: ...`
+  INFO line and `SharedPreferences keepalive/last_alive_ms`. Service side:
+  `alive: job=... tasks=... camera_link=...` INFO line every 5 min
+  (`heartbeat_text` in `service.rs`, never waits for the state lock).
+- `ServiceWatchdog.kt`: WorkManager `PeriodicWorkRequest` 15 min, unique name
+  `varsto-watchdog`, KEEP, scheduled from `MainActivity.onCreate` and the
+  service's `onCreate`; `VarstoService.running` false -> logs `watchdog:`
+  with minutes since last alive and `startForegroundService`. Android 12+
+  refuses a foreground-service start from the background unless the app is
+  exempt from battery optimisation; the refusal posts a "tap to start"
+  notification (id 2, cleared when the app or service starts). Hence the
+  exemption request: `VarstoAndroid.hasBatteryExemption()` /
+  `requestBatteryExemption()` (system dialog
+  `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, or the exempt list when
+  already given), a one-time Overview banner (`batterybanner`, localStorage
+  `varsto-battery-asked`, hidden by either button) and a Settings card
+  (`batterycard`). Needs `androidx.work:work-runtime:2.9.1`.
+- `POST`/`GET /api/device/conditions` are in `engine_free()` (own thread; the
+  handler already used the shared `Conditions`). Test
+  `desktop::tests::device_conditions_are_posted_while_the_engine_and_the_state_are_held`.
+  `GET /api/service/busy` too (test `the_busy_route_follows_the_job_that_has_the_engine`;
+  uploads are counted by `UploadRunning`, tasks by `activity::running_count`).
+- `Conditions.kt`: best-network request is INTERNET + NOT_VPN, VALIDATED is
+  checked in the callback (`bestCaps` only when validated).
+- Camera link: `DeviceConditions.camera_link` (posted by `Conditions.read` from
+  `GoproLink.joined()`, state connecting|connected; `GoproLink.listener` makes
+  the service post at once on every change), `Reason::Camera`
+  ("paused while connected to the camera"). `decide()` returns it for every
+  class but `Interactive` (the "gopro" upkeep step), before the battery and
+  network rules and also against "Do it now" (`decide_in`). Service loop: a
+  round, even a requested one, waits (`sync_requested` cleared; the post that
+  ends the link frees the Metadata probe and `round_due` starts a round);
+  `Waiting::json` shows the camera reason with no counts; UI banner
+  `CONDITION_WAIT.camera`, no "Do it now" button for it. Engine:
+  `Health::failed` with a camera link skips the storage for this run only
+  (no failure count, no rest, nothing saved); `pull_inner` turns
+  `files_unavailable` into `held_by_conditions` (reason camera) when the link
+  was up at the start or end. Test
+  `conditions::on_the_camera_link_sync_pauses_without_failing_storages_or_files`
+  and the extra assertions in `service::tests::upkeep_steps_have_classes_and_wait_for_the_charger`.
+  Limit: a stale post (older than 20 min) drops the camera link; the app posts
+  every 5 min and on change.
+- `VideoThumbs.kt`: per-file backoff 1 min doubling to 1 h, round delay the
+  same after a failed round (a failed post ends the round), reset after a good
+  one; the HTTP error body (first 200 chars) is in the log line.
+- Strings: values-*/strings.xml (`service_stopped`, `camera_link_paused`) and
+  nine UI strings in the five `ui/i18n/*.json` (text insertion, not re-serialised).
+- Not built or run on a device (no SDK here; CI builds the APK). Needs a
+  device: the exemption dialog and both cards, the wake lock (`adb shell dumpsys
+  power | grep varsto:sync` busy vs idle), the watchdog after `adb shell am
+  force-stop` is NOT a test (force-stop cancels WorkManager); use a swipe-away
+  plus a vendor kill or `adb shell am kill net.varsto.app`, then wait up to 15
+  min, with and without the exemption (the notification appears without it),
+  the camera join (notification text, sync pause and resume, no "unavailable"),
+  specialUse start on Android 14/15/17, and that no foreground-service timeout
+  shows up after 6 h.
+
+## Branch `fix/logs-always-export` (2026-12-02)
+
+Urgent: the owner's Android phone had Varsto "totally stuck" and the logs
+could not be got out. Now they can, without the service, HTTP or the page.
+In `## Unreleased` of CHANGELOG.md; how-to in `docs/troubleshooting.md`.
+
+- Android: `LogExport.kt` zips `vault/logs/*` (rotated `.zst` as is, others
+  tail-capped at 4 MiB and masked for token-like text), the end of
+  `service.log` / `restic-run.log` and `about.json` into
+  `cacheDir/varsto-logs-<UTC>.zip` and shares it through the existing
+  FileProvider (`cache-path`). `ShareLogsActivity` (no UI, own process
+  `:logs`, so a hung WebView/main thread of the app does not block it) is
+  started by the notification action (VarstoService.notification), the
+  static shortcut `res/xml/shortcuts.xml` (long-press icon) and the JS
+  bridge `VarstoAndroid.shareLogs()` that the "Save log bundle" button
+  calls first. Strings `share_logs_action`, `shortcut_share_logs_*`,
+  `log_export_failed` in all six values dirs; UI key "Share the logs" in
+  `ui/i18n/*.json`. Not built or run on a device here (CI builds the APK):
+  check on a phone that the shortcut and notification action work with the
+  service killed (`adb shell kill` the libvarsto process) and with the
+  activity frozen.
+- Service: `POST /api/logs/bundle` is in `engine_free()` (own thread, not
+  the single API worker queue); the handler only try-locks the state for
+  `status.json`. Test
+  `desktop::tests::the_log_bundle_is_answered_while_the_engine_and_the_state_are_held`.
+  Accept loop: it only queues to 8 `http-io` threads, bodies are read there
+  (sockets time out), so one blocked request cannot stop accepts; if all 8
+  IO threads are stuck the bundle cannot be reached either, which is why
+  the native Android path and `varsto log bundle` (reads files, state
+  fetch capped at 2 s) exist.
+- Desktop: `varsto log bundle` already existed; its state fetch used a
+  600 s timeout, now 2 s.
+
+## Branch `ci/android-fast` (2026-12-02)
+
+- New workflow `.github/workflows/android-fast.yml`: on push to `main` (app paths) and manually, builds a signed arm64 APK only (`VARSTO_ANDROID_ARM64_ONLY=1` in `apps/android/build.sh`), Gradle and cargo caches, three attempts against network errors, then the `publish` job (environment `daily`, main only, skipped when `main` has moved on) signs `SHA256SUMS` with the daily key (`scripts/sign-daily.sh --channel fast`, trusted comment `channel:fast`) and recreates the pre-release `fast`. Asset: <https://github.com/janttsu/varsto/releases/download/fast/varsto-fast-android-arm64.apk>. Docs: RELEASING.md, Fast Android channel.
+- `ci.yml` cancels in-progress runs for pull requests only.
+- Not run yet: the workflow is only linted (actionlint, YAML); the first run on `main` is the test. Needs the Android signing secrets and the `daily` environment (`VARSTO_DAILY_KEY`), as for the daily.
+
 ## Branch `feat/conditions` (2026-12-01)
 
 Section C of the GoPro/YouTube/power plan: device conditions. User guide
@@ -101,7 +237,13 @@ Section C of the GoPro/YouTube/power plan: device conditions. User guide
   "Only on Wi-Fi" switch (pref removed once, `Settings.migrate`; "Only while
   charging" stays), and remembers
   frees refused while blocks wait (`camera-upload-free.txt`, retried once per
-  scan). Behind a VPN the network underneath is the best validated non-VPN
+  scan). A "busy" answer (503 or "Varsto is busy ...") is a wait, not an
+  error: `whenFree` keeps status "waiting", retries 15 s -> 2 min within the
+  scan. Service side `/api/upload` waits `UPLOAD_WAIT` (10 s, before reading
+  the body) and `UPLOAD_COMMIT_WAIT` (60 s) for the engine, then 503 +
+  `Retry-After: 15` (`UploadBusy`); a sync round still holds the engine for
+  its whole length (only upkeep steps `requeue`), so uploads wait for it.
+  Behind a VPN the network underneath is the best validated non-VPN
   network (Android 12+: `registerBestMatchingNetworkCallback`). Not built
   locally; CI builds it. Not tried on a real phone.
 - GoPro (merged from main): a GoPro job takes its spool into a Wi-Fi-only

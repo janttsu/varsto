@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Long transfers let other requests in (`varsto_core::yielding`, spec
-//! section 88): a push, a pull and a sync stop at a safe point soon after
+//! section 94): a push, a pull and a sync stop at a safe point soon after
 //! the probe says someone waits for the engine, and the next run does the
 //! rest without uploading or fetching anything twice and without writing
 //! over a file that changed here meanwhile.

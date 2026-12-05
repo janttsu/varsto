@@ -1,0 +1,267 @@
+# The fast Android channel: after every push to main, a signed arm64 APK is
+# built (no x86_64, no emulator, no screenshots) and published within minutes
+# as the assets of ONE rolling GitHub pre-release with the tag `fast`
+# (recreated on every run). The list of files is signed with the daily key and
+# marked channel:fast, so it can never be replayed as a daily list (and the
+# updater refuses it). The APK is signed with the same release keystore as the
+# Android job of ci.yml, so it updates over an installed Varsto. Nothing else
+# reads this channel: the owner downloads the APK by hand. Setup and
+# verification: RELEASING.md (Fast Android channel).
+#
+# Manual run (Actions, Android fast, Run workflow):
+#   ref  branch, tag or commit to build (default: the branch the run starts on)
+#   Only a run whose commit is the tip of main publishes; any other run keeps
+#   the files as a workflow artifact only.
+name: Android fast
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'apps/android/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'ui/**'
+      - 'daily-key.pub'
+      - 'scripts/sign-daily.sh'
+      - 'rust-toolchain*'
+      - '.cargo/**'
+      - '.github/workflows/android-fast.yml'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build (default the branch of the run)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build the arm64 APK
+    runs-on: ubuntu-24.04
+    # The newest main wins: a push cancels the build of the one before it.
+    # (Not at workflow level: that would also cancel a publish step half way
+    # between deleting and recreating the release.)
+    concurrency:
+      group: android-fast
+      cancel-in-progress: true
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+      id: ${{ steps.meta.outputs.id }}
+      date: ${{ steps.meta.outputs.date }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - id: meta
+        name: Commit, version and build id
+        run: |
+          sha="$(git rev-parse HEAD)"
+          version="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
+          version_re='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?(-[0-9]+-g[0-9a-f]{7,40})?$'
+          if [[ ${#version} -gt 128 ]] || [[ ! "$version" =~ $version_re ]]; then
+            printf '::error::Cargo.toml version is not a Varsto version\n'
+            exit 1
+          fi
+          {
+            echo "sha=$sha"
+            echo "id=$(date -u +%Y%m%d)-${sha:0:7}"
+            echo "date=$(date -u +%Y-%m-%d)"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Caches ~/.gradle (dependencies, wrapper); writes it from main only.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-fast
+          # Only main saves: a manual run of another branch reads only.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the signed arm64 APK
+        env:
+          VARSTO_ANDROID_ARM64_ONLY: '1'
+          VARSTO_ANDROID_KEYSTORE: ${{ secrets.VARSTO_ANDROID_KEYSTORE }}
+          VARSTO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.VARSTO_ANDROID_KEYSTORE_PASSWORD }}
+          VARSTO_ANDROID_KEY_ALIAS: ${{ secrets.VARSTO_ANDROID_KEY_ALIAS }}
+          VARSTO_ANDROID_KEY_PASSWORD: ${{ secrets.VARSTO_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$VARSTO_ANDROID_KEYSTORE" ]; then
+            echo "::error::the Android signing secrets are not set (VARSTO_ANDROID_KEYSTORE and the three others); refusing a debug APK"
+            exit 1
+          fi
+          # A network error while Gradle fetches dependencies (or the SDK
+          # licence check) must not fail the run: try again, up to three
+          # times. The cargo build is cached, so a repeat is cheap.
+          ok=
+          for attempt in 1 2 3; do
+            # bash runs with pipefail, so a failed build fails the pipeline.
+            if apps/android/build.sh 2>&1 | tee -a build.log; then
+              ok=1
+              break
+            fi
+            echo "::warning::Android build attempt $attempt failed"
+            sleep $((attempt * 20))
+          done
+          [ -n "$ok" ] || exit 1
+          shopt -s nullglob
+          signed=()
+          for f in apps/android/app/build/outputs/apk/release/*.apk; do
+            case "$f" in *-unsigned.apk) ;; *) signed+=("$f") ;; esac
+          done
+          if [ "${#signed[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one signed release APK, found ${#signed[@]}"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "${signed[0]}" dist/varsto-fast-android-arm64.apk
+          ls -l dist
+      - name: Output to the job summary
+        if: failure()
+        run: |
+          [ -f build.log ] && { echo '## build.log (last 150 lines)'; echo '```'; tail -n 150 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-fast-apk
+          path: dist/varsto-fast-android-arm64.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Sign and publish
+    needs: build
+    # Main only. The daily key is a secret of the `daily` environment, whose
+    # deployment branch policy allows main only, so another branch is refused
+    # before the first step.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: daily
+    # A publish is never cancelled; a newer one waits for it, and the tip
+    # check below drops a build that main has already left behind.
+    concurrency:
+      group: android-fast-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      BUILD_ID: ${{ needs.build.outputs.id }}
+      SHA: ${{ needs.build.outputs.sha }}
+      DATE: ${{ needs.build.outputs.date }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      # The workflow file's ref: sign-daily.sh and daily-key.pub come from there.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-fast-apk
+          path: art
+      - name: Is this still the newest main?
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$tip" = "$SHA" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has moved on ($tip); $SHA is not published"
+          fi
+      - name: Assemble the files and the list
+        if: steps.tip.outputs.publish == 'true'
+        run: |
+          version_re='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?(-[0-9]+-g[0-9a-f]{7,40})?$'
+          if [[ ${#VERSION} -gt 128 ]] || [[ ! "$VERSION" =~ $version_re ]]; then
+            printf '::error::refusing a version that is not a Varsto version\n'; exit 1
+          fi
+          [[ "$DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { printf '::error::refusing the date\n'; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { printf '::error::refusing the commit\n'; exit 1; }
+          [[ "$BUILD_ID" =~ ^[0-9]{8}-[0-9a-f]{7}$ ]] || { printf '::error::refusing the build id\n'; exit 1; }
+          mkdir dist
+          cp art/varsto-fast-android-arm64.apk dist/
+          (cd dist && sha256sum varsto-fast-android-arm64.apk > SHA256SUMS)
+          python3 -I - <<'PY'
+          import json, os, re
+          sums = open("dist/SHA256SUMS").read().split()
+          assert re.fullmatch(r"[0-9a-f]{64}", sums[0])
+          latest = {
+              "channel": "fast",
+              "build": os.environ["BUILD_ID"],
+              "commit": os.environ["SHA"],
+              "version": os.environ["VERSION"],
+              "date": os.environ["DATE"],
+              "ci_run": "%s/%s/actions/runs/%s" % (os.environ["GITHUB_SERVER_URL"], os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]),
+              "files": {"varsto-fast-android-arm64.apk": {"sha256": sums[0]}},
+          }
+          open("dist/latest.json", "w").write(json.dumps(latest, indent=2) + "\n")
+          PY
+          ls -l dist
+      - name: Sign SHA256SUMS with the daily key (channel fast)
+        if: steps.tip.outputs.publish == 'true'
+        env:
+          DAILY_KEY_PEM: ${{ secrets.VARSTO_DAILY_KEY }}
+        run: |
+          [ -n "$DAILY_KEY_PEM" ] || { echo "::error::the secret VARSTO_DAILY_KEY of the daily environment is not set (ops/site/README.md)"; exit 1; }
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s\n' "$DAILY_KEY_PEM" > "$keydir/daily-key.pem"
+          sed -n 2p daily-key.pub | base64 -d | head -c 10 | tail -c 8 | od -An -v -tx1 | tr -d ' \n' > "$keydir/daily-key.id"
+          VARSTO_DAILY_KEY="$keydir/daily-key.pem" scripts/sign-daily.sh --build-id "$BUILD_ID" --channel fast dist/SHA256SUMS
+          scripts/sign-daily.sh --verify --channel fast dist/SHA256SUMS
+          (cd dist && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: steps.tip.outputs.publish == 'true'
+        with:
+          name: android-fast-assets
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish the pre-release fast
+        if: steps.tip.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "commit: $SHA"
+            echo "build: $BUILD_ID"
+            echo
+            echo "Rolling Android build of the main line (arm64 only), signed like the releases (APK) and with the daily key (SHA256SUMS.sig, channel fast)."
+            echo "Not a release; it is replaced by the next push to main."
+          } > notes.txt
+          for attempt in 1 2 3; do
+            gh release delete fast --yes --cleanup-tag 2>/dev/null || true
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/fast" 2>/dev/null || true
+            if gh release create fast dist/* --prerelease --latest=false --target "$SHA" \
+                 --title "Fast Android build $BUILD_ID" --notes-file notes.txt; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::could not publish the release fast"
+          exit 1

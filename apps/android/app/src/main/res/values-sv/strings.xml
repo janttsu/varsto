@@ -8,4 +8,10 @@
     <string name="file_not_shareable">Den här filen kan inte lämnas över till andra appar: %1$s</string>
     <string name="camera_uploading">Laddar upp %1$d av %2$d till %3$s</string>
     <string name="service_did_not_start">Varsto-tjänsten startade inte</string>
+    <string name="share_logs_action">Dela loggar</string>
+    <string name="shortcut_share_logs_short">Dela loggar</string>
+    <string name="shortcut_share_logs_long">Dela Varstos loggar</string>
+    <string name="service_stopped">Varsto stoppade i bakgrunden. Tryck för att starta det igen.</string>
+    <string name="camera_link_paused">Pausat medan telefonen är ansluten till kameran</string>
+    <string name="log_export_failed">Det gick inte att samla loggarna: %1$s</string>
 </resources>

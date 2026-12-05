@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! A long sync round lets a request in between files (spec section 88): the
+//! A long sync round lets a request in between files (spec section 94): the
 //! background service pushes a big folder slowly (`VARSTO_TEST_UPLOAD_DELAY_MS`
 //! slows every block it reads for upload down), a phone-style `POST /api/upload` comes
 //! in the middle and is answered within seconds while the round is still

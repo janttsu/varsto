@@ -38,7 +38,9 @@ permissions:
 # and a push run of the same commit do not queue behind each other.
 concurrency:
   group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
-  cancel-in-progress: false
+  # A newer push to a pull request supersedes the run before it; main, tag,
+  # daily and manual runs are never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # bash with pipefail everywhere, so `cmd | tee log` fails when cmd fails.
 defaults:
@@ -67,7 +69,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Packages for the build and the tests
         run: |
-          sudo apt-get update -qq
+          for i in 1 2 3 4 5; do sudo apt-get update -qq -o Acquire::Retries=3 && break; echo "apt-get update failed (try $i), the mirror may be syncing"; sleep 30; done
           sudo apt-get install -y -qq musl-tools mingw-w64 ffmpeg libdbus-1-dev zip python3-pil >/dev/null
           curl -fsS https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 || true
           rclone version | head -1 || true
@@ -238,7 +240,9 @@ jobs:
           targets: aarch64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
       - name: musl C compiler
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools >/dev/null
+        run: |
+          for i in 1 2 3 4 5; do sudo apt-get update -qq -o Acquire::Retries=3 && break; echo "apt-get update failed (try $i), the mirror may be syncing"; sleep 30; done
+          sudo apt-get install -y -qq musl-tools >/dev/null
       - name: Linux arm64 package
         run: website/build-release.sh aarch64-unknown-linux-musl 2>&1 | tee build.log
       - name: Smoke test the arm64 package

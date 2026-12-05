@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Foreground service type: specialUse, not dataSync. From Android 15 (targetSdk 35) a dataSync
+         service is stopped by the system after 6 hours in 24 (Service.onTimeout) and cannot be started
+         again until the user opens the app: no use for a sync that runs for days. specialUse has no
+         time limit; connectedDevice would need Bluetooth/USB/Wi-Fi-direct permissions Varsto does not
+         use. The app is sideloaded, so Play's review of the declared subtype does not apply. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Held (with a timeout) only while a sync, upload or import is running. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Asked for once, with an explanation, so that Android does not freeze the sync service. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Camera upload: read new photos and videos (asked for when the user turns it on),
@@ -39,8 +48,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="varsto" />
             </intent-filter>
+            <!-- Long-press the icon: "Share logs" (works without the page or the service). -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <service android:name=".VarstoService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- Collects and shares the logs in a process of its own, so that it works when the
+             page, the service shell or the service hang. No UI. -->
+        <activity android:name=".ShareLogsActivity" android:exported="false" android:process=":logs"
+            android:theme="@style/Theme.Varsto.Invisible" android:excludeFromRecents="true"
+            android:taskAffinity="" android:noHistory="true" />
+        <service android:name=".VarstoService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Continuous end-to-end encrypted file sync: runs the Varsto sync engine, a local web server for the app's page and peer-to-peer transfers for as long as the user keeps folders in sync, which can be days without the app on screen" />
+        </service>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="net.varsto.app.files"

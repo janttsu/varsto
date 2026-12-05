@@ -4,10 +4,12 @@ package net.varsto.app
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.graphics.drawable.Icon
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Environment
@@ -21,12 +23,23 @@ class VarstoService : Service() {
     private var camera: CameraUpload? = null
     private var conditions: Conditions? = null
     private val videoThumbs by lazy { VideoThumbs(this) }
+    private val keepAlive by lazy {
+        KeepAlive(this) { onCamera ->
+            // The notification says why nothing moves while the phone is on the camera's Wi-Fi.
+            getSystemService(NotificationManager::class.java)
+                .notify(1, notification(if (onCamera) localized(this).getString(R.string.camera_link_paused) else null))
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         AppLog.init(this)
+        running = true
+        val silent = KeepAlive.minutesSinceAlive(this)
+        AppLog.i("service", "previous \"alive\" line: ${if (silent < 0) "none recorded" else "$silent min ago"}")
+        ServiceWatchdog.schedule(this)
         AppLog.i("service", "VarstoService created (app ${appVersion()}, Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT})")
     }
 
@@ -38,11 +51,27 @@ class VarstoService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AppLog.d("service", "onStartCommand action=${intent?.action ?: "none"} startId=$startId")
-        startForeground(1, notification(null))
+        try {
+            // Android 14+: the type must be declared. specialUse, not dataSync: dataSync is
+            // cut off after 6 hours in 24 on Android 15+ (HANDOVER.md, Android keep-alive).
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(1, notification(null))
+            }
+        } catch (e: Exception) {
+            AppLog.e("service", "startForeground was refused", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        ServiceWatchdog.clearNotice(this)
         ensureRunning()
         // Network and battery for the service, which decides what may run now.
         val cond = conditions ?: Conditions(this).also { conditions = it }
         cond.start()
+        // The camera link (GoproLink) pauses sync: tell the service at once, joined or let go.
+        GoproLink.listener = { cond.requestPost(0) }
+        keepAlive.start()
         // Camera upload lives as long as this service; the interface pokes it after a settings change.
         val cam = camera ?: CameraUpload(this) { text ->
             getSystemService(NotificationManager::class.java).notify(1, notification(text))
@@ -111,12 +140,28 @@ class VarstoService : Service() {
             .setContentText(text ?: localized(this).getString(R.string.service_running))
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(open)
+            // "Share logs": works when the page or the service is stuck (own process, no service involved).
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_launcher_foreground),
+                    localized(this).getString(R.string.share_logs_action),
+                    PendingIntent.getActivity(this, 1, LogExport.intent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                ).build()
+            )
             .setOngoing(true)
             .build()
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        AppLog.i("service", "the app's task was removed (swiped away); the service keeps running")
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        running = false
         AppLog.i("service", "VarstoService destroyed: stopping the service process")
+        GoproLink.listener = null
+        keepAlive.stop()
         camera?.stop()
         conditions?.stop()
         videoThumbs.stop()
@@ -128,6 +173,12 @@ class VarstoService : Service() {
     companion object {
         /** Start (or poke) the service to look for new photos and videos now. */
         const val ACTION_CAMERA_SCAN = "net.varsto.app.CAMERA_SCAN"
+
+        /** Started by [ServiceWatchdog] after finding the service gone. */
+        const val ACTION_WATCHDOG = "net.varsto.app.WATCHDOG"
+
+        /** The service is created and not destroyed (this process). */
+        @Volatile var running = false
 
         /** Where plain-file folders go: Internal storage/Varsto. */
         @Suppress("DEPRECATION")

@@ -121,6 +121,8 @@ class MainActivity : AppCompatActivity() {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         ContextCompat.startForegroundService(this, Intent(this, VarstoService::class.java))
+        ServiceWatchdog.schedule(this)
+        ServiceWatchdog.clearNotice(this)
         pendingLink = linkOf(intent)
         // Back goes through the page first: it closes a dialog or goes to the previous view and
         // answers false only from the start view (or when it is not loaded), then the app leaves.
@@ -257,6 +259,30 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { applyFullscreen(on) }
         }
 
+        /** Android's battery optimisation does not apply to Varsto (so it is not frozen in the background). */
+        @JavascriptInterface
+        fun hasBatteryExemption(): Boolean = try {
+            getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) { false }
+
+        /** Ask for the exemption (the system's own dialog); when it is already given, open the list of exempt apps. */
+        @JavascriptInterface
+        fun requestBatteryExemption() {
+            AppLog.i("activity", "asking for the battery optimisation exemption")
+            handler.post {
+                try {
+                    if (hasBatteryExemption()) {
+                        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    } else {
+                        startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                    }
+                } catch (e: Exception) {
+                    AppLog.w("activity", "battery settings could not be opened", e)
+                    try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (e2: Exception) { AppLog.d("activity", "app settings", e2) }
+                }
+            }
+        }
+
         @JavascriptInterface
         fun hasAllFilesAccess(): Boolean =
             Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
@@ -309,6 +335,12 @@ class MainActivity : AppCompatActivity() {
                 val pm = getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager
                 pm.print("Varsto recovery package", web.createPrintDocumentAdapter("Varsto recovery package"), android.print.PrintAttributes.Builder().build())
             }
+        }
+
+        /** Collect the log files natively and open the share sheet: no service, no HTTP (LogExport). */
+        @JavascriptInterface
+        fun shareLogs() {
+            handler.post { startActivity(LogExport.intent(this@MainActivity)) }
         }
 
         @JavascriptInterface

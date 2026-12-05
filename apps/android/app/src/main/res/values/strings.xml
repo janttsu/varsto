@@ -9,4 +9,10 @@
     <string name="file_not_shareable">This file cannot be handed to other apps: %1$s</string>
     <string name="camera_uploading">Uploading %1$d of %2$d to %3$s</string>
     <string name="service_did_not_start">Varsto service did not start</string>
+    <string name="share_logs_action">Share logs</string>
+    <string name="shortcut_share_logs_short">Share logs</string>
+    <string name="shortcut_share_logs_long">Share Varsto logs</string>
+    <string name="service_stopped">Varsto stopped in the background. Tap to start it again.</string>
+    <string name="camera_link_paused">Paused while connected to the camera</string>
+    <string name="log_export_failed">Could not collect the logs: %1$s</string>
 </resources>
