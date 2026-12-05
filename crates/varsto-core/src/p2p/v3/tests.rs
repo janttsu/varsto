@@ -97,13 +97,43 @@ struct Dev {
     tls: quic::Identity,
 }
 
+/// K6 of test device `n`, the same in every test (a device is its number),
+/// so that every device's binder knows every other device's key.
+fn test_sk(n: u8) -> SigningKey {
+    static KEYS: std::sync::OnceLock<Mutex<HashMap<u8, Vec<u8>>>> = std::sync::OnceLock::new();
+    let mut m = KEYS.get_or_init(Default::default).lock().unwrap();
+    let raw = m
+        .entry(n)
+        .or_insert_with(|| SigningKey::generate().to_bytes());
+    SigningKey::from_bytes(raw).unwrap()
+}
+
+/// The K6 public keys of test devices 1 to 9.
+fn all_test_keys() -> BTreeMap<Id16, VerifyingKey> {
+    (1..=9u8).map(|n| ([n; 16], test_sk(n).public())).collect()
+}
+
 impl Dev {
     fn new(n: u8) -> Dev {
         Dev {
             id: [n; 16],
-            sk: SigningKey::generate(),
+            sk: test_sk(n),
             tls: quic::Identity::generate().unwrap(),
         }
+    }
+    fn binder(&self) -> Arc<Binder> {
+        Binder::new(
+            self.id,
+            SigningKey::from_bytes(&self.sk.to_bytes()).unwrap(),
+            all_test_keys(),
+        )
+        .unwrap()
+    }
+    fn responder(&self) -> Arc<Responder> {
+        Responder::new(self.device(), &self.tls.sha256, self.binder())
+    }
+    fn client(&self) -> Arc<Client> {
+        Client::new(self.device(), self.tls.clone(), self.binder())
     }
     fn device(&self) -> DeviceId {
         DeviceId::from_bytes(&self.id)
@@ -406,12 +436,7 @@ fn routes_are_raced_so_a_dead_first_address_costs_no_timeout() {
     // First a TEST-NET address that never answers (a peer's address on
     // another network), then the live one.
     body.lan_addrs = vec!["192.0.2.1".parse().unwrap(), "127.0.0.1".parse().unwrap()];
-    let peers = Peers::build_v3(
-        Client::new(b.device(), b.tls.clone()),
-        &dir_with(&b, vec![body]),
-        &[],
-        None,
-    );
+    let peers = Peers::build_v3(b.client(), &dir_with(&b, vec![body]), &[], None);
     let t = std::time::Instant::now();
     let (s, _) = peers.ask(&a.device(), "/p2p/info").unwrap();
     assert_eq!(s, 200);
@@ -429,7 +454,7 @@ fn routes_are_raced_so_a_dead_first_address_costs_no_timeout() {
 // ----- tokens -------------------------------------------------------------------
 
 fn responder_for(me: &Dev, others: &[&Dev]) -> Arc<Responder> {
-    let r = Responder::new(me.device(), &me.tls.sha256);
+    let r = me.responder();
     let mut dir = PeerDirectory::new(me.id, me.cert());
     for o in others {
         let mut body = o.body(1);
@@ -464,8 +489,9 @@ fn a_token_for_another_responder_connection_device_or_path_or_a_replay_is_refuse
     let ci = ConnInfo {
         cert: Some(b.cert()),
         exporter: Some(exp),
-        registration: false,
-    };
+        ..ConnInfo::default()
+    }
+    .bound_as(b.id);
     let path = "/p2p/info";
     let ask = |ci: &ConnInfo, tok: &str| r.handle(Some(&snap), ci, path, tok, "").0;
     let good = token::make(&exp, &b.id, &a.id, path, now());
@@ -597,7 +623,7 @@ fn tls_admits_only_certificates_named_by_an_accepted_peer_record() {
     let (a, b, c) = (Dev::new(1), Dev::new(2), Dev::new(3));
     let srv = tls_server(&a, responder_for(&a, &[&b]));
     let t = Duration::from_secs(3);
-    let client_b = Client::new(b.device(), b.tls.clone());
+    let client_b = b.client();
     let (s, body) = client_b
         .tcp_get(srv.addr, &a.tls.sha256, &a.device(), "/p2p/info", t)
         .unwrap();
@@ -608,7 +634,7 @@ fn tls_admits_only_certificates_named_by_an_accepted_peer_record() {
         .unwrap();
     assert_eq!(s, 200);
     // C's certificate is in no peer record of A's directory.
-    let client_c = Client::new(c.device(), c.tls.clone());
+    let client_c = c.client();
     let got = client_c.tcp_get(srv.addr, &a.tls.sha256, &a.device(), "/p2p/info", t);
     assert!(!matches!(got, Ok((200, _))), "{got:?}");
     // A server that is not the pinned one is not talked to.
@@ -624,18 +650,14 @@ fn an_unknown_certificate_asks_for_the_records_to_be_read_again() {
     let t = Duration::from_secs(3);
     assert!(!r.take_unknown());
     // A device of the directory knocks: nothing to read again.
-    Client::new(b.device(), b.tls.clone())
+    b.client()
         .tcp_get(srv.addr, &a.tls.sha256, &a.device(), "/p2p/info", t)
         .unwrap();
     assert!(!r.take_unknown());
     // C published its record after A's last read: its knock is noted once.
-    let got = Client::new(c.device(), c.tls.clone()).tcp_get(
-        srv.addr,
-        &a.tls.sha256,
-        &a.device(),
-        "/p2p/info",
-        t,
-    );
+    let got = c
+        .client()
+        .tcp_get(srv.addr, &a.tls.sha256, &a.device(), "/p2p/info", t);
     assert!(!matches!(got, Ok((200, _))));
     assert!(r.take_unknown());
     assert!(!r.take_unknown());
@@ -668,7 +690,7 @@ fn a_connection_that_never_finishes_its_handshake_is_closed_at_the_deadline() {
         started.elapsed()
     );
     // Meanwhile a device of the directory is served as usual.
-    let client = Client::new(b.device(), b.tls.clone());
+    let client = b.client();
     let (s, _) = client
         .tcp_get(
             srv.addr,
@@ -721,7 +743,8 @@ fn a_trickle_of_bytes_does_not_stretch_the_handshake_deadline() {
         "closed too soon ({elapsed:?}); the record should stay unfinished"
     );
     assert!(elapsed < limit, "closed after {elapsed:?}");
-    let (s, _) = Client::new(b.device(), b.tls.clone())
+    let (s, _) = b
+        .client()
         .tcp_get(
             srv.addr,
             &a.tls.sha256,
@@ -742,7 +765,7 @@ fn one_address_cannot_hold_every_connection_before_the_handshake() {
         .collect();
     // The accept loop reserves a slot per connection; wait until it has.
     std::thread::sleep(Duration::from_millis(500));
-    let client = Client::new(b.device(), b.tls.clone());
+    let client = b.client();
     let started = std::time::Instant::now();
     let refused = client.tcp_get(
         srv.addr,
@@ -788,8 +811,8 @@ fn a_token_of_another_tls_connection_is_refused() {
     let (a, b) = (Dev::new(1), Dev::new(2));
     let srv = tls_server(&a, responder_for(&a, &[&b]));
     let t = Duration::from_secs(3);
-    let (s1, e1) = tls::connect(&b.tls, srv.addr, &a.tls.sha256, t).unwrap();
-    let (s2, e2) = tls::connect(&b.tls, srv.addr, &a.tls.sha256, t).unwrap();
+    let (s1, e1) = tls::connect(&b.tls, &b.binder(), &a.id, srv.addr, &a.tls.sha256, t).unwrap();
+    let (s2, e2) = tls::connect(&b.tls, &b.binder(), &a.id, srv.addr, &a.tls.sha256, t).unwrap();
     assert_ne!(e1, e2);
     let path = "/p2p/info";
     let tok1 = token::make(&e1, &b.id, &a.id, path, now());
@@ -933,9 +956,9 @@ fn dir_with(me: &Dev, bodies: Vec<PeerBody>) -> PeerDirectory {
 #[test]
 fn quic_v3_serves_devices_of_the_directory_with_connection_bound_tokens() {
     let (a, b, c) = (Dev::new(1), Dev::new(2), Dev::new(3));
-    let ra = Responder::new(a.device(), &a.tls.sha256);
-    let rb = Responder::new(b.device(), &b.tls.sha256);
-    let rc = Responder::new(c.device(), &c.tls.sha256);
+    let ra = a.responder();
+    let rb = b.responder();
+    let rc = c.responder();
     let na = quic_node(&a, ra.clone());
     let nb = quic_node(&b, rb.clone());
     let nc = quic_node(&c, rc.clone());
@@ -943,22 +966,12 @@ fn quic_v3_serves_devices_of_the_directory_with_connection_bound_tokens() {
     na.set_known(ra.directory().infos());
     let dir_b = dir_with(&b, vec![quic_body(&a, &na)]);
     rb.set_directory(dir_b.clone());
-    let peers_b = Peers::build_v3(
-        Client::new(b.device(), b.tls.clone()),
-        &dir_b,
-        &[],
-        Some(nb.clone()),
-    );
+    let peers_b = Peers::build_v3(b.client(), &dir_b, &[], Some(nb.clone()));
     let (s, body) = peers_b.ask(&a.device(), "/p2p/info").unwrap();
     assert_eq!(s, 200, "{}", String::from_utf8_lossy(&body));
     // C knows A, but A's directory does not name C: the handshake fails.
     let dir_c = dir_with(&c, vec![quic_body(&a, &na)]);
-    let peers_c = Peers::build_v3(
-        Client::new(c.device(), c.tls.clone()),
-        &dir_c,
-        &[],
-        Some(nc.clone()),
-    );
+    let peers_c = Peers::build_v3(c.client(), &dir_c, &[], Some(nc.clone()));
     assert!(!matches!(
         peers_c.ask(&a.device(), "/p2p/info"),
         Some((200, _))
@@ -975,11 +988,7 @@ fn quic_v3_serves_devices_of_the_directory_with_connection_bound_tokens() {
 #[test]
 fn a_relay_checks_the_askers_token_and_asks_with_its_own() {
     let (a, b, r) = (Dev::new(1), Dev::new(2), Dev::new(3));
-    let (ra, rb, rr) = (
-        Responder::new(a.device(), &a.tls.sha256),
-        Responder::new(b.device(), &b.tls.sha256),
-        Responder::new(r.device(), &r.tls.sha256),
-    );
+    let (ra, rb, rr) = (a.responder(), b.responder(), r.responder());
     let (na, nb, nr) = (
         quic_node(&a, ra.clone()),
         quic_node(&b, rb.clone()),
@@ -1002,7 +1011,7 @@ fn a_relay_checks_the_askers_token_and_asks_with_its_own() {
             .unwrap()
             .0
     };
-    let client_b = Client::new(b.device(), b.tls.clone());
+    let client_b = b.client();
     assert_eq!(ask(&|e| client_b.token(e, &r.device(), &via)), 200);
     // A token naming A (the final responder) is not one for the relay.
     assert_eq!(ask(&|e| client_b.token(e, &a.device(), &via)), 403);
@@ -1032,11 +1041,7 @@ fn status_for(peers: &Peers, dev: &Dev) -> p2p::PeerStatus {
 #[test]
 fn a_relayed_peer_goes_direct_once_its_address_answers_without_a_restart() {
     let (a, b, r) = (Dev::new(1), Dev::new(2), Dev::new(3));
-    let (ra, rb, rr) = (
-        Responder::new(a.device(), &a.tls.sha256),
-        Responder::new(b.device(), &b.tls.sha256),
-        Responder::new(r.device(), &r.tls.sha256),
-    );
+    let (ra, rb, rr) = (a.responder(), b.responder(), r.responder());
     let (na, nb, nr) = (
         quic_node(&a, ra.clone()),
         quic_node(&b, rb.clone()),
@@ -1071,7 +1076,7 @@ fn a_relayed_peer_goes_direct_once_its_address_answers_without_a_restart() {
         body.seq = seq;
         body
     };
-    let client_b = Client::new(b.device(), b.tls.clone());
+    let client_b = b.client();
     let table = |port: u16, seq: u64| {
         Peers::build_v3(
             client_b.clone(),
@@ -1157,7 +1162,7 @@ fn a_working_direct_route_is_never_raced_again() {
     let (a, b) = (Dev::new(1), Dev::new(2));
     let srv = tls_server(&a, responder_for(&a, &[&b]));
     let peers = Peers::build_v3(
-        Client::new(b.device(), b.tls.clone()),
+        b.client(),
         &dir_with(&b, vec![record_at(&a, srv.addr.port(), 1)]),
         &[],
         None,
@@ -1203,12 +1208,7 @@ fn an_address_that_leads_back_to_this_device_is_itself_not_a_refusal() {
     let na = quic_node(&a, ra);
     let mut body = record_at(&b, srv_a.addr.port(), 1);
     body.udp_local = vec![na.local_addr];
-    let peers = Peers::build_v3(
-        Client::new(a.device(), a.tls.clone()),
-        &dir_with(&a, vec![body]),
-        &[],
-        Some(na.clone()),
-    );
+    let peers = Peers::build_v3(a.client(), &dir_with(&a, vec![body]), &[], Some(na.clone()));
     assert!(peers.ask(&b.device(), "/p2p/info").is_none());
     assert!(peers.is_self_addr(srv_a.addr));
     assert!(peers.is_self_addr(na.local_addr));
@@ -1224,7 +1224,7 @@ fn an_address_that_leads_back_to_this_device_is_itself_not_a_refusal() {
     // ("connecting" while B never answered), and the address is kept.
     let srv_c = tls_server(&c, responder_for(&c, &[&a]));
     let peers = Peers::build_v3(
-        Client::new(a.device(), a.tls.clone()),
+        a.client(),
         &dir_with(&a, vec![record_at(&b, srv_c.addr.port(), 1)]),
         &[],
         None,
@@ -1250,7 +1250,7 @@ fn a_beacon_only_adds_an_address_to_a_device_with_a_record() {
             name: String::new(),
         },
     ];
-    let peers = Peers::build_v3(Client::new(a.device(), a.tls.clone()), &dir, &lan, None);
+    let peers = Peers::build_v3(a.client(), &dir, &lan, None);
     assert_eq!(peers.peers.len(), 1, "no record, no peer");
     assert_eq!(peers.peers[0].tcp[0], lan[0].addr);
     assert_eq!(peers.peers[0].cert_sha256, b.tls.sha256);
@@ -1259,63 +1259,90 @@ fn a_beacon_only_adds_an_address_to_a_device_with_a_record() {
 // ----- signed beacons ------------------------------------------------------------------
 
 #[test]
-fn unsigned_forged_foreign_or_replayed_beacons_are_ignored() {
+fn forged_foreign_stale_or_replayed_beacons_are_ignored() {
     use beacon::{encode, BeaconBook, Ignored};
     let (a, b, c) = (Dev::new(1), Dev::new(2), Dev::new(3));
     let tag = "aabbccddeeff00112233aabb";
-    let keys: HashMap<Id16, VerifyingKey> = [(b.id, b.sk.public())].into_iter().collect();
-    let key_of = |d: &Id16| keys.get(d).cloned();
+    // The vault key of epoch 2 and what the beacon key is derived from it.
+    let k3 = SecretKey::random();
+    let bk = beacon::beacon_key(&k3);
+    let key = (2u32, bk.clone());
+    let known = |d: &Id16| *d == b.id;
     let ip = "192.168.1.20".parse().unwrap();
     let mut book = BeaconBook::default();
-    let m5 = encode(tag, &b.id, 4000, 5, &b.sk);
-    let got = book.accept(&m5, ip, tag, &a.id, &key_of).unwrap();
+    let m5 = encode(tag, &b.id, 4000, 5, 2, &bk);
+    let got = book.accept(&m5, ip, tag, &a.id, &key, &known).unwrap();
     assert_eq!(got.device, b.device());
     assert_eq!(got.addr, "192.168.1.20:4000".parse().unwrap());
     assert_eq!(
-        book.accept(&m5, ip, tag, &a.id, &key_of),
+        book.accept(&m5, ip, tag, &a.id, &key, &known),
         Err(Ignored::Replayed)
     );
-    let m4 = encode(tag, &b.id, 4000, 4, &b.sk);
+    let m4 = encode(tag, &b.id, 4000, 4, 2, &bk);
     assert_eq!(
-        book.accept(&m4, ip, tag, &a.id, &key_of),
+        book.accept(&m4, ip, tag, &a.id, &key, &known),
         Err(Ignored::Replayed)
     );
-    let m6 = encode(tag, &b.id, 4000, 6, &b.sk);
-    assert!(book.accept(&m6, ip, tag, &a.id, &key_of).is_ok());
-    // Format 2's unsigned beacon, a changed port, another signer, C unknown.
-    let unsigned = format!("VARSTO1 {tag} {} 4000", hex::encode(b.id));
+    let m6 = encode(tag, &b.id, 4000, 6, 2, &bk);
+    assert!(book.accept(&m6, ip, tag, &a.id, &key, &known).is_ok());
+    // The beacon of format 3 (a signature), a changed port, a MAC under
+    // another key, a wrong epoch (even with the right key for it), C unknown.
+    let old = format!(
+        "VARSTO3 {tag} {} 4000 9 {}",
+        hex::encode(b.id),
+        "ab".repeat(64)
+    );
     assert_eq!(
-        book.accept(&unsigned, ip, tag, &a.id, &key_of),
+        book.accept(&old, ip, tag, &a.id, &key, &known),
         Err(Ignored::Malformed)
     );
-    let moved = encode(tag, &b.id, 4000, 9, &b.sk).replace(" 4000 ", " 4001 ");
+    let moved = encode(tag, &b.id, 4000, 9, 2, &bk).replace(" 4000 ", " 4001 ");
     assert_eq!(
-        book.accept(&moved, ip, tag, &a.id, &key_of),
-        Err(Ignored::BadSignature)
+        book.accept(&moved, ip, tag, &a.id, &key, &known),
+        Err(Ignored::BadMac)
     );
-    let forged = encode(tag, &b.id, 4000, 10, &c.sk);
+    let other_key = beacon::beacon_key(&SecretKey::random());
+    let forged = encode(tag, &b.id, 4000, 10, 2, &other_key);
     assert_eq!(
-        book.accept(&forged, ip, tag, &a.id, &key_of),
-        Err(Ignored::BadSignature)
+        book.accept(&forged, ip, tag, &a.id, &key, &known),
+        Err(Ignored::BadMac)
     );
-    let unknown = encode(tag, &c.id, 4000, 1, &c.sk);
+    let epoch1 = encode(tag, &b.id, 4000, 10, 1, &bk);
     assert_eq!(
-        book.accept(&unknown, ip, tag, &a.id, &key_of),
+        book.accept(&epoch1, ip, tag, &a.id, &key, &known),
+        Err(Ignored::WrongEpoch),
+        "an older epoch is ignored: a removed device holds nothing newer"
+    );
+    // The epoch is inside the MAC: relabelling a beacon of another epoch
+    // as this one does not verify.
+    let relabelled = encode(tag, &b.id, 4000, 10, 1, &bk).replace(" 1 ", " 2 ");
+    assert_eq!(
+        book.accept(&relabelled, ip, tag, &a.id, &key, &known),
+        Err(Ignored::BadMac)
+    );
+    let ahead = encode(tag, &b.id, 4000, 10, 3, &bk);
+    assert_eq!(
+        book.accept(&ahead, ip, tag, &a.id, &key, &known),
+        Err(Ignored::WrongEpoch)
+    );
+    let unknown = encode(tag, &c.id, 4000, 1, 2, &bk);
+    assert_eq!(
+        book.accept(&unknown, ip, tag, &a.id, &key, &known),
         Err(Ignored::UnknownDevice)
     );
-    let other_vault = encode("0011", &b.id, 4000, 11, &b.sk);
+    let other_vault = encode("0011", &b.id, 4000, 11, 2, &bk);
     assert_eq!(
-        book.accept(&other_vault, ip, tag, &a.id, &key_of),
+        book.accept(&other_vault, ip, tag, &a.id, &key, &known),
         Err(Ignored::OtherVault)
     );
-    let own = encode(tag, &a.id, 4000, 1, &a.sk);
+    let own = encode(tag, &a.id, 4000, 1, 2, &bk);
     assert_eq!(
-        book.accept(&own, ip, tag, &a.id, &key_of),
+        book.accept(&own, ip, tag, &a.id, &key, &known),
         Err(Ignored::Own)
     );
     // A forged beacon did not raise the seq: the real next one counts.
-    let m7 = encode(tag, &b.id, 4000, 7, &b.sk);
-    assert!(book.accept(&m7, ip, tag, &a.id, &key_of).is_ok());
+    let m7 = encode(tag, &b.id, 4000, 7, 2, &bk);
+    assert!(book.accept(&m7, ip, tag, &a.id, &key, &known).is_ok());
     assert!(m7.len() < 300, "fits a small datagram: {}", m7.len());
 }
 
@@ -1426,7 +1453,7 @@ fn heads_setup() -> HeadsSetup {
     let mut body_a = a.body(srv.addr.port());
     body_a.seq = 1;
     let dir_b = dir_with(&b, vec![body_a]);
-    let peers_b = Peers::build_v3(Client::new(b.device(), b.tls.clone()), &dir_b, &[], None);
+    let peers_b = Peers::build_v3(b.client(), &dir_b, &[], None);
     let trust = trust_of(&[&a, &b]);
     HeadsSetup {
         a,
@@ -1745,7 +1772,7 @@ fn a_peer_that_was_answering_is_asked_again_a_moment_after_a_failed_request() {
     let srv = object_server(&a, r.clone(), "127.0.0.1:0".parse().unwrap(), tmp.path());
     let addr = srv.addr;
     let peers = Peers::build_v3(
-        Client::new(b.device(), b.tls.clone()),
+        b.client(),
         &dir_with(&b, vec![record_at(&a, addr.port(), 1)]),
         &[],
         None,
@@ -1776,7 +1803,7 @@ fn a_peer_that_restarted_is_tried_again_on_a_new_record_a_sign_of_life_or_an_exp
     let r = responder_for(&a, &[&b]);
     // Find a free port, then leave it closed: the peer is restarting.
     let addr = object_server(&a, r.clone(), "127.0.0.1:0".parse().unwrap(), tmp.path()).addr;
-    let client = Client::new(b.device(), b.tls.clone());
+    let client = b.client();
     let table = |seq| {
         Peers::build_v3(
             client.clone(),
@@ -1863,12 +1890,7 @@ fn peers_that_are_gone_cost_one_timeout_together_and_rest_longer_each_time() {
         .map(|(d, h)| record_at(d, h.addr.port(), 1))
         .collect();
     bodies.push(record_at(&a, srv.addr.port(), 1));
-    let peers = Peers::build_v3(
-        Client::new(b.device(), b.tls.clone()),
-        &dir_with(&b, bodies),
-        &[],
-        None,
-    );
+    let peers = Peers::build_v3(b.client(), &dir_with(&b, bodies), &[], None);
     // Each of the six costs a handshake timeout (3 s); in turn that was
     // 18 s before the live one was even asked.
     let t = std::time::Instant::now();
@@ -1908,7 +1930,7 @@ fn a_peer_that_lacked_the_blocks_is_asked_again_once_it_holds_them_and_holders_s
     let sa = object_server(&a, responder_for(&a, &[&b]), any, ta.path());
     let sc = object_server(&c, responder_for(&c, &[&b]), any, tc.path());
     let peers = Arc::new(Peers::build_v3(
-        Client::new(b.device(), b.tls.clone()),
+        b.client(),
         &dir_with(
             &b,
             vec![
@@ -1963,4 +1985,370 @@ fn a_peer_that_lacked_the_blocks_is_asked_again_once_it_holds_them_and_holders_s
     });
     let (from_a, from_c) = *counts.lock().unwrap();
     assert!(from_a > 0 && from_c > 0, "A {from_a}, C {from_c}");
+}
+
+// ----- post-quantum key exchange, session binding (spec section 90) ------------------
+
+/// A TLS 1.3 client config like the device's, but with the stock ring
+/// provider (X25519, P-256, P-384 only): what a client without the private
+/// hybrid group looks like.
+fn stock_client_config(d: &Dev, expected: &str) -> Arc<quinn::rustls::ClientConfig> {
+    let prov = Arc::new(quinn::rustls::crypto::ring::default_provider());
+    let mut cfg = quinn::rustls::ClientConfig::builder_with_provider(prov.clone())
+        .with_protocol_versions(&[&quinn::rustls::version::TLS13])
+        .unwrap()
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(quic::PinnedServer {
+            expected: expected.to_string(),
+            own: d.tls.sha256.clone(),
+            algs: prov.signature_verification_algorithms,
+        }))
+        .with_client_auth_cert(
+            vec![quinn::rustls::pki_types::CertificateDer::from(
+                d.tls.cert.clone(),
+            )],
+            quinn::rustls::pki_types::PrivateKeyDer::Pkcs8(d.tls.key.clone().into()),
+        )
+        .unwrap();
+    cfg.alpn_protocols = vec![ALPN.to_vec()];
+    Arc::new(cfg)
+}
+
+#[test]
+fn a_classical_only_handshake_is_refused_over_tcp_quic_and_towards_stock_servers() {
+    let (a, b) = (Dev::new(1), Dev::new(2));
+    let ra = responder_for(&a, &[&b]);
+    // TCP: a stock client of a directory device gets no session.
+    let srv = tls_server(&a, ra.clone());
+    let mut sock = std::net::TcpStream::connect(srv.addr).unwrap();
+    sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut conn = quinn::rustls::ClientConnection::new(
+        stock_client_config(&b, &a.tls.sha256),
+        quinn::rustls::pki_types::ServerName::try_from("varsto").unwrap(),
+    )
+    .unwrap();
+    let mut failed = false;
+    while conn.is_handshaking() {
+        if conn.complete_io(&mut sock).is_err() {
+            failed = true;
+            break;
+        }
+    }
+    assert!(failed, "the handshake without the hybrid group fails");
+    // QUIC: the same.
+    let node = quic_node(&a, ra.clone());
+    node.set_known(ra.directory().infos());
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let _in_rt = rt.enter();
+    let ep = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+    let cfg = quinn::ClientConfig::new(Arc::new(
+        quinn::crypto::rustls::QuicClientConfig::try_from(stock_client_config(&b, &a.tls.sha256))
+            .unwrap(),
+    ));
+    let got = rt.block_on(async {
+        let c = ep.connect_with(cfg, node.local_addr, "varsto").unwrap();
+        tokio::time::timeout(Duration::from_secs(5), c).await
+    });
+    assert!(
+        !matches!(got, Ok(Ok(_))),
+        "no QUIC session without the group"
+    );
+    // Towards a stock server: our client does not fall back to a classical
+    // group either (a thread plays a server that has only the ring groups).
+    let stock = quinn::rustls::ServerConfig::builder_with_provider(Arc::new(
+        quinn::rustls::crypto::ring::default_provider(),
+    ))
+    .with_protocol_versions(&[&quinn::rustls::version::TLS13])
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(
+        vec![quinn::rustls::pki_types::CertificateDer::from(
+            a.tls.cert.clone(),
+        )],
+        quinn::rustls::pki_types::PrivateKeyDer::Pkcs8(a.tls.key.clone().into()),
+    )
+    .unwrap();
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    let stock = Arc::new(stock);
+    let th = std::thread::spawn(move || {
+        let (mut s, _) = l.accept().unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut c = quinn::rustls::ServerConnection::new(stock).unwrap();
+        while c.is_handshaking() {
+            if c.complete_io(&mut s).is_err() {
+                return false;
+            }
+        }
+        true
+    });
+    let got = tls::connect(
+        &b.tls,
+        &b.binder(),
+        &a.id,
+        addr,
+        &a.tls.sha256,
+        Duration::from_secs(3),
+    );
+    assert!(got.is_err(), "no classical fallback towards a stock server");
+    assert!(
+        !th.join().unwrap(),
+        "the stock server saw the handshake fail"
+    );
+}
+
+/// A handshaken session of `d` to the TLS server at `addr`, with no binding
+/// sent: what a client does that holds the certificate key and nothing else.
+fn unbound_session(
+    d: &Dev,
+    addr: SocketAddr,
+    expected: &str,
+) -> (
+    quinn::rustls::StreamOwned<quinn::rustls::ClientConnection, std::net::TcpStream>,
+    [u8; 32],
+    [u8; 32],
+) {
+    let cfg = tls::client_config(&d.tls, expected).unwrap();
+    let mut sock = std::net::TcpStream::connect(addr).unwrap();
+    sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut conn = quinn::rustls::ClientConnection::new(
+        cfg,
+        quinn::rustls::pki_types::ServerName::try_from("varsto").unwrap(),
+    )
+    .unwrap();
+    while conn.is_handshaking() {
+        conn.complete_io(&mut sock).unwrap();
+    }
+    let token_exp = conn
+        .export_keying_material([0u8; 32], EXPORTER_LABEL, Some(b""))
+        .unwrap();
+    let bind_exp = conn
+        .export_keying_material([0u8; 32], bind::BIND_EXPORTER_LABEL, Some(b""))
+        .unwrap();
+    (
+        quinn::rustls::StreamOwned::new(conn, sock),
+        token_exp,
+        bind_exp,
+    )
+}
+
+fn session_of(d: &Dev, server: &Dev, exporter: [u8; 32]) -> bind::Session {
+    bind::Session {
+        exporter,
+        client_cert: d.cert(),
+        server_cert: server.cert(),
+        client_device: d.id,
+        server_device: server.id,
+    }
+}
+
+#[test]
+fn a_peer_holding_only_the_certificate_key_is_served_nothing() {
+    let (a, b) = (Dev::new(1), Dev::new(2));
+    let srv = tls_server(&a, responder_for(&a, &[&b]));
+    let path = "/p2p/info";
+    let t = Duration::from_secs(3);
+    // The thief has B's certificate and key, and a K6 of its own.
+    let thief = Binder::new(b.id, SigningKey::generate(), all_test_keys()).unwrap();
+    let e = tls::connect(&b.tls, &thief, &a.id, srv.addr, &a.tls.sha256, t)
+        .map(|_| ())
+        .expect_err("a session bound with the wrong K6 is refused");
+    assert!(format!("{e:#}").contains("binding"), "{e:#}");
+    // Skipping the binding: a valid token for this very connection still
+    // gets nothing, and not a byte of the snapshot.
+    let (s, token_exp, _) = unbound_session(&b, srv.addr, &a.tls.sha256);
+    let tok = token::make(&token_exp, &b.id, &a.id, path, now());
+    let (status, body, _) =
+        p2p::exchange(s, srv.addr, path, &format!("X-Varsto-Auth: {tok}\r\n")).unwrap();
+    assert_eq!(status, 403);
+    assert!(
+        String::from_utf8_lossy(&body).contains("not bound"),
+        "{}",
+        String::from_utf8_lossy(&body)
+    );
+    // The same thief towards a server holding A's certificate key only
+    // (no K6 of A): the honest client B refuses to send a token to it.
+    let fake_a = Responder::new(
+        a.device(),
+        &a.tls.sha256,
+        Binder::new(a.id, SigningKey::generate(), all_test_keys()).unwrap(),
+    );
+    let dir = responder_for(&a, &[&b]).directory();
+    fake_a.set_directory(PeerDirectory::clone(&dir));
+    let fake = tls_server(&a, fake_a);
+    let e = b
+        .client()
+        .tcp_get(fake.addr, &a.tls.sha256, &a.device(), path, t)
+        .map(|_| ())
+        .expect_err("an impostor server without A's K6 gets no request");
+    assert!(format!("{e:#}").contains("binding"), "{e:#}");
+    // A K6 without the post-quantum half cannot bind at all: neither as a
+    // signer nor as a trusted key.
+    let legacy = SigningKey::from_bytes(&[7u8; 32]).unwrap();
+    assert!(Binder::new(
+        b.id,
+        SigningKey::from_bytes(&[7u8; 32]).unwrap(),
+        BTreeMap::new()
+    )
+    .is_err());
+    let session = session_of(&b, &a, [1u8; 32]);
+    let classical = BTreeMap::from([(b.id, legacy.public())]);
+    let binder = Binder::new(a.id, SigningKey::generate(), classical).unwrap();
+    let ed_only = legacy.sign_ed25519(b"x").to_vec();
+    assert!(binder
+        .verify(bind::Role::Client, &session, &b.id, &ed_only)
+        .is_err());
+    assert!(binder
+        .verify(bind::Role::Client, &session, &b.id, &legacy.sign(b"x"))
+        .is_err());
+}
+
+#[test]
+fn a_binding_replayed_on_another_connection_or_role_is_refused() {
+    let (a, b) = (Dev::new(1), Dev::new(2));
+    let srv = tls_server(&a, responder_for(&a, &[&b]));
+    let (s1, _, bind1) = unbound_session(&b, srv.addr, &a.tls.sha256);
+    let (s2, _, bind2) = unbound_session(&b, srv.addr, &a.tls.sha256);
+    assert_ne!(bind1, bind2);
+    let binder = b.binder();
+    let header = |role, exp| hex::encode(binder.sign(role, &session_of(&b, &a, exp)));
+    let ask = |s, h: String| {
+        let (status, body, _) = p2p::exchange(
+            s,
+            srv.addr,
+            bind::BIND_PATH,
+            &format!("{}: {h}\r\n", bind::BIND_HEADER),
+        )
+        .unwrap();
+        (status, String::from_utf8_lossy(&body).to_string())
+    };
+    // Connection 1's binding on connection 2: refused.
+    let good1 = header(bind::Role::Client, bind1);
+    let (status, why) = ask(s2, good1.clone());
+    assert_eq!(status, 403, "{why}");
+    // The server-role signature (what the server would send) on the
+    // client's side of connection 1: refused.
+    let (status, _) = ask(s1, header(bind::Role::Server, bind1));
+    assert_eq!(status, 403);
+    // A fresh connection accepts its own binding once, and not twice.
+    let (mut s3, _, bind3) = unbound_session(&b, srv.addr, &a.tls.sha256);
+    let h = header(bind::Role::Client, bind3);
+    let (s, bd, kept) = p2p::exchange(
+        &mut s3,
+        srv.addr,
+        bind::BIND_PATH,
+        &format!("{}: {h}\r\n", bind::BIND_HEADER),
+    )
+    .unwrap();
+    assert_eq!(s, 200);
+    assert_eq!(bd.len(), 64 + 4627, "the server's hybrid signature");
+    assert!(kept.is_some());
+    let (status, _, _) = p2p::exchange(
+        &mut s3,
+        srv.addr,
+        bind::BIND_PATH,
+        &format!("{}: {h}\r\n", bind::BIND_HEADER),
+    )
+    .unwrap();
+    assert_eq!(status, 403, "bound already");
+    // Every field of the session matters: another certificate hash or
+    // another peer id in the signed message does not verify.
+    let sess = session_of(&b, &a, bind3);
+    let sig = binder.sign(bind::Role::Client, &sess);
+    let verifier = a.binder();
+    verifier
+        .verify(bind::Role::Client, &sess, &b.id, &sig)
+        .unwrap();
+    for bad in [
+        bind::Session {
+            client_cert: [1; 32],
+            ..sess
+        },
+        bind::Session {
+            server_cert: [1; 32],
+            ..sess
+        },
+        bind::Session {
+            exporter: [1; 32],
+            ..sess
+        },
+        bind::Session {
+            server_device: [9; 16],
+            ..sess
+        },
+        bind::Session {
+            client_device: [9; 16],
+            ..sess
+        },
+    ] {
+        assert!(verifier
+            .verify(bind::Role::Client, &bad, &b.id, &sig)
+            .is_err());
+    }
+    assert!(verifier
+        .verify(bind::Role::Server, &sess, &b.id, &sig)
+        .is_err());
+}
+
+#[test]
+fn quic_serves_nothing_before_the_binding_and_refuses_a_replayed_one() {
+    let (a, b) = (Dev::new(1), Dev::new(2));
+    let (ra, rb) = (a.responder(), b.responder());
+    let (na, nb) = (quic_node(&a, ra.clone()), quic_node(&b, rb.clone()));
+    ra.set_directory(dir_with(&a, vec![quic_body(&b, &nb)]));
+    rb.set_directory(dir_with(&b, vec![quic_body(&a, &na)]));
+    for (n, r) in [(&na, &ra), (&nb, &rb)] {
+        n.set_known(r.directory().infos());
+    }
+    let path = "/p2p/info";
+    let get = |conn: &quinn::Connection, bind: Option<&str>| {
+        let exp = quic::exporter(conn).unwrap();
+        let tok = token::make(&exp, &b.id, &a.id, path, now());
+        nb.raw_get(conn, path, &tok, bind).unwrap()
+    };
+    // No binding: a token valid for the connection serves nothing.
+    let c1 = nb.connect_unbound(na.local_addr, &a.tls.sha256).unwrap();
+    let (status, body) = get(&c1, None);
+    assert_eq!(status, 403);
+    assert!(String::from_utf8_lossy(&body).contains("not bound"));
+    // Connection 1's binding on connection 2: refused, and nothing served.
+    let (_, h1) = nb.bind_header(&c1, &a.tls.sha256).unwrap();
+    let c2 = nb.connect_unbound(na.local_addr, &a.tls.sha256).unwrap();
+    let (status, _) = nb.raw_get(&c2, bind::BIND_PATH, "", Some(&h1)).unwrap();
+    assert_eq!(status, 403);
+    assert_eq!(get(&c2, None).0, 403);
+    // The binding made for connection 2 opens it, and only it.
+    let (_, h2) = nb.bind_header(&c2, &a.tls.sha256).unwrap();
+    let (status, answer) = nb.raw_get(&c2, bind::BIND_PATH, "", Some(&h2)).unwrap();
+    assert_eq!(status, 200);
+    assert_eq!(answer.len(), 64 + 4627);
+    assert_eq!(get(&c2, None).0, 200);
+    assert_eq!(get(&c1, None).0, 403, "connection 1 is still unbound");
+    // A thief holding B's certificate key but not B's K6: its node cannot
+    // bind, so a request through it fails.
+    let thief = Responder::new(
+        b.device(),
+        &b.tls.sha256,
+        Binder::new(b.id, SigningKey::generate(), all_test_keys()).unwrap(),
+    );
+    let nt = quic_node(&b, thief.clone());
+    thief.set_directory(dir_with(&b, vec![quic_body(&a, &na)]));
+    nt.set_known(thief.directory().infos());
+    let e = nt
+        .request_with(na.local_addr, &a.tls.sha256, path, false, &|e| {
+            token::make(e, &b.id, &a.id, path, now())
+        })
+        .map(|_| ())
+        .expect_err("a node without B's K6 is not served");
+    assert!(format!("{e:#}").contains("binding"), "{e:#}");
+    // The honest node is served, over a bound connection of its own.
+    let (status, _) = nb
+        .request_with(na.local_addr, &a.tls.sha256, path, false, &|e| {
+            token::make(e, &b.id, &a.id, path, now())
+        })
+        .unwrap();
+    assert_eq!(status, 200);
 }
