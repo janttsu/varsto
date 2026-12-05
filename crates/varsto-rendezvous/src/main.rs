@@ -87,6 +87,9 @@ struct Args {
     /// Most blob bytes held in all (memory bound).
     #[arg(long, env = "VARSTO_RV_MAX_BYTES", default_value_t = Config::default().max_bytes)]
     max_bytes: usize,
+    /// Memory bound of letters, cards and receipts (bytes).
+    #[arg(long, env = "VARSTO_RV_MAX_LETTER_BYTES", default_value_t = Config::default().max_letter_bytes)]
+    max_letter_bytes: usize,
     /// Do not offer the relay.
     #[arg(long, env = "VARSTO_RV_NO_RELAY")]
     no_relay: bool,
@@ -186,6 +189,7 @@ fn main() -> anyhow::Result<()> {
         max_controls_per_ip: a.max_controls_per_ip,
         max_slots: a.max_slots,
         max_bytes: a.max_bytes,
+        max_letter_bytes: a.max_letter_bytes,
         relay_total_rate: a.relay_total_rate,
         relay_tag_bytes: a.relay_tag_bytes,
         grace: Duration::from_secs(a.grace),

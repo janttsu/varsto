@@ -4,6 +4,18 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/letters-any-user` (2026-12-03)
+
+Work package 6 of the crypto plan (spec section 93, `docs/api-letters.md`), stacked on `feat/format4-core` (#186), `feat/pairing-rendezvous-hybrid` (#187) and `feat/device-key-rotation` (#190): retarget the PR to `main` once those merge. Does not depend on the transport package.
+
+- Core: `contacts.rs` (card, short code `vcc1.`, six words), `letterbox.rs` (everything stateful: contacts, letters, quarantine, outbox, pickup `cycle`, `craft` helpers for tests, state in `state/letterbox.json` and `state/letterbox-out/`), `sanitize.rs` (the receiver's HTML allow-list), `letterapi.rs` (the routes, shared by the service and the direct CLI path, `Hooks` supplies the identity), `engine/letters.rs` (`letter_identity`). `messages.rs` `LetterBody.format`.
+- Rendezvous: slot kinds `card`, `letter_intro`, `letter` in `rendezvous/proto.rs`, tag binding `bound_tag`, per-kind caps, the server's global letter cap (`--max-letter-bytes`) and oldest-first eviction in `registry.rs`.
+- CLI/service: `letters_cmd.rs` (`contact`, `letter`; without a service the command runs the API handler itself and delivers at once), `letters_service.rs` (engine-free routes, cached `Identity` snapshot because the state may be busy, worker thread on the 180 s cycle, `letters.changed` event). UI: Contacts page (`ui/index.html`, `app.js`, strings in the five `i18n/*.json`).
+- Deviations from the plan: separate Kinds instead of one kind with two cap sets; the intro is a compact custom blob, not a SignedRecord; "stranger cannot fill a tag" is done by binding the tag to the owner key hash; intro tag cap 32 (not 8) with FIFO eviction; no rotation chain for cards (a changed card needs the words compared again).
+- Tests: `crates/varsto-rendezvous/tests/letters.rs` (10), `crates/varsto-cli/tests/letters_cli.rs` (about 90 s: engine starts with 256 MiB Argon2id), unit tests in the new modules.
+- Review fixes: `Card.proofs` (per-device proof of possession, engine card lists only this device), revoked devices excluded, `accepts_update` refuses a changed device set, rendezvous registry keyed `(Kind, Tag)` with `put_from` source quotas, `Book.invalid` list, quarantine per-key cap and `flagged` (`quarantine keep`), `letters_cmd::clean` for terminal output.
+- Not verified: Android/iOS builds, a real public rendezvous server, the Contacts page in a browser (JS syntax checked, strings covered by `interface_translations_cover_the_page`, no screenshot).
+
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
 Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.
@@ -14,7 +26,6 @@ Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/fo
 - Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
 - Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
 
-||||||| 9294f16b
 ## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
 
 Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
@@ -22,6 +33,17 @@ Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-co
 - Pairing (`pair/v3.rs`): hello `v` 4 with an ephemeral hybrid KEM key `eph` (held by `PairingKeys`, passed to `JoinKeys.eph`); the offerer answers `kem_ct`; `mixed_key` derives the session key from the SPAKE2 key, KEM secret, ciphertext and transcript. `words_of_hello` gives the six words; `PairingKeys::fingerprint(name)` now takes the device name. Callers of `JoinKeys` literals must add `eph`.
 - Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
 - Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
+
+
+## Branch `feat/device-key-rotation` (2026-12-03)
+
+Work package 5 of the crypto plan: device key rotation, on top of `feat/format4-core` (retarget the PR to `main` once that merges). Spec section 92.
+
+- A device id is `BLAKE3(enrolment K6)[..16]` (the K8 is not hashed in on purpose, see the spec). `DeviceRecord` carries `enrol_sign_pub`; `record::accept` no longer ties a `device` record's embedded key to the id (the body's check does), and gained the defaulted `RecordTrust::signer_keys_at` hook, the one edit outside this package's files besides `record/kinds.rs` (new kind `DeviceKey` = 31) and `record/tests.rs`.
+- `membership3/rotation.rs` has the body, the two signatures and `all_stream_cuts`; `DeviceRegistry::rebuild` builds the key chain (`eras`, `rotations_of`, `signing_key_at`, `signing_keys`) and is re-run after a read of the revocations (a removed device's rotations count up to its cut-off, which `signed_stream_cuts` now lists for `vault/device-keys/`). `Membership::rotate_keys` writes the rotation, the device record and a self-grant per folder; `Membership::open_as` takes the stable id (the engine passes `me3()`; `open_with_admins` still derives it from the key).
+- Engine: `engine/rotation.rs` (`rotate_device_keys`, pending keys in `rotation-pending.enc`, `reanchor_ledger3`, `device_key_state`), ledger code takes the key in force per batch (`batch_signer3`, `own_signing_keys3`). CLI `device rotate-keys`, API `POST /api/device/rotate-keys`.
+- Not done: member devices of other people's vaults (their ids come from the request code's keys); `p2p_catch_up` and member views verify peer batches with the key in force only (leave to the transport package: a TODO, `engine/p2p3.rs` and `p2p/**` are untouched); vault grants are not re-sealed (the vault keys are held locally); no UI button yet.
+- Tests: `membership3::tests` (three rotation tests), `crates/varsto-core/tests/rotation.rs` (slow: each engine start unlocks with 256 MiB Argon2id).
 
 ## Branch `feat/format4-core` (2026-12-03)
 

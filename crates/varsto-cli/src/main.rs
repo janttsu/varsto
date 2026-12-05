@@ -30,6 +30,8 @@ mod import;
 mod import_jobs;
 mod import_jobs_cmd;
 mod import_remote;
+mod letters_cmd;
+mod letters_service;
 mod logcmd;
 mod notifications;
 mod notify_api;
@@ -524,6 +526,18 @@ enum Cmd {
         #[command(subcommand)]
         cmd: MessageCmd,
     },
+    /// People you can write to without sharing anything with them: your
+    /// contact card and code, adding, verifying and removing contacts.
+    Contact {
+        #[command(subcommand)]
+        cmd: letters_cmd::ContactCmd,
+    },
+    /// Letters to those contacts, through the rendezvous service: send,
+    /// read, wait for new ones, and decide who may reach your inbox.
+    Letter {
+        #[command(subcommand)]
+        cmd: letters_cmd::LetterCmd,
+    },
     /// Find files by their analysis, tags and path (every word must match).
     Search {
         /// Words to look for (case-insensitive).
@@ -593,6 +607,15 @@ enum DeviceCmd {
         /// contents when it next reaches a storage.
         #[arg(long)]
         wipe: bool,
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Replace this device's signing key (K6) and key-exchange key (K8) with
+    /// new ones. The device keeps its id; the other devices take the new
+    /// keys from a record signed by both the old and the new key, and refuse
+    /// the old key for anything written after the rotation. A removed device
+    /// cannot rotate its keys.
+    RotateKeys {
         #[arg(long)]
         yes: bool,
     },
@@ -2584,7 +2607,7 @@ fn letters_text(letters: &[varsto_core::messages::Letter]) -> String {
                 m.place,
                 if m.unread { "new  " } else { "" },
                 backup::fmt_utc(m.sent_utc),
-                who,
+                letters_cmd::clean(who),
                 &m.id[..8.min(m.id.len())]
             )
         })
@@ -5224,6 +5247,40 @@ fn run(cli: &Cli) -> Result<()> {
                     )
                 })?;
             }
+            DeviceCmd::RotateKeys { yes } => {
+                if !*yes {
+                    bail_usage::<()>(
+                        "this replaces this device's signing and key-exchange keys: the other devices accept the new ones from a record both keys sign and refuse the old signing key for anything written afterwards. Sync first. Run again with --yes",
+                    )?;
+                }
+                let report: varsto_core::engine::RotationReport =
+                    if let Some((sf, _)) = service::status(&home) {
+                        // The running service owns the keys file: let it do the change.
+                        let base = format!("http://127.0.0.1:{}", sf.port);
+                        let body = serde_json::json!({"passphrase": passphrase()?});
+                        let r = service::http_post(
+                            &format!("{base}/api/device/rotate-keys"),
+                            &sf.token,
+                            &body.to_string(),
+                        )?;
+                        serde_json::from_str(&r)
+                            .map_err(|_| anyhow!("unexpected answer from the service: {r}"))?
+                    } else {
+                        let pass = passphrase()?;
+                        let mut engine = Engine::open(&home, &pass)?;
+                        engine.rotate_device_keys(&pass)?
+                    };
+                print(cli, &report, |r| {
+                    format!(
+                        "rotated the keys of device {} (rotation {}); {} streams of the old key cut off, {} folders re-sealed, ledger re-anchored at batch {}",
+                        &r.device_id[..8],
+                        r.rotation,
+                        r.streams_cut,
+                        r.folders_resealed,
+                        r.ledger_checkpoint
+                    )
+                })?;
+            }
             DeviceCmd::List => {
                 let engine = open_engine(&home)?;
                 let list = engine.devices_list();
@@ -5567,6 +5624,8 @@ fn run(cli: &Cli) -> Result<()> {
         Cmd::Org { cmd } => run_org(cli, &home, cmd)?,
         Cmd::Analysis { cmd } => run_analysis(cli, &home, cmd)?,
         Cmd::Message { cmd } => run_message(cli, &home, cmd)?,
+        Cmd::Contact { cmd } => letters_cmd::run_contact(cli, &home, cmd)?,
+        Cmd::Letter { cmd } => letters_cmd::run_letter(cli, &home, cmd)?,
         Cmd::Search {
             query,
             folder,

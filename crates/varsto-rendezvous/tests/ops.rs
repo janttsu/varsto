@@ -99,13 +99,11 @@ fn replay_window_owner_and_rising_timestamps_are_enforced() {
         );
         let del = DeleteSlot::sign(tag, slot, &k, now() + 10);
         assert_eq!(status(addr, proto::PATH_DELETE, &del).await.0, 200);
-        // A tag keeps its kind: a pairing offer cannot join a peer tag.
+        // Tags are kept per kind: a pairing offer under a peer tag's name is
+        // a tag of its own and does not touch the peer slot.
         assert_eq!(status(addr, proto::PATH_PUT, &put(now() + 20)).await.0, 200);
         let pair = PutSlot::sign(Kind::Pair, tag, proto::PAIR_SLOT, &k, now(), 60, vec![1]);
-        assert_eq!(
-            status(addr, proto::PATH_PUT, &pair).await,
-            (409, Some(ErrorCode::TagFull))
-        );
+        assert_eq!(status(addr, proto::PATH_PUT, &pair).await.0, 200);
     });
     h.stop();
 }

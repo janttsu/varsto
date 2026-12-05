@@ -54,6 +54,9 @@ pub struct Config {
     /// Memory bounds of the registry.
     pub max_slots: usize,
     pub max_bytes: usize,
+    /// Memory bound of the letter kinds (cards, intros, letters, receipts)
+    /// inside `max_bytes`.
+    pub max_letter_bytes: usize,
     /// Most control connections at once, and per client address.
     pub max_controls: usize,
     pub max_controls_per_ip: usize,
@@ -90,6 +93,7 @@ impl Default for Config {
             relay: true,
             max_slots: 200_000,
             max_bytes: 1 << 30,
+            max_letter_bytes: registry::DEFAULT_MAX_LETTER_BYTES,
             max_controls: 50_000,
             max_controls_per_ip: 32,
             max_relays: 1_000,
