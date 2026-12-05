@@ -71,8 +71,8 @@ RWRxphXBFtyFQ0aTGjjipZHeP6fEyWAyyL37i2jpj2IErmxOnefFd5e/
 # second signature (there is no SLH-DSA verifier here; the updater on every
 # client does): it only checks that SHA256SUMS.slh is a well-formed signature
 # file made with the daily SLH-DSA key, and mirrors it. Key id in the comment.
-DAILY_SLH_PUBLIC_KEY = """untrusted comment: Varsto SLH-DSA-SHAKE-256s daily public key 92b134d1dd0bdf04 -- PLACEHOLDER, no private key exists, replace before merging (RELEASING.md)
-U3CSsTTR3QvfBOG/+r+KYW9rXKbnbDLl6LOerNN7fTXsj6cIUXwUEJTx/ETzC1TC438hJBUubYYwcgJq4om1w1qZdtrp9Hzngks=
+DAILY_SLH_PUBLIC_KEY = """untrusted comment: Varsto SLH-DSA-SHAKE-256s daily public key 83b1f2c227b0fe8f
+U3CDsfLCJ7D+jzSEyBNw0idh+04ZSygcc/KxqNVlB0heJQYFoCzRg+sWr9E83hmbsAPjmSy5p6DupNxMWN1b77IOigbCQzrDdac=
 """
 
 BUILD_ID = re.compile(r"^[0-9]{8}-[0-9a-f]{7,40}$")

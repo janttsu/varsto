@@ -24,11 +24,11 @@ section 89, RELEASING.md ("Two signatures"), CHANGELOG `## Unreleased`.
   optimisation for `slh-dsa`, `sha3`, `keccak`, `digest`, `hybrid-array` was
   added to the root `Cargo.toml`: unoptimised SLH-DSA signing takes minutes
   in the tests. Unaudited; say so publicly.
-- BLOCKER before merge: `release-key-slh.pub` and `daily-key-slh.pub` are
-  PLACEHOLDERS (no private key exists). Until the owner generates the real
-  keys (RELEASING.md) and sets the CI secret `VARSTO_DAILY_SLH_KEY`, no update
-  is accepted by a build of this code and the daily and fast publish steps
-  fail with a clear message. The key files in the tests are TEST keys derived
+- `release-key-slh.pub` (key id `89e67bc070620913`) and `daily-key-slh.pub`
+  (key id `83b1f2c227b0fe8f`) are the real public keys; the copy in
+  `ops/site/daily-sync.py` matches (a test checks it). Before the daily and
+  fast publish steps can sign, the CI secret `VARSTO_DAILY_SLH_KEY` must be
+  set (RELEASING.md); without it they fail with a clear message. The key files in the tests are TEST keys derived
   from fixed seeds.
 - Not verified: a full real release signing with the owner's keys; the daily
   and fast workflows on GitHub (only YAML-linted); builds for Android, iOS and

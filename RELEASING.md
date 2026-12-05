@@ -63,11 +63,11 @@ code, so it builds for Android, iOS and Windows like the rest). It has **not
 been independently audited**; that is the reason Ed25519 stays (both must be
 forged) and it is said here rather than hidden.
 
-**The two files in the repository are placeholders until the owner makes the
-real keys** (their comment says so; no private key exists for them, so
-nothing can be signed and no update is accepted until they are replaced).
+The files hold the real public keys: release key id `89e67bc070620913`,
+daily key id `83b1f2c227b0fe8f` (the id is in each file's untrusted comment).
+The private keys exist only on the owner's machines.
 
-#### Making the SLH-DSA keys (once per kind, owner)
+#### Making the SLH-DSA keys (once per kind, owner; again only to replace a key)
 
 On the machine that holds the Ed25519 keys (offline for the release key):
 
