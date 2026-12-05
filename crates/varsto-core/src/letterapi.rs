@@ -201,6 +201,11 @@ pub fn handle(
             lb.quarantine_drop(field(input, "id")?)?;
             Ok(json!({"ok": true}))
         }
+        "/api/letters/quarantine/keep" if post => {
+            let keep = input.get("keep").and_then(Value::as_bool).unwrap_or(true);
+            lb.quarantine_keep(field(input, "id")?, keep)?;
+            Ok(json!({"ok": true}))
+        }
         "/api/letters/settings" if get => Ok(settings(lb)?),
         "/api/letters/settings" if post => {
             if let Some(a) = opt(input, "accept") {

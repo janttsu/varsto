@@ -1,5 +1,7 @@
 {
  "strings": {
+  "Unverified name": "Vahvistamaton nimi",
+  "Do not keep": "Älä säilytä",
   "Contacts": "Yhteystiedot",
   "Your contact card": "Yhteystietokorttisi",
   "Give this code to someone who should be able to write to you, and read the six words out to them over a call or in person. They compare the words with what their Varsto shows.": "Anna tämä koodi henkilölle, jonka pitää voida kirjoittaa sinulle, ja lue hänelle kuusi sanaa puhelimessa tai kasvokkain. Hän vertaa sanoja siihen, mitä hänen Varstonsa näyttää.",

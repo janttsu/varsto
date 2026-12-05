@@ -1120,6 +1120,8 @@
     ]
   ],
   "strings": {
+  "Unverified name": "Непроверенное имя",
+  "Do not keep": "Не сохранять",
   "Contacts": "Контакты",
   "Your contact card": "Ваша контактная карточка",
   "Give this code to someone who should be able to write to you, and read the six words out to them over a call or in person. They compare the words with what their Varsto shows.": "Передайте этот код тому, кто должен иметь возможность вам писать, и прочитайте ему шесть слов по телефону или лично. Он сравнит слова с теми, что показывает его Varsto.",

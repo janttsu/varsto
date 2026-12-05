@@ -86,6 +86,18 @@ pub struct Card {
     /// The device whose K6 signed the card.
     pub signer: Id16,
     pub sig: Vec<u8>,
+    /// Proof of possession: for every device other than the signer, that
+    /// device's own K6 signature over the same bytes the signer signed. A
+    /// card cannot list a key whose holder did not agree to be on it.
+    #[serde(default)]
+    pub proofs: Vec<DeviceProof>,
+}
+
+/// One device's signature over the card it is listed on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceProof {
+    pub id: Id16,
+    pub sig: Vec<u8>,
 }
 
 impl Card {
@@ -111,13 +123,23 @@ impl Card {
             devices,
             signer,
             sig: Vec::new(),
+            proofs: Vec::new(),
         };
         card.sig = key.sign(&card.signed_bytes());
         card.check()?;
         Ok(card)
     }
 
-    fn signed_bytes(&self) -> Vec<u8> {
+    /// A card with the other devices' proofs (each `(id, signature)` made
+    /// by that device's K6 over [`Card::signed_bytes`]).
+    pub fn with_proofs(mut self, proofs: Vec<DeviceProof>) -> Result<Card> {
+        self.proofs = proofs;
+        self.check()?;
+        Ok(self)
+    }
+
+    /// What the signer and every other listed device sign.
+    pub fn signed_bytes(&self) -> Vec<u8> {
         let plain = (
             self.v,
             &self.name,
@@ -184,6 +206,20 @@ impl Card {
             d.verifying_key()?;
             d.encaps_key()?;
         }
+        let sb = self.signed_bytes();
+        for d in self.devices.iter().filter(|d| d.id != self.signer) {
+            let proof = self
+                .proofs
+                .iter()
+                .find(|p| p.id == d.id)
+                .ok_or_else(|| anyhow!("a device on the card did not sign it"))?;
+            d.verifying_key()?
+                .verify(crypto::SIG_ALG, &sb, &proof.sig)
+                .map_err(|_| anyhow!("a device on the card has a bad proof of possession"))?;
+        }
+        if self.proofs.len() != self.devices.len().saturating_sub(1) {
+            bail!("a proof on the card for a device it does not list");
+        }
         let signer = self
             .device(&self.signer)
             .ok_or_else(|| anyhow!("the card is signed by a device it does not list"))?;
@@ -215,6 +251,20 @@ impl Card {
         }
         if newer.serial <= self.serial {
             return Err("the card is not newer".into());
+        }
+        // A verified person vouched for these keys: another set of devices
+        // is a new card to compare, however it is signed.
+        let keys = |c: &Card| {
+            let mut v: Vec<(Id16, Vec<u8>, Vec<u8>)> = c
+                .devices
+                .iter()
+                .map(|d| (d.id, d.sign_pub.clone(), d.kem_pub.clone()))
+                .collect();
+            v.sort();
+            v
+        };
+        if keys(self) != keys(newer) {
+            return Err("the devices on the card changed: compare the six words again".into());
         }
         let known = self
             .device(&newer.signer)
@@ -489,5 +539,65 @@ mod tests {
         ] {
             assert!(ShortCode::parse(bad).is_err(), "{bad}");
         }
+    }
+
+    /// A card for two devices: `a` signs, `b` proves possession (or not).
+    fn two_device_card(a: &SigningKey, b: &SigningKey, proof_by: &SigningKey) -> Result<Card> {
+        let (ka, kb) = (DecapsKey::generate(), DecapsKey::generate());
+        let (da, db) = (device(a, &ka), device(b, &kb));
+        let mut c = Card {
+            v: CARD_VERSION,
+            name: "Ann".into(),
+            url: "http://127.0.0.1:9".into(),
+            mailbox: [7; 16],
+            serial: 1,
+            issued: 1_800_000_000,
+            devices: vec![da.clone(), db.clone()],
+            signer: da.id,
+            sig: Vec::new(),
+            proofs: Vec::new(),
+        };
+        c.sig = a.sign(&c.signed_bytes());
+        c.proofs = vec![DeviceProof {
+            id: db.id,
+            sig: proof_by.sign(&c.signed_bytes()),
+        }];
+        c.check().map(|_| c)
+    }
+
+    #[test]
+    fn a_device_on_a_card_must_prove_it_holds_its_key() {
+        let (a, b, other) = (
+            SigningKey::generate(),
+            SigningKey::generate(),
+            SigningKey::generate(),
+        );
+        // The other device signed: fine.
+        let c = two_device_card(&a, &b, &b).unwrap();
+        assert_eq!(Card::decode(&c.encode()).unwrap(), c);
+        // Someone else's signature in its place: refused.
+        assert!(two_device_card(&a, &b, &other).is_err());
+        // No proof at all: refused.
+        let mut none = c.clone();
+        none.proofs.clear();
+        assert!(none.check().is_err());
+        // A proof for a device the card does not list: refused.
+        let mut extra = c.clone();
+        extra.proofs.push(DeviceProof {
+            id: [9; 16],
+            sig: vec![0; 4],
+        });
+        assert!(extra.check().is_err());
+    }
+
+    #[test]
+    fn a_changed_set_of_devices_is_never_a_silent_update() {
+        let (a, b) = (SigningKey::generate(), SigningKey::generate());
+        let one = card("Ann", 1, &a);
+        // Same signing key, higher serial, but a device added.
+        let mut two = two_device_card(&a, &b, &b).unwrap();
+        two.mailbox = one.mailbox;
+        two.serial = 2;
+        assert!(one.accepts_update(&two).is_err());
     }
 }

@@ -1120,6 +1120,8 @@
     ]
   ],
   "strings": {
+  "Unverified name": "Nombre sin verificar",
+  "Do not keep": "No conservar",
   "Contacts": "Contactos",
   "Your contact card": "Tu tarjeta de contacto",
   "Give this code to someone who should be able to write to you, and read the six words out to them over a call or in person. They compare the words with what their Varsto shows.": "Da este código a quien deba poder escribirte y léele las seis palabras por teléfono o en persona. Esa persona las compara con lo que muestra su Varsto.",

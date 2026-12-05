@@ -72,6 +72,8 @@ pub const REPUT_SECS: i64 = 6 * 3600;
 pub const REFRESH_SECS: i64 = 24 * 3600;
 /// Unknown senders held in quarantine; the oldest is dropped past this.
 pub const QUARANTINE_MAX: usize = 20;
+/// Most places in the quarantine for one signing key.
+pub const QUARANTINE_PER_KEY: usize = 2;
 /// Longest text of an intro (bytes).
 pub const INTRO_TEXT_MAX: usize = 2048;
 /// How long a handled blob is remembered: past the life of a letter.
@@ -273,6 +275,9 @@ struct IntroRec {
     text: String,
     secret: String,
     sign_pub: String,
+    /// The person marked it to keep: it is never the one pushed out.
+    #[serde(default)]
+    flagged: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -326,6 +331,11 @@ struct Book {
     /// life so a deleted letter put back is never shown again.
     #[serde(default)]
     seen: BTreeMap<String, i64>,
+    /// Hashes of blobs that were refused or are not for this device, kept
+    /// to skip them next time. Bounded, oldest out: a flood of junk can
+    /// neither grow the state nor hide a valid blob from its checks.
+    #[serde(default)]
+    invalid: std::collections::VecDeque<String>,
     #[serde(default)]
     events: u64,
     /// The name on this person's card (empty: the device's name).
@@ -828,10 +838,14 @@ pub struct QuarantineView {
     pub id: String,
     /// `intro` (a stranger's first contact) or `letter` (held by policy).
     pub kind: String,
+    /// The name the sender wrote about itself: nothing vouches for it.
     pub name: String,
     pub code: String,
     pub text: String,
     pub received_utc: i64,
+    /// Marked to keep: never pushed out by newer intros.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 /// What one pass of [`Letterbox::cycle`] did.
@@ -1145,7 +1159,8 @@ impl Letterbox {
                             words: card.words(),
                             seen: now,
                         });
-                        book.contacts[pos].tag = hex::encode(code.tag);
+                        // The contact's tag stays: a refused card must not
+                        // redirect where the real one is fetched.
                     }
                 }
                 return Self::contact_view(&book.contacts[pos]);
@@ -1497,6 +1512,7 @@ impl Letterbox {
                 code: q.code.clone(),
                 text: q.text.clone(),
                 received_utc: q.received,
+                kept: q.flagged,
             })
             .collect();
         for l in book.letters.iter().filter(|l| l.place == "held") {
@@ -1511,6 +1527,7 @@ impl Letterbox {
                     l.text.clone()
                 },
                 received_utc: l.received_utc,
+                kept: false,
             });
         }
         out.sort_by_key(|q| std::cmp::Reverse(q.received_utc));
@@ -1557,6 +1574,16 @@ impl Letterbox {
         // the same sender whose key the card lists) out of quarantine.
         let view = self.add_card(me, &code, card, None, now)?;
         Ok(view.id)
+    }
+
+    /// Mark a quarantined intro to keep (or not): a full quarantine never
+    /// pushes out one that is kept.
+    pub fn quarantine_keep(&self, id: &str, keep: bool) -> Result<()> {
+        self.with_book(|book| {
+            let i = find_prefix(&book.quarantine, |q| &q.id, id, "quarantined intro")?;
+            book.quarantine[i].flagged = keep;
+            Ok(())
+        })
     }
 
     pub fn quarantine_drop(&self, id: &str) -> Result<()> {
@@ -1983,18 +2010,23 @@ impl Letterbox {
             "B:{}",
             hex::encode(&blake3::hash(&e.blob.0).as_bytes()[..16])
         );
-        if book.seen.contains_key(&key) {
+        if book.blob_known(&key) {
             return;
         }
-        book.seen.insert(key, now);
         let body = match open_intro(&e.blob.0, me, now) {
             Ok(b) => b,
-            Err(Refusal::NotForMe) => return,
+            Err(Refusal::NotForMe) => {
+                book.note_invalid(key);
+                return;
+            }
             Err(Refusal::Refused(why)) => {
+                book.note_invalid(key);
                 rep.refused.push(format!("intro: {why}"));
                 return;
             }
         };
+        // Only a blob that validates is remembered as seen.
+        book.seen.insert(key, now);
         let seen_key = format!(
             "I:{}:{}",
             hex::encode(body.sender_mailbox),
@@ -2025,8 +2057,36 @@ impl Letterbox {
             rep.intros += 1;
             return;
         }
-        // A stranger: held, never trusted.
+        // A stranger: held, never trusted. The same key holds at most
+        // `QUARANTINE_PER_KEY` places (its older intros make way for its
+        // newer), so one key cannot fill the list.
+        let sign_pub_hex = hex::encode(&body.sign_pub);
+        let same: Vec<usize> = book
+            .quarantine
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| q.sign_pub == sign_pub_hex && !q.flagged)
+            .map(|(i, _)| i)
+            .collect();
+        if same.len() >= QUARANTINE_PER_KEY {
+            book.quarantine.remove(same[0]);
+        }
+        // A full list pushes out the oldest intro nobody marked; when all
+        // are marked the new one is refused rather than a kept one lost.
+        if book.quarantine.len() >= QUARANTINE_MAX {
+            match book.quarantine.iter().position(|q| !q.flagged) {
+                Some(i) => {
+                    book.quarantine.remove(i);
+                }
+                None => {
+                    rep.refused
+                        .push("intro: quarantine full of kept intros".into());
+                    return;
+                }
+            }
+        }
         book.quarantine.push(IntroRec {
+            flagged: false,
             id: hex::encode(body.id),
             received: now,
             sender_mailbox: sender,
@@ -2035,11 +2095,8 @@ impl Letterbox {
             code: body.code,
             text: body.text,
             secret: hex::encode(body.secret),
-            sign_pub: hex::encode(body.sign_pub),
+            sign_pub: sign_pub_hex,
         });
-        while book.quarantine.len() > QUARANTINE_MAX {
-            book.quarantine.remove(0);
-        }
         book.events += 1;
         rep.quarantined += 1;
     }
@@ -2059,10 +2116,9 @@ impl Letterbox {
             "B:{}",
             hex::encode(&blake3::hash(&e.blob.0).as_bytes()[..16])
         );
-        if book.seen.contains_key(&key) {
+        if book.blob_known(&key) {
             return;
         }
-        book.seen.insert(key, now);
         let Some(c) = book.contacts.iter().find(|c| c.id == contact) else {
             return;
         };
@@ -2073,12 +2129,14 @@ impl Letterbox {
         let pair = Pair::new(secret_b);
         let tag = pair.letter_tag();
         if e.blob.0.len() > LETTER_BLOB_MAX {
+            book.note_invalid(key);
             rep.refused.push("letter: larger than a letter slot".into());
             return;
         }
         let bytes = match pair.outer_open(&tag, &e.slot.0, &e.blob.0) {
             Ok(b) => b,
             Err(_) => {
+                book.note_invalid(key);
                 rep.refused
                     .push("letter: the outer seal does not open".into());
                 return;
@@ -2086,12 +2144,17 @@ impl Letterbox {
         };
         let body = match open_letter(me, &card, &bytes, now) {
             Ok(b) => b,
-            Err(Refusal::NotForMe) => return,
+            Err(Refusal::NotForMe) => {
+                book.note_invalid(key);
+                return;
+            }
             Err(Refusal::Refused(why)) => {
+                book.note_invalid(key);
                 rep.refused.push(format!("letter: {why}"));
                 return;
             }
         };
+        book.seen.insert(key, now);
         let seen_key = format!("L:{}:{}", contact, hex::encode(body.id));
         if book.seen.contains_key(&seen_key) {
             rep.refused.push("letter: replayed".into());
@@ -2153,6 +2216,21 @@ impl Letterbox {
                     seen: now,
                 });
             }
+        }
+    }
+}
+
+/// Most refused blob hashes remembered.
+const INVALID_KEEP: usize = 1024;
+
+impl Book {
+    fn blob_known(&self, key: &str) -> bool {
+        self.seen.contains_key(key) || self.invalid.iter().any(|k| k == key)
+    }
+    fn note_invalid(&mut self, key: String) {
+        self.invalid.push_back(key);
+        while self.invalid.len() > INVALID_KEEP {
+            self.invalid.pop_front();
         }
     }
 }

@@ -1,5 +1,7 @@
 {
  "strings": {
+  "Unverified name": "Overifierat namn",
+  "Do not keep": "Behåll inte",
   "Contacts": "Kontakter",
   "Your contact card": "Ditt kontaktkort",
   "Give this code to someone who should be able to write to you, and read the six words out to them over a call or in person. They compare the words with what their Varsto shows.": "Ge den här koden till den som ska kunna skriva till dig, och läs upp de sex orden för personen i telefon eller öga mot öga. Personen jämför orden med det som personens Varsto visar.",

@@ -20,6 +20,9 @@ pub struct SlotData {
     /// The `ts` of the last accepted write (writes must rise).
     pub ts: u64,
     pub expires: u64,
+    /// Who wrote it (a hash of the client address; 0 when unknown). Only
+    /// letter slots are counted against a source.
+    pub src: u64,
 }
 
 /// One tag: its kind (fixed by the first slot) and its slots.
@@ -29,10 +32,23 @@ pub struct TagData {
     pub slots: HashMap<Slot, SlotData>,
 }
 
+/// A tag is kept per kind: a slot of one kind (a peer record) under a
+/// public tag (an intro tag) cannot take the place of the other kind.
+type Key = (Kind, Tag);
+
+/// The kinds a lookup of a bare tag looks through, letters first.
+const LOOKUP_ORDER: [Kind; 5] = [
+    Kind::LetterIntro,
+    Kind::Letter,
+    Kind::Card,
+    Kind::Peer,
+    Kind::Pair,
+];
+
 /// Every tag the server holds.
 #[derive(Debug)]
 pub struct Registry {
-    tags: HashMap<Tag, TagData>,
+    tags: HashMap<Key, TagData>,
     slots_total: usize,
     max_slots_total: usize,
     bytes_total: usize,
@@ -42,6 +58,12 @@ pub struct Registry {
     /// of memory.
     letter_bytes: usize,
     max_letter_bytes: usize,
+    /// Letter bytes per owner key and per source, each with a quota: a
+    /// writer past its quota loses its own oldest slots, never another's.
+    owner_bytes: HashMap<[u8; 32], usize>,
+    src_bytes: HashMap<u64, usize>,
+    owner_quota: usize,
+    src_quota: usize,
 }
 
 /// Default memory cap of the letter kinds together.
@@ -62,7 +84,7 @@ impl Registry {
     /// `max_slots_total` and `max_bytes_total` bound the memory the
     /// registry may use; past them a new slot is refused `unavailable`.
     pub fn new(max_slots_total: usize, max_bytes_total: usize) -> Registry {
-        Registry {
+        let mut r = Registry {
             tags: HashMap::new(),
             slots_total: 0,
             max_slots_total,
@@ -70,63 +92,183 @@ impl Registry {
             max_bytes_total,
             letter_bytes: 0,
             max_letter_bytes: DEFAULT_MAX_LETTER_BYTES,
-        }
+            owner_bytes: HashMap::new(),
+            src_bytes: HashMap::new(),
+            owner_quota: 0,
+            src_quota: 0,
+        };
+        r.set_default_quotas();
+        r
+    }
+
+    fn set_default_quotas(&mut self) {
+        // One owner may hold a sixteenth of the letter memory, one source
+        // an eighth, but always room for a few full letters.
+        let floor = 4 * crate::proto::LETTER_BLOB_MAX;
+        self.owner_quota = (self.max_letter_bytes / 16).max(floor);
+        self.src_quota = (self.max_letter_bytes / 8).max(floor);
     }
 
     /// Cap the memory of the letter kinds (cards, intros, letters,
-    /// receipts); past it a new letter slot is refused `unavailable`.
+    /// receipts). Past it the oldest slot of the biggest holder goes.
     pub fn with_letter_cap(mut self, bytes: usize) -> Registry {
         self.max_letter_bytes = bytes;
+        self.set_default_quotas();
         self
     }
 
-    fn letter_delta(&mut self, kind: Kind, add: usize, remove: usize) {
-        if kind.is_letter() {
-            self.letter_bytes = self.letter_bytes + add - remove.min(self.letter_bytes + add);
+    /// Per-owner and per-source quotas of letter bytes.
+    pub fn with_letter_quotas(mut self, owner: usize, source: usize) -> Registry {
+        self.owner_quota = owner;
+        self.src_quota = source;
+        self
+    }
+
+    /// Count (or uncount) the bytes of a letter-kind slot.
+    fn account(&mut self, kind: Kind, owner: &[u8; 32], src: u64, add: usize, remove: usize) {
+        if !kind.is_letter() {
+            return;
         }
+        self.letter_bytes = (self.letter_bytes + add).saturating_sub(remove);
+        let o = self.owner_bytes.entry(*owner).or_default();
+        *o = (*o + add).saturating_sub(remove);
+        if *o == 0 {
+            self.owner_bytes.remove(owner);
+        }
+        if src != 0 {
+            let c = self.src_bytes.entry(src).or_default();
+            *c = (*c + add).saturating_sub(remove);
+            if *c == 0 {
+                self.src_bytes.remove(&src);
+            }
+        }
+    }
+
+    fn remove_slot(&mut self, key: &Key, slot: &Slot) -> Option<SlotData> {
+        let t = self.tags.get_mut(key)?;
+        let s = t.slots.remove(slot)?;
+        let empty = t.slots.is_empty();
+        if empty {
+            self.tags.remove(key);
+        }
+        self.slots_total -= 1;
+        self.bytes_total -= s.blob.len();
+        self.account(key.0, &s.owner, s.src, 0, s.blob.len());
+        Some(s)
+    }
+
+    /// Remove the letter slot with the lowest `ts` that `pick` accepts.
+    fn evict_letter(&mut self, pick: impl Fn(&SlotData) -> bool) -> bool {
+        let victim = self
+            .tags
+            .iter()
+            .filter(|(k, _)| k.0.is_letter())
+            .flat_map(|(k, t)| t.slots.iter().map(move |(sl, s)| (*k, *sl, s)))
+            .filter(|(_, _, s)| pick(s))
+            .min_by_key(|(_, _, s)| s.ts)
+            .map(|(k, sl, _)| (k, sl));
+        match victim {
+            Some((k, sl)) => self.remove_slot(&k, &sl).is_some(),
+            None => false,
+        }
+    }
+
+    /// Make room for `add` letter bytes of `owner` from `src`: first within
+    /// the owner's quota, then the source's, then the whole letter memory
+    /// (where the biggest holder pays). False when nothing more can go.
+    fn make_letter_room(&mut self, owner: &[u8; 32], src: u64, add: usize) -> bool {
+        if add > self.owner_quota || (src != 0 && add > self.src_quota) {
+            return false;
+        }
+        while self.owner_bytes.get(owner).copied().unwrap_or(0) + add > self.owner_quota {
+            if !self.evict_letter(|s| s.owner == *owner) {
+                return false;
+            }
+        }
+        while src != 0 && self.src_bytes.get(&src).copied().unwrap_or(0) + add > self.src_quota {
+            if !self.evict_letter(|s| s.src == src) {
+                return false;
+            }
+        }
+        while self.letter_bytes + add > self.max_letter_bytes {
+            // The holder with the most bytes (by source when known, else
+            // by owner) loses its oldest slot.
+            let big_src = self
+                .src_bytes
+                .iter()
+                .max_by_key(|(_, b)| **b)
+                .map(|(s, b)| (*s, *b));
+            let big_owner = self
+                .owner_bytes
+                .iter()
+                .max_by_key(|(_, b)| **b)
+                .map(|(o, b)| (*o, *b));
+            let ok = match (big_src, big_owner) {
+                (Some((s, sb)), Some((o, ob))) => {
+                    if sb >= ob {
+                        self.evict_letter(|x| x.src == s)
+                    } else {
+                        self.evict_letter(|x| x.owner == o)
+                    }
+                }
+                (None, Some((o, _))) => self.evict_letter(|x| x.owner == o),
+                _ => false,
+            };
+            if !ok {
+                return false;
+            }
+        }
+        true
     }
 
     /// Remove the oldest slot (lowest `ts`) of a tag to make room.
-    fn evict_oldest(&mut self, tag: &Tag) {
-        let Some(t) = self.tags.get_mut(tag) else {
+    fn evict_oldest(&mut self, key: &Key) {
+        let Some(t) = self.tags.get(key) else {
             return;
         };
-        let kind = t.kind;
-        let Some(oldest) = t.slots.iter().min_by_key(|(_, s)| s.ts).map(|(k, _)| *k) else {
-            return;
-        };
-        if let Some(s) = t.slots.remove(&oldest) {
-            self.slots_total -= 1;
-            self.bytes_total -= s.blob.len();
-            self.letter_delta(kind, 0, s.blob.len());
+        if let Some(oldest) = t.slots.iter().min_by_key(|(_, s)| s.ts).map(|(k, _)| *k) {
+            self.remove_slot(key, &oldest);
         }
     }
 
-    fn live<'a>(&'a self, tag: &Tag, now: u64) -> Option<&'a TagData> {
-        self.tags
-            .get(tag)
-            .filter(|t| t.slots.values().any(|s| s.expires > now))
+    /// The key a bare tag stands for: the first kind (letters first) with a
+    /// live slot under it.
+    fn find_live(&self, tag: &Tag, now: u64) -> Option<Key> {
+        LOOKUP_ORDER.iter().map(|k| (*k, *tag)).find(|key| {
+            self.tags
+                .get(key)
+                .is_some_and(|t| t.slots.values().any(|s| s.expires > now))
+        })
+    }
+
+    fn live(&self, tag: &Tag, now: u64) -> Option<&TagData> {
+        self.find_live(tag, now).and_then(|k| self.tags.get(&k))
     }
 
     /// Write a slot: the put is checked first (`PutSlot::verify`), then
-    /// put-if-absent for a new slot (when the tag has room and is of the
-    /// same kind); an existing live slot takes the write only from its owner
-    /// key and only with a newer `ts`. An expired slot counts as absent.
+    /// put-if-absent for a new slot (when the tag has room); an existing
+    /// live slot takes the write only from its owner key and only with a
+    /// newer `ts`. An expired slot counts as absent.
     pub fn put(&mut self, p: &PutSlot, now: u64) -> Result<PutAnswer, ErrorCode> {
+        self.put_from(p, now, 0)
+    }
+
+    /// [`Registry::put`] with the source of the request (a hash of the
+    /// client address), which letter slots are counted against.
+    pub fn put_from(&mut self, p: &PutSlot, now: u64, src: u64) -> Result<PutAnswer, ErrorCode> {
         p.verify(now)?;
         let expires = now + p.ttl as u64;
         let tag = p.tag.0;
         let slot = p.slot.0;
+        let key: Key = (p.kind, tag);
         self.drop_expired_in(&tag, now);
         let blob: Arc<[u8]> = Arc::from(p.blob.0.clone());
         let blob_len = blob.len();
-        let (kind_ok, len, existing) = match self.tags.get(&tag) {
-            Some(t) => (t.kind == p.kind, t.slots.len(), t.slots.get(&slot).cloned()),
-            None => (true, 0, None),
-        };
-        if !kind_ok {
-            return Err(ErrorCode::TagFull);
-        }
+        let existing = self
+            .tags
+            .get(&key)
+            .and_then(|t| t.slots.get(&slot).cloned());
+        let created = existing.is_none();
         if let Some(old) = existing {
             if old.owner != p.owner.0 {
                 return Err(ErrorCode::NotOwner);
@@ -134,46 +276,47 @@ impl Registry {
             if p.ts <= old.ts {
                 return Err(ErrorCode::Stale);
             }
-            if self.bytes_total - old.blob.len() + blob_len > self.max_bytes_total
-                || (p.kind.is_letter()
-                    && self.letter_bytes - old.blob.len().min(self.letter_bytes) + blob_len
-                        > self.max_letter_bytes)
-            {
-                return Err(ErrorCode::Unavailable);
-            }
-            self.bytes_total = self.bytes_total - old.blob.len() + blob_len;
-            self.letter_delta(p.kind, blob_len, old.blob.len());
-            let t = self.tags.get_mut(&tag).expect("tag present");
-            t.slots.insert(
-                slot,
-                SlotData {
-                    owner: p.owner.0,
-                    blob: Arc::clone(&blob),
-                    ts: p.ts,
+            if !p.kind.is_letter() {
+                if self.bytes_total - old.blob.len() + blob_len > self.max_bytes_total {
+                    return Err(ErrorCode::Unavailable);
+                }
+                self.bytes_total = self.bytes_total - old.blob.len() + blob_len;
+                let t = self.tags.get_mut(&key).expect("tag present");
+                t.slots.insert(
+                    slot,
+                    SlotData {
+                        owner: p.owner.0,
+                        blob: Arc::clone(&blob),
+                        ts: p.ts,
+                        expires,
+                        src,
+                    },
+                );
+                return Ok(PutAnswer {
                     expires,
-                },
-            );
-            return Ok(PutAnswer {
-                expires,
-                created: false,
-            });
+                    created: false,
+                });
+            }
+            // A letter slot is written again: the old one goes, the new
+            // one comes in below under the same quotas as any other.
+            self.remove_slot(&key, &slot);
         }
-        if !kind_ok {
-            return Err(ErrorCode::TagFull);
+        if p.kind.is_letter() && !self.make_letter_room(&p.owner.0, src, blob_len) {
+            return Err(ErrorCode::Unavailable);
         }
+        let len = self.tags.get(&key).map_or(0, |t| t.slots.len());
         if len >= p.kind.slots_max() {
             if !p.kind.evicts_oldest() {
                 return Err(ErrorCode::TagFull);
             }
-            self.evict_oldest(&tag);
+            self.evict_oldest(&key);
         }
         if self.slots_total >= self.max_slots_total
             || self.bytes_total + blob_len > self.max_bytes_total
-            || (p.kind.is_letter() && self.letter_bytes + blob_len > self.max_letter_bytes)
         {
             return Err(ErrorCode::Unavailable);
         }
-        let t = self.tags.entry(tag).or_insert_with(|| TagData {
+        let t = self.tags.entry(key).or_insert_with(|| TagData {
             kind: p.kind,
             slots: HashMap::new(),
         });
@@ -184,15 +327,13 @@ impl Registry {
                 blob: Arc::clone(&blob),
                 ts: p.ts,
                 expires,
+                src,
             },
         );
         self.slots_total += 1;
         self.bytes_total += blob_len;
-        self.letter_delta(p.kind, blob_len, 0);
-        Ok(PutAnswer {
-            expires,
-            created: true,
-        })
+        self.account(p.kind, &p.owner.0, src, blob_len, 0);
+        Ok(PutAnswer { expires, created })
     }
 
     /// Remove a slot: signed by its owner, inside the replay window, and
@@ -200,27 +341,21 @@ impl Registry {
     pub fn delete(&mut self, d: &DeleteSlot, now: u64) -> Result<(), ErrorCode> {
         d.verify(now)?;
         self.drop_expired_in(&d.tag.0, now);
-        let Some(t) = self.tags.get_mut(&d.tag.0) else {
+        let Some(key) = LOOKUP_ORDER.iter().map(|k| (*k, d.tag.0)).find(|k| {
+            self.tags
+                .get(k)
+                .is_some_and(|t| t.slots.contains_key(&d.slot.0))
+        }) else {
             return Err(ErrorCode::NotFound);
         };
-        let Some(s) = t.slots.get(&d.slot.0) else {
-            return Err(ErrorCode::NotFound);
-        };
+        let s = &self.tags[&key].slots[&d.slot.0];
         if s.owner != d.owner.0 {
             return Err(ErrorCode::NotOwner);
         }
         if d.ts < s.ts {
             return Err(ErrorCode::Stale);
         }
-        let kind = t.kind;
-        let s = t.slots.remove(&d.slot.0).expect("slot present");
-        let empty = t.slots.is_empty();
-        self.slots_total -= 1;
-        self.bytes_total -= s.blob.len();
-        self.letter_delta(kind, 0, s.blob.len());
-        if empty {
-            self.tags.remove(&d.tag.0);
-        }
+        self.remove_slot(&key, &d.slot.0);
         Ok(())
     }
 
@@ -271,11 +406,11 @@ impl Registry {
 
     /// The owner key of a live slot.
     pub fn owner(&self, tag: &Tag, slot: &Slot, now: u64) -> Option<[u8; 32]> {
-        self.tags
-            .get(tag)?
-            .slots
-            .get(slot)
-            .filter(|s| s.expires > now)
+        LOOKUP_ORDER
+            .iter()
+            .filter_map(|k| self.tags.get(&(*k, *tag)))
+            .filter_map(|t| t.slots.get(slot))
+            .find(|s| s.expires > now)
             .map(|s| s.owner)
     }
 
@@ -285,31 +420,27 @@ impl Registry {
     }
 
     fn drop_expired_in(&mut self, tag: &Tag, now: u64) {
-        let Some(t) = self.tags.get_mut(tag) else {
-            return;
-        };
-        let before = t.slots.len();
-        let kind = t.kind;
-        let mut freed = 0;
-        t.slots.retain(|_, s| {
-            let keep = s.expires > now;
-            if !keep {
-                freed += s.blob.len();
+        for kind in LOOKUP_ORDER {
+            let key = (kind, *tag);
+            let gone: Vec<Slot> = match self.tags.get(&key) {
+                Some(t) => t
+                    .slots
+                    .iter()
+                    .filter(|(_, s)| s.expires <= now)
+                    .map(|(k, _)| *k)
+                    .collect(),
+                None => continue,
+            };
+            for sl in gone {
+                self.remove_slot(&key, &sl);
             }
-            keep
-        });
-        self.slots_total -= before - t.slots.len();
-        self.bytes_total -= freed;
-        if t.slots.is_empty() {
-            self.tags.remove(tag);
         }
-        self.letter_delta(kind, 0, freed);
     }
 
     /// Drop every expired slot (and empty tags); returns how many went.
     pub fn expire(&mut self, now: u64) -> usize {
         let before = self.slots_total;
-        let tags: Vec<Tag> = self.tags.keys().copied().collect();
+        let tags: Vec<Tag> = self.tags.keys().map(|k| k.1).collect();
         for t in tags {
             self.drop_expired_in(&t, now);
         }
@@ -320,7 +451,7 @@ impl Registry {
         Counts {
             tags: self.tags.len(),
             slots: self.slots_total,
-            pair_offers: self.tags.values().filter(|t| t.kind == Kind::Pair).count(),
+            pair_offers: self.tags.keys().filter(|k| k.0 == Kind::Pair).count(),
             bytes: self.bytes_total,
             letter_bytes: self.letter_bytes,
         }
@@ -634,12 +765,11 @@ mod tests {
             r.put(&put(Kind::Peer, 1, 200, &key(200), NOW, 100), NOW),
             Err(ErrorCode::TagFull)
         );
-        // A pairing offer cannot land in a peer tag, and one pairing tag
-        // holds one offer: a second code holder gets `tag_full`.
-        assert_eq!(
-            r.put(&put(Kind::Pair, 1, 0, &key(9), NOW, 60), NOW),
-            Err(ErrorCode::TagFull)
-        );
+        // Tags are kept per kind: a pairing offer under the same tag name
+        // is a tag of its own, and one pairing tag holds one offer.
+        r.put(&put(Kind::Pair, 1, 0, &key(9), NOW, 60), NOW)
+            .unwrap();
+        assert_eq!(r.kind(&[1; 16], NOW), Some(Kind::Peer));
         r.put(&put(Kind::Pair, 2, 0, &key(9), NOW, PAIR_TTL_MAX), NOW)
             .unwrap();
         assert_eq!(
@@ -647,7 +777,7 @@ mod tests {
             Err(ErrorCode::NotOwner)
         );
         assert_eq!(r.kind(&[2; 16], NOW), Some(Kind::Pair));
-        assert_eq!(r.counts().pair_offers, 1);
+        assert_eq!(r.counts().pair_offers, 2);
     }
 
     #[test]
@@ -887,24 +1017,128 @@ mod tests {
 
     #[test]
     fn the_letter_kinds_have_a_memory_cap_of_their_own() {
-        let mut r = Registry::new(1000, 1 << 20).with_letter_cap(1000);
+        let mut r = Registry::new(1000, 1 << 20)
+            .with_letter_cap(1000)
+            .with_letter_quotas(1000, 1000);
         let k = key(1);
         r.put(&bound(Kind::Letter, &k, 1, NOW, vec![1; 600]), NOW)
             .unwrap();
-        // The next one would pass the letter cap, though not the total cap.
-        assert_eq!(
-            r.put(&bound(Kind::Letter, &k, 2, NOW + 1, vec![2; 600]), NOW + 1),
-            Err(ErrorCode::Unavailable)
-        );
+        // The next one would pass the letter cap: the oldest goes, so the
+        // newest letter is always accepted.
+        r.put(&bound(Kind::Letter, &k, 2, NOW + 1, vec![2; 600]), NOW + 1)
+            .unwrap();
+        assert_eq!(r.counts().letter_bytes, 600);
         // Peer slots are not affected by it.
         r.put(&put(Kind::Peer, 9, 1, &key(9), NOW, 100), NOW)
             .unwrap();
         assert_eq!(r.counts().letter_bytes, 600);
         // An overwrite is counted by its growth, expiry frees the bytes.
-        r.put(&bound(Kind::Letter, &k, 1, NOW + 2, vec![3; 900]), NOW + 2)
+        r.put(&bound(Kind::Letter, &k, 2, NOW + 2, vec![3; 900]), NOW + 2)
             .unwrap();
         assert_eq!(r.counts().letter_bytes, 900);
         r.expire(NOW + 100_000);
         assert_eq!(r.counts().letter_bytes, 0);
+    }
+
+    #[test]
+    fn a_peer_slot_cannot_squat_an_intro_tag() {
+        let mut r = reg();
+        let victim = [0x77u8; 16];
+        // The attacker takes the public tag with a peer slot ...
+        r.put(&put_at(Kind::Peer, victim, 1, &key(66), NOW, 100), NOW)
+            .unwrap();
+        // ... and intros still land and are what a lookup answers.
+        for i in 0..5u8 {
+            r.put(
+                &put_at(Kind::LetterIntro, victim, i, &key(100 + i), NOW + 1, 100),
+                NOW + 1,
+            )
+            .unwrap();
+        }
+        let snap = r.lookup_snap(&victim, NOW + 2);
+        assert_eq!(snap.kind, Some(Kind::LetterIntro));
+        assert_eq!(snap.slots.len(), 5);
+        // The attacker's slot is still its own to delete, not the intros'.
+        assert_eq!(r.kind(&victim, NOW + 2), Some(Kind::LetterIntro));
+    }
+
+    fn put_at(kind: Kind, tag: [u8; 16], slot: u8, k: &SigningKey, ts: u64, ttl: u32) -> PutSlot {
+        PutSlot::sign(kind, tag, [slot; 16], k, ts, ttl, vec![slot; 10])
+    }
+
+    #[test]
+    fn one_owner_or_one_source_cannot_fill_the_letter_memory() {
+        let blob = vec![0u8; 100];
+        // Cap 1000, owner quota 300, source quota 500.
+        let mut r = Registry::new(10_000, 1 << 20)
+            .with_letter_cap(1000)
+            .with_letter_quotas(300, 500);
+        // A victim's letter first.
+        let victim = key(1);
+        r.put_from(&bound(Kind::Letter, &victim, 1, NOW, blob.clone()), NOW, 11)
+            .unwrap();
+        // One owner writes far more than its quota: it only ever keeps
+        // its own newest three, the victim's slot stays.
+        let spam = key(2);
+        for i in 0..20u8 {
+            r.put_from(
+                &bound(Kind::Letter, &spam, i, NOW + 1 + i as u64, blob.clone()),
+                NOW + 1 + i as u64,
+                22,
+            )
+            .unwrap();
+        }
+        assert_eq!(r.counts().letter_bytes, 100 + 300);
+        assert!(
+            r.lookup_snap(
+                &crate::proto::bound_tag(&crate::proto::owner_id_of(&victim)),
+                NOW + 30
+            )
+            .slots
+            .len()
+                == 1
+        );
+        // Many owners from one source stop at the source quota ...
+        for n in 0..30u8 {
+            let k = key(50 + n);
+            r.put_from(
+                &bound(Kind::Letter, &k, 1, NOW + 100, blob.clone()),
+                NOW + 100,
+                33,
+            )
+            .unwrap();
+        }
+        assert!(r.src_bytes.get(&33).copied().unwrap() <= 500);
+        // ... and the victim is still there while the biggest holders pay
+        // when the whole memory is full.
+        for n in 0..40u8 {
+            let k = key(150 + n);
+            r.put_from(
+                &bound(Kind::Letter, &k, 1, NOW + 200, blob.clone()),
+                NOW + 200,
+                1000 + n as u64,
+            )
+            .unwrap();
+        }
+        assert!(r.counts().letter_bytes <= 1000);
+        assert_eq!(
+            r.lookup_snap(
+                &crate::proto::bound_tag(&crate::proto::owner_id_of(&victim)),
+                NOW + 300
+            )
+            .slots
+            .len(),
+            1,
+            "a small holder keeps its letter"
+        );
+        // A blob larger than the quota is refused, not stored.
+        assert_eq!(
+            r.put_from(
+                &bound(Kind::Letter, &key(9), 1, NOW + 400, vec![0; 400]),
+                NOW + 400,
+                5
+            ),
+            Err(ErrorCode::Unavailable)
+        );
     }
 }

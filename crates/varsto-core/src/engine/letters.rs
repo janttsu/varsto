@@ -5,7 +5,7 @@
 //! while the rendezvous server is used.
 
 use super::*;
-use crate::contacts::{CardDevice, MAX_CARD_DEVICES};
+use crate::contacts::CardDevice;
 use crate::letterbox::{Identity, Letterbox};
 
 impl Engine {
@@ -18,8 +18,8 @@ impl Engine {
     /// card shows the one set with `Letterbox::set_own_name` instead, if
     /// any), the rendezvous
     /// server of this vault, a mailbox id that every device of the vault
-    /// derives alike, and the vault's other full devices (at most eight in
-    /// all, this one first).
+    /// derives alike, and this device (the card lists only devices that
+    /// signed it, see below).
     pub fn letter_identity(&self) -> Result<Identity> {
         let url = crate::rendezvous::configured(&self.config.p2p).ok_or_else(|| {
             anyhow!(
@@ -44,24 +44,14 @@ impl Engine {
             kem_pub: kem.public().to_bytes(),
             kem_alg: crate::algs::kem::X25519_MLKEM1024,
         };
-        let mut devices = vec![mine];
-        for (id, (rec, _)) in &self.f3.members.devices.devices {
-            if *id == me || devices.len() >= MAX_CARD_DEVICES {
-                continue;
-            }
-            let Some(k) = rec.signing_key().filter(|k| k.is_hybrid()) else {
-                continue;
-            };
-            if rec.kem_key().is_none() {
-                continue;
-            }
-            devices.push(CardDevice {
-                id: *id,
-                sign_pub: k.to_bytes(),
-                sig_alg: crate::algs::sig::ED25519_MLDSA87,
-                kem_pub: rec.kem_pub.clone(),
-                kem_alg: crate::algs::kem::X25519_MLKEM1024,
-            });
+        let devices = vec![mine];
+        // Only this device is on the card. A device on a card must prove
+        // that it holds its key (`contacts::DeviceProof`: its own signature
+        // over the card), and a device cannot sign for another one, so the
+        // vault's other devices stay off until they co-sign. A removed
+        // device is never listed (`f3.members.revoked`).
+        if self.f3.members.revoked.contains(&me) {
+            bail!("this device was removed from the vault");
         }
         let mut mailbox = [0u8; 16];
         mailbox.copy_from_slice(

@@ -8,7 +8,7 @@ Everything below is stable enough to script. The command line prints JSON with `
 
 - **Contact card and code.** Your card holds a name, the rendezvous server, a mailbox id and the public keys of up to eight of your devices. It is put on the server; the code you hand out (`vcc1.…`, also as a `varsto://contact?code=…` link and a QR code) names the card and fixes its hash.
 - **Six words.** The code also gives six words over the card. You read yours out to the other person over a call or in person; they compare them with what their Varsto shows. Only then is a contact **verified**. A contact added from a code is **unverified** until you say so; letters work either way, but nothing about the person is proven until the words matched. If a contact's card later changes to keys you have not seen, it waits and shows new words to compare.
-- **Quarantine.** The first thing a stranger sends is an *intro*, with at most 2 KiB of text. If the sender is not in your contacts it waits in quarantine (at most 20, the oldest dropped) until you accept or drop it. Accepting makes the sender an unverified contact. `letters.accept` decides who may reach you: `contacts` (default), `quarantine` (every sender waits) or `nobody`.
+- **Quarantine.** The first thing a stranger sends is an *intro*, with at most 2 KiB of text. If the sender is not in your contacts it waits in quarantine (at most 20, at most 2 per signing key; the oldest one you have not marked to keep is pushed out, `varsto letter quarantine keep <id>`) until you accept or drop it. Accepting makes the sender an unverified contact. `letters.accept` decides who may reach you: `contacts` (default), `quarantine` (every sender waits) or `nobody`.
 - **Formats.** A letter is `plain` (default, `text/plain`) or `rich` (a small HTML subset: paragraphs, line breaks, bold, italic, underline, strike, headings 1 to 3, lists, quotes, code, links to http, https and mailto). The receiver sanitises a rich letter again: scripts, styles, event handlers, images, frames and other embeds are dropped and links get `rel="noopener noreferrer nofollow"`. Never trust the sender's markup; show `body` only after this, or show `text`. A letter is at most 60 KiB.
 - **Delivery.** Sending queues the letter; the service delivers it on its three-minute cycle (at once when something is queued). `varsto letter sync` and `POST /api/letters/sync` run a cycle now. A letter lives seven days.
 
@@ -54,9 +54,10 @@ The service listens on `127.0.0.1` on the port in `service.json` in the Varsto h
 | `POST /api/letters` | `{"to", "text", "format"?}` | the queued letter (`status`: `queued`) |
 | `GET /api/letters/get` | `?id=&mark_read=1` | one letter |
 | `POST /api/letters/read`, `/unread`, `/delete` | `{"id"}` | the letter |
-| `GET /api/letters/quarantine` | | what waits: `id`, `kind` (`intro`/`letter`), `name`, `text` |
+| `GET /api/letters/quarantine` | | what waits: `id`, `kind` (`intro`/`letter`), `name` (as the sender wrote it: unverified), `text`, `kept` |
 | `POST /api/letters/quarantine/accept` | `{"id"}` | `{"ok": true, "contact": …}` |
 | `POST /api/letters/quarantine/drop` | `{"id"}` | `{"ok": true}` |
+| `POST /api/letters/quarantine/keep` | `{"id", "keep"?}` | `{"ok": true}`; a kept intro is never pushed out by newer ones |
 | `GET /api/letters/settings` | | `{"accept", "name", "events"}` |
 | `POST /api/letters/settings` | `{"accept"?, "name"?}` | the settings |
 | `POST /api/letters/sync` | `{"force"?}` | what the cycle did: `put`, `intros`, `letters`, `quarantined`, `delivered`, `refused`, `errors` |
@@ -112,3 +113,9 @@ varsto letter wait --timeout 120 && varsto --json letter list --inbox --unread |
 - The server sees that some blob exists under some tag, its size and when. It cannot tell sender, recipient or letter from another.
 - Nothing proves who a contact is until the six words were compared; and a contact code you got from the wrong person writes to the wrong person.
 - The rendezvous server drops everything when it restarts; your device puts the card and the queued letters again every six hours, and a letter that was never confirmed for seven days is shown as `expired`.
+
+## Notes on safety
+
+- Names and texts come from other people. The command line replaces control characters (escape sequences and the like) with `?` in everything it prints as text; `--json` is escaped. A script that prints `text` or `name` to a terminal itself must do the same. A name in quarantine is only what the sender wrote about itself.
+- A contact card lists only devices that signed it (a proof of possession each). Today a card lists the device that made it, so letters are read by that device; a card that adds, removes or replaces a device is a pending change until you compare the six words again.
+- `state/letterbox.json` holds contacts and letters unsealed in the device's state directory (like the older letters file); protect the home directory.

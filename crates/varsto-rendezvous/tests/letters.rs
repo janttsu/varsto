@@ -680,3 +680,111 @@ fn a_card_that_changes_waits_for_the_person_unless_a_known_key_signed_it() {
     assert_eq!(v.card_changed, None);
     assert_eq!(v.words, new_words);
 }
+
+fn state_json(p: &Person) -> serde_json::Value {
+    let raw = std::fs::read(p._dir.path().join("state/letterbox.json")).unwrap();
+    serde_json::from_slice(&raw).unwrap()
+}
+
+#[test]
+fn a_peer_slot_on_an_intro_tag_does_not_stop_intros() {
+    let (url, _h) = spawn();
+    let target = Person::new("Target", &url);
+    let code = target.publish();
+    // The squatter writes a peer slot under the target's public intro tag.
+    let tag = varsto_core::letterbox::intro_tag(&target.id.mailbox);
+    let squatter = ed25519_dalek::SigningKey::from_bytes(&[7; 32]);
+    let rv = RvClient::new(&url).unwrap();
+    rv.put(&proto::PutSlot::sign(
+        Kind::Peer,
+        tag,
+        [1; 16],
+        &squatter,
+        varsto_core::rendezvous::now(),
+        3600,
+        vec![1; 32],
+    ))
+    .unwrap();
+    let s = Person::new("Sender", &url);
+    s.publish();
+    s.add(&code);
+    s.lb.send(&s.id, "Target", "hello", FORMAT_PLAIN, now())
+        .unwrap();
+    let rep = s.cycle();
+    assert!(rep.errors.is_empty() && rep.put_failed == 0, "{rep:?}");
+    target.cycle();
+    assert_eq!(target.lb.quarantine().unwrap().len(), 1);
+}
+
+#[test]
+fn a_kept_intro_survives_a_flood_of_fresh_keys() {
+    let (url, _h) = spawn();
+    let target = Person::new("Target", &url);
+    let code = target.publish();
+    let mut kept = String::new();
+    for i in 0..QUARANTINE_MAX + 5 {
+        let s = Person::new(&format!("Stranger {i}"), &url);
+        s.publish();
+        s.add(&code);
+        s.lb.send(&s.id, "Target", &format!("note {i}"), FORMAT_PLAIN, now())
+            .unwrap();
+        s.cycle();
+        target.cycle();
+        if i == 0 {
+            let q = target.lb.quarantine().unwrap();
+            kept = q[0].id.clone();
+            target.lb.quarantine_keep(&kept, true).unwrap();
+        }
+    }
+    let q = target.lb.quarantine().unwrap();
+    assert_eq!(q.len(), QUARANTINE_MAX);
+    assert!(
+        q.iter().any(|e| e.id == kept && e.kept),
+        "the kept one stays"
+    );
+    // The names are what the senders wrote about themselves.
+    assert!(q.iter().all(|e| e.kind == "intro"));
+}
+
+#[test]
+fn refused_junk_is_remembered_in_a_bounded_list_not_as_seen_and_a_refused_card_keeps_the_tag() {
+    let (url, _h) = spawn();
+    let target = Person::new("Target", &url);
+    target.publish();
+    let tag = varsto_core::letterbox::intro_tag(&target.id.mailbox);
+    let rv = RvClient::new(&url).unwrap();
+    for n in 0..30u8 {
+        let k = ed25519_dalek::SigningKey::from_bytes(&[n + 1; 32]);
+        rv.put(&proto::PutSlot::sign(
+            Kind::LetterIntro,
+            tag,
+            [n; 16],
+            &k,
+            varsto_core::rendezvous::now(),
+            3600,
+            vec![n; 200],
+        ))
+        .unwrap();
+    }
+    let rep = target.cycle();
+    assert_eq!(rep.quarantined, 0);
+    let st = state_json(&target);
+    assert_eq!(st["seen"].as_object().map_or(0, |m| m.len()), 0, "{st}");
+    assert_eq!(st["invalid"].as_array().unwrap().len(), 30);
+    target.cycle();
+    assert_eq!(state_json(&target)["invalid"].as_array().unwrap().len(), 30);
+
+    // A second card claiming a contact's mailbox is refused and does not
+    // move where the contact's own card is fetched from.
+    let ann = Person::new("Ann", &url);
+    let ann_code = ann.publish();
+    target.add(&ann_code);
+    let tag_before = state_json(&target)["contacts"][0]["tag"].clone();
+    let mut imp = Person::new("Imposter", &url);
+    imp.id.mailbox = ann.id.mailbox;
+    let imp_code = imp.publish();
+    target.add(&imp_code);
+    let c = &target.lb.contacts().unwrap()[0];
+    assert!(c.card_changed.is_some(), "waits for the person");
+    assert_eq!(state_json(&target)["contacts"][0]["tag"], tag_before);
+}

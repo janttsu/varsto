@@ -6677,9 +6677,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var li = el("li", "list-item");
       var name = el("strong", null, e.name || "?"); name.setAttribute("data-no-i18n", "");
       li.appendChild(name);
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("span", "muted small", "Unverified name"));
       if (e.text) { var t = el("p", "small", e.text); t.setAttribute("data-no-i18n", ""); li.appendChild(t); }
       var row = el("div", "actions");
       row.appendChild(ctButton("Accept", null, function () { ctAct(api("POST", "/api/letters/quarantine/accept", { id: e.id })); }));
+      row.appendChild(ctButton(e.kept ? "Do not keep" : "Keep", "secondary", function () { ctAct(api("POST", "/api/letters/quarantine/keep", { id: e.id, keep: !e.kept })); }));
       row.appendChild(ctButton("Drop", "secondary", function () { ctAct(api("POST", "/api/letters/quarantine/drop", { id: e.id })); }));
       li.appendChild(row);
       q.appendChild(li);

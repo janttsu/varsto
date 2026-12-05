@@ -149,6 +149,12 @@ pub enum QuarantineCmd {
     Accept { id: String },
     /// Drop it.
     Drop { id: String },
+    /// Keep it: a full quarantine never pushes it out (`--off` undoes it).
+    Keep {
+        id: String,
+        #[arg(long)]
+        off: bool,
+    },
 }
 
 /// Hooks for a command run without a service: the vault is opened (and its
@@ -228,10 +234,30 @@ fn typed<T: serde::de::DeserializeOwned>(v: Value) -> Result<T> {
     serde_json::from_value(v).context("unexpected answer")
 }
 
+/// Text from another person for a terminal: control characters (escape
+/// sequences, carriage returns, the C1 range) become `?`, newlines and tabs
+/// stay. Applied to every name and letter text the commands print as text
+/// (`--json` output is escaped by the JSON itself).
+pub(crate) fn clean(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c == '\n' || c == '\t' || !c.is_control() {
+                c
+            } else {
+                '?'
+            }
+        })
+        .collect()
+}
+
 fn contact_line(c: &ContactView) -> String {
     format!(
         "{:<20} {:<10} {}\n{:<20} words: {}",
-        c.name, c.state, c.id, "", c.words
+        clean(&c.name),
+        c.state,
+        c.id,
+        "",
+        c.words
     ) + &match (&c.card_changed, c.intro.as_str()) {
         (Some(w), _) => format!("\n{:<20} CARD CHANGED, new words: {w} (verify again)", ""),
         (None, "pending") => format!("\n{:<20} first letter not confirmed yet", ""),
@@ -242,7 +268,7 @@ fn contact_line(c: &ContactView) -> String {
 fn card_text(c: &CardView) -> String {
     format!(
         "{}  ({} device{}, card {} on {})\n\ncode:  {}\nlink:  {}\nwords: {}\n\nGive the code (or the link, or the QR code) to the person who should write to you, and read the six words out to them: they compare them with what their Varsto shows.{}",
-        c.name,
+        clean(&c.name),
         c.devices,
         if c.devices == 1 { "" } else { "s" },
         c.serial,
@@ -268,7 +294,7 @@ fn letter_line(l: &LetterView) -> String {
         &l.id[..8.min(l.id.len())],
         l.place,
         who,
-        l.contact_name,
+        clean(&l.contact_name),
         backup::fmt_utc(l.sent_utc)
     )
 }
@@ -279,14 +305,14 @@ fn letter_full(l: &LetterView) -> String {
         l.place,
         backup::fmt_utc(l.sent_utc),
         if l.place == "sent" { "to" } else { "from" },
-        l.contact_name,
+        clean(&l.contact_name),
         l.id,
         if l.format == varsto_core::messages::FORMAT_RICH {
             "  (formatted)"
         } else {
             ""
         },
-        l.text
+        clean(&l.text)
     )
 }
 
@@ -295,13 +321,17 @@ fn quarantine_line(e: &QuarantineView) -> String {
         "{}  {:<6} {:<16} {}",
         &e.id[..8.min(e.id.len())],
         e.kind,
-        e.name,
+        format!("{} (unverified name)", clean(&e.name)),
         backup::fmt_utc(e.received_utc)
     );
     if e.text.trim().is_empty() {
         head
     } else {
-        let preview: String = e.text.lines().take(3).collect::<Vec<_>>().join(" / ");
+        let preview: String = clean(&e.text)
+            .lines()
+            .take(3)
+            .collect::<Vec<_>>()
+            .join(" / ");
         format!("{head}\n    {preview}")
     }
 }
@@ -343,7 +373,7 @@ pub fn run_contact(cli: &Cli, home: &Path, cmd: &ContactCmd) -> Result<()> {
             print(cli, &c, |c| {
                 format!(
                     "added {} (unverified)\nwords: {}\nCompare these six words with {} out of band, then `varsto contact verify {}`.",
-                    c.name, c.words, c.name, c.name
+                    clean(&c.name), c.words, clean(&c.name), clean(&c.name)
                 )
             })?;
         }
@@ -360,7 +390,7 @@ pub fn run_contact(cli: &Cli, home: &Path, cmd: &ContactCmd) -> Result<()> {
                 json!({"contact": contact, "words": words, "confirmed": yes}),
             )?;
             let c: ContactView = typed(v)?;
-            print(cli, &c, |c| format!("{} is {}", c.name, c.state))?;
+            print(cli, &c, |c| format!("{} is {}", clean(&c.name), c.state))?;
         }
         ContactCmd::List => {
             let v: Vec<ContactView> = typed(call(home, "GET", "/api/contacts", "", Value::Null)?)?;
@@ -381,7 +411,7 @@ pub fn run_contact(cli: &Cli, home: &Path, cmd: &ContactCmd) -> Result<()> {
                 json!({"contact": contact, "name": name}),
             )?;
             let c: ContactView = typed(v)?;
-            print(cli, &c, |c| format!("renamed to {}", c.name))?;
+            print(cli, &c, |c| format!("renamed to {}", clean(&c.name)))?;
         }
         ContactCmd::Remove { contact } => {
             let v = call(
@@ -392,7 +422,7 @@ pub fn run_contact(cli: &Cli, home: &Path, cmd: &ContactCmd) -> Result<()> {
                 json!({"contact": contact}),
             )?;
             let c: ContactView = typed(v)?;
-            print(cli, &c, |c| format!("removed {}", c.name))?;
+            print(cli, &c, |c| format!("removed {}", clean(&c.name)))?;
         }
     }
     Ok(())
@@ -416,7 +446,12 @@ pub fn run_letter(cli: &Cli, home: &Path, cmd: &LetterCmd) -> Result<()> {
             )?;
             let l: LetterView = typed(v)?;
             print(cli, &l, |l| {
-                format!("queued {} to {} ({})", &l.id[..8], l.contact_name, l.status)
+                format!(
+                    "queued {} to {} ({})",
+                    &l.id[..8],
+                    clean(&l.contact_name),
+                    l.status
+                )
             })?;
         }
         LetterCmd::List {
@@ -513,6 +548,22 @@ pub fn run_letter(cli: &Cli, home: &Path, cmd: &LetterCmd) -> Result<()> {
                     "accepted: they are an unverified contact now; compare the six words with `varsto contact list`".to_string()
                 })?;
             }
+            QuarantineCmd::Keep { id, off } => {
+                let v = call(
+                    home,
+                    "POST",
+                    "/api/letters/quarantine/keep",
+                    "",
+                    json!({"id": id, "keep": !off}),
+                )?;
+                print(cli, &v, |_| {
+                    if *off {
+                        "no longer kept".to_string()
+                    } else {
+                        "kept".to_string()
+                    }
+                })?;
+            }
             QuarantineCmd::Drop { id } => {
                 let v = call(
                     home,
@@ -606,4 +657,20 @@ pub fn run_letter(cli: &Cli, home: &Path, cmd: &LetterCmd) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean;
+
+    #[test]
+    fn terminal_escapes_in_names_and_letters_are_neutralised() {
+        let evil = "Ann\x1b]0;owned\x07\x1b[2J hi\r\u{9b}31m\tok\nnext";
+        let c = clean(evil);
+        assert!(!c
+            .chars()
+            .any(|ch| ch.is_control() && ch != '\n' && ch != '\t'));
+        assert!(c.contains("\tok\nnext"));
+        assert_eq!(clean("plain ä ж"), "plain ä ж");
+    }
 }

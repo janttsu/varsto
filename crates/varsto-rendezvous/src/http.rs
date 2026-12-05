@@ -312,6 +312,17 @@ fn json<T: serde::Serialize>(v: &T) -> Response {
 
 /// The client's address: the connection's, or behind a proxy on loopback
 /// the last `X-Forwarded-For` entry (the one the proxy added).
+/// A nonzero hash of an address, the registry's "source". IPv6 addresses
+/// count by their /64.
+fn src_of(ip: IpAddr) -> u64 {
+    let bytes: Vec<u8> = match ip {
+        IpAddr::V4(a) => a.octets().to_vec(),
+        IpAddr::V6(a) => a.octets()[..8].to_vec(),
+    };
+    let h = blake3::hash(&bytes);
+    u64::from_le_bytes(h.as_bytes()[..8].try_into().unwrap()) | 1
+}
+
 fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
     if shared.cfg.trust_proxy && peer.ip().is_loopback() {
         if let Some(ip) = headers
@@ -387,7 +398,12 @@ async fn put(
     if !shared.limiter.allow_tag(Class::Put, &p.tag.0, now) {
         return refuse(&shared, ErrorCode::RateLimited);
     }
-    let r = shared.registry.lock().unwrap().put(&p, unix_now());
+    let src = src_of(client_ip(&shared, peer, &headers));
+    let r = shared
+        .registry
+        .lock()
+        .unwrap()
+        .put_from(&p, unix_now(), src);
     match r {
         Ok(a) => json(&a),
         Err(e) => refuse(&shared, e),

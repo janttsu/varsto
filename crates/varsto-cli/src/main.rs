@@ -2607,7 +2607,7 @@ fn letters_text(letters: &[varsto_core::messages::Letter]) -> String {
                 m.place,
                 if m.unread { "new  " } else { "" },
                 backup::fmt_utc(m.sent_utc),
-                who,
+                letters_cmd::clean(who),
                 &m.id[..8.min(m.id.len())]
             )
         })
