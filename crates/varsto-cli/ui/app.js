@@ -1547,6 +1547,18 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   function fetchingFolder(f) {
     return !!(f && f.path && !f.files && (syncLive || connKind === "busy"));
   }
+  // The service answered "busy" (a sync has the engine) and nothing is on the
+  // page yet: a placeholder instead of the empty states ("No folders yet"),
+  // and the summary is asked for again until it arrives.
+  var statusRetryTimer = null;
+  function pageLoading(on) { document.body.dataset.loading = on ? "1" : ""; }
+  function isBusyError(err) { return !!(err && err.body && err.body.busy); }
+  function statusFailed(err) {
+    if (lastStatus || !isBusyError(err)) { return false; }
+    pageLoading(true);
+    if (!statusRetryTimer) { statusRetryTimer = setTimeout(function () { statusRetryTimer = null; refreshStatus(null, true).catch(function () {}); }, 3000); }
+    return true;
+  }
   function refreshStatus(known, background) {
     if (known && known.folders) { return drawStatus(Promise.resolve(known), false); }
     if (statusIn) {
@@ -1554,7 +1566,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!statusAgain) { statusAgain = statusIn.then(function () { var bg = !statusAgainLoud; statusAgain = null; statusAgainLoud = false; return refreshStatus(null, bg); }); }
       return statusAgain;
     }
-    var p = drawStatus(api("GET", "/api/status"), !!background);
+    var p = drawStatus(api("GET", "/api/status"), !!background).catch(function (e) { if (statusFailed(e)) { return; } throw e; });
     statusIn = p;
     var clear = function () { if (statusIn === p) { statusIn = null; } };
     p.then(clear, clear);
@@ -1562,6 +1574,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   function drawStatus(got, background) {
     return got.then(function (s) {
+      pageLoading(false);
       // The same summary as last time, or one from before the service got
       // busy: nothing to draw again, and the lists keep their place.
       if (lastStatus && (s.__stale || (background && s.__raw && s.__raw === statusRaw))) { return; }
@@ -3992,7 +4005,18 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     api("GET", "/api/files?folder=" + enc(folder)).then(function (rows) {
       if ($("filesfolder").value !== folder) { return; }
       drawFiles(folder, rows, false);
-    }).catch(function (e) { log("error: " + e.message); });
+    }).catch(function (e) {
+      log("error: " + e.message);
+      // A sync has the engine and nothing is kept of this list yet: say so
+      // (not "This folder is empty") and ask again.
+      if (isBusyError(e) && !(filesShown.folder === folder && filesShown.rows)) {
+        var empty = $("files-empty");
+        empty.querySelector(".empty-title").textContent = "Varsto is busy";
+        empty.querySelector(".muted").textContent = "Varsto is busy fetching changes; the list appears in a moment.";
+        empty.classList.remove("hidden");
+        setTimeout(function () { if ($("filesfolder").value === folder && currentPage === "files") { loadFiles(); } }, 3000);
+      }
+    });
   }
   // The filter changed: the rows already here, without asking again.
   function refilterFiles() {
@@ -6571,8 +6595,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       letterContacts = pair[0] || [];
       letterCache = pair[1] || [];
       letterBadge(letterCache);
+      if (!statusRetryTimer) { pageLoading(false); }
       renderLetters();
-    }).catch(function (e) { alertBox(e.message); });
+    }).catch(function (e) {
+      if (isBusyError(e)) { pageLoading(true); setTimeout(function () { if (currentPage === "letters") { loadLetters(keep); } }, 3000); return; }
+      alertBox(e.message);
+    });
   }
   function openThread(id, focus) {
     letterThread = id;

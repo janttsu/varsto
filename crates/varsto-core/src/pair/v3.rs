@@ -6,8 +6,16 @@
 //!   public keys and its name, and both key confirmations bind them, so a
 //!   device in the middle that relays SPAKE2 cannot swap them;
 //! - the offering device shows that name and the six-word fingerprint of
-//!   the keys (`crate::fingerprint::of_keys`) and asks the person before it
+//!   the hello (`words_of_hello`) and asks the person before it
 //!   sends anything (`Approve`);
+//! - (format 4) the joiner adds an ephemeral hybrid KEM key (X25519 +
+//!   ML-KEM-1024) to its hello and the offerer answers with a ciphertext to
+//!   it; the shared secret is mixed into the session key, so a recorded
+//!   exchange together with the code (which a quantum computer turns into
+//!   the SPAKE2 key) still does not open the bundle;
+//! - the six words the person compares are over the joiner's name, K6, K8
+//!   and ephemeral key, so a device in the middle that swaps any of them
+//!   shows different words and the offerer is refused;
 //! - the vault key arrives sealed to the joiner's K8 inside the
 //!   SPAKE2-sealed bundle: someone who learnt the code and ran the exchange
 //!   still cannot open it without that K8.
@@ -30,7 +38,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// The protocol number in the hello.
-pub const VERSION: u64 = 3;
+pub const VERSION: u64 = 4;
 
 /// Who asks to join, as the offering device shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,7 +48,8 @@ pub struct Joiner {
     pub signing_pub: Vec<u8>,
     /// K8 public key (`EncapsKey::to_bytes`).
     pub kem_pub: Vec<u8>,
-    /// The six words over both keys and the name.
+    /// The six words over the name, both keys and the ephemeral key
+    /// (`words_of_hello`): the ones the joining device shows.
     pub fingerprint: String,
 }
 
@@ -59,16 +68,34 @@ pub fn rendezvous(digits: &str) -> String {
 }
 
 /// The keys and name of the hello, as both confirmations bind them.
-fn transcript(name: &str, signing_pub: &[u8], kem_pub: &[u8]) -> [u8; 32] {
+fn transcript(name: &str, signing_pub: &[u8], kem_pub: &[u8], eph_pub: &[u8]) -> [u8; 32] {
     crypto::hash(&crypto::aad_for_format(
         crate::record::FORMAT,
         "pair-hello",
-        &[name.as_bytes(), signing_pub, kem_pub],
+        &[name.as_bytes(), signing_pub, kem_pub, eph_pub],
     ))
 }
 
+/// The six words of a joining device: over the transcript of its hello
+/// (name, K6, K8, ephemeral KEM key). The joiner shows them
+/// (`PairingKeys::fingerprint`), the offerer shows what it received, and the
+/// person compares; any swapped key or name gives different words.
+pub fn words_of_hello(name: &str, signing_pub: &[u8], kem_pub: &[u8], eph_pub: &[u8]) -> String {
+    crate::fingerprint::words(&blake3::derive_key(
+        "varsto format-4 pairing words v1",
+        &transcript(name, signing_pub, kem_pub, eph_pub),
+    ))
+}
+
+/// The session key: the SPAKE2 key mixed with the ephemeral KEM secret, its
+/// ciphertext and the transcript. Without the KEM secret the SPAKE2 key
+/// (and so the code) is not enough.
+fn mixed_key(spake_key: &SecretKey, kem_secret: &SecretKey, ct: &[u8], tr: &[u8; 32]) -> SecretKey {
+    spake_key.derive("pair-session-4", &[kem_secret.as_bytes(), ct, tr])
+}
+
 fn confirm(key: &SecretKey, side: &str, transcript: &[u8; 32]) -> String {
-    let mut msg = format!("varsto-pair/3 confirm {side}").into_bytes();
+    let mut msg = format!("varsto-pair/4 confirm {side}").into_bytes();
     msg.extend_from_slice(transcript);
     hex::encode(crypto::keyed_hash(key, &msg))
 }
@@ -169,21 +196,28 @@ fn offer_exchange(
             .and_then(|v| hex::decode(v).ok())
             .ok_or(Attempt::Broken)
     };
-    let (msg_b, k6, k8) = (hexf("spake")?, hexf("k6")?, hexf("k8")?);
+    let (msg_b, k6, k8, eph) = (hexf("spake")?, hexf("k6")?, hexf("k8")?, hexf("eph")?);
     // Keys that do not parse are no hello at all.
     VerifyingKey::from_bytes(&k6).map_err(|_| Attempt::Broken)?;
     let kem = EncapsKey::from_bytes(&k8).map_err(|_| Attempt::Broken)?;
-    let tr = transcript(&name, &k6, &k8);
+    let eph_key = EncapsKey::from_bytes(&eph).map_err(|_| Attempt::Broken)?;
+    let tr = transcript(&name, &k6, &k8, &eph);
     let (ida, idb) = spake_ids();
     let (spake, msg_a) = Spake2::<Ed25519Group>::start_a(&Password::new(digits), &ida, &idb);
-    let key = spake
+    let spake_key = spake
         .finish(&msg_b)
         .ok()
         .and_then(|k| session_key(&k).ok())
         .ok_or(Attempt::Broken)?;
+    let (ct, kem_secret) = eph_key.encapsulate().map_err(|_| Attempt::Broken)?;
+    let key = mixed_key(&spake_key, &kem_secret, &ct, &tr);
     write_line(
         r.get_mut(),
-        &serde_json::json!({"spake": hex::encode(msg_a), "confirm": confirm(&key, "offer", &tr)}),
+        &serde_json::json!({
+            "spake": hex::encode(msg_a),
+            "kem_ct": hex::encode(&ct),
+            "confirm": confirm(&key, "offer", &tr),
+        }),
     )
     .map_err(|_| Attempt::Broken)?;
     let theirs = read_line(&mut r)
@@ -196,7 +230,7 @@ fn offer_exchange(
         return Err(Attempt::Wrong);
     }
     let joiner = Joiner {
-        fingerprint: crate::fingerprint::of_keys(&k6, &k8),
+        fingerprint: words_of_hello(&name, &k6, &k8, &eph),
         name: name.clone(),
         signing_pub: k6,
         kem_pub: k8,
@@ -229,8 +263,8 @@ fn offer_exchange(
     };
     let plain = serde_json::to_vec(&payload).map_err(|_| Attempt::Broken)?;
     let sealed = crypto::encrypt(
-        &key.derive("pair-bundle-3", &[]),
-        b"varsto-pair-bundle-3",
+        &key.derive("pair-bundle-4", &[]),
+        b"varsto-pair-bundle-4",
         &plain,
     )
     .map_err(|_| Attempt::Broken)?;
@@ -253,6 +287,9 @@ fn offer_exchange(
 pub struct PairingKeys {
     pub signer: crate::crypto::SigningKey,
     pub kem: DecapsKey,
+    /// The ephemeral KEM key of this pairing attempt (format 4): its
+    /// shared secret is mixed into the session key and never stored.
+    eph: DecapsKey,
 }
 
 crate::redacted_opaque!(PairingKeys);
@@ -262,14 +299,19 @@ impl PairingKeys {
         PairingKeys {
             signer: crate::crypto::SigningKey::generate(),
             kem: DecapsKey::generate(),
+            eph: DecapsKey::generate(),
         }
     }
 
-    /// The six words the offering device shows for this device.
-    pub fn fingerprint(&self) -> String {
-        crate::fingerprint::of_keys(
+    /// The six words the offering device shows for this device when it
+    /// joins as `name`; the person compares them with what this device
+    /// displays.
+    pub fn fingerprint(&self, name: &str) -> String {
+        words_of_hello(
+            name,
             &self.signer.public().to_bytes(),
             &self.kem.public().to_bytes(),
+            &self.eph.public().to_bytes(),
         )
     }
 
@@ -279,6 +321,7 @@ impl PairingKeys {
             name,
             signing_pub: self.signer.public().to_bytes(),
             kem: &self.kem,
+            eph: &self.eph,
         }
     }
 }
@@ -290,6 +333,8 @@ pub struct JoinKeys<'a> {
     pub signing_pub: Vec<u8>,
     /// K8, whose public half goes in the hello and which opens the vault key.
     pub kem: &'a DecapsKey,
+    /// The ephemeral KEM key of this attempt, `PairingKeys`' own.
+    pub eph: &'a DecapsKey,
 }
 
 /// The person at the offering device said no.
@@ -324,7 +369,8 @@ pub fn fetch_over(
     stream.set_timeouts(Some(Duration::from_secs(300)), Some(IO_TIMEOUT))?;
     let mut r = BufReader::new(stream);
     let k8 = keys.kem.public().to_bytes();
-    let tr = transcript(keys.name, &keys.signing_pub, &k8);
+    let eph = keys.eph.public().to_bytes();
+    let tr = transcript(keys.name, &keys.signing_pub, &k8, &eph);
     let (ida, idb) = spake_ids();
     let (spake, msg_b) = Spake2::<Ed25519Group>::start_b(&Password::new(&digits), &ida, &idb);
     write_line(
@@ -335,15 +381,22 @@ pub fn fetch_over(
             "spake": hex::encode(msg_b),
             "k6": hex::encode(&keys.signing_pub),
             "k8": hex::encode(&k8),
+            "eph": hex::encode(&eph),
         }),
     )?;
     let answer = read_line(&mut r)?;
     let msg_a = hex::decode(field(&answer, "spake")?)?;
-    let key = session_key(
+    let spake_key = session_key(
         &spake
             .finish(&msg_a)
             .map_err(|e| anyhow!("pairing failed: {e}"))?,
     )?;
+    let ct = hex::decode(field(&answer, "kem_ct")?)?;
+    let kem_secret = keys
+        .eph
+        .decapsulate(&ct)
+        .context("the offering device's key exchange is not valid")?;
+    let key = mixed_key(&spake_key, &kem_secret, &ct, &tr);
     if !crypto::ct_eq(
         field(&answer, "confirm")?.as_bytes(),
         confirm(&key, "offer", &tr).as_bytes(),
@@ -361,8 +414,8 @@ pub fn fetch_over(
     }
     let sealed = hex::decode(field(&reply, "bundle")?)?;
     let plain = crypto::decrypt(
-        &key.derive("pair-bundle-3", &[]),
-        b"varsto-pair-bundle-3",
+        &key.derive("pair-bundle-4", &[]),
+        b"varsto-pair-bundle-4",
         &sealed,
     )?;
     let payload: Payload = serde_json::from_slice(&plain)?;
@@ -429,6 +482,7 @@ mod tests {
             name: "phone",
             signing_pub: k6.public().to_bytes(),
             kem: &k8,
+            eph: &DecapsKey::generate(),
         };
         let (b, got) = fetch(&code, &keys, addr(&o)).unwrap();
         assert_eq!(got.as_bytes(), vault_key.as_bytes());
@@ -442,10 +496,7 @@ mod tests {
         assert_eq!(j.name, "phone");
         assert_eq!(j.signing_pub, k6.public().to_bytes());
         assert_eq!(j.kem_pub, k8.public().to_bytes());
-        assert_eq!(
-            j.fingerprint,
-            crate::fingerprint::of_keys(&k6.public().to_bytes(), &k8.public().to_bytes())
-        );
+        assert_eq!(j.fingerprint.split(' ').count(), 6);
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(o.status().paired_with.as_deref(), Some("phone"));
 
@@ -482,6 +533,7 @@ mod tests {
             name: "phone",
             signing_pub: k6.public().to_bytes(),
             kem: &k8,
+            eph: &DecapsKey::generate(),
         };
         let (got, _) = fetch(&code, &keys, addr(&o)).unwrap();
         let epochs = got.vault_epochs.clone().expect("epochs came along");
@@ -506,6 +558,7 @@ mod tests {
             name: "stranger",
             signing_pub: SigningKey::generate().public().to_bytes(),
             kem: &k8,
+            eph: &DecapsKey::generate(),
         };
         let e = fetch(&o.status().code, &keys, addr(&o)).err().unwrap();
         assert!(e.downcast_ref::<Declined>().is_some(), "{e}");
@@ -540,6 +593,7 @@ mod tests {
             name: "mallory",
             signing_pub: SigningKey::generate().public().to_bytes(),
             kem: &k8,
+            eph: &DecapsKey::generate(),
         };
         let e = fetch(wrong, &keys, addr(&o)).err().unwrap();
         assert!(e.downcast_ref::<WrongCode>().is_some(), "{e}");
@@ -564,10 +618,127 @@ mod tests {
         fetch(&o.status().code, &keys.join_keys("tablet"), addr(&o)).unwrap();
         assert_eq!(
             seen.lock().unwrap().as_deref(),
-            Some(keys.fingerprint().as_str())
+            Some(keys.fingerprint("tablet").as_str())
         );
-        assert_eq!(keys.fingerprint().split(' ').count(), 6);
-        assert_ne!(PairingKeys::generate().fingerprint(), keys.fingerprint());
+        assert_eq!(keys.fingerprint("tablet").split(' ').count(), 6);
+        assert_ne!(
+            PairingKeys::generate().fingerprint("tablet"),
+            keys.fingerprint("tablet")
+        );
+        assert_ne!(keys.fingerprint("tablet"), keys.fingerprint("phone"));
+    }
+
+    #[test]
+    fn a_swapped_k8_changes_the_six_words_and_the_offerer_refuses() {
+        let _port = super::super::tests::port_lock();
+        // The words the person reads on the joining device.
+        let honest = PairingKeys::generate();
+        let shown = honest.fingerprint("tablet");
+        // A device in the middle brings its own K8 under the same name.
+        let other_k8 = DecapsKey::generate();
+        let swapped = JoinKeys {
+            name: "tablet",
+            signing_pub: honest.signer.public().to_bytes(),
+            kem: &other_k8,
+            eph: &honest.eph,
+        };
+        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+        let (seen2, shown2) = (seen.clone(), shown.clone());
+        let o = Offer::start_v3(
+            bundle(),
+            SecretKey::random(),
+            Arc::new(move |j: &Joiner| {
+                seen2.lock().unwrap().push(j.fingerprint.clone());
+                // The person compares and says no on a difference.
+                j.fingerprint == shown2
+            }),
+        )
+        .unwrap();
+        let e = fetch(&o.status().code, &swapped, addr(&o)).err().unwrap();
+        assert!(e.downcast_ref::<Declined>().is_some(), "{e}");
+        let words = seen.lock().unwrap().clone();
+        assert_eq!(words.len(), 1);
+        assert_ne!(words[0], shown, "a swapped K8 shows other words");
+        assert_ne!(
+            words_of_hello("tablet", &[1; 32], &[2; 32], &[3; 32]),
+            words_of_hello("tablet", &[1; 32], &[9; 32], &[3; 32])
+        );
+        assert_ne!(
+            words_of_hello("tablet", &[1; 32], &[2; 32], &[3; 32]),
+            words_of_hello("tablet", &[1; 32], &[2; 32], &[9; 32])
+        );
+        assert_ne!(
+            words_of_hello("tablet", &[1; 32], &[2; 32], &[3; 32]),
+            words_of_hello("phone", &[1; 32], &[2; 32], &[3; 32])
+        );
+    }
+
+    #[test]
+    fn the_transcript_and_the_code_without_the_kem_secret_do_not_open_the_bundle() {
+        // What an attacker who learnt the code and broke SPAKE2 on a
+        // recording holds: the SPAKE2 key, the transcript, the ciphertext.
+        let spake_key = SecretKey::random();
+        let eph = DecapsKey::generate();
+        let tr = transcript("tablet", &[1; 32], &[2; 32], &eph.public().to_bytes());
+        let (ct, secret) = eph.public().encapsulate().unwrap();
+        let session = mixed_key(&spake_key, &secret, &ct, &tr);
+        let sealed = crypto::encrypt(
+            &session.derive("pair-bundle-4", &[]),
+            b"varsto-pair-bundle-4",
+            b"the bundle",
+        )
+        .unwrap();
+        let open = |k: &SecretKey| {
+            crypto::decrypt(
+                &k.derive("pair-bundle-4", &[]),
+                b"varsto-pair-bundle-4",
+                &sealed,
+            )
+        };
+        assert_eq!(open(&session).unwrap(), b"the bundle");
+        // The SPAKE2 key alone, and with a guessed KEM secret, fail.
+        assert!(open(&spake_key).is_err());
+        let (_, wrong) = DecapsKey::generate().public().encapsulate().unwrap();
+        assert!(open(&mixed_key(&spake_key, &wrong, &ct, &tr)).is_err());
+        // A different transcript or ciphertext changes the key too.
+        let tr2 = transcript("tablet", &[1; 32], &[9; 32], &eph.public().to_bytes());
+        assert!(open(&mixed_key(&spake_key, &secret, &ct, &tr2)).is_err());
+        assert!(open(&mixed_key(&spake_key, &secret, &[0u8; 8], &tr)).is_err());
+    }
+
+    #[test]
+    fn a_hello_without_the_ephemeral_key_is_no_hello() {
+        let _port = super::super::tests::port_lock();
+        let asked = Arc::new(Mutex::new(0));
+        let asked2 = asked.clone();
+        let o = Offer::start_v3(
+            bundle(),
+            SecretKey::random(),
+            Arc::new(move |_: &Joiner| {
+                *asked2.lock().unwrap() += 1;
+                true
+            }),
+        )
+        .unwrap();
+        let keys = PairingKeys::generate();
+        let digits = normalize(&o.status().code).unwrap();
+        let (ida, idb) = spake_ids();
+        let (_s, msg_b) = Spake2::<Ed25519Group>::start_b(&Password::new(&digits), &ida, &idb);
+        let mut stream = TcpStream::connect(addr(&o)).unwrap();
+        write_line(
+            &mut stream,
+            &serde_json::json!({
+                "v": VERSION,
+                "name": "old",
+                "spake": hex::encode(msg_b),
+                "k6": hex::encode(keys.signer.public().to_bytes()),
+                "k8": hex::encode(keys.kem.public().to_bytes()),
+            }),
+        )
+        .unwrap();
+        let mut r = BufReader::new(stream);
+        assert!(read_line(&mut r).is_err(), "the offerer says nothing");
+        assert_eq!(*asked.lock().unwrap(), 0);
     }
 
     #[test]

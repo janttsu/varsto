@@ -71,6 +71,8 @@
   "Paste the recipient's request code or scan its QR code. An editor reads and writes this folder, a viewer only reads it: nothing a viewer changes is accepted by your devices or the editors.": "Klistra in mottagarens begäranskod eller skanna dess QR-kod. En redigerare läser och skriver i den här mappen, en läsare läser bara: inget som en läsare ändrar godtas av dina enheter eller redigerarna.",
   "Reconnecting to the Varsto service…": "Ansluter till Varsto-tjänsten igen…",
   "The service is busy: showing what it last reported": "Tjänsten är upptagen: det som den senast rapporterade visas",
+  "Varsto is busy": "Varsto är upptaget",
+  "Varsto is busy fetching changes; the list appears in a moment.": "Varsto hämtar ändringar; listan visas om en stund.",
   "Show more files": "Visa fler filer",
   "At least 12 characters": "Minst 12 tecken",
   "'s request?": "s begäran?",
