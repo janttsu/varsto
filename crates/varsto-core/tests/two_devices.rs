@@ -881,6 +881,7 @@ fn peers_serve_chunks_when_the_storage_has_none() {
     let stranger = p2p::v3::Client::new(
         varsto_core::ids::DeviceId::random(),
         p2p::quic::Identity::generate().unwrap(),
+        p2p::v3::Binder::untrusting([0x77; 16]),
     );
     let got = stranger.tcp_get(
         addr,

@@ -10,7 +10,8 @@
 //! directory names it (an accepted peer record of a trusted full device);
 //! this device's own certificate is refused both ways.
 
-use super::{ConnInfo, Responder, ALPN, EXPORTER_LABEL};
+use super::bind::{self, Binder, BIND_EXPORTER_LABEL, BIND_PATH};
+use super::{ConnInfo, Id16, Responder, ALPN, EXPORTER_LABEL};
 use crate::p2p::quic::{self, Identity, PinnedServer};
 use crate::p2p::{RequestHeaders, Snapshot};
 use anyhow::{anyhow, bail, Context, Result};
@@ -177,13 +178,24 @@ impl TcpTls {
         let exporter = conn
             .export_keying_material([0u8; 32], EXPORTER_LABEL, Some(b""))
             .ok();
+        let bind_exporter = conn
+            .export_keying_material([0u8; 32], BIND_EXPORTER_LABEL, Some(b""))
+            .ok();
         let ci = ConnInfo {
             cert,
             exporter,
             registration: false,
+            bind_exporter,
+            bound: Default::default(),
         };
         let responder = self.responder.clone();
         let handler = move |snap: Option<&Snapshot>, path: &str, h: &RequestHeaders| {
+            // The first request of a connection binds it to a device's K6;
+            // nothing else is answered before that (`Responder::authorize`).
+            if path == BIND_PATH {
+                let (status, body) = responder.bind_request(&ci, &h.bind);
+                return (status, body, None);
+            }
             responder.handle(snap, &ci, path, &h.auth, &h.for_device)
         };
         run(rustls::StreamOwned::new(conn, sock), &handler)
@@ -304,6 +316,8 @@ pub fn client_config(identity: &Identity, expected: &str) -> Result<Arc<rustls::
 /// session with its exporter value.
 pub fn connect(
     identity: &Identity,
+    binder: &Binder,
+    server: &Id16,
     addr: SocketAddr,
     expected: &str,
     timeout: Duration,
@@ -323,11 +337,55 @@ pub fn connect(
     }
     // Then each read of the answer may wait this long (an idle timeout per
     // chunk, not a deadline for the whole answer).
-    sock.set_read_timeout(Some(RESPONSE_IDLE))?;
-    let exp = conn
+    // The handshake is done; the session is bound to the K6 keys of both
+    // devices before anything else goes over it (`bind`).
+    let stream = bind_client(
+        identity,
+        binder,
+        server,
+        expected,
+        addr,
+        rustls::StreamOwned::new(conn, sock),
+    )
+    .with_context(|| format!("session binding with {addr}"))?;
+    stream.sock.set_read_timeout(Some(RESPONSE_IDLE))?;
+    let exp = stream
+        .conn
         .export_keying_material([0u8; 32], EXPORTER_LABEL, Some(b""))
         .map_err(|e| anyhow!("TLS exporter: {e}"))?;
-    Ok((rustls::StreamOwned::new(conn, sock), exp))
+    Ok((stream, exp))
+}
+
+/// The client's side of the session binding on a TLS session that has
+/// finished its handshake: send this device's K6 signature, check the
+/// server's. The session comes back, ready for requests.
+pub fn bind_client<S: Read + Write>(
+    identity: &Identity,
+    binder: &Binder,
+    server: &Id16,
+    expected: &str,
+    addr: SocketAddr,
+    stream: rustls::StreamOwned<rustls::ClientConnection, S>,
+) -> Result<rustls::StreamOwned<rustls::ClientConnection, S>> {
+    let session = bind::Session {
+        exporter: stream
+            .conn
+            .export_keying_material([0u8; 32], BIND_EXPORTER_LABEL, Some(b""))
+            .map_err(|e| anyhow!("TLS exporter: {e}"))?,
+        client_cert: bind::cert_of_hex(&identity.sha256)
+            .ok_or_else(|| anyhow!("own certificate hash"))?,
+        server_cert: bind::cert_of_hex(expected).ok_or_else(|| anyhow!("pinned certificate"))?,
+        client_device: *binder.me(),
+        server_device: *server,
+    };
+    let header = format!(
+        "{}: {}\r\n",
+        bind::BIND_HEADER,
+        bind::client_header(binder, &session)
+    );
+    let (status, body, kept) = crate::p2p::exchange(stream, addr, BIND_PATH, &header)?;
+    bind::client_finish(binder, &session, status, &body)?;
+    kept.ok_or_else(|| anyhow!("the peer closed the session after binding it"))
 }
 
 /// Run the client handshake pinning `expected` over a byte stream that is
@@ -336,6 +394,8 @@ pub fn connect(
 /// step.
 pub fn connect_stream<S: Read + Write>(
     identity: &Identity,
+    binder: &Binder,
+    server: &Id16,
     mut sock: S,
     expected: &str,
 ) -> Result<(rustls::StreamOwned<rustls::ClientConnection, S>, [u8; 32])> {
@@ -346,10 +406,21 @@ pub fn connect_stream<S: Read + Write>(
         conn.complete_io(&mut sock)
             .context("TLS handshake over the rendezvous relay")?;
     }
-    let exp = conn
+    let host = SocketAddr::from(([0, 0, 0, 0], 0));
+    let stream = bind_client(
+        identity,
+        binder,
+        server,
+        expected,
+        host,
+        rustls::StreamOwned::new(conn, sock),
+    )
+    .context("session binding over the rendezvous relay")?;
+    let exp = stream
+        .conn
         .export_keying_material([0u8; 32], EXPORTER_LABEL, Some(b""))
         .map_err(|e| anyhow!("TLS exporter: {e}"))?;
-    Ok((rustls::StreamOwned::new(conn, sock), exp))
+    Ok((stream, exp))
 }
 
 /// Each read of an answer over TLS may wait this long.
@@ -412,9 +483,12 @@ impl TlsPool {
     /// GET `path` from the device at `addr` whose certificate is
     /// `expected`, on a kept session or a new one; `token` makes the
     /// request's token from the session's exporter value.
+    #[allow(clippy::too_many_arguments)]
     pub fn get(
         &self,
         identity: &Identity,
+        binder: &Binder,
+        server: &crate::ids::DeviceId,
         addr: SocketAddr,
         expected: &str,
         path: &str,
@@ -435,13 +509,19 @@ impl TlsPool {
         let last = self.handshakes.lock().unwrap().get(&addr.ip()).copied();
         let wait = handshake_timeout(timeout, last);
         let started = Instant::now();
-        let (s, e) = match connect(identity, addr, expected, wait) {
+        let server = crate::record::id16(server).ok_or_else(|| anyhow!("not a device id"))?;
+        let (s, e) = match connect(identity, binder, &server, addr, expected, wait) {
             Ok(x) => x,
             // Beyond the LAN a timeout may be one lost packet: once more,
             // with twice the wait.
-            Err(err) if timed_out(&err) && !crate::p2p::is_lan(addr.ip()) => {
-                connect(identity, addr, expected, (wait * 2).min(HANDSHAKE_MAX))?
-            }
+            Err(err) if timed_out(&err) && !crate::p2p::is_lan(addr.ip()) => connect(
+                identity,
+                binder,
+                &server,
+                addr,
+                expected,
+                (wait * 2).min(HANDSHAKE_MAX),
+            )?,
             Err(err) => return Err(err),
         };
         self.handshakes

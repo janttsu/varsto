@@ -12,7 +12,10 @@
 //!   connection; the `p2p-auth` vault key is not used.
 //! - [`tls`]: TLS 1.3 over TCP with the pinned certificates (no plain
 //!   HTTP).
-//! - [`beacon`]: signed LAN beacons with a sequence number.
+//! - [`beacon`]: LAN beacons with a sequence number and a MAC under the
+//!   vault key of the epoch.
+//! - [`bind`]: session binding, a hybrid K6 signature over the TLS
+//!   exporter and both certificate hashes, required before any request.
 //! - [`heads`]: head exchange with proofs, batch fetch, the rollback
 //!   warning.
 //!
@@ -20,6 +23,7 @@
 //! them.
 
 pub mod beacon;
+pub mod bind;
 pub mod heads;
 pub mod peer;
 pub mod tls;
@@ -28,6 +32,7 @@ pub mod token;
 #[cfg(test)]
 mod tests;
 
+pub use bind::Binder;
 pub use heads::{BatchSource, HeadRef, HeadsAnswer, Pushed, Watch};
 pub use peer::{PeerBody, PeerDirectory, SavedDirectory};
 
@@ -67,10 +72,25 @@ pub struct ConnInfo {
     /// The connection is this device's registration with a relay: requests
     /// on it come from the relay and may name the device they are for.
     pub registration: bool,
+    /// The TLS exporter value of the session binding (`bind`).
+    pub bind_exporter: Option<[u8; 32]>,
+    /// The device that has proved itself on this connection with its K6
+    /// (`bind`); nothing is served while this is empty.
+    pub bound: bind::Bound,
 }
 
 impl ConnInfo {
-    pub(crate) fn of_quic(conn: &quinn::Connection, registration: bool) -> ConnInfo {
+    /// A connection whose binding was settled already, by `device`.
+    pub fn bound_as(mut self, device: Id16) -> ConnInfo {
+        self.bound = Arc::new(Mutex::new(Some(device)));
+        self
+    }
+
+    pub(crate) fn of_quic(
+        conn: &quinn::Connection,
+        registration: bool,
+        bound: bind::Bound,
+    ) -> ConnInfo {
         let cert = conn
             .peer_identity()
             .and_then(|i| {
@@ -87,6 +107,8 @@ impl ConnInfo {
             cert,
             exporter: super::quic::exporter(conn),
             registration,
+            bind_exporter: super::quic::bind_exporter(conn),
+            bound,
         }
     }
 }
@@ -107,6 +129,7 @@ pub struct Responder {
     me: DeviceId,
     me16: Id16,
     own_cert: [u8; 32],
+    binder: Arc<Binder>,
     directory: RwLock<Arc<PeerDirectory>>,
     nonces: token::NonceWindow,
     batches: RwLock<Option<Arc<dyn BatchSource>>>,
@@ -125,8 +148,9 @@ impl std::fmt::Debug for Responder {
 }
 
 impl Responder {
-    /// `own_cert` is the hex SHA-256 of this device's certificate.
-    pub fn new(me: DeviceId, own_cert: &str) -> Arc<Responder> {
+    /// `own_cert` is the hex SHA-256 of this device's certificate; `binder`
+    /// holds this device's K6 and the trusted devices' keys.
+    pub fn new(me: DeviceId, own_cert: &str, binder: Arc<Binder>) -> Arc<Responder> {
         let me16 = id16_of(&me);
         let own = cert_of_hex(own_cert).unwrap_or([0xff; 32]);
         Arc::new(Responder {
@@ -134,6 +158,7 @@ impl Responder {
             me,
             me16,
             own_cert: own,
+            binder,
             nonces: token::NonceWindow::default(),
             batches: RwLock::new(None),
             heard: Mutex::new(Vec::new()),
@@ -143,6 +168,10 @@ impl Responder {
 
     pub fn me(&self) -> &DeviceId {
         &self.me
+    }
+
+    pub fn binder(&self) -> &Arc<Binder> {
+        &self.binder
     }
 
     pub fn directory(&self) -> Arc<PeerDirectory> {
@@ -198,8 +227,48 @@ impl Responder {
         )
     }
 
+    /// Answer the binding request of a client (`bind`): check its hybrid K6
+    /// signature over this connection and, when it holds, mark the
+    /// connection as that device's and send this device's signature back.
+    /// A connection is bound once.
+    pub fn bind_request(&self, ci: &ConnInfo, header: &str) -> (u16, Vec<u8>) {
+        let (Some(cert), Some(exporter)) = (ci.cert, ci.bind_exporter) else {
+            return (403, b"no certificate or exporter".to_vec());
+        };
+        if cert == self.own_cert {
+            return (403, SELF_ANSWER.to_vec());
+        }
+        let Some(client_device) = self.directory().device_for_cert(&cert) else {
+            return (403, b"certificate not in any accepted peer record".to_vec());
+        };
+        if !self.binder.knows(&client_device) {
+            // A device whose record arrived before its K6 did: the service
+            // reads the device keys again soon, like for an unknown cert.
+            self.note_unknown();
+        }
+        let mut bound = ci.bound.lock().unwrap_or_else(|e| e.into_inner());
+        if bound.is_some() {
+            return (403, b"session is bound already".to_vec());
+        }
+        let session = bind::Session {
+            exporter,
+            client_cert: cert,
+            server_cert: self.own_cert,
+            client_device,
+            server_device: self.me16,
+        };
+        match bind::server_answer(&self.binder, &session, header) {
+            Ok(answer) => {
+                *bound = Some(client_device);
+                (200, answer)
+            }
+            Err(e) => (403, format!("session binding refused: {e}").into_bytes()),
+        }
+    }
+
     /// The device that asks: the certificate of the connection must belong
-    /// to a device of the directory, and the token must be that device's,
+    /// to a device of the directory, the connection must have been bound
+    /// to that device's K6 (`bind`), and the token must be that device's,
     /// for this device, this connection and this path.
     pub fn authorize(
         &self,
@@ -216,6 +285,9 @@ impl Responder {
         let Some(device) = self.directory().device_for_cert(&cert) else {
             return Err((403, b"certificate not in any accepted peer record".to_vec()));
         };
+        if *ci.bound.lock().unwrap_or_else(|e| e.into_inner()) != Some(device) {
+            return Err((403, b"session not bound to the device key".to_vec()));
+        }
         let Some(exporter) = ci.exporter else {
             return Err((403, b"no exporter".to_vec()));
         };
@@ -349,6 +421,7 @@ pub struct Client {
     me: DeviceId,
     me16: Id16,
     identity: Identity,
+    binder: Arc<Binder>,
     pool: tls::TlsPool,
 }
 
@@ -361,11 +434,12 @@ impl std::fmt::Debug for Client {
 }
 
 impl Client {
-    pub fn new(me: DeviceId, identity: Identity) -> Arc<Client> {
+    pub fn new(me: DeviceId, identity: Identity, binder: Arc<Binder>) -> Arc<Client> {
         Arc::new(Client {
             me16: id16_of(&me),
             me,
             identity,
+            binder,
             pool: tls::TlsPool::default(),
         })
     }
@@ -376,6 +450,10 @@ impl Client {
 
     pub fn identity(&self) -> &Identity {
         &self.identity
+    }
+
+    pub fn binder(&self) -> &Arc<Binder> {
+        &self.binder
     }
 
     /// The token of a request for `path` to `responder` on the connection
@@ -401,6 +479,8 @@ impl Client {
     ) -> Result<(u16, Vec<u8>)> {
         self.pool.get(
             &self.identity,
+            &self.binder,
+            responder,
             addr,
             cert,
             path,

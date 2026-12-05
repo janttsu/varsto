@@ -377,7 +377,7 @@ mod tests {
         let out = w.handle(
             1,
             ToServer::Hello {
-                v: 1,
+                v: proto::VERSION,
                 claims: vec![wrong_key, wrong_challenge, no_slot, good],
             },
         );
@@ -408,7 +408,7 @@ mod tests {
         w.handle(
             1,
             ToServer::Hello {
-                v: 1,
+                v: proto::VERSION,
                 claims: vec![],
             },
         );
@@ -428,7 +428,7 @@ mod tests {
             w.handle(
                 n as u64,
                 ToServer::Hello {
-                    v: 1,
+                    v: proto::VERSION,
                     claims: vec![claim(&ch, 7, slot, &key(n))],
                 },
             );
@@ -490,7 +490,7 @@ mod tests {
         w.handle(
             3,
             ToServer::Hello {
-                v: 1,
+                v: proto::VERSION,
                 claims: vec![],
             },
         );
