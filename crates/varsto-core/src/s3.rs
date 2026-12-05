@@ -227,6 +227,7 @@ impl S3Storage {
             (format!("{}.{}", cfg.bucket, host_part), String::new())
         };
         let config = ureq::Agent::config_builder()
+            .tls_config(crate::pqkx::ureq_tls())
             .http_status_as_error(false)
             // No limit for a whole call here: each request gets one that
             // grows with its body (`call_timeout`). A storage that accepts

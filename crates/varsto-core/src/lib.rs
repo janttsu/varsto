@@ -14,6 +14,7 @@
 
 pub mod activity;
 pub mod advice;
+pub mod algs;
 pub mod autoverify;
 pub mod blockdev;
 pub mod blockmap;
@@ -60,6 +61,7 @@ pub mod parverify;
 pub mod placement;
 pub mod policy;
 pub mod pool;
+pub mod pqkx;
 pub mod price;
 pub mod progress;
 pub mod providers;
@@ -67,7 +69,6 @@ pub mod qr;
 pub mod rclone;
 pub mod rebuild3;
 pub mod record;
-pub mod record_shim;
 pub mod records3;
 pub mod recovery;
 pub mod recovery_guide;

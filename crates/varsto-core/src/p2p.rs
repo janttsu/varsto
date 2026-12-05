@@ -389,6 +389,8 @@ pub(crate) struct RequestHeaders {
     pub auth: String,
     /// `X-Varsto-For` (the device a relay asks for).
     pub for_device: String,
+    /// `X-Varsto-Bind` (the client's session binding, `v3::bind`).
+    pub bind: String,
 }
 
 /// Answers one request on a connection: `(status, body, peer)`.
@@ -713,6 +715,8 @@ fn serve_connection<S: Read + Write + CloseWrite>(
                     hdrs.auth = v.trim().to_string();
                 } else if k.eq_ignore_ascii_case("X-Varsto-For") {
                     hdrs.for_device = v.trim().to_string();
+                } else if k.eq_ignore_ascii_case(v3::bind::BIND_HEADER) {
+                    hdrs.bind = v.trim().to_string();
                 } else if k.eq_ignore_ascii_case("Connection") {
                     connection = v.trim().to_ascii_lowercase();
                 }
