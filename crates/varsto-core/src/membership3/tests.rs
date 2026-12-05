@@ -2032,6 +2032,17 @@ fn an_owner_re_keys_a_folder_the_remover_could_not() {
 
 use super::rotation::DeviceKeyRecord;
 
+/// `mb` rotates; with another device in the vault that waits for `ma` to
+/// endorse the rotation, which `ma` does, and `mb` finishes.
+fn rotate_endorsed(ma: &mut Membership<'_>, mb: &mut Membership<'_>, n: &Dev) {
+    let err = mb.rotate_keys(&n.sign, &n.kem).unwrap_err();
+    assert!(format!("{err:#}").contains("endorse"), "{err:#}");
+    ma.refresh().unwrap();
+    ma.endorse_rotation(&mb.me.clone(), None).unwrap();
+    mb.refresh().unwrap();
+    mb.rotate_keys(&n.sign, &n.kem).unwrap();
+}
+
 /// Put the parts of a sealed note where a storage holds them.
 fn put_parts(st: &dyn Storage, parts: &[(String, Vec<u8>)]) {
     for (n, b) in parts {
@@ -2059,6 +2070,7 @@ fn write_rotation(
         old,
         &new.sign.public(),
         &new.kem.public(),
+        Vec::new(),
         Vec::new(),
         Stamp {
             lamport: 1_000,
@@ -2104,7 +2116,7 @@ fn a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off() {
 
     // B rotates its keys.
     let n = Dev::new();
-    mb.rotate_keys(&n.sign, &n.kem).unwrap();
+    rotate_endorsed(&mut ma, &mut mb, &n);
     assert_eq!(mb.me, b_id, "the device id does not change");
     assert_eq!(mb.devices.rotations_of(&b_id), 1);
     assert!(
@@ -2112,6 +2124,7 @@ fn a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off() {
         "folder keys are re-sealed to the new K8"
     );
     assert_eq!(mb.refused.total(), 0);
+    let held = mb.read_my_grants().get(&f).cloned().unwrap();
 
     // Another device accepts the new keys, and the record the old key
     // signed before the cut-off still verifies.
@@ -2152,9 +2165,29 @@ fn a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off() {
         None,
     )
     .unwrap();
+    // A self-grant never brings keys the device did not hold: a session
+    // that holds none (a restart whose keyring lost them) takes none from
+    // it. The engine hands the keyring's keys to the session as held.
+    assert!(!mb2.read_my_grants().holds(&f, 0));
+    let mut mb2 = mb2;
+    mb2.add_recovered(held.clone());
+    mb2.refresh().unwrap();
     assert!(mb2.read_my_grants().holds(&f, 0));
     assert_eq!(mb2.refused.total(), 0);
     assert_eq!(mb2.role(&b_id, &f, 0), Some(Role::Editor));
+
+    // A grant to itself that carries other keys (a thief with a key of the
+    // device can write one) changes nothing.
+    let bogus = FolderKeys {
+        folder: f,
+        epochs: BTreeMap::from([(0, SecretKey::random())]),
+        k11: SecretKey::random(),
+    };
+    mb2.write_grant(&bogus, 0, b_id, Role::Editor).unwrap();
+    mb2.refresh().unwrap();
+    let after = mb2.read_my_grants().get(&f).cloned().unwrap();
+    assert_eq!(after.epochs[&0].0, held.epochs[&0].0);
+    assert_eq!(after.k11.0, held.k11.0);
 
     // A device record the OLD key signs afterwards, with another K8, is
     // not adopted: the chain is the only source of keys.
@@ -2209,7 +2242,7 @@ fn a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off() {
         None,
     )
     .unwrap();
-    mb3.rotate_keys(&n2.sign, &n2.kem).unwrap();
+    rotate_endorsed(&mut ma, &mut mb3, &n2);
     ma.refresh().unwrap();
     assert_eq!(ma.devices.rotations_of(&b_id), 2);
     assert_eq!(open_note(&ma, &before).unwrap().text, "before");
@@ -2273,8 +2306,16 @@ fn a_rotation_signed_by_one_key_only_is_refused() {
         s.delete(&name).unwrap();
     }
 
-    // Both sign: it counts.
+    // Both sign: it counts once another device endorses it, not before.
     write_rotation(&st, &keys, b_id, 1, &b.sign, None, &new, &new.sign).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 0);
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        b.sign.public().to_bytes()
+    );
+    ma.endorse_rotation(&b_id, None).unwrap();
+    assert_eq!(ma.devices.rotations_of(&b_id), 1);
     ma.refresh().unwrap();
     assert_eq!(ma.devices.rotations_of(&b_id), 1);
 }
@@ -2301,7 +2342,7 @@ fn a_removed_device_cannot_rotate_its_keys() {
 
     // C rotates while it belongs; then A removes B and C.
     let c_new = Dev::new();
-    mc.rotate_keys(&c_new.sign, &c_new.kem).unwrap();
+    rotate_endorsed(&mut ma, &mut mc, &c_new);
     ma.refresh().unwrap();
     assert_eq!(ma.devices.rotations_of(&c_id), 1);
     ma.remove_device(&b_id, 11, false, Some(&k1)).unwrap();
@@ -2322,6 +2363,8 @@ fn a_removed_device_cannot_rotate_its_keys() {
     // devices that read the removal ignore it.
     write_rotation(&st, &keys, b_id, 1, &b.sign, None, &b_new, &b_new.sign).unwrap();
     ma.refresh().unwrap();
+    let _ = ma.endorse_rotation(&b_id, None);
+    ma.refresh().unwrap();
     assert_eq!(ma.devices.rotations_of(&b_id), 0);
     assert_eq!(
         ma.devices.signing_key(&b_id).unwrap().to_bytes(),
@@ -2340,6 +2383,341 @@ fn a_removed_device_cannot_rotate_its_keys() {
         &c_newer.sign,
     )
     .unwrap();
+    ma.refresh().unwrap();
+    let _ = ma.endorse_rotation(&c_id, None);
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+}
+
+#[test]
+fn a_competing_rotation_freezes_the_device_until_an_endorsement_picks_one() {
+    let s1 = Mem::default();
+    let s2 = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s1, &s2];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b) = (Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mb = device(&st, &b, &keys, "phone");
+    let b_id = mb.me;
+    let real = Dev::new();
+    let thief = Dev::new();
+    // The real rotation reaches one storage, the thief's (made with the
+    // retired key) the other.
+    write_rotation(&[&s1], &keys, b_id, 1, &b.sign, None, &real, &real.sign).unwrap();
+    write_rotation(&[&s2], &keys, b_id, 1, &b.sign, None, &thief, &thief.sign).unwrap();
+    ma.refresh().unwrap();
+    // Neither chain is trusted, and the retired key signs nothing either.
+    assert!(ma.devices.signing_key(&b_id).is_none());
+    assert!(ma.devices.signing_keys(&b_id).is_empty());
+    let fp = |k: &SigningKey| hex::encode(&crate::crypto::hash(&k.public().to_bytes())[..8]);
+    assert!(ma.endorse_rotation(&b_id, None).is_err());
+    // Another device vouches for the real one.
+    ma.endorse_rotation(&b_id, Some(&fp(&real.sign))).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        real.sign.public().to_bytes()
+    );
+    assert_eq!(ma.devices.rotations_of(&b_id), 1);
+    // The retired key stays out.
+    assert_eq!(
+        ma.devices
+            .signing_key_at(&b_id, Kind::Notes, &[9; 16], 1, Some(0), None)
+            .unwrap()
+            .to_bytes(),
+        real.sign.public().to_bytes(),
+        "the retired key is not the signer of anything new"
+    );
+
+    // A thief overwrites the real record on every storage with his own: a
+    // device that reads only that sees an endorsement for a record that is
+    // not there, and trusts no key of the device.
+    for st1 in [&s1, &s2] {
+        for n in st1.list("vault/device-keys/").unwrap() {
+            st1.delete(&n).unwrap();
+        }
+    }
+    write_rotation(
+        &[&s1, &s2],
+        &keys,
+        b_id,
+        1,
+        &b.sign,
+        None,
+        &thief,
+        &thief.sign,
+    )
+    .unwrap();
+    let c = Dev::new();
+    let mut late = device(&st, &c, &keys, "late");
+    late.refresh().unwrap();
+    assert!(late.devices.signing_key(&b_id).is_none());
+    assert!(late.devices.signing_keys(&b_id).is_empty());
+}
+
+#[test]
+fn a_retired_key_signs_epochs_only_up_to_the_cut_off_in_the_rotation() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let k1 = RecoveryKey::generate();
+    let (a, b, c) = (Dev::new(), Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let mc = device(&st, &c, &keys, "desktop");
+    ma.refresh().unwrap();
+    let f = ma
+        .create_folder("Docs", BTreeMap::new(), Some(&k1))
+        .unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    let (b_id, c_id) = (mb.me, mc.me);
+    // B starts vault epoch 1 (removing C), then rotates.
+    mb.remove_device(&c_id, 11, false, Some(&k1)).unwrap();
+    let n = Dev::new();
+    rotate_endorsed(&mut ma, &mut mb, &n);
+    ma.refresh().unwrap();
+    let era = &ma.devices.eras[&b_id][0];
+    let cut = era
+        .cut(Kind::Epoch, &VAULT_SCOPE, 0, &[0u8; 16])
+        .expect("the rotation lists the highest epoch the old key signed");
+    assert!(cut >= 1);
+    assert_eq!(era.tips.len(), era.cuts.len(), "every cut names its record");
+    let old = b.sign.public().to_bytes();
+    let new = n.sign.public().to_bytes();
+    let at = |seq: u64| {
+        ma.devices
+            .signing_key_at(&b_id, Kind::Epoch, &VAULT_SCOPE, seq, None, None)
+            .map(|k| k.to_bytes())
+    };
+    assert_eq!(at(cut), Some(old));
+    assert_eq!(at(cut + 1), Some(new.clone()));
+    assert_eq!(at(cut + 7), Some(new));
+}
+
+/// An endorsement written by hand with `key` as `endorser`.
+#[allow(clippy::too_many_arguments)]
+fn write_endorsement(
+    st: &[&dyn Storage],
+    keys: &VaultKeys,
+    endorser: Id16,
+    key: &SigningKey,
+    device: Id16,
+    rotation: u64,
+    hash: [u8; 32],
+    seq: Option<u64>,
+) -> Result<u64> {
+    Writer {
+        vault: VAULT,
+        storages: st,
+        local: None,
+        device: endorser,
+        key,
+    }
+    .write(
+        &KeyRing::vault_only(endorser, keys),
+        &super::rotation::EndorseRecord::stream(endorser),
+        seq,
+        &KeyId::Registry(keys.newest_epoch()),
+        &super::rotation::EndorseRecord {
+            device,
+            rotation,
+            hash,
+        },
+    )
+}
+
+#[test]
+fn an_endorsement_naming_no_record_freezes_nothing() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b) = (Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mb = device(&st, &b, &keys, "phone");
+    let b_id = mb.me;
+    // An endorsement of a rotation nobody wrote: nothing to apply.
+    write_endorsement(&st, &keys, ma.me, &a.sign, b_id, 1, [7; 32], None).unwrap();
+    ma.refresh().unwrap();
+    assert!(!ma.devices.is_frozen(&b_id));
+    assert_eq!(
+        ma.devices.signing_key(&b_id).unwrap().to_bytes(),
+        b.sign.public().to_bytes()
+    );
+    // A rotation arrives that the endorsement does not name: the number
+    // holds a record nobody vouched for next to an endorsement of another,
+    // so the device waits frozen until a real endorsement picks the record.
+    let real = Dev::new();
+    write_rotation(&st, &keys, b_id, 1, &b.sign, None, &real, &real.sign).unwrap();
+    ma.refresh().unwrap();
+    assert!(ma.devices.is_frozen(&b_id));
+    ma.endorse_rotation(&b_id, None).unwrap();
+    ma.refresh().unwrap();
+    assert!(!ma.devices.is_frozen(&b_id));
+    assert_eq!(ma.devices.rotations_of(&b_id), 1);
+}
+
+#[test]
+fn endorsements_verify_under_the_endorsers_key_in_force() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b) = (Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let (a_id, b_id) = (ma.me, mb.me);
+    // A rotates (B endorses), then B rotates (A endorses with its NEW key).
+    let (an, bn) = (Dev::new(), Dev::new());
+    rotate_endorsed(&mut mb, &mut ma, &an);
+    rotate_endorsed(&mut ma, &mut mb, &bn);
+    let late_dev = Dev::new();
+    let mut late = device(&st, &late_dev, &keys, "late");
+    for m in [&mut ma, &mut mb, &mut late] {
+        m.refresh().unwrap();
+        assert_eq!(m.devices.rotations_of(&a_id), 1);
+        assert_eq!(m.devices.rotations_of(&b_id), 1);
+        assert_eq!(
+            m.devices.signing_key(&b_id).unwrap().to_bytes(),
+            bn.sign.public().to_bytes()
+        );
+    }
+    // A's retired enrolment key endorses a rotation of B's: ignored.
+    let thief = Dev::new();
+    write_rotation(&st, &keys, b_id, 2, &bn.sign, None, &thief, &thief.sign).unwrap();
+    late.refresh().unwrap();
+    let hash = late.devices.visible_rotations(&b_id, 2)[0].0;
+    write_endorsement(&st, &keys, a_id, &a.sign, b_id, 2, hash, Some(2)).unwrap();
+    late.refresh().unwrap();
+    assert_eq!(late.devices.rotations_of(&b_id), 1);
+    assert!(!late.devices.is_frozen(&b_id));
+    // The new key of A does endorse.
+    write_endorsement(&st, &keys, a_id, &an.sign, b_id, 2, hash, Some(3)).unwrap();
+    late.refresh().unwrap();
+    assert_eq!(late.devices.rotations_of(&b_id), 2);
+}
+
+#[test]
+fn removing_the_endorser_keeps_the_rotation() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let k1 = RecoveryKey::generate();
+    let (a, b, c) = (Dev::new(), Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let mut mc = device(&st, &c, &keys, "desktop");
+    ma.refresh().unwrap();
+    let f = ma
+        .create_folder("Docs", BTreeMap::new(), Some(&k1))
+        .unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    ma.approve(&f, &mc.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    mc.refresh().unwrap();
+    let (b_id, c_id) = (mb.me, mc.me);
+    // C rotates; B (not A) endorses it. Then A removes B.
+    let cn = Dev::new();
+    rotate_endorsed(&mut mb, &mut mc, &cn);
+    ma.remove_device(&b_id, 11, false, Some(&k1)).unwrap();
+    ma.refresh().unwrap();
+    assert!(ma.is_revoked(&b_id));
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+    assert_eq!(
+        ma.devices.signing_key(&c_id).unwrap().to_bytes(),
+        cn.sign.public().to_bytes(),
+        "the retired key does not come back"
+    );
+    // An endorsement the removed device writes afterwards does not count.
+    let c2 = Dev::new();
+    write_rotation(&st, &keys, c_id, 2, &cn.sign, None, &c2, &c2.sign).unwrap();
+    ma.refresh().unwrap();
+    let h = ma.devices.visible_rotations(&c_id, 2)[0].0;
+    write_endorsement(&st, &keys, b_id, &b.sign, c_id, 2, h, None).unwrap();
+    ma.refresh().unwrap();
+    assert_eq!(ma.devices.rotations_of(&c_id), 1);
+}
+
+#[test]
+fn a_swapped_record_at_a_cut_freezes_only_when_the_old_key_signed_it() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b) = (Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    ma.refresh().unwrap();
+    let f = ma.create_folder("Docs", BTreeMap::new(), None).unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    let b_id = mb.me;
+    let before = seal_note(&mb, &b, f, 0, 1, "before");
+    put_parts(&s, &before);
+    let n = Dev::new();
+    rotate_endorsed(&mut ma, &mut mb, &n);
+    ma.refresh().unwrap();
+    assert!(!ma.devices.is_frozen(&b_id));
+    let name = before[0].0.clone();
+
+    // Bytes anyone could write: a decodable envelope with another body
+    // hash and the old signature. It does not verify, so it freezes nothing.
+    let mut env = crate::record::SignedRecord::decode(&before[0].1).unwrap();
+    env.body_hash = [9; 32];
+    s.delete(&name).unwrap();
+    s.put_if_absent(&name, &env.encode()).unwrap();
+    ma.refresh().unwrap();
+    assert!(!ma.devices.is_frozen(&b_id));
+
+    // The old key signs another record at the cut: that is a swap.
+    let swapped = seal_note(&mb, &b, f, 0, 1, "swapped");
+    s.delete(&name).unwrap();
+    for (n2, bytes) in &swapped {
+        if *n2 == name {
+            s.put_if_absent(n2, bytes).unwrap();
+        }
+    }
+    ma.refresh().unwrap();
+    assert!(ma.devices.is_frozen(&b_id));
+}
+
+#[test]
+fn a_device_removed_before_a_rotation_cannot_endorse_or_freeze_it() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let k1 = RecoveryKey::generate();
+    let (a, b, c) = (Dev::new(), Dev::new(), Dev::new());
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let mut mc = device(&st, &c, &keys, "desktop");
+    ma.refresh().unwrap();
+    let f = ma
+        .create_folder("Docs", BTreeMap::new(), Some(&k1))
+        .unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    ma.approve(&f, &mc.me.clone(), Role::Editor).unwrap();
+    mb.refresh().unwrap();
+    mc.refresh().unwrap();
+    let (b_id, c_id) = (mb.me, mc.me);
+    ma.remove_device(&b_id, 11, false, Some(&k1)).unwrap();
+    ma.refresh().unwrap();
+    assert!(ma.is_revoked(&b_id));
+    // C's rotation arrives; the removed B names a made-up record (to freeze
+    // C) and then the real one (to push it through).
+    let cn = Dev::new();
+    write_rotation(&st, &keys, c_id, 1, &c.sign, None, &cn, &cn.sign).unwrap();
+    ma.refresh().unwrap();
+    let h = ma.devices.visible_rotations(&c_id, 1)[0].0;
+    write_endorsement(&st, &keys, b_id, &b.sign, c_id, 1, [5; 32], None).unwrap();
+    write_endorsement(&st, &keys, b_id, &b.sign, c_id, 1, h, None).unwrap();
+    ma.refresh().unwrap();
+    assert!(!ma.devices.is_frozen(&c_id));
+    assert_eq!(
+        ma.devices.rotations_of(&c_id),
+        0,
+        "B's endorsements do not count"
+    );
+    // A live device's does.
+    ma.endorse_rotation(&c_id, None).unwrap();
     ma.refresh().unwrap();
     assert_eq!(ma.devices.rotations_of(&c_id), 1);
 }

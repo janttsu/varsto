@@ -16,6 +16,7 @@ Work package 6 of the crypto plan (spec section 93, `docs/api-letters.md`), stac
 - Review fixes: `Card.proofs` (per-device proof of possession, engine card lists only this device), revoked devices excluded, `accepts_update` refuses a changed device set, rendezvous registry keyed `(Kind, Tag)` with `put_from` source quotas, `Book.invalid` list, quarantine per-key cap and `flagged` (`quarantine keep`), `letters_cmd::clean` for terminal output.
 - Not verified: Android/iOS builds, a real public rendezvous server, the Contacts page in a browser (JS syntax checked, strings covered by `interface_translations_cover_the_page`, no screenshot).
 
+=======
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
 Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.
@@ -44,6 +45,17 @@ Work package 5 of the crypto plan: device key rotation, on top of `feat/format4-
 - Engine: `engine/rotation.rs` (`rotate_device_keys`, pending keys in `rotation-pending.enc`, `reanchor_ledger3`, `device_key_state`), ledger code takes the key in force per batch (`batch_signer3`, `own_signing_keys3`). CLI `device rotate-keys`, API `POST /api/device/rotate-keys`.
 - Not done: member devices of other people's vaults (their ids come from the request code's keys); `p2p_catch_up` and member views verify peer batches with the key in force only (leave to the transport package: a TODO, `engine/p2p3.rs` and `p2p/**` are untouched); vault grants are not re-sealed (the vault keys are held locally); no UI button yet.
 - Tests: `membership3::tests` (three rotation tests), `crates/varsto-core/tests/rotation.rs` (slow: each engine start unlocks with 256 MiB Argon2id).
+
+## Branch `feat/device-key-rotation` (2026-12-03)
+
+Work package 5 of the crypto plan: device key rotation, on top of `feat/format4-core` (retarget the PR to `main` once that merges). Spec section 92.
+
+- A device id is `BLAKE3(enrolment K6)[..16]` (the K8 is not hashed in on purpose, see the spec). `DeviceRecord` carries `enrol_sign_pub`; `record::accept` no longer ties a `device` record's embedded key to the id (the body's check does), and gained the defaulted `RecordTrust::signer_keys_at` hook, the one edit outside this package's files besides `record/kinds.rs` (new kind `DeviceKey` = 31) and `record/tests.rs`.
+- `membership3/rotation.rs` has the body, the two signatures and `all_stream_cuts`; `DeviceRegistry::rebuild` builds the key chain (`eras`, `rotations_of`, `signing_key_at`, `signing_keys`) and is re-run after a read of the revocations (a removed device's rotations count up to its cut-off, which `signed_stream_cuts` now lists for `vault/device-keys/`). `Membership::rotate_keys` writes the rotation, the device record and a self-grant per folder; `Membership::open_as` takes the stable id (the engine passes `me3()`; `open_with_admins` still derives it from the key).
+- Engine: `engine/rotation.rs` (`rotate_device_keys`, pending keys in `rotation-pending.enc`, `reanchor_ledger3`, `device_key_state`), ledger code takes the key in force per batch (`batch_signer3`, `own_signing_keys3`). CLI `device rotate-keys`, API `POST /api/device/rotate-keys`.
+- Not done: member devices of other people's vaults (their ids come from the request code's keys); `p2p_catch_up` and member views verify peer batches with the key in force only (leave to the transport package: a TODO, `engine/p2p3.rs` and `p2p/**` are untouched); vault grants are not re-sealed (the vault keys are held locally); no UI button yet.
+- Review hardening (PR #190): a fork of the chain (two records under one number) freezes the device (no key in force) until another device's `device-key-endorsement` (kind 32, `Membership::endorse_rotation`, CLI `device endorse-rotation`) names one; with other devices in the vault a rotation counts only when endorsed, and an endorsement for a record that is not visible (overwritten) freezes the device. Rotations carry cut-offs for the vault and folder epoch streams (highest epoch the old key signed) and `tips` (body hash of the record that ends each cut, checked on read). The self-grant rule accepts only keys already held (the session keeps what it held as `recovered` across the rotation; the engine feeds the keyring's keys on open). `signed_stream_cuts` counts only the verified chain for `device-key`. Known follow-ups (separate PR): pin the rotation by hash against an overwritten record plus a second endorsement; cache verified tips per rotation hash. Key rotation is NOT recovery from a stolen current key.
+- Tests: `membership3::tests` (rotation tests), `crates/varsto-core/tests/rotation.rs` (slow: each engine start unlocks with 256 MiB Argon2id).
 
 ## Branch `feat/format4-core` (2026-12-03)
 

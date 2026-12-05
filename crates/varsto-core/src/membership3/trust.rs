@@ -179,17 +179,14 @@ impl RecordTrust for Trust<'_> {
             return Vec::new();
         }
         if self.devices.eras.contains_key(device) {
-            // A rotated device: a stream named by its device is signed by
-            // the key in force at that number, a numbered kind (epochs) by
-            // any key the device had.
-            return if kind.device_in_name() {
-                self.devices
-                    .signing_key_at(device, kind, scope, seq, epoch, recipient)
-                    .into_iter()
-                    .collect()
-            } else {
-                self.devices.signing_keys(device)
-            };
+            // A rotated device: every stream, the numbered ones (epochs)
+            // included, is signed by the key in force at that number. The
+            // rotation lists the highest epoch the old key signed.
+            return self
+                .devices
+                .signing_key_at(device, kind, scope, seq, epoch, recipient)
+                .into_iter()
+                .collect();
         }
         self.signer_key(device, kind, scope).into_iter().collect()
     }
@@ -218,7 +215,7 @@ impl RecordTrust for Trust<'_> {
         }
         let revoked = self.revoked.contains(device);
         match kind {
-            Kind::Device | Kind::DeviceKey => !revoked,
+            Kind::Device | Kind::DeviceKey | Kind::DeviceKeyEndorse => !revoked,
             Kind::Folder | Kind::ShareEpoch | Kind::Escrow => true,
             Kind::Grant => *scope != VAULT_SCOPE || !revoked,
             Kind::Request | Kind::Placement => !revoked,
@@ -269,7 +266,7 @@ impl RecordTrust for Trust<'_> {
         // by the epoch number, not by a per-device stream.
         if !matches!(
             kind,
-            Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKey
+            Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKey | Kind::DeviceKeyEndorse
         ) {
             return true;
         }
