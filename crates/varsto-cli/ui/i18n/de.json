@@ -1055,6 +1055,18 @@
       "$1 schon im Ordner"
     ],
     [
+      "^(\\d+) already in Varsto$",
+      "$1 schon in Varsto"
+    ],
+    [
+      "^(\\d+) taken from earlier downloads$",
+      "$1 aus früheren Downloads übernommen"
+    ],
+    [
+      "^(\\d+) downloaded$",
+      "$1 heruntergeladen"
+    ],
+    [
       "^(\\d+) in conflict$",
       "$1 im Konflikt"
     ],
@@ -3145,6 +3157,7 @@
     "Command line": "Kommandozeile",
     "started on the command line": "auf der Kommandozeile gestartet",
     "Waiting for the service": "Wartet auf den Dienst",
+    "Waiting for unlock": "Wartet auf das Entsperren",
     "Failed": "Fehlgeschlagen",
     "Adding": "Wird hinzugefügt",
     "Fetching the file list": "Dateiliste wird geholt",
@@ -3289,6 +3302,8 @@
   "Camera address": "Adresse der Kamera",
   "only if the camera is not at its usual address": "nur wenn die Kamera nicht unter ihrer üblichen Adresse erreichbar ist",
   "Also copy the low-resolution videos (.LRV)": "Auch die niedrig aufgelösten Videos (.LRV) kopieren",
+  "Folder with files already copied from this camera": "Ordner mit Dateien, die schon von dieser Kamera kopiert wurden",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "Dateien darin, die Dateien der Kamera sind, werden verwendet, statt sie erneut herunterzuladen; der Ordner wird nur gelesen",
   "Delete the files from the camera once everything is stored and checked": "Dateien von der Kamera löschen, sobald alles gespeichert und geprüft ist",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Aus, solange du es nicht wählst: Die Kamera wird nie von selbst geleert. Du kannst die Dateien auch später nach der Prüfung per Schaltfläche löschen.",
   "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-Importe laufen vorerst nur auf Linux-Computern und Android-Telefonen.",
