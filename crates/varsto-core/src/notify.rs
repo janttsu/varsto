@@ -1065,6 +1065,7 @@ fn redact_bot_token(s: &str) -> String {
 
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
+        .tls_config(crate::pqkx::ureq_tls())
         .http_status_as_error(false)
         .timeout_global(Some(SEND_TIMEOUT))
         .timeout_connect(Some(Duration::from_secs(10)))
