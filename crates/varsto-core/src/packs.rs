@@ -138,28 +138,6 @@ pub fn fill_capacity(room: u64) -> u64 {
     room - rest + class
 }
 
-/// Split `items` into groups to write as one pack each: up to 15 MiB of
-/// members, so that a group fills the 16 MiB class (a group of 64 small
-/// blocks would be padded to a class of its own, many times its size).
-pub fn byte_groups<T>(items: &[T], size: impl Fn(&T) -> u64) -> Vec<&[T]> {
-    const GROUP_BYTES: u64 = 15 << 20;
-    let mut out = Vec::new();
-    let (mut start, mut bytes) = (0, 0u64);
-    for (i, it) in items.iter().enumerate() {
-        let n = size(it);
-        if i > start && bytes + n > GROUP_BYTES {
-            out.push(&items[start..i]);
-            start = i;
-            bytes = 0;
-        }
-        bytes += n;
-    }
-    if start < items.len() {
-        out.push(&items[start..]);
-    }
-    out
-}
-
 /// The length of a pack of `len` bytes of members on a storage with pack
 /// `target`: the smallest class that fits (256 KiB, 1, 4, 16, 64 MiB; 256
 /// MiB too on cold storages). Members of a pack never pass the top class
@@ -335,11 +313,6 @@ impl PackContext {
         self.sources.write().unwrap().push(source);
     }
 
-    /// Forget every place source (folder keys changed).
-    pub fn clear_place_sources(&self) {
-        self.sources.write().unwrap().clear();
-    }
-
     /// Every block with a known location written by this process (for
     /// listings).
     fn all_objects(&self) -> Vec<(String, Vec<PackLoc>)> {
@@ -354,37 +327,6 @@ impl PackContext {
             .entry(name.to_string())
             .or_default()
             .clone()
-    }
-
-    /// A pack written to storage `name` outside a `PackStore` (a pool disk
-    /// being filled): its blocks are located, and it goes into the
-    /// writer's next map delta.
-    pub fn record_pack(&self, name: &str, pack: NewPack) {
-        for (o, l) in &pack.members {
-            self.learn(o, l.clone());
-        }
-        debug_registry::written(&pack.members);
-        let st = self.store(name);
-        let mut st = st.lock().unwrap();
-        st.packs.insert(pack.pack.clone());
-        st.new_packs.push(pack);
-    }
-
-    /// Whether storage `name` has packs written that no map delta took yet.
-    pub fn has_work(&self, name: &str) -> bool {
-        let st = self.store(name);
-        let st = st.lock().unwrap();
-        !st.new_packs.is_empty()
-    }
-
-    /// Where `object` is on storage `name`, as far as this device knows
-    /// (no request): a member of a pack the storage holds.
-    pub fn location_on(&self, name: &str, object: &str) -> Option<PackLoc> {
-        let st = self.store(name);
-        let st = st.lock().unwrap();
-        self.candidates(object)
-            .into_iter()
-            .find(|l| st.packs.contains(&l.pack))
     }
 }
 
@@ -762,70 +704,6 @@ impl Storage for PackStore {
     }
 }
 
-/// One group of `group_by_pack`: the lane, and (item, object, place) of
-/// each block in it.
-pub type PackGroup<T> = (String, Vec<(T, String, Option<PackLoc>)>);
-
-/// Items to read from storages, grouped so that the blocks of one pack on
-/// one storage are read together: `(item, lane, object, location)` in,
-/// groups out, in the order of each group's first item. Items without a
-/// location stay alone.
-pub fn group_by_pack<T>(
-    items: impl IntoIterator<Item = (T, String, String, Option<PackLoc>)>,
-) -> Vec<PackGroup<T>> {
-    let mut groups: Vec<PackGroup<T>> = Vec::new();
-    let mut at: HashMap<(String, String), usize> = HashMap::new();
-    for (item, lane, object, loc) in items {
-        match &loc {
-            Some(l) => {
-                let k = (lane.clone(), l.pack.clone());
-                match at.get(&k) {
-                    Some(&g) => groups[g].1.push((item, object, loc)),
-                    None => {
-                        at.insert(k, groups.len());
-                        groups.push((lane, vec![(item, object, loc)]));
-                    }
-                }
-            }
-            None => groups.push((lane, vec![(item, object, loc)])),
-        }
-    }
-    groups
-}
-
-/// Read a group of `group_by_pack`: the blocks of one pack with one ranged
-/// read of the span they cover (verification reads a pack once and checks
-/// every member), others one by one. `None` for a block that is not there.
-pub fn read_members(
-    backend: &dyn Storage,
-    members: &[(String, Option<PackLoc>)],
-) -> Result<Vec<Option<Vec<u8>>>> {
-    let packed: Vec<&PackLoc> = members.iter().filter_map(|(_, l)| l.as_ref()).collect();
-    // Places come from other devices' ledger batches: one span is read
-    // only for valid places in one pack.
-    if packed.len() == members.len()
-        && !members.is_empty()
-        && packed.iter().all(|l| l.valid() && l.pack == packed[0].pack)
-    {
-        let start = packed.iter().map(|l| l.offset).min().unwrap_or(0);
-        let end = packed.iter().map(|l| l.offset + l.len).max().unwrap_or(0);
-        let span = backend.get_range(&pack_key(&packed[0].pack), start, end - start)?;
-        return Ok(packed
-            .iter()
-            .map(|l| {
-                span.as_ref().and_then(|b| {
-                    let s = (l.offset - start) as usize;
-                    b.get(s..s + l.len as usize).map(<[u8]>::to_vec)
-                })
-            })
-            .collect());
-    }
-    members
-        .iter()
-        .map(|(o, _)| backend.get(&chunk_key(o)))
-        .collect()
-}
-
 /// Debug builds remember the members of every pack this process built, so
 /// tests can find, damage and count block objects in a storage directory
 /// without the block maps (`tests/common`). Release builds keep nothing.
@@ -1154,42 +1032,5 @@ mod tests {
         // A name that is not ASCII never panics a key.
         assert_eq!(pack_key("\u{e4}"), "packs/\u{e4}/\u{e4}");
         assert_eq!(chunk_key("\u{e4}x"), "chunks/\u{e4}/\u{e4}x");
-    }
-
-    #[test]
-    fn members_of_one_pack_are_read_with_one_request() {
-        let t = tempfile::tempdir().unwrap();
-        let c = ctx(2);
-        let s = store(t.path(), &c, HOT_TARGET);
-        let objs = objects(&[300, 400, 500]);
-        let refs: Vec<(String, &[u8])> = objs
-            .iter()
-            .map(|(o, b)| (o.clone(), b.as_slice()))
-            .collect();
-        s.put_pack(&refs).unwrap();
-        let calls = std::sync::Arc::new(crate::storage::StorageCalls::default());
-        let counted = crate::storage::CountingStorage::new(
-            Box::new(store(t.path(), &c, HOT_TARGET)),
-            calls.clone(),
-        );
-        let items = objs
-            .iter()
-            .enumerate()
-            .map(|(i, (o, _))| (i, "box".to_string(), o.clone(), counted.pack_location(o)));
-        let groups = group_by_pack(items);
-        assert_eq!(groups.len(), 1);
-        let wanted: Vec<(String, Option<PackLoc>)> = groups[0]
-            .1
-            .iter()
-            .map(|(_, o, l)| (o.clone(), l.clone()))
-            .collect();
-        let before = calls.snapshot();
-        let got = read_members(&counted, &wanted).unwrap();
-        let after = calls.snapshot();
-        let d = after - before;
-        assert_eq!((d.gets, d.lists), (1, 0));
-        for ((_, b), g) in objs.iter().zip(got) {
-            assert_eq!(g.as_deref(), Some(b.as_slice()));
-        }
     }
 }
