@@ -21,12 +21,6 @@ ignore = [
     # glib::VariantStrIter, a type Varsto never uses. Fixed only in glib 0.20,
     # which gtk 0.18 (the last GTK 3 binding) cannot use.
     { id = "RUSTSEC-2024-0429", reason = "VariantStrIter is not used; gtk 0.18 pins glib 0.18" },
-    # curve25519-dalek 4.1.3 (through ed25519-dalek 2.2.0) and 5.0.0 (through
-    # x25519-dalek 3.0.0): scalar multiplication arithmetic bug in the AVX-512
-    # backend, fixed in 5.1.0. Accepted by the owner on 2026-11-30 as a temporary
-    # exception. Proper fix (planned): move ed25519-dalek to 3.x and x25519 to a
-    # release that uses curve25519-dalek >= 5.1.0, or patch it. Remove this entry then.
-    { id = "RUSTSEC-2026-0620", reason = "temporary, owner-accepted 2026-11-30: fix needs ed25519-dalek 3 / curve25519-dalek >= 5.1.0; remove when upgraded" },
 ]
 
 [licenses]

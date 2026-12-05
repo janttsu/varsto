@@ -4,14 +4,14 @@
 //!
 //! Two record kinds carry it:
 //!
-//! - `storage-request` (kind 31, `vault/storage-requests/<device>/`, newest
+//! - `storage-request` (kind 40, `vault/storage-requests/<device>/`, newest
 //!   seq of a device wins, registry key): what a device asks for and offers.
 //!   A **request** is made by the device that wants a storage and names the
 //!   one device it asks, with a one-time key made for the request. An
 //!   **invite** is made by the device that has the storage and offers it to
 //!   one device; it carries nothing secret and ends, when the other device
 //!   accepts it, in an ordinary request.
-//! - `storage-grant` (kind 32, `vault/storage-grants/<recipient>/<sender>/`,
+//! - `storage-grant` (kind 41, `vault/storage-grants/<recipient>/<sender>/`,
 //!   one record per grant, `kem:` key): the answer. The body is sealed to the
 //!   recipient's long-term key by the record envelope, and the payload inside
 //!   is sealed once more to the request's one-time key, so that after the
@@ -23,6 +23,7 @@
 //! source seals only after that. Nothing here reads a storage or an engine:
 //! the operations are in `engine::storage_share`.
 
+use crate::algs;
 use crate::crypto::{self, SecretKey};
 use crate::kem::{DecapsKey, EncapsKey, CIPHERTEXT_LEN, ENCAPS_KEY_LEN};
 use crate::pair::BundleStorage;
@@ -72,7 +73,7 @@ pub struct Request {
     pub name: String,
     /// The one device asked. Never "anyone".
     pub from: Id16,
-    /// One-time X25519 + ML-KEM-768 encapsulation key made for this request.
+    /// One-time X25519 + ML-KEM-1024 encapsulation key made for this request.
     pub eph_kem_pub: Vec<u8>,
     pub created_utc: i64,
     pub expires_utc: i64,
@@ -132,7 +133,7 @@ fn check_lifetime(created: i64, expires: i64) -> Result<(), String> {
     Ok(())
 }
 
-/// The body of a `storage-request` record (kind 31).
+/// The body of a `storage-request` record (kind 40).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RequestsBody {
     pub device: Id16,
@@ -206,7 +207,7 @@ pub fn grant_stream(recipient: Id16, sender: Id16) -> StreamRef {
     }
 }
 
-/// The body of a `storage-grant` record (kind 32).
+/// The body of a `storage-grant` record (kind 41).
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrantBody {
     /// The request this answers.
@@ -298,6 +299,7 @@ fn payload_aad(vault: &Id16, request: &Request, sender: &Id16, recipient: &Id16)
     crypto::aad(
         "storage-grant",
         &[
+            &[algs::kem::X25519_MLKEM1024],
             vault,
             &request.id,
             sender,
@@ -329,6 +331,11 @@ pub fn seal_payload(
             &payload_aad(vault, request, sender, recipient),
             &plain,
         )
+        .map(|mut body| {
+            // The algorithm tag leads the sealed body, like a `kem:` body.
+            body.insert(0, algs::kem::X25519_MLKEM1024);
+            body
+        })
     };
     zeroize::Zeroize::zeroize(&mut plain);
     Ok((ct, out?))
@@ -341,9 +348,14 @@ pub fn open_payload(
     request: &Request,
     body: &GrantBody,
 ) -> Result<GrantPayload> {
+    let (&tag, sealed) = body
+        .sealed
+        .split_first()
+        .ok_or_else(|| anyhow!("the grant is empty"))?;
+    algs::check_kem_alg(tag)?;
     let shared = key.decapsulate(&body.kem_ct)?;
     let aad = payload_aad(vault, request, &body.sender, &body.recipient);
-    let mut plain = crypto::decrypt(&shared, &aad, &body.sealed)
+    let mut plain = crypto::decrypt(&shared, &aad, sealed)
         .map_err(|_| anyhow!("the grant does not open with this request's key"))?;
     let parsed = serde_json::from_slice::<GrantPayload>(&plain);
     zeroize::Zeroize::zeroize(&mut plain);
@@ -754,6 +766,14 @@ mod tests {
         other.expires_utc += 1;
         assert!(open_payload(&key, &vault, &other, &body).is_err());
         assert!(open_payload(&key, &[9; 16], &r, &body).is_err());
+        // The leading algorithm byte: classical-only, retired and unknown
+        // ids are refused even when the rest is untouched.
+        for tag in [0u8, 1, 3, 255] {
+            let mut tagged = body.clone();
+            tagged.sealed[0] = tag;
+            assert!(open_payload(&key, &vault, &r, &tagged).is_err(), "{tag}");
+        }
+        assert_eq!(body.sealed[0], algs::kem::X25519_MLKEM1024);
         let mut moved = body.clone();
         moved.recipient = [5; 16];
         assert!(open_payload(&key, &vault, &r, &moved).is_err());

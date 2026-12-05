@@ -53,9 +53,9 @@ pub enum Kind {
     ImportRemote = 30,
     /// What a device asks of another to be given a storage, and what a
     /// device offers (`storage_share`).
-    StorageRequest = 31,
+    StorageRequest = 40,
     /// The answer: a storage's credentials sealed to the asking device.
-    StorageGrant = 32,
+    StorageGrant = 41,
 }
 
 /// One segment of a stream's storage path.

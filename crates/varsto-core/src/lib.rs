@@ -14,6 +14,7 @@
 
 pub mod activity;
 pub mod advice;
+pub mod algs;
 pub mod autoverify;
 pub mod blockdev;
 pub mod blockmap;

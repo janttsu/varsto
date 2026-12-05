@@ -163,7 +163,11 @@ impl Ctl {
             .into_iter()
             .map(|(t, s, k)| Claim::sign(&self.challenge, t, s, k))
             .collect();
-        self.send(&ToServer::Hello { v: 1, claims }).await?;
+        self.send(&ToServer::Hello {
+            v: proto::VERSION,
+            claims,
+        })
+        .await?;
         match self.recv().await? {
             ToClient::Welcome { udp_token, claimed } => {
                 self.udp_token = udp_token.0;
@@ -259,6 +263,18 @@ async fn steps(http_addr: SocketAddr, udp: SocketAddr) -> Result<Vec<String>> {
     ensure!(
         serde_json::from_str::<ErrorAnswer>(&body)?.error == ErrorCode::NotOwner,
         "wrong refusal"
+    );
+    // A classical-only owner (Ed25519 key and signature, no ML-DSA half) is
+    // refused: the slot's owner must be hybrid.
+    let mut classical = PutSlot::sign(Kind::Peer, tag, [0x33; 16], &k1, now(), 600, vec![1; 8]);
+    classical.owner_key.0.truncate(32);
+    classical.owner = Hex(proto::owner_id(&classical.owner_key.0));
+    classical.sig.0.truncate(64);
+    let (st, body) = post(http_addr, proto::PATH_PUT, &classical).await?;
+    ensure!(st == 400, "a classical-only put answered {st}");
+    ensure!(
+        serde_json::from_str::<ErrorAnswer>(&body)?.error == ErrorCode::BadSignature,
+        "wrong refusal for a classical-only put"
     );
     done.push("register and lookup".to_string());
 
