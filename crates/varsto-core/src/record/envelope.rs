@@ -23,10 +23,11 @@ pub const MAX_PARTS: u16 = 1024;
 /// Largest object a reader fetches for one part: the body plus the
 /// envelope around it.
 pub const MAX_PART_READ: u64 = 33 << 20;
-/// `sig_alg` of an Ed25519 + ML-DSA-65 signature, the only one accepted.
-pub const SIG_ALG_HYBRID: u8 = 1;
-/// Length of that signature (64 + 3309).
-pub const SIG_LEN: usize = 64 + 3309;
+/// `sig_alg` of an Ed25519 + ML-DSA-87 signature, the only one accepted
+/// (see [`crate::algs`]).
+pub const SIG_ALG_HYBRID: u8 = crate::algs::sig::ED25519_MLDSA87;
+/// Length of that signature (64 + 4627).
+pub const SIG_LEN: usize = 64 + 4627;
 /// Largest decompressed body of a whole record. A record cannot make a
 /// reader allocate more, whatever its compressed size.
 pub const MAX_DECODED_BODY: u64 = 4 << 30;
@@ -91,8 +92,8 @@ pub struct SignedRecord {
     pub sig_alg: u8,
     #[serde(with = "bytes")]
     pub sig: Vec<u8>,
-    /// nonce || AEAD ciphertext || tag (`kem:` bodies: the KEM ciphertext
-    /// first; `none` bodies: the framed plaintext).
+    /// nonce || AEAD ciphertext || tag (`kem:` bodies: the `kem_alg` tag
+    /// byte and the KEM ciphertext first; `none` bodies: the framed plaintext).
     #[serde(with = "bytes")]
     pub body: Vec<u8>,
 }
@@ -109,11 +110,13 @@ pub fn signed_message(
     parts: u16,
     key_id: &str,
     body_hash: &[u8; 32],
+    sig_alg: u8,
 ) -> Vec<u8> {
     crypto::aad_for_format(
         FORMAT,
         "record-signature",
         &[
+            &[sig_alg],
             &[kind],
             vault,
             scope,
@@ -138,11 +141,13 @@ pub fn body_aad(
     part: u16,
     parts: u16,
     key_id: &str,
+    kem_alg: u8,
 ) -> Vec<u8> {
     crypto::aad_for_format(
         FORMAT,
         kind.name(),
         &[
+            &[kem_alg],
             vault,
             scope,
             device,
@@ -189,7 +194,7 @@ impl SignedRecord {
     }
 
     /// Parse an envelope and check everything that needs no key: magic,
-    /// format 3, a known kind, a key_id of the grammar and of a class that
+    /// format 4, a known kind, a key_id of the grammar and of a class that
     /// fits the kind, the part index and count, the signature algorithm and
     /// length, and the body length (a size class, at most
     /// `MAX_PART_BODY`; an empty body is allowed for envelopes sent as
@@ -224,7 +229,8 @@ impl SignedRecord {
         if rec.part >= rec.parts {
             return Err(Junk::PartOutOfRange);
         }
-        if rec.sig_alg != SIG_ALG_HYBRID || rec.sig.len() != SIG_LEN {
+        crate::algs::check_sig_alg(rec.sig_alg).map_err(Junk::BadAlgorithm)?;
+        if rec.sig.len() != SIG_LEN {
             return Err(Junk::BadSignature);
         }
         if rec.body.len() > MAX_PART_BODY {
@@ -247,6 +253,7 @@ impl SignedRecord {
             self.parts,
             &self.key_id,
             &self.body_hash,
+            self.sig_alg,
         )
     }
 
@@ -268,7 +275,7 @@ impl SignedRecord {
         self.verify_signature(key)
     }
 
-    fn aad(&self, kind: Kind) -> Vec<u8> {
+    fn aad(&self, kind: Kind, kem_alg: u8) -> Vec<u8> {
         body_aad(
             kind,
             &self.vault,
@@ -278,6 +285,7 @@ impl SignedRecord {
             self.part,
             self.parts,
             &self.key_id,
+            kem_alg,
         )
     }
 
@@ -288,23 +296,28 @@ impl SignedRecord {
         if self.body.is_empty() {
             return Err(Junk::BodyDoesNotOpen);
         }
-        let aad = self.aad(kind);
         let plain = match &key {
             KeyId::None => self.body.clone(),
             KeyId::Kem(recipient) => {
-                let ct = self
-                    .body
+                // The tag comes first and is checked before anything else
+                // is done with the body; it is also in the AAD.
+                let tag = *self.body.first().ok_or(Junk::BodyDoesNotOpen)?;
+                crate::algs::check_kem_alg(tag).map_err(Junk::BadAlgorithm)?;
+                let aad = self.aad(kind, tag);
+                let rest = &self.body[1..];
+                let ct = rest
                     .get(..kem::CIPHERTEXT_LEN)
                     .ok_or(Junk::BodyDoesNotOpen)?;
                 let secret = keys
                     .kem_decapsulate(recipient, ct)
                     .ok_or(Junk::KeyNotHeld)?
                     .map_err(|_| Junk::BodyDoesNotOpen)?;
-                crypto::decrypt(&secret, &aad, &self.body[kem::CIPHERTEXT_LEN..])
+                crypto::decrypt(&secret, &aad, &rest[kem::CIPHERTEXT_LEN..])
                     .map_err(|_| Junk::BodyDoesNotOpen)?
             }
             other => {
                 let k = keys.symmetric(other).ok_or(Junk::KeyNotHeld)?;
+                let aad = self.aad(kind, 0);
                 crypto::decrypt(&k, &aad, &self.body).map_err(|_| Junk::BodyDoesNotOpen)?
             }
         };
@@ -359,7 +372,7 @@ pub trait RecordKeys {
 /// The device that signs the records it writes (K6).
 pub trait RecordSigner {
     fn device(&self) -> Id16;
-    /// An Ed25519 + ML-DSA-65 signature of `msg` (`SIG_LEN` bytes).
+    /// An Ed25519 + ML-DSA-87 signature of `msg` (`SIG_LEN` bytes).
     fn sign(&self, msg: &[u8]) -> Vec<u8>;
 }
 
@@ -418,7 +431,7 @@ impl SealWith {
     fn overhead(&self) -> usize {
         match self {
             SealWith::Symmetric(_) => AEAD_OVERHEAD,
-            SealWith::Kem(_) => kem::CIPHERTEXT_LEN + AEAD_OVERHEAD,
+            SealWith::Kem(_) => 1 + kem::CIPHERTEXT_LEN + AEAD_OVERHEAD,
             SealWith::Plain => 0,
         }
     }
@@ -501,6 +514,10 @@ impl RecordWriter<'_> {
                 .ok_or_else(|| anyhow!("{kind} stream without its epoch or recipient"))?;
             let class = pad::class_for(with.overhead() + pad::LEN_PREFIX + data.len());
             let framed = pad::frame(data, class - with.overhead());
+            let kem_tag = match &with {
+                SealWith::Kem(_) => crate::algs::kem::X25519_MLKEM1024,
+                _ => 0,
+            };
             let aad = body_aad(
                 kind,
                 &self.vault,
@@ -510,13 +527,16 @@ impl RecordWriter<'_> {
                 part,
                 parts,
                 &key_text,
+                kem_tag,
             );
             let body = match &with {
                 SealWith::Plain => framed,
                 SealWith::Symmetric(k) => crypto::encrypt(k, &aad, &framed)?,
                 SealWith::Kem(ek) => {
                     let (ct, secret) = ek.encapsulate()?;
-                    let mut b = ct;
+                    let mut b = Vec::with_capacity(1 + ct.len());
+                    b.push(kem_tag);
+                    b.extend_from_slice(&ct);
                     b.extend_from_slice(&crypto::encrypt(&secret, &aad, &framed)?);
                     b
                 }
@@ -533,6 +553,7 @@ impl RecordWriter<'_> {
                 parts,
                 &key_text,
                 &body_hash,
+                SIG_ALG_HYBRID,
             ));
             let rec = SignedRecord {
                 format: FORMAT,
