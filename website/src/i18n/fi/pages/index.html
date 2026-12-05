@@ -2,27 +2,49 @@
 title: Projekti
 nav: Project
 output: index.html
-description: Varsto pitää salatut kopiot tiedostoistasi tallennuspaikoissa, jotka sinulla jo on, ja kertoo, kun tiedostolla ei ole enää tarpeeksi kopioita.
+description: Varsto pitää tiedostosi ajan tasalla kaikilla laitteillasi ja tallentaa salatut kopiot valitsemaasi paikkaan: kotona olevalle levylle, itse valitsemallesi pilvipalvelulle tai molempiin. Voit vaihtaa milloin vain.
 ---
     <section class="hero">
       <canvas class="field" id="field" aria-hidden="true"></canvas>
-      <h1>Tiedostojesi pitäisi olla olemassa useammassa kuin yhdessä paikassa. Sinun pitäisi voida nähdä se.</h1>
-      <p class="lead">NAS, S3-säilö, josta jo maksat, levyt laatikossa. Varsto pitää niissä salatut kopiot ja kertoo, kun tiedostolla ei ole enää tarpeeksi kopioita, ennen kuin huomaat sen tarvitessasi tiedostoa. Ei tiliä, eikä palvelinta, joka pitäisi tiedostot.</p>
-      <div class="cta"><a class="button" href="{{L}}how-it-works/">Miten se toimii</a> <a class="button secondary" href="{{L}}compare/syncthing/">Syncthingiin verrattuna</a></div>
+      <h1>Tuo oma tallennuspaikkasi. Pidä omat avaimesi. Tiedä, missä jokainen lohko on.</h1>
+      <p class="lead">Varsto pitää tiedostosi ajan tasalla tietokoneillasi ja puhelimessasi. Se pilkkoo jokaisen tiedoston pieniksi salatuiksi paloiksi, lohkoiksi, ja tallentaa ne kotona olevalle levylle, itse valitsemallesi pilvipalvelulle tai molempiin. Avaimet, joilla ne avataan, ovat vain sinulla. Varsto tietää, missä tallennuspaikassa jokainen lohko on, ja varoittaa, kun jokin puuttuu. Tiliä ei tarvitse luoda.</p>
+      <div class="cta"><a class="button" href="{{L}}downloads/">Lataa testiversio</a> <a class="button secondary" href="{{L}}use-cases/">Arkisia esimerkkejä</a></div>
     </section>
-    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="{{P}}assets/img/screenshots-fi/desktop-where-dark.png" alt="Missä datasi on: Varsto seuraa jokaisen kansion niihin tallennuspaikkoihin ja laitteisiin, joilla sen lohkot ovat, ja laskee jokaisen lohkon kopiot." width="976" height="669"></picture><picture class="theme-light"><img src="{{P}}assets/img/screenshots-fi/desktop-where-light.png" alt="Missä datasi on: Varsto seuraa jokaisen kansion niihin tallennuspaikkoihin ja laitteisiin, joilla sen lohkot ovat, ja laskee jokaisen lohkon kopiot." width="976" height="669" loading="lazy"></picture></div></figure>
+    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="{{P}}assets/img/screenshots-fi/desktop-where-dark.png" alt="Varston sovellus näyttää, missä datasi on: jokaisen kansion, paikat, joissa se säilytetään, ja kuinka monta kopiota on." width="976" height="669"></picture><picture class="theme-light"><img src="{{P}}assets/img/screenshots-fi/desktop-where-light.png" alt="Varston sovellus näyttää, missä datasi on: jokaisen kansion, paikat, joissa se säilytetään, ja kuinka monta kopiota on." width="976" height="669" loading="lazy"></picture></div></figure>
 
     <div class="home">
 
-    <h2>Miksi sitä haluaisit</h2>
+    <h2>Mitä saat</h2>
     <div class="grid">
-      <section class="card"><h3>Haluat tietää, että kopio on oikeasti olemassa</h3><p>Jokainen laite allekirjoittaa sen, mitä se tallensi ja mitä se tarkisti. Sääntö kuten ”yksi kotona, yksi muualla, tarkistettu tässä kuussa” varoittaa, kun se lakkaa toteutumasta. <a href="{{L}}features/#ledger">Kirjanpito ja säilytyssäännöt</a>.</p></section>
-      <section class="card"><h3>Tallennuspaikka on sinulla jo</h3><p>Kansio tällä koneella, NAS, S3-säilö, rclone-etäkohde. Ne näkevät salatekstiä ja kokoja, eivät nimiä eikä sisältöä. Tiliä ei tarvitse luoda. <a href="{{L}}features/#storage">Oma tallennus</a>.</p></section>
-      <section class="card"><h3>Laatikossa olevan levyn pitää laskea kopioksi</h3><p>Telakoi levy, anna sen täyttyä siitä datasta, jolla on vähiten kopioita, ja irrota se, kun se sanoo että se on turvallista. Kun se palaa, se lasketaan yhä kodin kopioksi. <a href="{{L}}features/#disks">Levyvarastot</a>.</p></section>
-      <section class="card"><h3>Kadonnut kannettava ei saa olla loppu</h3><p>Avaimet pysyvät laitteillasi ja palautussanat paperilla. Poistat kadonneen laitteen, ja muut jatkavat. Toisen NAS voi säilyttää kopioita, joita se ei pysty lukemaan. <a href="{{L}}features/#replicas">Kopiot, jotka eivät voi lukea</a>.</p></section>
+      <section class="card"><h3>Tiedostosi pysyvät yksityisinä</h3><p>Tiedostot salataan omalla laitteellasi, ennen kuin ne menevät minnekään. Tallennuspalvelu näkee, että dataa on olemassa ja kuinka paljon sitä on. Se ei näe tiedostojen nimiä eikä sisältöä. Avaimet pysyvät laitteillasi. <a href="{{L}}how-it-works/#visibility">Kuka näkee mitä</a>.</p></section>
+      <section class="card"><h3>Valitset itse, missä ne säilytetään</h3><p>Kansio tietokoneellasi, kotipalvelin, ulkoinen levy tai pilvitallennus valitsemaltasi palveluntarjoajalta. Voit käyttää useampaa yhtä aikaa. Varston tiliä ei ole, eikä Varsto pidä palvelinta, jossa tiedostosi olisivat. <a href="{{L}}features/#storage">Oma tallennuspaikkasi</a>.</p></section>
+      <section class="card"><h3>Vaihda palveluntarjoajaa, kun haluat</h3><p>Löysitkö halvemman palvelun tai lakkasitko luottamasta vanhaan? Lisää uusi tallennuspaikka ja anna Varston siirtää tiedostosi sinne. Se ei koskaan poista mistään viimeistä kopiota. Laitteillasi olevat tiedostot pysyvät ennallaan.</p></section>
+      <section class="card"><h3>Tietokoneella ja puhelimella</h3><p>Linux, Windows, macOS ja Android. Muuta tiedostoa yhdellä laitteella, niin muut saavat muutoksen. Puhelin voi näyttää kansion lataamatta sitä kokonaan. iPhone-versio on vielä kokeellinen.</p></section>
+      <section class="card"><h3>Se toimii, vaikka netti ei toimi</h3><p>Samassa verkossa olevat laitteet lähettävät tiedostot suoraan toisilleen, ilman nettiyhteyttä. Kotoa pois ollessakin ne yhdistyvät suoraan, kun pystyvät. Tallennuspaikkasi saa muutokset, kun yhteys on taas olemassa. <a href="{{L}}features/#p2p">Laitteelta laitteelle</a>.</p></section>
+      <section class="card"><h3>Se tarkistaa ja korjaa tiedostosi</h3><p>Levyt kuluvat, ja tiedosto voi vioittua kenenkään huomaamatta. Varsto tarkistaa tallennetut kopiot uudelleen taustalla. Puuttuva tai vioittunut kopio korjataan toisesta, ehjästä kopiosta. Jos se ei onnistu, Varsto kertoo sinulle.</p></section>
+      <section class="card"><h3>Näet, että kopiot ovat olemassa</h3><p>Aseta sääntö, kuten ”yksi kopio kotona, yksi muualla, tarkistettu tässä kuussa”. Varsto näyttää, missä kunkin kansion kopiot ovat, ja varoittaa, kun sääntö ei enää täyty, ennen kuin huomaat sen tarvitessasi tiedostoa. <a href="{{L}}features/#ledger">Säännöt ja varoitukset</a>.</p></section>
+      <section class="card"><h3>Jaa turvallisesti perheen tai työkaverien kanssa</h3><p>Jaa kansio toisen Varsto-käyttäjän kanssa. Vain hyväksymäsi ihmiset voivat avata sen. Vertaatte kuutta sanaa puhelimessa tai kasvokkain varmistaaksenne, että kyseessä on varmasti oikea ihminen. Tiimillä voi olla ylläpitäjä, joka päästää uudet ihmiset sisään ja poistaa lähteneet. <a href="{{L}}features/#replicas">Jakaminen</a>, <a href="{{L}}features/#organizations">tiimit</a>.</p></section>
+      <section class="card"><h3>Kadonnut kannettava ei ole maailmanloppu</h3><p>Poista kadonnut tai varastettu laite miltä tahansa toiselta laitteeltasi. Säilytä paperilla kaikki sanat, jotka Varsto näytti käyttöönotossa. Niiden ja tallennuspaikkasi avulla uusi laite saa tiedostosi takaisin. <a href="{{L}}features/#recovery">Palautus</a>.</p></section>
+      <section class="card"><h3>Et ole sidottu mihinkään</h3><p>Tiedostosi ovat tallennuspaikassa, joka on sinun, ei meidän. Koodi on avointa lähdekoodia. Jos Varsto-projekti loppuisi huomenna, laitteesi jatkaisivat synkronointia. <a href="{{L}}compare/">Verrattuna muihin työkaluihin</a>.</p></section>
     </div>
 
-    <p>Tämä on alfa, eikä suunnitelmaa eikä koodia ole auditoitu. <a href="{{L}}how-it-works/">Miten salaus toimii</a>, <a href="{{P}}docs/threat-model.html">uhkamalli</a> (englanniksi) ja <a href="{{L}}blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">mitä tässä versiossa muuttui</a>. Paketit ovat <a href="{{L}}downloads/">lataussivulla</a>.</p>
+    <h2>Esimerkki</h2>
+    <p>Anna säilyttää perheen valokuvia kannettavallaan. Varsto laittaa yhden salatun kopion kotona olevalle levylle ja toisen hänen valitsemalleen pilvipalvelulle. Hänen puhelimensa näyttää samat kuvat. Eräänä päivänä tiedosto kotilevyllä vioittuu. Varsto huomaa sen, korjaa sen pilvikopiosta ja kertoo hänelle. Vuotta myöhemmin Anna siirtyy halvempaan palveluun. Hänen tiedostonsa ja kansionsa pysyvät täsmälleen ennallaan. <a href="{{L}}use-cases/">Lisää esimerkkejä</a>.</p>
+
+    <h2>Näin pääset alkuun</h2>
+    <ul>
+      <li>Asenna Varsto tietokoneellesi ja halutessasi myös puhelimeesi.</li>
+      <li>Kirjoita ylös kaikki sanat, jotka Varsto näyttää käyttöönotossa. Kenelläkään muulla ei ole niitä, joten ne ovat ainoa tie takaisin, jos menetät kaikki laitteesi.</li>
+      <li>Kerro Varstolle, minne kopiot tallennetaan: levylle, kotipalvelimelle tai pilvipalveluun.</li>
+      <li>Valitse kansiot. Varsto hoitaa loput taustalla.</li>
+    </ul>
+    <p>Versiot löytyvät <a href="{{L}}downloads/">lataussivulta</a>, ja <a href="{{P}}docs/quick-start.html">pikaopas</a> (englanniksi) opastaa ensimmäisen käyttöönoton.</p>
+
+    <h2>Ennen kuin luotat siihen</h2>
+    <p>Varsto on alfa eli varhainen testiversio. Siinä voi olla virheitä, jotka hävittävät dataa. Kukaan projektin ulkopuolinen ei ole vielä tarkastanut suunnittelua eikä koodia. Älä säilytä Varstossa mitään sellaista, mistä ei ole kopiota muualla.</p>
+
+    <h2>Teknisesti kiinnostuneille</h2>
+    <p><a href="{{L}}how-it-works/">Miten se toimii</a> kertoo salauksesta, avaimista ja synkronoinnista. <a href="{{P}}docs/threat-model.html">Uhkamalli</a> (englanniksi) kertoo, miltä Varsto suojaa ja miltä ei. <a href="{{L}}features/">Ominaisuudet</a> luettelee kaiken yksityiskohtaisesti, ja <a href="{{L}}compare/">Vertailu</a> asettaa Varston Syncthingin, Resilio Syncin ja muiden rinnalle. Lähdekoodi on <a href="https://github.com/janttsu/varsto" rel="noopener">GitHubissa</a>. Katso myös <a href="{{L}}blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">mitä uusimmassa versiossa muuttui</a>.</p>
 
     <h2>Uusimmat blogissa</h2>
     {{POSTS}}
