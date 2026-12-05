@@ -166,6 +166,31 @@ impl RecordTrust for Trust<'_> {
         self.members?.signing_key(&folder, device)
     }
 
+    fn signer_keys_at(
+        &self,
+        device: &Id16,
+        kind: Kind,
+        scope: &Id16,
+        seq: u64,
+        epoch: Option<u32>,
+        recipient: Option<Id16>,
+    ) -> Vec<VerifyingKey> {
+        if self.revoked.contains(device) && !Self::survives_removal(kind, scope) {
+            return Vec::new();
+        }
+        if self.devices.eras.contains_key(device) {
+            // A rotated device: every stream, the numbered ones (epochs)
+            // included, is signed by the key in force at that number. The
+            // rotation lists the highest epoch the old key signed.
+            return self
+                .devices
+                .signing_key_at(device, kind, scope, seq, epoch, recipient)
+                .into_iter()
+                .collect();
+        }
+        self.signer_key(device, kind, scope).into_iter().collect()
+    }
+
     fn may_write(&self, device: &Id16, kind: Kind, scope: &Id16, key_id: &KeyId) -> bool {
         if kind == Kind::Letter {
             return self.may_send_letter(device, key_id);
@@ -190,7 +215,7 @@ impl RecordTrust for Trust<'_> {
         }
         let revoked = self.revoked.contains(device);
         match kind {
-            Kind::Device => !revoked,
+            Kind::Device | Kind::DeviceKey | Kind::DeviceKeyEndorse => !revoked,
             Kind::Folder | Kind::ShareEpoch | Kind::Escrow => true,
             Kind::Grant => *scope != VAULT_SCOPE || !revoked,
             Kind::Request | Kind::Placement => !revoked,
@@ -239,7 +264,10 @@ impl RecordTrust for Trust<'_> {
         }
         // Vault grants are already refused above. Folder epochs are named
         // by the epoch number, not by a per-device stream.
-        if !matches!(kind, Kind::Folder | Kind::Grant | Kind::Escrow) {
+        if !matches!(
+            kind,
+            Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKey | Kind::DeviceKeyEndorse
+        ) {
             return true;
         }
         if kind == Kind::Grant && *scope == VAULT_SCOPE {
