@@ -14,6 +14,15 @@ Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/fo
 - Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
 - Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
 
+||||||| 9294f16b
+## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
+
+Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
+
+- Pairing (`pair/v3.rs`): hello `v` 4 with an ephemeral hybrid KEM key `eph` (held by `PairingKeys`, passed to `JoinKeys.eph`); the offerer answers `kem_ct`; `mixed_key` derives the session key from the SPAKE2 key, KEM secret, ciphertext and transcript. `words_of_hello` gives the six words; `PairingKeys::fingerprint(name)` now takes the device name. Callers of `JoinKeys` literals must add `eph`.
+- Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
+- Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
+
 ## Branch `feat/format4-core` (2026-12-03)
 
 Work package 1 of the crypto plan: storage format 4 core. Spec section 88; sections 11 and 77 point to it.
