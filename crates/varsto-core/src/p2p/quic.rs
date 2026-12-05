@@ -299,8 +299,11 @@ impl quinn::UdpPoller for WritePoller {
 
 // ----- certificate pinning ----------------------------------------------------
 
+/// The crypto provider of every device-to-device session (QUIC, TLS over
+/// TCP, relayed TLS): ring, with X25519 + ML-KEM-1024 as the only key
+/// exchange group (`pqkx`). A peer that cannot do it fails the handshake.
 pub(super) fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    crate::pqkx::p2p_provider()
 }
 
 pub(super) fn rejected() -> rustls::Error {
@@ -479,6 +482,15 @@ pub(crate) fn exporter(conn: &quinn::Connection) -> Option<[u8; 32]> {
     Some(out)
 }
 
+/// The TLS exporter value of `conn` that the session binding is made over
+/// (`v3::bind`; not the one tokens use).
+pub(crate) fn bind_exporter(conn: &quinn::Connection) -> Option<[u8; 32]> {
+    let mut out = [0u8; 32];
+    conn.export_keying_material(&mut out, super::v3::bind::BIND_EXPORTER_LABEL, b"")
+        .ok()?;
+    Some(out)
+}
+
 // ----- wire format ------------------------------------------------------------
 
 fn request_bytes(verb: &str, target: &str, auth: &str) -> Vec<u8> {
@@ -635,6 +647,22 @@ async fn request_on_for(
     if let Some(d) = for_device {
         head.pop(); // the blank line goes after the extra header
         head.extend_from_slice(format!("X-Varsto-For: {d}\n\n").as_bytes());
+    }
+    let (_send, recv) = open_request(conn, &head).await?;
+    read_response(recv).await
+}
+
+/// A GET with the session-binding header `bind` (when given) on `conn`.
+async fn request_with_bind(
+    conn: &quinn::Connection,
+    target: &str,
+    auth: &str,
+    bind: Option<&str>,
+) -> Result<(u16, Vec<u8>)> {
+    let mut head = request_bytes("GET", target, auth);
+    if let Some(b) = bind {
+        head.pop(); // the blank line goes after the extra header
+        head.extend_from_slice(format!("{}: {b}\n\n", super::v3::bind::BIND_HEADER).as_bytes());
     }
     let (_send, recv) = open_request(conn, &head).await?;
     read_response(recv).await
@@ -1191,6 +1219,14 @@ impl Node {
             .lock()
             .unwrap()
             .insert(addr.ip(), started.elapsed());
+        // Bind the session to both devices' K6 keys before anything is
+        // sent on it or it is kept for other requests.
+        if let Err(e) = self.bind(&conn, expected).await {
+            log(&format!("quic {addr}: session binding failed: {e:#}"));
+            conn.close(0u32.into(), b"unbound");
+            self.failed.lock().unwrap().insert(addr, Instant::now());
+            return Err(e.context(format!("session binding with {addr}")));
+        }
         self.conns.lock().await.insert(addr, conn.clone());
         self.opened
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -1255,12 +1291,102 @@ impl Node {
         })
     }
 
+    /// What a binding on `conn` covers, for the device whose certificate is
+    /// `expected` (`v3::bind`).
+    fn bind_session(
+        &self,
+        conn: &quinn::Connection,
+        expected: &str,
+    ) -> Result<super::v3::bind::Session> {
+        use super::v3::bind;
+        let server_cert =
+            bind::cert_of_hex(expected).ok_or_else(|| anyhow!("pinned certificate"))?;
+        let server = self
+            .serving
+            .v3
+            .directory()
+            .device_for_cert(&server_cert)
+            .ok_or_else(|| anyhow!("the certificate is in no accepted peer record"))?;
+        Ok(bind::Session {
+            exporter: bind_exporter(conn).ok_or_else(|| anyhow!("TLS exporter"))?,
+            client_cert: bind::cert_of_hex(&self.identity.sha256)
+                .ok_or_else(|| anyhow!("own certificate hash"))?,
+            server_cert,
+            client_device: crate::record::id16(&self.serving.me)
+                .ok_or_else(|| anyhow!("not a device id"))?,
+            server_device: server,
+        })
+    }
+
+    /// The client's side of the session binding on a connection just
+    /// opened to the device whose certificate is `expected`: send this
+    /// device's K6 signature on the first stream and check the server's.
+    async fn bind(&self, conn: &quinn::Connection, expected: &str) -> Result<()> {
+        use super::v3::bind;
+        let session = self.bind_session(conn, expected)?;
+        let binder = self.serving.v3.binder().clone();
+        let header = tokio::task::spawn_blocking({
+            let binder = binder.clone();
+            move || bind::client_header(&binder, &session)
+        })
+        .await?;
+        let (status, body) = request_with_bind(conn, bind::BIND_PATH, "", Some(&header)).await?;
+        tokio::task::spawn_blocking(move || bind::client_finish(&binder, &session, status, &body))
+            .await?
+    }
+
     /// Drop `conn` from the cache unless another request already replaced it.
     async fn forget(&self, addr: SocketAddr, conn: &quinn::Connection) {
         let mut conns = self.conns.lock().await;
         if conns.get(&addr).map(|c| c.stable_id()) == Some(conn.stable_id()) {
             conns.remove(&addr);
         }
+    }
+
+    /// Test hook: a connection to `addr` without the session binding.
+    #[cfg(test)]
+    pub(crate) fn connect_unbound(
+        &self,
+        addr: SocketAddr,
+        expected: &str,
+    ) -> Result<quinn::Connection> {
+        self.rt.block_on(async {
+            let cfg = self.client_config(expected)?;
+            let connecting = self
+                .endpoint
+                .connect_with(cfg, addr, "varsto")
+                .with_context(|| format!("connect {addr}"))?;
+            let conn = tokio::time::timeout(Duration::from_secs(5), connecting)
+                .await
+                .map_err(|_| anyhow!("no answer"))??;
+            Ok(conn)
+        })
+    }
+
+    /// Test hook: what a binding on `conn` covers, and this node's own
+    /// signature header for it.
+    #[cfg(test)]
+    pub(crate) fn bind_header(
+        &self,
+        conn: &quinn::Connection,
+        expected: &str,
+    ) -> Result<(super::v3::bind::Session, String)> {
+        let session = self.bind_session(conn, expected)?;
+        let header = super::v3::bind::client_header(self.serving.v3.binder(), &session);
+        Ok((session, header))
+    }
+
+    /// Test hook: one GET on `conn` with `auth` and an optional binding.
+    #[cfg(test)]
+    pub(crate) fn raw_get(
+        &self,
+        conn: &quinn::Connection,
+        target: &str,
+        auth: &str,
+        bind: Option<&str>,
+    ) -> Result<(u16, Vec<u8>)> {
+        self.rt
+            .block_on(async { request_with_bind(conn, target, auth, bind).await })
     }
 
     /// Does our own public address lead back to us? True means other devices
@@ -1493,13 +1619,19 @@ async fn serve_connection(conn: quinn::Connection, sv: Arc<Serving>, via: Option
         return;
     }
     sv.served.lock().unwrap().insert(conn.stable_id());
+    // What this connection has proved with its K6 (`v3::bind`): empty until
+    // the client's binding request verifies. A connection we opened to a
+    // relay was bound by `Node::connect` before it was used, in both
+    // directions, so the relay's streams on it are served as bound to it.
+    let bound: super::v3::bind::Bound =
+        Arc::new(Mutex::new(via.as_ref().and_then(crate::record::id16)));
     loop {
         let Ok((send, recv)) = conn.accept_bi().await else {
             break;
         };
-        let (sv, conn, via) = (sv.clone(), conn.clone(), via.clone());
+        let (sv, conn, via, bound) = (sv.clone(), conn.clone(), via.clone(), bound.clone());
         tokio::spawn(async move {
-            let _ = serve_stream(send, recv, conn, sv, via).await;
+            let _ = serve_stream(send, recv, conn, sv, via, bound).await;
         });
     }
 }
@@ -1531,13 +1663,14 @@ async fn serve_stream(
     conn: quinn::Connection,
     sv: Arc<Serving>,
     via: Option<DeviceId>,
+    bound: super::v3::bind::Bound,
 ) -> Result<()> {
     let head = tokio::time::timeout(REQUEST_TIMEOUT, recv.read_to_end(MAX_HEAD))
         .await
         .map_err(|_| anyhow!("request head timed out"))??;
     let path_label = sv.path_label(&conn, via.as_ref());
     let r = sv.v3.clone();
-    let ci = super::v3::ConnInfo::of_quic(&conn, via.is_some());
+    let ci = super::v3::ConnInfo::of_quic(&conn, via.is_some(), bound);
     // A request to relay is answered as the registrant's answer arrives.
     if let Ok((verb, target, auth)) = parse_request(&head) {
         if let (true, Some(rest)) = (verb == "GET", target.strip_prefix("/p2p/via/")) {
@@ -1593,6 +1726,15 @@ async fn serve_v3(
     };
     let for_device = header_value(head, "X-Varsto-For").unwrap_or_default();
     match verb.as_str() {
+        "GET" if target == super::v3::bind::BIND_PATH => {
+            // The first request of a connection: its K6 binding.
+            let header = header_value(head, super::v3::bind::BIND_HEADER).unwrap_or_default();
+            let (r, ci) = (r.clone(), ci.clone());
+            let (status, body) = tokio::task::spawn_blocking(move || r.bind_request(&ci, &header))
+                .await
+                .unwrap_or_else(|_| (500, b"internal error".to_vec()));
+            (status, body, None, target)
+        }
         "GET" => {
             // `/p2p/via/` is relayed before this (`relay_stream`).
             let snap = sv.snapshot.lock().unwrap().clone();
@@ -1735,6 +1877,12 @@ mod tests {
         assert_ne!(Identity::generate().unwrap().sha256, a.sha256);
     }
 
+    fn test_responder(cert: &str) -> Arc<super::super::v3::Responder> {
+        let me = DeviceId::random();
+        let binder = super::super::v3::Binder::untrusting(crate::record::id16(&me).unwrap());
+        super::super::v3::Responder::new(me, cert, binder)
+    }
+
     #[test]
     fn the_self_probe_reaches_us_while_dialling_our_own_certificate_stays_refused() {
         let id = Identity::generate().unwrap();
@@ -1742,7 +1890,7 @@ mod tests {
         let node = Node::start_v3(
             "127.0.0.1:0".parse().unwrap(),
             id.clone(),
-            super::super::v3::Responder::new(DeviceId::random(), &own),
+            test_responder(&own),
             Arc::default(),
             Arc::default(),
         )
@@ -1772,7 +1920,7 @@ mod tests {
         let other = Node::start_v3(
             "127.0.0.1:0".parse().unwrap(),
             other_id.clone(),
-            super::super::v3::Responder::new(DeviceId::random(), &other_id.sha256),
+            test_responder(&other_id.sha256),
             Arc::default(),
             Arc::default(),
         )
