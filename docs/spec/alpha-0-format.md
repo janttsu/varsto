@@ -2752,7 +2752,7 @@ Lengths in bytes. `derive3(K, p)` is the format-3 derivation (context `e2ee-sync
 
 The registry maps tag → (kind, slots) and slot → (owner key, blob, last `ts`, expiry). Kind `peer` (a vault's devices: at most 64 slots per tag, TTL at most 48 h) or `pair` (one slot, all zero; TTL at most 600 s). A tag's kind is fixed by its first slot.
 
-- **Put** (`/v1/put`): `{v: 1, kind: "peer" | "pair", tag: 32 hex, slot: 32 hex, owner: 64 hex, ts: Unix s, ttl: s, blob: base64url without padding, sig: 128 hex}`. `sig` is Ed25519 by `owner` over the fixed string `"varsto-rv/1 put\0" | kind (1 byte: peer 1, pair 2) | tag (16) | slot (16) | owner (32) | ts (u64 LE) | ttl (u32 LE) | BLAKE3(blob) (32)`. Checked in this order: version; blob at most 128 KiB; `0 < ttl ≤` the kind's maximum; a pairing put names the zero slot; `|ts − now| ≤ 300 s`; the signature. Then: an absent or expired slot is created when the tag has room and is of the same kind (else `tag_full`); a live slot takes the write only from the same owner key (else `not_owner`) and with a `ts` above its last one (else `stale`: a write cannot be replayed even inside the window, and a client writes at most once a second per slot). Expiry is `now + ttl`. Answer `{expires, created}`. Global bounds (default 200 000 slots and 1 GiB of blobs): past them `unavailable`.
+- **Put** (`/v1/put`; section 91.2 gives the hybrid owner of protocol version 2, which replaces the Ed25519 `owner` and 128-hex `sig` described here): `{v: 1, kind: "peer" | "pair", tag: 32 hex, slot: 32 hex, owner: 64 hex, ts: Unix s, ttl: s, blob: base64url without padding, sig: 128 hex}`. `sig` is Ed25519 by `owner` over the fixed string `"varsto-rv/1 put\0" | kind (1 byte: peer 1, pair 2) | tag (16) | slot (16) | owner (32) | ts (u64 LE) | ttl (u32 LE) | BLAKE3(blob) (32)`. Checked in this order: version; blob at most 128 KiB; `0 < ttl ≤` the kind's maximum; a pairing put names the zero slot; `|ts − now| ≤ 300 s`; the signature. Then: an absent or expired slot is created when the tag has room and is of the same kind (else `tag_full`); a live slot takes the write only from the same owner key (else `not_owner`) and with a `ts` above its last one (else `stale`: a write cannot be replayed even inside the window, and a client writes at most once a second per slot). Expiry is `now + ttl`. Answer `{expires, created}`. Global bounds (default 200 000 slots and 1 GiB of blobs): past them `unavailable`.
 - **Delete** (`/v1/delete`): `{v, tag, slot, owner, ts, sig}`, `sig` over `"varsto-rv/1 delete\0" | tag | slot | owner | ts (u64 LE)`; the owner only, `ts` inside the window and not below the last write.
 - **Lookup** (`/v1/lookup`): `{v, tag}` → `{kind, slots: [{slot, ts, expires, blob}]}`, sorted by slot. An unknown tag answers an empty list, never "no such tag". Owner keys are not returned.
 
@@ -3005,3 +3005,30 @@ Storage format 4 changes the record layer's cryptography and nothing else about 
 **Dependencies.** `ed25519-dalek` 3 and `curve25519-dalek` 5.1 (RUSTSEC-2026-0620 is fixed; the `deny.toml` exception is gone). `spake2` is `0.5.0-pre.0`, the first release on `curve25519-dalek` 5; it is a pre-release. The post-quantum crates (`ml-kem`, `ml-dsa`) are RustCrypto implementations that have not been independently audited.
 
 **Tests.** Known-answer vectors made by OpenSSL 4.1 (ML-DSA-87 key from a seed and a deterministic signature; ML-KEM-1024 key from a seed, a ciphertext and its shared secret); old-size keys, signatures and ciphertexts refused; a flipped KEM tag fails signature and AEAD; classical-only, retired and unknown ids refused, also when re-signed; a format 3 record refused; the 256 MiB default and the 64 MiB floor.
+
+## 91. Pairing with a post-quantum exchange, and hybrid rendezvous slot owners
+
+Work package 4 of the crypto plan. Both changes follow section 88 (format 4); there is no compatibility with the earlier protocols.
+
+### 91.1 Pairing (`pair/v3.rs`)
+
+Pairing keeps the SPAKE2 exchange over the nine-digit code (section 68) and adds an ephemeral hybrid KEM exchange (X25519 + ML-KEM-1024, the section 88 KEM) whose secret is mixed into the session key. The hello's protocol number `v` is 4.
+
+- The joining device makes an ephemeral KEM key per pairing attempt (`PairingKeys`) and sends its public half `eph` in the hello, beside `spake`, `name`, `k6` and `k8`. A hello without a valid `eph` is no hello (the offerer says nothing and asks nobody).
+- The offering device encapsulates to `eph` and answers `{spake, kem_ct, confirm}`.
+- The **transcript** is `BLAKE3(aad_for_format(FORMAT, "pair-hello", [name, k6, k8, eph]))`. Both key confirmations are keyed with the session key and bind it.
+- The **session key** is `K_spake.derive("pair-session-4", [kem_secret, kem_ct, transcript])`, where `K_spake` is the hash of the SPAKE2 output. The bundle is sealed under `session_key.derive("pair-bundle-4")` and, as before, the vault key inside it is also sealed to the joiner's K8. Whoever records the whole exchange and later learns the code (and, with a quantum computer, breaks the SPAKE2 group) still lacks the ephemeral KEM secret and cannot open the bundle; neither can an active attacker who swaps `eph`, K6, K8 or the name, because the confirmations bind the transcript.
+- The **six words** are `words(BLAKE3.derive_key("varsto format-4 pairing words v1", transcript))` (`words_of_hello`): over the name, K6, K8 and the ephemeral key. The joining device shows them from its own keys before it connects (`PairingKeys::fingerprint(name)`); the offering device shows the words of the hello it received (`Joiner::fingerprint`) and releases nothing until its person confirms they are the same (`Approve`). A device in the middle that substitutes any of the four shows other words, and the offerer is refused (`Declined`).
+
+### 91.2 Rendezvous slot owners (`rendezvous/proto.rs`, `varsto-rendezvous`)
+
+A slot's owner is a hybrid key, version 2 of the protocol (`VERSION` is 2; the signed strings begin `varsto-rv/2`).
+
+- An **owner key** is still one 32-byte secret (`keys::owner_key`, `keys::ephemeral_owner`): its Ed25519 half is that seed, its ML-DSA-87 half is made from `BLAKE3.derive_key("varsto-rv/2 owner ml-dsa seed", seed)`. The **owner public key** is the Ed25519 key then the ML-DSA-87 key (32 + 2592 bytes) and the **owner id** is `BLAKE3.derive_key("varsto-rv/2 owner id", owner public key)`. The registry stores the 32-byte id; the signed byte strings name the id.
+- `put`, `delete` and a control `claim` carry `owner` (the id, 64 hex), `owner_key` (base64url, 2624 bytes) and `sig` (base64url, 4691 bytes: Ed25519 then ML-DSA-87). The server checks the length of both, that the key hashes to the id, and both signatures; either failing is `bad_signature` (400). A classical-only put (a 32-byte key, a 64-byte signature) is refused by length. An existing slot still takes a write only from the same owner id.
+- A control message may now hold up to eight claims of about 10 KB each, so `MAX_CONTROL_MSG` is 128 KiB.
+- The server's self-test makes a classical-only put and requires its refusal.
+
+### 91.3 Tests
+
+`pair::v3::tests`: transcript, code and SPAKE2 key without the KEM secret cannot open the bundle (a wrong secret, another transcript or ciphertext give other keys); a swapped K8 changes the six words and the offerer refuses; a hello without `eph` is ignored; the joining and offering sides show the same words, which depend on the name and each key. `rendezvous::proto::tests`: a classical-only put, a put with either half damaged, a key that does not hash to the id, and an Ed25519-only claim and delete are refused; the owner id covers both halves. `varsto-rendezvous` `selftest`: a classical-only put is refused with `bad_signature`.

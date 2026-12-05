@@ -4545,6 +4545,7 @@ dependencies = [
  "futures-util",
  "hex",
  "log",
+ "ml-dsa",
  "rand 0.8.8",
  "serde",
  "serde_json",
