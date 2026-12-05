@@ -175,7 +175,7 @@ fn find_folder(m: &Membership<'_>, text: &str) -> Result<Id16> {
 }
 
 /// A device of the registry by name or by (a prefix of) its id.
-fn find_device(m: &Membership<'_>, text: &str) -> Result<Id16> {
+pub(super) fn find_device(m: &Membership<'_>, text: &str) -> Result<Id16> {
     let t = text.trim();
     let by_name: Vec<Id16> = m
         .devices
