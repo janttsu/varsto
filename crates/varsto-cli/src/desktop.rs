@@ -4716,6 +4716,14 @@ mod f3_api {
             varsto_core::pair::Offer::start_v3_with(bundle, key, approve, rendezvous.as_deref())
         }
 
+        /// The words of the joining device that waits for an answer (tests).
+        #[cfg(test)]
+        pub fn pending_words() -> Option<String> {
+            let g = gate()?;
+            let st = g.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.ask.as_ref().map(|a| a.fingerprint.clone())
+        }
+
         /// What the pairing dialog shows: the joining device's name and
         /// words, and the folders this device owns (to tick).
         pub fn add_pair_ask(v: &mut Value, engine: Option<&mut Engine>) {
@@ -4736,7 +4744,9 @@ mod f3_api {
                 .filter(|f| f.your_role.as_deref() == Some("owner"))
                 .map(|f| json!({"id": f.folder_id, "name": f.folder}))
                 .collect();
-            v["ask"] = json!({"name": j.name, "fingerprint": j.fingerprint, "folders": folders});
+            // The words are not sent to the page: the person types the ones the
+            // joining device shows and `answer_pair` compares them.
+            v["ask"] = json!({"name": j.name, "folders": folders});
         }
 
         /// The person's answer: with `allow`, the grants for the ticked
@@ -4760,6 +4770,17 @@ mod f3_api {
             let allow = input.get("allow").and_then(|v| v.as_bool()) == Some(true);
             let mut granted = Vec::new();
             if allow {
+                // The person must have typed the words the joining device
+                // displays; they are compared here, not in the page.
+                let typed = opt(input, "words").unwrap_or_default();
+                if typed.trim().is_empty() {
+                    bail!(
+                        "type the six words the joining device shows; nothing is sent without them"
+                    );
+                }
+                if !varsto_core::pair::v3::words_match(&ask.fingerprint, &typed) {
+                    bail!("the words you typed are not the joining device's words; compare again");
+                }
                 let folders: Vec<String> = input
                     .get("folders")
                     .and_then(|f| f.as_array())
@@ -4770,14 +4791,6 @@ mod f3_api {
                     })
                     .unwrap_or_default();
                 if !folders.is_empty() {
-                    // The words the person saw must still be the joiner's.
-                    if let Some(seen) = opt(input, "fingerprint") {
-                        if seen.split_whitespace().collect::<Vec<_>>()
-                            != ask.fingerprint.split_whitespace().collect::<Vec<_>>()
-                        {
-                            bail!("the words you saw are not the joining device's words; compare again");
-                        }
-                    }
                     let role = opt(input, "role").unwrap_or_else(|| "editor".into());
                     engine.f3_pair_grants(
                         &ask.name,
@@ -7409,7 +7422,12 @@ mod tests {
         let (h, device) = f3_joiner("phone", code.clone(), port);
         let ask = wait_ask(&mut st);
         assert_eq!(ask["name"], "phone");
-        assert_eq!(ask["fingerprint"].as_str().unwrap().split(' ').count(), 6);
+        assert!(
+            ask.get("fingerprint").is_none(),
+            "the words stay on the server"
+        );
+        let words = f3_api::pending_words().unwrap();
+        assert_eq!(words.split(' ').count(), 6);
         let mut names: Vec<&str> = ask["folders"]
             .as_array()
             .unwrap()
@@ -7425,18 +7443,29 @@ mod tests {
             Method::Post,
             "/api/pair/answer",
             "",
-            &json!({"allow": true, "folders": ["docs"], "fingerprint": "a b c d e f"}),
+            &json!({"allow": true, "folders": ["docs"], "words": "a b c d e f"}),
         )
         .unwrap_err();
         assert!(format!("{e:#}").contains("compare again"), "{e:#}");
         assert!(!h.is_finished());
+        // No words, empty words and the old echo of "fingerprint" admit nobody.
+        for body in [
+            json!({"allow": true, "folders": ["docs"]}),
+            json!({"allow": true, "words": "  "}),
+            json!({"allow": true, "fingerprint": words}),
+            json!({"allow": true}),
+        ] {
+            let e = api(&mut st, Method::Post, "/api/pair/answer", "", &body).unwrap_err();
+            assert!(format!("{e:#}").contains("six words"), "{e:#}");
+            assert!(!h.is_finished());
+        }
         // Ticking one folder grants it and no other.
         let done = api(
             &mut st,
             Method::Post,
             "/api/pair/answer",
             "",
-            &json!({"allow": true, "folders": ["docs"], "fingerprint": ask["fingerprint"]}),
+            &json!({"allow": true, "folders": ["docs"], "words": words.to_uppercase()}),
         )
         .unwrap();
         assert_eq!(done["granted"], json!(["docs"]));
