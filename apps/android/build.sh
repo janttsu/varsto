@@ -55,13 +55,30 @@ if [ -z "$arm64_only" ]; then
   mkdir -p "$root/apps/android/app/src/main/jniLibs/x86_64"
   cp "$root/target/x86_64-linux-android/release/varsto" "$root/apps/android/app/src/main/jniLibs/x86_64/libvarsto.so"
 fi
+# Run Gradle, trying again (up to 3 attempts, with backoff) only when the
+# failure looks like a network error, such as HTTP 429 from a Maven mirror.
+gradle_retry() {
+  local attempt log rc
+  log="$(mktemp)"
+  for attempt in 1 2 3; do
+    rc=0
+    ./gradlew --no-daemon -q "$@" 2>&1 | tee "$log" || rc=${PIPESTATUS[0]}
+    [ "$rc" -eq 0 ] && { rm -f "$log"; return 0; }
+    if [ "$attempt" -lt 3 ] && grep -qiE '429|Too Many Requests|Could not (GET|HEAD|resolve|download)|Read timed out|Connect timed out|Connection (reset|refused)|Premature end of Content-Length|Received status code 5[0-9][0-9]|UnknownHostException|SSLHandshakeException' "$log"; then
+      echo "Gradle hit a network error (attempt $attempt of 3); retrying" >&2
+      sleep $((attempt * 30))
+    else
+      rm -f "$log"; return "$rc"
+    fi
+  done
+}
 cd "$root/apps/android"
 if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.11.1 -q 2>/dev/null || { echo "no gradle; see README" >&2; exit 1; }; fi
 if [ "$present" = 1 ]; then
-  ./gradlew --no-daemon -q assembleRelease
+  gradle_retry assembleRelease
   ls -l app/build/outputs/apk/release/*.apk
 else
   echo "Android release signing is unset; building a debug APK, which must not be published." >&2
-  ./gradlew --no-daemon -q assembleDebug
+  gradle_retry assembleDebug
   ls -l app/build/outputs/apk/debug/*.apk
 fi
