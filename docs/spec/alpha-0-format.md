@@ -2239,8 +2239,8 @@ body_hash = BLAKE3(body)
 | 25, 26, 27 | `org-manifest`, `org-roster`, `org-log` | `vault/org/manifest/`, `vault/org/roster/`, `vault/org/log/` + `<device>/` | `registry@` | no | none yet (77.16) |
 | 28 | `mailbox` | `vault/mailbox/<device>/` | `registry@` | no | none yet (77.16) |
 | 30 | `import-remote` | `vault/import-remote/<device>/` | `registry@` | no | `import_remote` (section 86) |
-| 40 | `storage-request` | `vault/storage-requests/<device>/` | `registry@` | no | `storage_share` (section 94) |
-| 41 | `storage-grant` | `vault/storage-grants/<recipient>/<sender>/` | `kem:<recipient>` | no | `storage_share` (section 94) |
+| 40 | `storage-request` | `vault/storage-requests/<device>/` | `registry@` | no | `storage_share` (section 95) |
+| 41 | `storage-grant` | `vault/storage-grants/<recipient>/<sender>/` | `kem:<recipient>` | no | `storage_share` (section 95) |
 
 **Bodies of kinds 11, 12, 19 to 22** (`records3`, work package 12). Each names its writer and seq (and, for folder kinds, the folder), which must be the envelope's. `policy`: the writer's policies by folder, each `{policy or none (cleared by hand), updated_utc, lamport}`; per folder the newest entry of any device wins by (`updated_utc`, Lamport time, device). `placement`: `{folder, device, seq, lamport, updated_utc, storages, storage_ids, places}`, newest of any device by the same order. `storage-names`: the writer's `(local name, identity)` pairs. `access`: `(path, UTC seconds)` pairs, the newest time per path over every device. `notes`: `(path, {analysis (at most 64 KiB), tags (at most 64), content hash, by, analysed_utc})`, the newest analysis per path. `thumbs`: `(content hash, JPEG of at most 1 MiB)` pairs; **interpretation:** a thumbs record carries the thumbnails made since the writer's previous one and a reader takes the union of a writer's records (one record per thumbnail would pad each to 64 KiB), the picture of the smallest (writer, seq) winning for one hash. Lists are sorted and unique; at most 2^20 items per record.
 
@@ -2982,7 +2982,7 @@ CLI's `folder_network_rule_waiting_line_and_do_it_now` and
 `upkeep_steps_have_classes_and_wait_for_the_charger`; the day's escape under
 power saving with the conditions' test clock (`advance_clock_for_tests`).
 
-## 94. Giving a storage to another device
+## 95. Giving a storage to another device
 
 Design: `docs/plans/share-storage-to-devices.md`. Code: `storage_share.rs`, `engine/storage_share.rs`, `varsto storage share|request|requests|approve|deny|cancel|accept|decline`. User guide: [storage-on-another-device.md](../storage-on-another-device.md).
 

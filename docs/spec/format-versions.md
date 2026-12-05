@@ -55,7 +55,7 @@ An `import-remote` record lives at `vault/import-remote/<device>/<seq>-<part>.re
 
 ## Giving a storage to another device (kinds 40 and 41; packs and folder bytes unchanged)
 
-A `storage-request` record lives at `vault/storage-requests/<device>/<seq>-<part>.rec`, sealed with `registry@<e>`, newest seq of a device wins; a `storage-grant` record at `vault/storage-grants/<recipient>/<sender>/<seq>-<part>.rec`, sealed with `kem:<recipient>`, every seq one grant (alpha-0-format.md section 94). Both are additive: an older Varsto does not know the kinds, leaves the objects where they are and ignores them, so a request to such a device stays unanswered. Neither kind is announced in the ledger.
+A `storage-request` record lives at `vault/storage-requests/<device>/<seq>-<part>.rec`, sealed with `registry@<e>`, newest seq of a device wins; a `storage-grant` record at `vault/storage-grants/<recipient>/<sender>/<seq>-<part>.rec`, sealed with `kem:<recipient>`, every seq one grant (alpha-0-format.md section 95). Both are additive: an older Varsto does not know the kinds, leaves the objects where they are and ignores them, so a request to such a device stays unanswered. Neither kind is announced in the ledger.
 
 ## Letters (kind 29; packs and folder bytes unchanged)
 

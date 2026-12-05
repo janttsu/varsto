@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Giving a storage to another device (`varsto_core::storage_share`, spec
-//! section 94): two or three devices of one vault in one process, a vault
+//! section 95): two or three devices of one vault in one process, a vault
 //! storage in a directory that all of them reach, and an S3 bucket on a
 //! local `rclone serve s3` that only `home-server` has set up. Skipped when
 //! rclone cannot serve S3.
