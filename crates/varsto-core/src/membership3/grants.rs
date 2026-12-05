@@ -87,7 +87,9 @@ impl Directory {
             {
                 return Err("a directory entry is too large".into());
             }
-            if !e.id_matches() {
+            // A device of the owner's vault may have rotated its keys (its
+            // id is the hash of the key it enrolled with, spec 92).
+            if !e.full && !e.id_matches() {
                 return Err("a directory entry's keys do not give its device id".into());
             }
         }
