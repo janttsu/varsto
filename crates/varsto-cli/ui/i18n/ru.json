@@ -198,6 +198,18 @@
     ]
   ],
   "patterns": [
+   ["^(.+) asks for the credentials of (.+)$", "$1 запрашивает учётные данные $2"],
+   ["^Approve only if the same six words are on the screen of (.+) right now\\.$", "Подтверждайте, только если те же шесть слов сейчас показаны на экране $1."],
+   ["^(.+) will be able to read, write and delete on (.+) until you replace the credentials at the storage provider\\.$", "$1 сможет читать, записывать и удалять в $2, пока вы не замените учётные данные у провайдера хранилища."],
+   ["^This storage cannot be sent: (.+)$", "Это хранилище нельзя отправить: $1"],
+   ["^(\\d+) min left$", "осталось $1 мин"],
+   ["^You asked (.+) for (.+)\\.$", "Вы запросили $2 у $1."],
+   ["^Open Varsto on (.+) and approve the request there\\. Compare these six words on both screens\\.$", "Откройте Varsto на $1 и подтвердите запрос там. Сравните эти шесть слов на обоих экранах."],
+   ["^Ask (.+) for (.+)\\?$", "Запросить $2 у $1?"],
+   ["^(.+) offers the storage (.+)\\.$", "$1 предлагает хранилище $2."],
+   ["^You offered (.+) to (.+)\\.$", "Вы предложили $1 устройству $2."],
+   ["^Sent (.+) to (.+)$", "$1 отправлено на $2"],
+   ["^(.+) was added from (.+)\\.$", "$1 добавлено с $2."],
   [
    "^Files to upload: (\\d+)$",
    "Файлов к отправке: $1"
@@ -3269,6 +3281,22 @@
   "Not safe to erase yet:": "Стирать пока небезопасно:",
   "pausing": "приостановка",
   "deleting the copied files from the camera": "удаляются скопированные файлы с камеры",
-  "waiting for the first listing": "ожидание первого списка"
+  "waiting for the first listing": "ожидание первого списка",
+   "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Удалённое устройство может по-прежнему хранить учётные данные отмеченных ниже хранилищ. Замените их у провайдера хранилища, затем подтвердите здесь.",
+   "replace credentials": "замените учётные данные",
+   "I have replaced them": "Я их заменил(а)",
+   "Storage requests": "Запросы на хранилища",
+   "A device that asks for a storage shows six words. Send credentials only after comparing them with the words on the other device's screen; nothing is sent without that.": "Устройство, запрашивающее хранилище, показывает шесть слов. Отправляйте учётные данные только после сравнения их со словами на экране другого устройства; без этого ничего не отправляется.",
+   "Get from another device…": "Получить с другого устройства…",
+   "Send to another device…": "Отправить на другое устройство…",
+   "Waiting for approval": "Ожидание подтверждения",
+   "Cancel request": "Отменить запрос",
+   "The words match: send": "Слова совпадают: отправить",
+   "Do not send": "Не отправлять",
+   "Withdraw offer": "Отозвать предложение",
+   "Ask": "Запросить",
+   "Offer": "Предложить",
+   "The other device shows a request with six words. Compare them with the six words shown here, and approve there only if they match. Nothing is sent before.": "Другое устройство покажет запрос с шестью словами. Сравните их с шестью словами, показанными здесь, и подтверждайте там, только если они совпадают. До этого ничего не отправляется.",
+   "The other device is asked to accept, and you then approve its request here by comparing six words. Nothing is sent before.": "Другое устройство должно принять предложение, после чего вы подтверждаете его запрос здесь, сравнив шесть слов. До этого ничего не отправляется."
   }
 }

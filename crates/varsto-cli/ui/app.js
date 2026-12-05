@@ -784,11 +784,111 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         var li = el("li"); li.dataset.known = "1"; var ic = el("span", "li-icon"); ic.appendChild(icon("storages")); li.appendChild(ic);
         var body = el("div", "li-body"); var title = el("div", "li-title", k.name); title.appendChild(pill("grey", "not set up here"));
         body.appendChild(title); body.appendChild(el("div", "li-sub", "On " + k.devices.join(", ") + ". Add its credentials here to use it on this device.")); li.appendChild(body);
-        var ra = el("div", "li-actions"); var ab = el("button", "secondary", "Add credentials\u2026"); ab.type = "button";
+        var ra = el("div", "li-actions");
+        if (!(lastStatus && lastStatus.member) && k.identity && k.devices.length) { var gb = el("button", null, "Get from another device\u2026"); gb.type = "button"; gb.onclick = function () { getFromDevice(k); }; ra.appendChild(gb); }
+        var ab = el("button", "secondary", "Add credentials\u2026"); ab.type = "button";
         ab.onclick = function () { var f = $("addstorage"); if (f) { f.querySelector("[name=name]").value = k.name; f.scrollIntoView(); f.querySelector("[name=name]").focus(); } };
         ra.appendChild(ab); li.appendChild(ra); ul.appendChild(li);
       });
     }).catch(function () {});
+  }
+  // Giving a storage to another device. The device that wants it asks (or accepts an offer),
+  // both screens show the same six words, and the person at the device that has it confirms
+  // them: only then are the credentials sealed and sent. Never a secret on any screen.
+  var shareTimer = null;
+  function minsLeft(utc) { return Math.max(0, Math.ceil((utc - Date.now() / 1000) / 60)); }
+  function shareWords(text) {
+    var w = el("div", "share-words"); w.setAttribute("data-no-i18n", "");
+    text.split(" ").forEach(function (x) { w.appendChild(el("span", null, x)); });
+    return w;
+  }
+  function shareButton(label, cls, fn) {
+    var b = el("button", cls, label); b.type = "button";
+    b.onclick = function () { b.disabled = true; Promise.resolve(fn()).catch(function (e) { alertBox(e.message); }).then(function () { b.disabled = false; loadShare(); }); };
+    return b;
+  }
+  function incomingRequestCard(r) {
+    var d = el("div", "share-item"); d.dataset.request = r.id;
+    d.appendChild(el("div", "li-title", r.device_name + " asks for the credentials of " + r.storage));
+    d.appendChild(shareWords(r.words));
+    d.appendChild(el("p", "small", "Approve only if the same six words are on the screen of " + r.device_name + " right now."));
+    d.appendChild(el("p", "notice warn small", r.device_name + " will be able to read, write and delete on " + r.storage + " until you replace the credentials at the storage provider."));
+    if (!r.can_send) { d.appendChild(el("p", "notice small", "This storage cannot be sent: " + r.reason)); }
+    d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
+    var row = el("div", "buttons");
+    row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.id, approve: false }); }));
+    if (r.can_send) {
+      row.appendChild(shareButton("The words match: send", null, function () {
+        return api("POST", "/api/storage/share/answer", { id: r.id, approve: true, words: r.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
+      }));
+    }
+    d.appendChild(row);
+    return d;
+  }
+  function outgoingRequestCard(r) {
+    var d = el("div", "share-item"); d.dataset.request = r.id;
+    d.appendChild(el("div", "li-title", "Waiting for approval"));
+    d.appendChild(el("div", "small", "You asked " + r.device_name + " for " + r.storage + "."));
+    d.appendChild(shareWords(r.words));
+    d.appendChild(el("p", "small", "Open Varsto on " + r.device_name + " and approve the request there. Compare these six words on both screens."));
+    d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
+    var row = el("div", "buttons");
+    row.appendChild(shareButton("Cancel request", "secondary", function () { return api("POST", "/api/storage/share/request/cancel", { id: r.id }); }));
+    d.appendChild(row);
+    return d;
+  }
+  function inviteCard(i) {
+    var d = el("div", "share-item"); d.dataset.invite = i.id;
+    var row = el("div", "buttons");
+    if (i.direction === "incoming") {
+      d.appendChild(el("div", "li-title", i.device_name + " offers the storage " + i.storage + "."));
+      d.appendChild(el("div", "muted small", minsLeft(i.expires_utc) + " min left"));
+      row.appendChild(shareButton("Decline", "secondary", function () { return api("POST", "/api/storage/share/invite/decline", { id: i.id }); }));
+      row.appendChild(shareButton("Accept", null, function () { return api("POST", "/api/storage/share/invite/accept", { id: i.id }); }));
+    } else {
+      d.appendChild(el("div", "li-title", "You offered " + i.storage + " to " + i.device_name + "."));
+      d.appendChild(el("div", "muted small", minsLeft(i.expires_utc) + " min left"));
+      row.appendChild(shareButton("Withdraw offer", "secondary", function () { return api("POST", "/api/storage/share/invite/cancel", { id: i.id }); }));
+    }
+    d.appendChild(row);
+    return d;
+  }
+  function loadShare() {
+    var box = $("sharecard"); if (!box || (lastStatus && lastStatus.member)) { return; }
+    clearTimeout(shareTimer);
+    api("GET", "/api/storage/share").then(function (o) {
+      var list = $("sharelist"); list.innerHTML = "";
+      o.requests.forEach(function (r) { list.appendChild(r.direction === "incoming" ? incomingRequestCard(r) : outgoingRequestCard(r)); });
+      o.invites.forEach(function (i) { list.appendChild(inviteCard(i)); });
+      var any = o.requests.length + o.invites.length > 0;
+      box.classList.toggle("hidden", !any);
+      if (any) { shareTimer = setTimeout(function () { if (currentPage === "storages") { loadShare(); } }, 5000); }
+    }).catch(function () {});
+  }
+  function getFromDevice(k) {
+    var devs = k.devices; var one = devs.length === 1;
+    dialog({
+      title: one ? "Ask " + devs[0] + " for " + k.name + "?" : "Get from another device\u2026",
+      text: "The other device shows a request with six words. Compare them with the six words shown here, and approve there only if they match. Nothing is sent before.",
+      fields: one ? [] : [{ name: "from", label: "Device", options: devs.map(function (n) { return [n, n]; }) }],
+      ok: "Ask"
+    }).then(function (r) {
+      if (!r) { return; }
+      return api("POST", "/api/storage/share/request", { storage: k.name, from: one ? devs[0] : r.values.from }).then(function () { knownAt = 0; loadShare(); var c = $("sharecard"); if (c) { c.scrollIntoView(); } });
+    }).catch(function (e) { alertBox(e.message); });
+  }
+  function offerToDevice(name) {
+    var names = otherDeviceNames();
+    if (!names.length) { alertBox("No other device yet"); return; }
+    dialog({
+      title: "Send to another device\u2026",
+      text: "The other device is asked to accept, and you then approve its request here by comparing six words. Nothing is sent before.",
+      fields: [{ name: "to", label: "Device", options: names.map(function (n) { return [n, n]; }) }],
+      ok: "Offer"
+    }).then(function (r) {
+      if (!r) { return; }
+      return api("POST", "/api/storage/share/invite", { storage: name, to: r.values.to }).then(function () { loadShare(); });
+    }).catch(function (e) { alertBox(e.message); });
   }
   // Folder placement: which storages a folder's blocks are written to (all
   // by default). Published like the policy, so every device writes it the same way.
@@ -1674,6 +1774,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       loadAdvice(); loadAutoVerify(); loadRepair(); loadScrub();
       updateFilesHead();
       var ul = $("storages"); ul.innerHTML = "";
+      $("rotatebanner").classList.toggle("hidden", !(s.credentials_to_rotate || []).length || !!s.member);
       s.storages.forEach(function (st) {
         var where = st.kind === "s3" ? st.endpoint + " bucket " + st.bucket + (st.prefix ? "/" + st.prefix : "") + (st.storage_class ? ", class " + st.storage_class : "") : (st.kind === "rclone" ? st.remote : st.kind === "pool" ? (st.disks || []).length + " disk" + ((st.disks || []).length === 1 ? "" : "s") + ", " + (st.reserve_percent || 5) + " % kept free" : st.path);
         var li = el("li"); li.dataset.storage = st.name; var ic = el("span", "li-icon"); ic.appendChild(icon("storages")); li.appendChild(ic);
@@ -1683,11 +1784,15 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         if (st.cold) { title.appendChild(pill("grey", "cold")); } if (st.carrier) { title.appendChild(pill("grey", dest.length ? "transferrer for " + dest.join(", ") : "transferrer")); }
         if (st.place) { title.appendChild(pill("grey", st.place)); }
         if (st.kind === "local-dir") { where = (where || "") + " \u00b7 keeps " + (st.min_free ? (/%$/.test(st.min_free) ? st.min_free.replace("%", " %") : fmtBytes(+st.min_free)) : "5 %") + " free"; }
+        var rotate = (s.credentials_to_rotate || []).indexOf(st.name) >= 0;
+        if (rotate) { title.appendChild(pill("risk", "replace credentials")); }
         body.appendChild(title); body.appendChild(el("div", "li-sub", where || "")); li.appendChild(body);
         if (!s.member) {
           var ra = el("div", "li-actions");
+          if (rotate) { var xb = el("button", "secondary", "I have replaced them"); xb.type = "button"; xb.onclick = function () { api("POST", "/api/storage/mark-rotated", { name: st.name }).then(function () { return refreshStatus(); }).catch(function (e) { alertBox(e.message); }); }; ra.appendChild(xb); }
           if (st.kind === "local-dir") { var mb = el("button", "secondary", "Free space\u2026"); mb.type = "button"; mb.title = "Free space kept on this storage's disk"; mb.onclick = function () { editMinFree("storage", st.name, st.min_free); }; ra.appendChild(mb); }
           if (st.carrier) { var cb = el("button", "secondary", "Destination\u2026"); cb.type = "button"; cb.onclick = function () { carrierDestination(st.name, dest); }; ra.appendChild(cb); }
+          if (st.kind === "s3" && !st.carrier) { var sb = el("button", "secondary", "Send to another device\u2026"); sb.type = "button"; sb.onclick = function () { offerToDevice(st.name); }; ra.appendChild(sb); }
           if (!st.carrier) { var db = el("button", "secondary drain-btn", "Drain\u2026"); db.type = "button"; db.title = "Empty this storage onto the others, without weakening any policy"; db.onclick = function () { drainStorage(st.name); }; ra.appendChild(db); }
           var rb = el("button", "secondary", "Remove"); rb.type = "button"; rb.onclick = function () { removeStorage(st.name); }; ra.appendChild(rb); li.appendChild(ra);
         }
@@ -1695,6 +1800,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       });
       $("storages-empty").classList.toggle("hidden", s.storages.length > 0);
       loadKnownStorages();
+      loadShare();
       loadStorageCosts();
       loadStorageUsage();
       renderPools(s.storages);
@@ -4851,6 +4957,10 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     on("sync.started", function () { syncLive = true; statusSoon(); });
     ["move.waiting", "move.done", "policy.changed", "ledger.health", "backup", "trash", "files.new", "space.low", "space.ok", "storage.problem", "storage.ok", "folder.paused", "peer.connected", "peer.disconnected"].forEach(function (k) { on(k, function () { serviceSoon(); }); });
     on("config.changed", function () { serviceSoon(); statusSoon(); });
+    // Giving a storage to another device: a request waits for this device, an answer arrived, or one ended.
+    on("storage.request", function (d) { loadShare(); if (d.device) { log(d.device + " asks for the credentials of " + d.storage); } });
+    on("storage.granted", function (d) { knownAt = 0; statusSoon(); loadShare(); if (d.storage) { log(d.storage + " was added from " + d.device + "."); } });
+    ["storage.request.ended", "storage.sent"].forEach(function (k) { on(k, function () { loadShare(); }); });
     on("letters.arrived", function () {
       log("A new letter arrived");
       if (currentPage === "letters") { loadLetters(true); }

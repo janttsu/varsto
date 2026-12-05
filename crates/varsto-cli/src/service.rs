@@ -49,6 +49,8 @@ pub struct ServiceState {
     /// Storage format 3: folder requests already announced to the page
     /// (`folder.request`), as `<folder>/<device>/<words>`.
     pub seen_requests: std::collections::BTreeSet<String>,
+    /// Storage requests (`varsto storage requests`) already notified.
+    pub seen_storage_requests: std::collections::BTreeSet<String>,
     /// When a push message about new files in a folder was sent last.
     pub files_new_pushed: std::collections::BTreeMap<String, Instant>,
     pub running: bool,
@@ -339,6 +341,33 @@ impl ServiceState {
                 self.seen_requests = now;
             }
             Err(e) => log::debug!("folder requests not checked: {e:#}"),
+        }
+    }
+
+    /// Tell a person about requests for a storage that wait for this
+    /// device (`storage.request` is published by the core at the sync; this
+    /// adds the notification). Only reads: approving needs the six words
+    /// confirmed at a page or at the command line.
+    pub fn watch_storage_requests(&mut self, engine: &mut Engine) {
+        match engine.storage_share_overview(false) {
+            Ok(o) => {
+                let mut now = std::collections::BTreeSet::new();
+                for r in o.requests.iter().filter(|r| r.direction == "incoming") {
+                    if !self.seen_storage_requests.contains(&r.id) {
+                        notify(
+                            Category::Requests,
+                            "Varsto storage request",
+                            &format!(
+                                "{} asks for the credentials of {}",
+                                r.device_name, r.storage
+                            ),
+                        );
+                    }
+                    now.insert(r.id.clone());
+                }
+                self.seen_storage_requests = now;
+            }
+            Err(e) => log::debug!("storage requests not checked: {e:#}"),
         }
     }
 
@@ -3388,6 +3417,7 @@ const UPKEEP_STEPS: &[Upkeep] = &[
     always("import requests", |s, e| s.import_requests_if_due(e)),
     always("disk suggestions", |s, e| s.suggest_disks(e)),
     full("folder requests", |s, e| s.watch_folder_requests(e)),
+    full("storage requests", |s, e| s.watch_storage_requests(e)),
     full("device details", |s, e| {
         if let Err(err) = e.publish_device_details(s.last_sync_utc) {
             log::info!("device details not published: {err:#}");

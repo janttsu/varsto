@@ -796,6 +796,13 @@ impl Engine {
         if let Err(e) = self.note_credential_rotation() {
             log::warn!("the device was removed, but the credential reminder was not saved: {e:#}");
         }
+        let removed: Vec<crate::record::Id16> = targets
+            .iter()
+            .filter_map(|t| members3::bin(t).ok())
+            .collect();
+        if let Err(e) = self.remember_revocations(&removed) {
+            log::warn!("the removal was not remembered for the credential reminder: {e:#}");
+        }
         let folder_name = |f: &crate::record::Id16| {
             self.f3
                 .members
