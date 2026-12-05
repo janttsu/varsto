@@ -75,6 +75,7 @@ pub mod recovery_guide;
 pub mod rendezvous;
 pub mod replica;
 pub mod restic;
+pub mod round_records;
 pub mod s3;
 pub mod scrub;
 pub mod scrub3;
