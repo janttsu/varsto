@@ -16,6 +16,12 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Changed
+
+- Storage format 4, core ([spec section 88](docs/spec/alpha-0-format.md)). Signatures are Ed25519 + ML-DSA-87 and the hybrid KEM is X25519 + ML-KEM-1024 (they were ML-DSA-65 and ML-KEM-768). New algorithm registry: a record's `sig_alg` (now part of the signed message) and the first byte of every `kem:` body (also in the associated data) name the algorithm; unknown, classical-only and format 3 ids are refused. Records are format 4 and a format 3 record is refused. There is no compatibility with format 3: vaults and records are created again. New key files are wrapped with Argon2id at 256 MiB on desktops and servers; phones and existing files keep the 64 MiB floor. Updated `ed25519-dalek` (3) and `curve25519-dalek` (5.1), which fixes RUSTSEC-2026-0620 and removes its `deny.toml` exception; `spake2` moves to its `0.5.0-pre.0` pre-release for that. The `ml-kem` and `ml-dsa` crates are unaudited.
+
+- Pairing and rendezvous slot ownership are post-quantum ([spec section 91](docs/spec/alpha-0-format.md)). Pairing keeps SPAKE2 over the code and adds an ephemeral X25519 + ML-KEM-1024 exchange whose secret is mixed into the session key, so a recorded pairing plus the code no longer opens the bundle. The six words the two devices compare now cover the joiner's name, K6, K8 and ephemeral key; the offering device releases nothing until its person confirms them. A rendezvous slot is owned by a hybrid Ed25519 + ML-DSA-87 key: puts, deletes and control claims need both signatures and a classical-only one is refused (rendezvous protocol version 2; an older server or client does not interoperate).
+
 ### Added
 
 - Sync goes on peer-to-peer when no storage answers. A device that reaches no storage reads the membership and the folders' file lists through a full device of the vault it reaches (every record checked as when read from a storage) and fetches the new files' blocks from it; its own changes are signed and kept on the device (`state/pending-records3/`), served to its peers with its ledger batches and blocks, and uploaded to the storages once one answers. Two devices that both reach no storage exchange changes both ways. A device without a peer keeps working from its own copy of the membership instead of failing the sync. Spec sections 77.8 and 79.1.

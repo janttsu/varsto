@@ -6,7 +6,7 @@
 //! - AEAD: XChaCha20-Poly1305 with a 192-bit nonce.
 //! - Keyed hash and KDF: BLAKE3 (keyed mode and derive_key mode).
 //! - Passphrase stretching: Argon2id with fixed minimum parameters.
-//! - Signatures: Ed25519 plus ML-DSA-65 (hybrid, both must verify); devices
+//! - Signatures: Ed25519 plus ML-DSA-87 (hybrid, both must verify); devices
 //!   from alpha-0 keep Ed25519-only keys, which the algorithm identifier marks.
 //!
 //! Every key has exactly one purpose; derivations carry a context string and
@@ -23,11 +23,11 @@ pub const AEAD_ALG: &str = "xchacha20poly1305";
 pub const HASH_ALG: &str = "blake3";
 pub const KDF_ALG: &str = "blake3-derive-key";
 /// Signature algorithm identifiers carried by every signed object.
-/// `SIG_ALG` is what new keys produce: an Ed25519 signature and an ML-DSA-65
+/// `SIG_ALG` is what new keys produce: an Ed25519 signature and an ML-DSA-87
 /// (FIPS 204) signature over the same message, both of which must verify.
 /// `SIG_ALG_LEGACY` is accepted only from keys that were created before the
 /// hybrid scheme and therefore have no post-quantum part.
-pub const SIG_ALG: &str = "ed25519+ml-dsa-65";
+pub const SIG_ALG: &str = "ed25519+ml-dsa-87";
 pub const SIG_ALG_LEGACY: &str = "ed25519";
 pub const PASSPHRASE_KDF: &str = "argon2id";
 
@@ -36,7 +36,11 @@ pub const PASSPHRASE_KDF: &str = "argon2id";
 pub const CONTEXT_PREFIX: &str = "e2ee-sync-format/0";
 
 /// Minimum Argon2id parameters (S-013: fixed minimums, only tightening allowed).
+/// 64 MiB is the floor every device must accept, because phones unlock with
+/// it; `PassphraseParams::new` writes the larger desktop default.
 pub const ARGON2_M_KIB: u32 = 64 * 1024;
+/// Memory cost new key files get on a desktop or server: 256 MiB.
+pub const ARGON2_M_KIB_DESKTOP: u32 = 256 * 1024;
 pub const ARGON2_T: u32 = 3;
 pub const ARGON2_P: u32 = 1;
 
@@ -216,12 +220,29 @@ pub struct PassphraseParams {
 }
 
 impl PassphraseParams {
+    /// Parameters for a new key file: the desktop default (256 MiB, t=3)
+    /// on desktops and servers, the 64 MiB floor on phones. This crate's own
+    /// unit tests use the floor so that the suite stays quick; a test of the
+    /// default calls [`PassphraseParams::desktop`].
     pub fn new() -> Self {
+        if cfg!(any(target_os = "android", target_os = "ios", test)) {
+            Self::with_memory(ARGON2_M_KIB)
+        } else {
+            Self::desktop()
+        }
+    }
+    /// The desktop default: 256 MiB, three passes, one lane.
+    pub fn desktop() -> Self {
+        Self::with_memory(ARGON2_M_KIB_DESKTOP)
+    }
+    /// A fresh salt with `m_kib` of memory (never below the floor when
+    /// read back: `passphrase_key` refuses weaker values).
+    pub fn with_memory(m_kib: u32) -> Self {
         let mut salt = [0u8; 16];
         rand::rngs::OsRng.fill_bytes(&mut salt);
         PassphraseParams {
             kdf: PASSPHRASE_KDF.to_string(),
-            m_kib: ARGON2_M_KIB,
+            m_kib,
             t: ARGON2_T,
             p: ARGON2_P,
             salt_hex: hex::encode(salt),
@@ -288,27 +309,30 @@ const ED_SEED_LEN: usize = 32;
 const ED_PK_LEN: usize = 32;
 const ED_SIG_LEN: usize = 64;
 const PQ_SEED_LEN: usize = 32;
-const PQ_PK_LEN: usize = 1952;
-const PQ_SIG_LEN: usize = 3309;
+const PQ_PK_LEN: usize = 2592;
+const PQ_SIG_LEN: usize = 4627;
 
-/// Device signing key: Ed25519 plus ML-DSA-65, a hybrid so that a break of
+/// Device signing key: Ed25519 plus ML-DSA-87, a hybrid so that a break of
 /// either algorithm alone does not let anyone forge ledger batches. The
 /// serialised form is the Ed25519 seed followed by the ML-DSA seed (64 bytes);
 /// a 32-byte value is a legacy Ed25519-only key from alpha-0 and keeps
 /// signing with the legacy algorithm so its existing device record stays valid.
 pub struct SigningKey {
     ed: ed25519_dalek::SigningKey,
-    pq: Option<ml_dsa::SigningKey<ml_dsa::MlDsa65>>,
+    pq: Option<ml_dsa::SigningKey<ml_dsa::MlDsa87>>,
 }
 
 crate::redacted_opaque!(SigningKey);
 
 impl SigningKey {
     pub fn generate() -> Self {
-        let ed = ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng);
+        let mut ed_seed = [0u8; ED_SEED_LEN];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut ed_seed);
+        let ed = ed25519_dalek::SigningKey::from_bytes(&ed_seed);
+        ed_seed.zeroize();
         let mut seed = [0u8; PQ_SEED_LEN];
         rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut seed);
-        let pq = ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed(&ml_dsa::Seed::from(seed));
+        let pq = ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed(&ml_dsa::Seed::from(seed));
         seed.zeroize();
         SigningKey { ed, pq: Some(pq) }
     }
@@ -326,7 +350,7 @@ impl SigningKey {
                 let pq_arr: [u8; PQ_SEED_LEN] = b[ED_SEED_LEN..].try_into().unwrap();
                 Ok(SigningKey {
                     ed: ed25519_dalek::SigningKey::from_bytes(&ed_arr),
-                    pq: Some(ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed(
+                    pq: Some(ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed(
                         &ml_dsa::Seed::from(pq_arr),
                     )),
                 })
@@ -362,13 +386,13 @@ impl SigningKey {
         }
     }
     /// Sign `msg`. Hybrid keys return the Ed25519 signature followed by the
-    /// ML-DSA-65 signature (64 + 3309 bytes); legacy keys return 64 bytes.
+    /// ML-DSA-87 signature (64 + 4627 bytes); legacy keys return 64 bytes.
     pub fn sign(&self, msg: &[u8]) -> Vec<u8> {
         use ed25519_dalek::Signer as _;
         let mut out = self.ed.sign(msg).to_bytes().to_vec();
         if let Some(pq) = &self.pq {
             use ml_dsa::Signer as _;
-            let sig: ml_dsa::Signature<ml_dsa::MlDsa65> = pq.sign(msg);
+            let sig: ml_dsa::Signature<ml_dsa::MlDsa87> = pq.sign(msg);
             out.extend_from_slice(sig.encode().as_slice());
         }
         out
@@ -382,12 +406,12 @@ impl SigningKey {
     }
 }
 
-/// Device public key: Ed25519 key followed by the ML-DSA-65 key (32 + 1952
+/// Device public key: Ed25519 key followed by the ML-DSA-87 key (32 + 2592
 /// bytes), or 32 bytes for a legacy Ed25519-only device.
 #[derive(Clone)]
 pub struct VerifyingKey {
     ed: ed25519_dalek::VerifyingKey,
-    pq: Option<ml_dsa::VerifyingKey<ml_dsa::MlDsa65>>,
+    pq: Option<ml_dsa::VerifyingKey<ml_dsa::MlDsa87>>,
 }
 
 impl VerifyingKey {
@@ -395,7 +419,7 @@ impl VerifyingKey {
         let (ed_bytes, pq_bytes) = match b.len() {
             ED_PK_LEN => (b, None),
             n if n == ED_PK_LEN + PQ_PK_LEN => (&b[..ED_PK_LEN], Some(&b[ED_PK_LEN..])),
-            n => bail!("public key must be 32 (legacy) or 1984 bytes, got {n}"),
+            n => bail!("public key must be 32 (legacy) or 2624 bytes, got {n}"),
         };
         let arr: [u8; ED_PK_LEN] = ed_bytes.try_into().unwrap();
         let ed = ed25519_dalek::VerifyingKey::from_bytes(&arr)
@@ -403,9 +427,9 @@ impl VerifyingKey {
         let pq = match pq_bytes {
             None => None,
             Some(raw) => {
-                let enc = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa65>::try_from(raw)
+                let enc = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa87>::try_from(raw)
                     .map_err(|_| anyhow!("ml-dsa public key length"))?;
-                Some(ml_dsa::VerifyingKey::<ml_dsa::MlDsa65>::decode(&enc))
+                Some(ml_dsa::VerifyingKey::<ml_dsa::MlDsa87>::decode(&enc))
             }
         };
         Ok(VerifyingKey { ed, pq })
@@ -439,7 +463,7 @@ impl VerifyingKey {
                     bail!("hybrid signature must be {} bytes", ED_SIG_LEN + PQ_SIG_LEN);
                 }
                 self.verify_ed(msg, &sig[..ED_SIG_LEN])?;
-                let pq_sig = ml_dsa::Signature::<ml_dsa::MlDsa65>::try_from(&sig[ED_SIG_LEN..])
+                let pq_sig = ml_dsa::Signature::<ml_dsa::MlDsa87>::try_from(&sig[ED_SIG_LEN..])
                     .map_err(|_| anyhow!("ml-dsa signature: invalid encoding"))?;
                 use ml_dsa::Verifier as _;
                 pq.verify(msg, &pq_sig)
@@ -540,6 +564,53 @@ mod tests {
         assert_eq!(legacy.to_bytes().len(), 32);
     }
 
+    /// Known answers made by an independent implementation (OpenSSL 4.1,
+    /// `genpkey -pkeyopt hexseed:...`): the ML-DSA-87 key pair of the seed
+    /// 0xaa x 32 and a deterministic signature over a fixed message.
+    #[test]
+    fn ml_dsa_87_known_answer() {
+        use sha2::{Digest, Sha256};
+        let mut seed = vec![7u8; ED_SEED_LEN];
+        seed.extend_from_slice(&[0xaa; PQ_SEED_LEN]);
+        let sk = SigningKey::from_bytes(&seed).unwrap();
+        let pk = sk.public().to_bytes();
+        assert_eq!(pk.len(), ED_PK_LEN + 2592);
+        assert_eq!(
+            hex::encode(Sha256::digest(&pk[ED_PK_LEN..])),
+            "73521c4485d13c753fffa7895ddea32dc869f1023e2c136b0c64390ab494e336"
+        );
+        let sig = hex::decode(include_str!("testdata/ml-dsa-87-sig.hex").trim()).unwrap();
+        assert_eq!(sig.len(), 4627);
+        let msg = b"varsto format 4 known answer";
+        // The OpenSSL signature verifies under our verifying key.
+        let enc =
+            ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa87>::try_from(&pk[ED_PK_LEN..]).unwrap();
+        let vk = ml_dsa::VerifyingKey::<ml_dsa::MlDsa87>::decode(&enc);
+        let parsed = ml_dsa::Signature::<ml_dsa::MlDsa87>::try_from(&sig[..]).unwrap();
+        use ml_dsa::Verifier as _;
+        vk.verify(msg, &parsed).unwrap();
+        assert!(vk.verify(b"another message", &parsed).is_err());
+    }
+
+    #[test]
+    fn old_size_keys_and_signatures_are_refused() {
+        let sk = SigningKey::generate();
+        let pk = sk.public().to_bytes();
+        assert_eq!(pk.len(), 32 + 2592);
+        // ML-DSA-65 sized public key (32 + 1952) and signature (64 + 3309).
+        assert!(VerifyingKey::from_bytes(&pk[..32 + 1952]).is_err());
+        assert!(VerifyingKey::from_bytes(&vec![1u8; 32 + 1952]).is_err());
+        let sig = sk.sign(b"m");
+        assert_eq!(sig.len(), 64 + 4627);
+        let vk = sk.public();
+        vk.verify(SIG_ALG, b"m", &sig).unwrap();
+        assert!(vk.verify(SIG_ALG, b"m", &sig[..64 + 3309]).is_err());
+        let mut old = sig.clone();
+        old.truncate(64 + 3309);
+        assert!(vk.verify("ed25519+ml-dsa-65", b"m", &old).is_err());
+        assert!(vk.verify("ed25519+ml-dsa-65", b"m", &sig).is_err());
+    }
+
     #[test]
     fn passphrases_are_nfkc_normalised() {
         // "ä" composed (U+00E4) and decomposed (a + U+0308) give the same key.
@@ -549,6 +620,24 @@ mod tests {
         assert_eq!(a.0, b.0);
         assert_ne!(passphrase_key_raw("pa\u{308}ss", &p).unwrap().0, a.0);
         assert_eq!(normalize_passphrase("\u{fb01}"), "fi");
+    }
+
+    #[test]
+    fn desktop_default_is_256_mib_and_the_floor_still_unlocks() {
+        let d = PassphraseParams::desktop();
+        assert_eq!((d.m_kib, d.t, d.p), (256 * 1024, 3, 1));
+        // A key file written with the 64 MiB floor (a phone, or format 3)
+        // still opens; below the floor is refused.
+        let floor = PassphraseParams::with_memory(ARGON2_M_KIB);
+        assert_eq!(floor.m_kib, 64 * 1024);
+        let a = passphrase_key("a long enough phrase", &floor).unwrap();
+        let b = passphrase_key("a long enough phrase", &floor).unwrap();
+        assert_eq!(a.0, b.0);
+        assert!(passphrase_key("x", &PassphraseParams::with_memory(ARGON2_M_KIB - 1)).is_err());
+        // The 256 MiB parameters derive a key too (and a different one).
+        let mut big = d.clone();
+        big.salt_hex = floor.salt_hex.clone();
+        assert_ne!(passphrase_key("a long enough phrase", &big).unwrap().0, a.0);
     }
 
     #[test]
