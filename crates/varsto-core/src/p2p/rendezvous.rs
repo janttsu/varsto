@@ -489,7 +489,13 @@ impl Rendezvous {
         }
         let stream = self.open_relay(self.shared.vault.tag(), self.shared.vault.slot(&d))?;
         let _counted = Counted::new(&self.shared.asking);
-        let (s, e) = v3::tls::connect_stream(client.identity(), stream, &p.cert_sha256)?;
+        let (s, e) = v3::tls::connect_stream(
+            client.identity(),
+            client.binder(),
+            &d,
+            stream,
+            &p.cert_sha256,
+        )?;
         s.sock.set_read_timeout(Some(v3::tls::RESPONSE_IDLE))?;
         let ((status, body, keep), e) = ask(s, e)?;
         self.keep(d, keep, e);

@@ -4,6 +4,17 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/p2p-hybrid-transport` (2026-12-03)
+
+Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.
+
+- `pqkx.rs`: `Hybrid<P>` is a rustls `SupportedKxGroup` over the ring X25519 group and `ml-kem` (generic over `Mlkem768`/`Mlkem1024`). `X25519MLKEM768` (`0x11EC`) is in `https_provider()` (first, then ring's classical groups, with the X25519 share sent beside it); `X25519MLKEM1024` (private code point `P2P_GROUP_CODEPOINT` `0xFE4B`) is the only group of `p2p_provider()`, which `p2p::quic::provider()` returns for QUIC, TCP and relayed TLS. `ureq_tls()` plugs the HTTPS provider into a `ureq` agent (S3, rendezvous client, notifications); the rendezvous WebSocket's `tls_config()` uses it too. Not converted: GoPro and Transmission clients (LAN devices), the updater (`curl`).
+- `p2p/v3/bind.rs`: session binding. `Binder` (device id, hybrid K6, K6 public keys of trusted devices) is made by `Engine::p2p_binder()` and shared by `Responder::new(.., binder)` and `Client::new(.., binder)`; the service refreshes its keys with `responder.binder().set_keys(e.full_device_keys())` in `install_directory`, beside `set_directory` (tests: `common::p2p::quic_table`). `GET /p2p/bind` with `X-Varsto-Bind` is the first request of a connection; `ConnInfo::bound` holds the device a connection proved, `Responder::authorize` refuses unless it equals the device of the certificate. TCP/relay bind in `tls::connect`/`connect_stream`, QUIC in `Node::connect` (before caching). A registration connection is bound by `Node::connect` and served as bound to the relay.
+- `p2p/v3/beacon.rs`: `VARSTO4 tag device port seq epoch mac`, MAC under `derive(K3, "beacon")` of the newest epoch (`SharedKey`, set by the service from `Engine::p2p_beacon_key()` at every refresh); only the newest epoch is accepted, the device must still be a trusted full device.
+- Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
+- Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
+
+||||||| 9294f16b
 ## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
 
 Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.

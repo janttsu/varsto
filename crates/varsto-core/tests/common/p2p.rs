@@ -37,7 +37,8 @@ impl Serving {
     /// `e` listens on loopback and publishes its peer record there.
     pub fn start(e: &mut Engine) -> Serving {
         let identity = e.p2p_identity().unwrap();
-        let responder = e.p2p_responder(&identity);
+        let binder = e.p2p_binder().unwrap();
+        let responder = e.p2p_responder(&identity, &binder);
         let tls = v3::tls::TcpTls::new(&identity, responder.clone()).unwrap();
         let server = p2p::Server::bind("127.0.0.1:0".parse().unwrap(), tls).unwrap();
         let addr = server.addr;
@@ -67,6 +68,7 @@ impl Serving {
     pub fn refresh(&self, e: &mut Engine) {
         e.refresh_devices().unwrap();
         self.responder.set_directory(e.peer_directory().unwrap());
+        self.responder.binder().set_keys(e.full_device_keys());
         *self.snap.lock().unwrap() = Some(Arc::new(e.peer_snapshot().unwrap()));
     }
 }
@@ -110,7 +112,8 @@ pub struct QuicDev {
 pub fn quic_node(e: &Engine, snap: Snap, traffic: Arc<p2p::Traffic>) -> QuicDev {
     traffic.set_me(e.device_id(), e.own_device_name());
     let identity = e.p2p_identity().unwrap();
-    let responder = e.p2p_responder(&identity);
+    let binder = e.p2p_binder().unwrap();
+    let responder = e.p2p_responder(&identity, &binder);
     let node = p2p::quic::Node::start_v3(
         "127.0.0.1:0".parse().unwrap(),
         identity.clone(),
@@ -122,7 +125,7 @@ pub fn quic_node(e: &Engine, snap: Snap, traffic: Arc<p2p::Traffic>) -> QuicDev 
     QuicDev {
         node,
         responder,
-        client: e.p2p_client(identity),
+        client: e.p2p_client(identity, binder),
     }
 }
 
@@ -160,6 +163,7 @@ pub fn quic_table(e: &mut Engine, d: &QuicDev) -> p2p::Peers {
     e.refresh_devices().unwrap();
     let dir = e.peer_directory().unwrap();
     d.responder.set_directory(dir.clone());
+    d.responder.binder().set_keys(e.full_device_keys());
     p2p::Peers::build_v3(d.client.clone(), &dir, &[], Some(d.node.clone()))
 }
 
