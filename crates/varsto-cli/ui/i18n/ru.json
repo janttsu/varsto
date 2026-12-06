@@ -1019,6 +1019,18 @@
       "уже в папке: $1"
     ],
     [
+      "^(\\d+) already in Varsto$",
+      "$1 уже в Varsto"
+    ],
+    [
+      "^(\\d+) taken from earlier downloads$",
+      "$1 взято из прежних загрузок"
+    ],
+    [
+      "^(\\d+) downloaded$",
+      "$1 загружено"
+    ],
+    [
       "^(\\d+) in conflict$",
       "в конфликте: $1"
     ],
@@ -1912,7 +1924,10 @@
     "Draining empties the storage onto your other storages in the background, without ever weakening a folder's policy: each block is copied and read back before its copy here is deleted, and blocks that cannot keep their policy elsewhere stay. Nothing new is written here meanwhile; it stays readable. Afterwards the storage holds nothing Varsto needs.": "Опустошение переносит содержимое хранилища данных на другие ваши хранилища данных в фоне и никогда не ослабляет правило хранения папки: каждый блок копируется и считывается обратно, прежде чем его копия здесь удаляется, а блоки, для которых правило хранения нельзя соблюсти в другом месте, остаются. Новое сюда в это время не записывается; читать можно. После этого в хранилище данных не остаётся ничего, что нужно Varsto.",
     "Blocks on this storage": "Блоки на этом хранилище данных",
     "Only deleted (enough copies elsewhere)": "Только удаляются (копий в других местах достаточно)",
-    "Copied first, read back before deleting": "Сначала копия, чтение обратно перед удалением",
+    "Uploaded from the devices' own files first (no download)": "Сначала загружаются из собственных файлов устройств (без скачивания)",
+    "Downloaded and copied, read back before deleting": "Скачиваются и копируются, перечитываются перед удалением",
+    "Waiting for devices to upload their blocks": "Ожидание, пока устройства загрузят свои блоки",
+    "Packs dropped / downloaded": "Пакетов удалено / скачано",
     "Read from this storage": "Читать из этого хранилища данных",
     "Minimum storage duration still billed": "Минимальный срок хранения всё ещё оплачивается",
     "Note": "Примечание",
@@ -2996,7 +3011,8 @@
     "Recovery copies let the vault words and the recovery words together rebuild these folders if every device is lost. Type the 24 recovery words from your kit; they are used once and not stored.": "Копии для восстановления позволяют восстановить эти папки по словам хранилища и словам восстановления вместе, если потеряны все устройства. Введите 24 слова восстановления из вашего набора; они используются один раз и не сохраняются.",
     "Recovery words": "Слова восстановления",
     "Let this device join?": "Разрешить этому устройству присоединиться?",
-    "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.": "Устройство, которому известен код сопряжения, просит присоединиться. Сравните шесть слов со словами на присоединяющемся устройстве. Отметьте только папки, которые ему можно открыть; по умолчанию оно не получает ни одной и запросит их позже.",
+    "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.": "Устройство, знающее код сопряжения, просит присоединиться. Введите шесть слов, которые показывает присоединяющееся устройство; ничего не отправляется, если они не совпадают со словами, полученными этим устройством. Отметьте только папки, которые оно может открыть; по умолчанию оно не получает ни одной и запрашивает их позже.",
+    "Six words on the joining device": "Шесть слов на присоединяющемся устройстве",
     "Folders to give": "Какие папки отдать",
     "This device owns no folder with keys to give.": "У этого устройства нет папки с ключами, которые можно отдать.",
     "Let it join": "Разрешить",
@@ -3114,6 +3130,7 @@
     "Command line": "Командная строка",
     "started on the command line": "запущено из командной строки",
     "Waiting for the service": "Ожидание службы",
+    "Waiting for unlock": "Ожидает разблокировки",
     "Failed": "Сбой",
     "Adding": "Добавление",
     "Fetching the file list": "Получение списка файлов",
@@ -3258,6 +3275,8 @@
   "Camera address": "Адрес камеры",
   "only if the camera is not at its usual address": "только если камера не по своему обычному адресу",
   "Also copy the low-resolution videos (.LRV)": "Копировать также видео низкого разрешения (.LRV)",
+  "Folder with files already copied from this camera": "Папка с файлами, уже скопированными с этой камеры",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "файлы в ней, совпадающие с файлами камеры, используются вместо повторной загрузки; папка только читается",
   "Delete the files from the camera once everything is stored and checked": "Удалить файлы с камеры, когда всё сохранено и проверено",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Выключено, пока вы не выберете это: камера никогда не очищается сама. Файлы можно удалить и позже кнопкой, после проверки.",
   "GoPro imports run on Linux computers and on Android phones for now.": "Импорт с GoPro пока работает только на компьютерах с Linux и телефонах с Android.",

@@ -310,6 +310,10 @@ pub(super) fn rejected() -> rustls::Error {
     rustls::Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure)
 }
 
+/// The word an error of `register_with` carries when every address of the
+/// relay is demoted and none is due (not a new failure).
+pub const RELAY_ADDRS_RESTING: &str = "RelayAddressesResting";
+
 /// The word an error carries when the address dialled answered with this
 /// device's own certificate (`SelfAddress`): a router that sends our public
 /// port back to us, or an old address of a peer that is ours now.
@@ -751,6 +755,9 @@ pub struct Node {
     opened: std::sync::atomic::AtomicUsize,
     /// Relays we are registered with (device -> connection).
     relays: Mutex<BTreeMap<DeviceId, quinn::Connection>>,
+    /// What dialling each relay address gave (`register_with`): the one
+    /// that answered last first, one that never answers only now and then.
+    relay_addrs: Mutex<super::candidates::Candidates>,
     /// The addresses the keeper punched last round, to log changes only.
     punched: Mutex<Vec<SocketAddr>>,
     /// When the keeper last ran, to notice a pause (sleep, suspended process).
@@ -896,6 +903,7 @@ impl Node {
             handshakes: Mutex::new(HashMap::new()),
             opened: std::sync::atomic::AtomicUsize::new(0),
             relays: Mutex::new(BTreeMap::new()),
+            relay_addrs: Mutex::new(Default::default()),
             punched: Mutex::new(Vec::new()),
             last_round: Mutex::new(None),
             restun: std::sync::atomic::AtomicBool::new(false),
@@ -1428,15 +1436,30 @@ impl Node {
                 false
             }
             Err(e) => {
-                log(&format!("self-probe {addr}: {e:#}"));
+                let text = format!("{e:#}");
+                if text.contains("invalid peer certificate") {
+                    // Another device answers at that address (a VPN or a
+                    // NAT shared with a peer): not ours, not a fault.
+                    log::debug!("self-probe {addr}: another device answers there ({text})");
+                } else {
+                    log(&format!("self-probe {addr}: {text}"));
+                }
                 false
             }
         }
     }
 
+    /// This device moved to another network: relay addresses demoted on
+    /// the old one are dialled again at once.
+    pub fn network_changed(&self) {
+        self.relay_addrs.lock().unwrap().reset();
+    }
+
     /// Register with the relay `relay` (a reachable device of the vault):
     /// connect, send `REGISTER`, and serve the streams it opens on that
-    /// connection from now on. The first address that answers wins.
+    /// connection from now on. The first address that answers wins; the
+    /// one that answered last is dialled first, and an address that failed
+    /// several times in a row only now and then (`candidates`).
     pub fn register_with(
         &self,
         relay: &DeviceId,
@@ -1450,16 +1473,36 @@ impl Node {
                 .map(|e| r.token(&e, relay, &path))
                 .unwrap_or_default()
         };
+        let order = self
+            .relay_addrs
+            .lock()
+            .unwrap()
+            .order(addrs, Instant::now());
         self.rt.block_on(async {
-            let mut last = anyhow!("relay has no address");
-            for addr in addrs {
+            let mut last = if addrs.is_empty() {
+                anyhow!("relay has no address")
+            } else {
+                anyhow!("{RELAY_ADDRS_RESTING}: every address of the relay failed lately")
+            };
+            for addr in order {
+                let addr = &addr;
                 log(&format!(
                     "registering with relay {} at {addr}",
                     relay.short()
                 ));
                 let conn = match self.connect(*addr, cert_sha256, true).await {
-                    Ok(c) => c,
+                    Ok(c) => {
+                        self.relay_addrs.lock().unwrap().ok(*addr, Instant::now());
+                        c
+                    }
                     Err(e) => {
+                        let mut c = self.relay_addrs.lock().unwrap();
+                        c.failed(*addr, Instant::now());
+                        if c.is_demoted(addr) {
+                            log(&format!(
+                                "relay address {addr} failed again; tried only now and then from now on"
+                            ));
+                        }
                         last = e;
                         continue;
                     }

@@ -76,6 +76,7 @@ pub mod recovery_guide;
 pub mod rendezvous;
 pub mod replica;
 pub mod restic;
+pub mod round_records;
 pub mod s3;
 pub mod scrub;
 pub mod scrub3;
@@ -92,6 +93,7 @@ pub mod trash3;
 pub mod util;
 pub mod vault;
 pub mod viz;
+pub mod yielding;
 pub mod youtube;
 
 /// Storage format version written into every object header. See

@@ -219,8 +219,13 @@ fn serve(state: &Arc<Mutex<State>>, rq: tiny_http::Request) {
     });
     let not_found = || text(404, "not found", "text/plain");
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
-    if path == "/gopro/camera/keep_alive" {
+    // An older camera has no Open GoPro keep-alive; it answers its status.
+    if path == "/gopro/camera/keep_alive" && st.mode == ListMode::OpenGopro {
         let _ = rq.respond(text(200, "{}", "application/json"));
+        return;
+    }
+    if path == "/gp/gpControl/status" && st.mode != ListMode::OpenGopro {
+        let _ = rq.respond(text(200, r#"{"status":{"1":1}}"#, "application/json"));
         return;
     }
     let list_json = |st: &State| {

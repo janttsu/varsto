@@ -883,6 +883,17 @@ impl Conditions {
         FolderNetwork::default_for(self.mobile())
     }
 
+    /// Whether fresh conditions say this device has no network at all
+    /// (stale or unknown conditions never do): storage calls are not
+    /// tried then (`engine::health`).
+    pub fn no_network(&self) -> bool {
+        let g = self.lock();
+        let now = self.now();
+        g.posted.as_ref().is_some_and(|c| {
+            c.network == Network::None && !g.from_disk && now - c.updated_utc <= STALE_SECS
+        })
+    }
+
     /// Whether the phone is joined to a camera's Wi-Fi now (fresh posted
     /// conditions only: a stale post does not hold work back for ever).
     pub fn camera_link(&self) -> bool {

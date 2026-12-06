@@ -40,7 +40,10 @@
   over the BLAKE2b-512 hash plus the signed trusted comment, the format of
   `scripts/sign-daily.sh`; it uses the `cryptography` package when importable,
   else a built-in pure-Python RFC 8032 verifier), checks every size and
-  SHA-256, and only then writes below `<site>/daily/`. It never touches
+  SHA-256, and only then writes below `<site>/daily/`. It also requires
+  `SHA256SUMS.slh` (the SLH-DSA-SHAKE-256s signature) and mirrors it, checking
+  only its shape and key id against the embedded `DAILY_SLH_PUBLIC_KEY`: the
+  server has no SLH-DSA verifier, the updater on every client verifies it. It never touches
   `downloads/`, `testbuilds/` or the site pages:
 
   ```
