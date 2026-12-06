@@ -1019,6 +1019,18 @@
       "$1 ya en la carpeta"
     ],
     [
+      "^(\\d+) already in Varsto$",
+      "$1 ya en Varsto"
+    ],
+    [
+      "^(\\d+) taken from earlier downloads$",
+      "$1 tomados de descargas anteriores"
+    ],
+    [
+      "^(\\d+) downloaded$",
+      "$1 descargados"
+    ],
+    [
       "^(\\d+) in conflict$",
       "$1 en conflicto"
     ],
@@ -3106,6 +3118,7 @@
     "Command line": "Línea de comandos",
     "started on the command line": "iniciado en la línea de comandos",
     "Waiting for the service": "Esperando al servicio",
+    "Waiting for unlock": "Esperando el desbloqueo",
     "Failed": "Fallido",
     "Adding": "Añadiendo",
     "Fetching the file list": "Obteniendo la lista de archivos",
@@ -3250,6 +3263,8 @@
   "Camera address": "Dirección de la cámara",
   "only if the camera is not at its usual address": "solo si la cámara no está en su dirección habitual",
   "Also copy the low-resolution videos (.LRV)": "Copiar también los vídeos de baja resolución (.LRV)",
+  "Folder with files already copied from this camera": "Carpeta con archivos ya copiados de esta cámara",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "los archivos que son los de la cámara se usan en lugar de descargarse de nuevo; la carpeta solo se lee",
   "Delete the files from the camera once everything is stored and checked": "Borrar los archivos de la cámara cuando todo esté guardado y comprobado",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Desactivado salvo que lo elijas: la cámara nunca se vacía sola. También puedes borrar los archivos más tarde, con un botón, después de la comprobación.",
   "GoPro imports run on Linux computers and on Android phones for now.": "Las importaciones de GoPro funcionan por ahora solo en ordenadores Linux y teléfonos Android.",

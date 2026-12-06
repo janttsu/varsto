@@ -1666,9 +1666,13 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           if (cell) { var old = cell.querySelector(".pill"); if (old) { old.replaceWith(pill(cls, label)); } }
           var row = document.querySelector('[data-policy-row="' + r.folder + '"]');
           if (row) { var rp = row.querySelector(".pill"); if (rp) { rp.replaceWith(pill(cls, label)); } var sub = row.querySelector(".li-sub"); var extra = r.reasons.concat(r.warnings).join("; "); if (sub && extra) { sub.textContent = sub.textContent + " — " + extra; } }
-          if (r.state !== "ok") { lines.push(r.folder + ": " + label + ". " + r.reasons.concat(r.warnings).join("; ") + "."); }
+          if (r.state !== "ok") {
+            // Sentences end with one period, whatever the reasons end with.
+            var why = r.reasons.concat(r.warnings).map(function (x) { return String(x).replace(/[.\s]+$/, ""); }).filter(Boolean).join("; ");
+            lines.push(r.folder + ": " + label + "." + (why ? " " + why + "." : ""));
+          }
         });
-        $("policybanner").textContent = lines.join(" ");
+        $("policybanner").textContent = lines.join("\n");
         $("policybanner").classList.toggle("hidden", lines.length === 0);
       }).catch(function () {});
       loadAdvice(); loadAutoVerify(); loadRepair(); loadScrub();
@@ -2383,6 +2387,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!d.gopro_ssid) { alertBox("Name the camera's Wi-Fi network (the GoPro name it shows)."); return; }
       body.ssid = d.gopro_ssid.trim(); importShared(body, d);
       body.include_lrv = !!d.include_lrv; body.delete_after = !!d.delete_after; body.mobile_data = !!d.mobile_data; body.base_url = (d.gopro_base_url || "").trim();
+      body.already_in = (d.already_in || "").trim();
       delete body.download_dir; if (d.download_dir) { body.download_dir = d.download_dir; }
       busy(true);
       var prep;
@@ -2420,7 +2425,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   var ijKinds = { dir: "Local folder", "git-annex": "git-annex", rclone: "Cloud drive", dropbox: "Dropbox", onedrive: "OneDrive", torrent: "Torrent", youtube: "YouTube", gopro: "GoPro", "import": "Command line" };
   var ijIcons = { dir: "folders", "git-annex": "annex", rclone: "cloud", dropbox: "cloud", onedrive: "cloud", torrent: "torrent", youtube: "video", gopro: "camera", "import": "download" };
   var ijStates = {
-    waiting: ["Waiting for the service", "grey"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
+    waiting: ["Waiting for the service", "grey"], waiting_unlock: ["Waiting for unlock", "risk"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
     adding: ["Adding", "accent"], metadata: ["Fetching the file list", "accent"], downloading: ["Downloading", "accent"], checking: ["Checking", "accent"],
     waiting_space: ["Waiting for space", "risk"], waiting_policy: ["Waiting for the policy", "risk"], waiting_retry: ["Waiting to try again", "risk"],
     paused: ["Paused", "grey"], complete: ["Complete", "ok"], listing: ["Listing the videos", "accent"], probing: ["Checking a video's size", "accent"], up_to_date: ["Up to date", "ok"],
@@ -2456,7 +2461,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (j.total > 0) { c.push(j.done + " of " + j.total + (j.unit === "videos" ? " videos" : " files")); }
     if (j.bytes_total > 0) { c.push(fmtBytes(j.bytes_done) + " of " + fmtBytes(j.bytes_total)); } else if (j.bytes_done > 0) { c.push(fmtBytes(j.bytes_done) + " stored"); }
     if (j.speed) { c.push(fmtBytes(j.speed) + "/s"); }
-    if (j.already_stored) { c.push(j.already_stored + (j.unit === "videos" ? " already in the vault" : " already in the folder")); }
+    if (j.gopro) { c.push(j.already_stored + " already in Varsto"); c.push(j.gopro.from_earlier + " taken from earlier downloads"); c.push(j.gopro.fetched + " downloaded"); }
+    else if (j.already_stored) { c.push(j.already_stored + (j.unit === "videos" ? " already in the vault" : " already in the folder")); }
     if (j.conflicts) { c.push(j.conflicts + " in conflict"); }
     if (c.length) { body.appendChild(el("div", "ij-counts", c.join(" · "))); }
     if (j.current && !j.finished) {
@@ -4733,6 +4739,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (pull.stall) { meta.push(pull.stall); }
     else if (t.eta_utc) { meta.push(pull.files ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc))); }
     $("tb-meta").textContent = meta.join(" · ");
+    $("taskbar").title = text.textContent + (meta.length ? " · " + meta.join(" · ") : "");
     var b = $("tb-bar"); b.classList.toggle("indeterminate", !known); b.classList.toggle("stalled", !!pull.stall); b.firstChild.style.width = known ? t.percent + "%" : "";
     bar.classList.toggle("unknown", !known); bar.classList.remove("done", "hidden");
     if (known) { bar.setAttribute("aria-valuenow", String(t.percent)); } else { bar.removeAttribute("aria-valuenow"); }
