@@ -371,7 +371,11 @@ impl Engine {
         let mut keep: Vec<Damage> = Vec::new();
         let (mut packs_done, mut bytes_done) = (0u64, 0u64);
         for mut d in queue {
-            if d.retry_utc > now && !opts.retry_all {
+            // The service's run stops between packs when the conditions stop
+            // allowing checks (`conditions::CheckGate`); the rest waits.
+            if (d.retry_utc > now && !opts.retry_all)
+                || crate::conditions::check_stop_reason().is_some()
+            {
                 report.left_for_next_run += 1;
                 keep.push(d);
                 continue;

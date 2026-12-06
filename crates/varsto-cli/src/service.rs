@@ -2951,6 +2951,9 @@ pub fn run(opts: Options) -> Result<()> {
                 }
             }
         }
+        // A phone that stopped posting may have lost the network the service
+        // is bound to: let go of it (the posted conditions are stale then).
+        varsto_core::netbind::release_if_unheard(conditions.view().stale);
         if conditions.take_round_due() {
             state.lock().unwrap().service.sync_requested = true;
         }
@@ -3573,6 +3576,10 @@ fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
                 st.service.waiting.reason.get_or_insert(r);
                 continue;
             }
+            // Checks the service starts stop between batches when the charger
+            // goes or the network turns costly, not only at their start.
+            let _gate = (upkeep_class(step.name) == varsto_core::conditions::WorkClass::Check)
+                .then(|| e.conditions().gate_checks());
             (step.run)(&mut st.service, e);
             // A push or pull of the step stopped early for a request
             // (`varsto_core::yielding`): the next round finishes it.

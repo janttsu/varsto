@@ -1622,12 +1622,30 @@ enum FolderCmd {
         on: bool,
     },
     /// On which networks the folder's blocks move on this device: `any`,
-    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot), or
-    /// `default` (Wi-Fi only on a phone, any network elsewhere). File names
-    /// and changes sync on any network.
+    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot), `default`
+    /// (Wi-Fi only on a phone, any network elsewhere) or `ssid:<names>`
+    /// (only these Wi-Fi networks, not on mobile data). Or by parts: `--mobile`
+    /// allows or forbids mobile data and metered networks, `--only` and
+    /// `--except` (once per network name) list the Wi-Fi networks to sync on
+    /// or never on; `--any-wifi` takes the list away. File names and
+    /// changes sync on any network.
     Network {
         folder: String,
-        rule: String,
+        /// `any`, `wifi`, `default`, `ssid:<names>`, `any;only=<names>`,
+        /// `wifi;except=<names>` (a comma or semicolon in a name: a backslash before it).
+        rule: Option<String>,
+        /// Sync on mobile data and metered networks (true or false).
+        #[arg(long, action = clap::ArgAction::Set, value_parser = clap::value_parser!(bool))]
+        mobile: Option<bool>,
+        /// Sync only on this Wi-Fi network (repeat for more).
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["except", "any_wifi"])]
+        only: Vec<String>,
+        /// Never sync on this Wi-Fi network (repeat for more).
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["only", "any_wifi"])]
+        except: Vec<String>,
+        /// Sync on every Wi-Fi network (no list).
+        #[arg(long = "any-wifi")]
+        any_wifi: bool,
     },
     /// Download one placeholder file and keep it on this device.
     /// Give FOLDER PATH, or only the file's path on disk (the placeholder works too).
@@ -1803,14 +1821,29 @@ fn min_free_arg(v: &str) -> Result<Option<varsto_core::freespace::MinFree>> {
     Ok(Some(varsto_core::freespace::MinFree::parse(t)?))
 }
 
-/// A folder's network rule from the command line or the API (`default`
-/// or empty: none of its own).
-fn network_rule_arg(rule: &str) -> Result<Option<varsto_core::conditions::FolderNetwork>> {
-    match rule.trim() {
-        "" | "default" => Ok(None),
-        r => Ok(Some(varsto_core::conditions::FolderNetwork::parse_setting(
-            r,
-        )?)),
+/// A folder's network rule edit from the command line (`default` or empty
+/// text: none of its own).
+fn network_edit_arg(
+    rule: &Option<String>,
+    mobile: Option<bool>,
+    only: &[String],
+    except: &[String],
+    any_wifi: bool,
+) -> varsto_core::conditions::RuleEdit {
+    let (wifi, ssids) = if !only.is_empty() {
+        (Some("only".to_string()), Some(only.to_vec()))
+    } else if !except.is_empty() {
+        (Some("except".to_string()), Some(except.to_vec()))
+    } else if any_wifi {
+        (Some("any".to_string()), None)
+    } else {
+        (None, None)
+    };
+    varsto_core::conditions::RuleEdit {
+        network: rule.clone(),
+        mobile,
+        wifi,
+        ssids,
     }
 }
 
@@ -4284,8 +4317,17 @@ fn run(cli: &Cli) -> Result<()> {
                     }
                     println!("folder {} attached at {}", id.short(), path.display());
                 }
-                FolderCmd::Network { folder, rule } => {
-                    let r = engine.set_folder_network(folder, network_rule_arg(rule)?)?;
+                FolderCmd::Network {
+                    folder,
+                    rule,
+                    mobile,
+                    only,
+                    except,
+                    any_wifi,
+                } => {
+                    let edit = network_edit_arg(rule, *mobile, only, except, *any_wifi);
+                    let current = engine.folder_network_of(folder)?;
+                    let r = engine.set_folder_network(folder, edit.apply(&current)?)?;
                     if cli.json {
                         println!(
                             "{}",
@@ -7457,12 +7499,31 @@ fn folder_via_service(home: &std::path::Path, cmd: &FolderCmd) -> Result<Option<
                 serde_json::json!({"name": name, "purge": purge}),
             )
         }
-        FolderCmd::Network { folder, rule } => {
-            network_rule_arg(rule)?;
-            (
-                "/api/folder/network",
-                serde_json::json!({"folder": folder, "network": rule}),
-            )
+        FolderCmd::Network {
+            folder,
+            rule,
+            mobile,
+            only,
+            except,
+            any_wifi,
+        } => {
+            // Checked here, so that a mistake does not wait for the service.
+            let edit = network_edit_arg(rule, *mobile, only, except, *any_wifi);
+            edit.apply(&varsto_core::conditions::FolderNetwork::Any)?;
+            let mut body = serde_json::json!({"folder": folder});
+            if let Some(r) = &edit.network {
+                body["network"] = r.clone().into();
+            }
+            if let Some(m) = edit.mobile {
+                body["mobile"] = m.into();
+            }
+            if let Some(w) = &edit.wifi {
+                body["wifi"] = w.clone().into();
+            }
+            if let Some(n) = &edit.ssids {
+                body["ssids"] = n.clone().into();
+            }
+            ("/api/folder/network", body)
         }
         FolderCmd::Selective { name_or_id, on } => (
             "/api/selective",
