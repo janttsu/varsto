@@ -1906,6 +1906,9 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           w.appendChild(el("span", null, "Drained so far"));
           w.appendChild(rawSpan(d.percent + " % · " + fmtBytes(d.bytes_left) + (d.eta_utc ? " · \u2248 " + new Date(d.eta_utc * 1000).toLocaleString() : "")));
           if (d.remove_when_empty) { w.appendChild(el("span", "muted", "removed when empty")); }
+          w.appendChild(el("span", null, "Packs dropped / downloaded"));
+          w.appendChild(rawSpan(d.packs_dropped + " / " + d.packs_downloaded + " (" + fmtBytes(d.bytes_downloaded) + ")"));
+          if (d.packs_waiting_upload > 0) { w.appendChild(el("span", null, "Waiting for devices to upload their blocks")); w.appendChild(rawSpan(d.packs_waiting_upload + " \u00d7 pack · " + d.blocks_waiting_upload)); }
         }
         (d.phase === "drained" ? [] : d.blocked).forEach(function (b) { w.appendChild(rawSpan(actTr(b), "usage-note risk")); });
         if (d.last_error) { w.appendChild(rawSpan(d.last_error, "usage-note bad")); }
@@ -1925,7 +1928,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var facts = [
         ["Blocks on this storage", p.blocks + " · " + fmtBytes(p.bytes)],
         ["Only deleted (enough copies elsewhere)", String(p.blocks_drop_only)],
-        ["Copied first, read back before deleting", p.blocks_to_copy + " · " + fmtBytes(p.bytes_to_copy) + (Object.keys(p.targets).length ? " \u2192 " + Object.keys(p.targets).map(function (t) { return t + " " + fmtBytes(p.targets[t]); }).join(", ") : "")],
+        ["Uploaded from the devices' own files first (no download)", p.blocks_upload_first + " · " + p.packs_upload_first + " \u00d7 pack"],
+        ["Downloaded and copied, read back before deleting", p.blocks_to_copy + " · " + fmtBytes(p.bytes_to_copy) + (Object.keys(p.targets).length ? " \u2192 " + Object.keys(p.targets).map(function (t) { return t + " " + fmtBytes(p.targets[t]); }).join(", ") : "")],
         ["Read from this storage", fmtBytes(p.bytes_read_here) + (money(p.egress_cost) ? " · \u2248 " + money(p.egress_cost) : "")]
       ];
       if (money(p.early_deletion_cost)) { facts.push(["Minimum storage duration still billed", "\u2248 " + money(p.early_deletion_cost)]); }
