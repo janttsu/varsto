@@ -246,9 +246,9 @@ impl Engine {
         (dir, read)
     }
 
-    /// The newest batch this device holds of every full device (its own:
-    /// the newest one a storage confirmed), as peer records and head
-    /// exchanges carry it.
+    /// The newest batch this device holds of every full device (its own
+    /// included, also one no storage confirmed yet), as peer records and
+    /// head exchanges carry it.
     pub fn head_list(&self) -> Vec<HeadRef> {
         let me = self.me3();
         let mut out = Vec::new();
@@ -257,12 +257,10 @@ impl Engine {
             devices.push(me);
         }
         for d in devices {
-            let head = self.f3.ledger.head(&d);
-            let seq = if d == me {
-                head.seq.min(self.f3.ledger.pushed_max())
-            } else {
-                head.seq
-            };
+            // This device's own too, also what no storage confirmed yet:
+            // while no storage answers, peers take the batches from here
+            // (only this device pushes them to the storages, later).
+            let seq = self.f3.ledger.head(&d).seq;
             if seq == 0 {
                 continue;
             }
