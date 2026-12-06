@@ -6,7 +6,7 @@
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, Command, Stdio};
 
 fn cmd(home: &Path) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_varsto"));
@@ -31,9 +31,9 @@ fn ok(home: &Path, args: &[&str]) -> Value {
     serde_json::from_str(&text(&o.stdout)).unwrap_or(Value::Null)
 }
 
-/// `pair offer` with `answer` on its standard input; returns the child
-/// (still running) and the code and port it printed.
-fn offer(home: &Path, args: &[&str], answer: &str) -> (Child, String, u16) {
+/// `pair offer`; returns the child (still running, its standard input
+/// open for the words), and the code and port it printed.
+fn offer(home: &Path, args: &[&str]) -> (Child, String, u16) {
     let mut child = cmd(home)
         .arg("--json")
         .args(["pair", "offer"])
@@ -42,12 +42,6 @@ fn offer(home: &Path, args: &[&str], answer: &str) -> (Child, String, u16) {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(answer.as_bytes())
         .unwrap();
     let mut out = BufReader::new(child.stdout.take().unwrap());
     let mut line = String::new();
@@ -65,26 +59,47 @@ fn offer(home: &Path, args: &[&str], answer: &str) -> (Child, String, u16) {
     )
 }
 
-fn join(home: &Path, name: &str, code: &str, port: u16) -> Output {
-    cmd(home)
+/// `pair join`, running; its standard error is read up to the line with
+/// this device's six words, which are returned with the reader and child.
+#[allow(clippy::zombie_processes)]
+fn join_start(
+    home: &Path,
+    name: &str,
+    code: &str,
+    port: u16,
+) -> (Child, String, BufReader<std::process::ChildStderr>, String) {
+    let mut child = cmd(home)
         .args(["pair", "join", "--name", name, "--code", code])
         .arg("--address")
         .arg(format!("127.0.0.1:{port}"))
-        .output()
-        .unwrap()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut err = BufReader::new(child.stderr.take().unwrap());
+    let prefix = "This device's six words: ";
+    let mut seen = String::new();
+    loop {
+        let mut line = String::new();
+        assert!(err.read_line(&mut line).unwrap() > 0, "no words in {seen}");
+        seen.push_str(&line);
+        if let Some(w) = line.strip_prefix(prefix) {
+            return (child, w.trim().to_string(), err, seen);
+        }
+    }
 }
 
-/// The six words after `prefix` in `s`.
-fn words_after(s: &str, prefix: &str) -> String {
-    let at = s
-        .find(prefix)
-        .unwrap_or_else(|| panic!("no {prefix:?} in {s}"));
-    s[at + prefix.len()..]
-        .lines()
-        .next()
-        .unwrap()
-        .trim()
-        .to_string()
+/// Finish a started join: the rest of its output.
+fn join_end(
+    child: Child,
+    mut err: BufReader<std::process::ChildStderr>,
+    mut seen: String,
+) -> (bool, String, String) {
+    let mut rest = String::new();
+    let _ = err.read_to_string(&mut rest);
+    seen.push_str(&rest);
+    let o = child.wait_with_output().unwrap();
+    (o.status.success(), seen, text(&o.stdout))
 }
 
 #[test]
@@ -101,26 +116,26 @@ fn pairing_asks_shows_both_sides_the_words_and_grants_only_the_named_folder() {
     ok(&a, &["folder", "create-f3", "docs"]);
     ok(&a, &["folder", "create-f3", "photos"]);
 
-    let (child, code, port) = offer(&a, &["--folders", "docs"], "y\n");
-    let joined = join(&b, "phone", &code, port);
-    let offered = child.wait_with_output().unwrap();
-    let (jerr, oerr) = (text(&joined.stderr), text(&offered.stderr));
-    assert!(joined.status.success(), "join: {jerr}");
-    assert!(offered.status.success(), "offer: {oerr}");
-    // Both sides show the same six words: the joining device its own, the
-    // offering device the joiner's, with its name, before the question.
-    let mine = words_after(&jerr, "This device's six words: ");
+    // The person types the words the joining device shows.
+    let (mut child, code, port) = offer(&a, &["--folders", "docs"]);
+    let (jchild, mine, jerr_r, seen) = join_start(&b, "phone", &code, port);
     assert_eq!(mine.split(' ').count(), 6, "{mine}");
-    assert_eq!(
-        words_after(&oerr, "phone asks to join. Its six words: "),
-        mine
-    );
-    assert!(oerr.contains("Do the six words match?"), "{oerr}");
-    assert!(
-        text(&joined.stdout).contains("joined vault"),
-        "{}",
-        text(&joined.stdout)
-    );
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(format!("{mine}\n").as_bytes())
+        .unwrap();
+    let offered = child.wait_with_output().unwrap();
+    let (joined_ok, jerr, jout) = join_end(jchild, jerr_r, seen);
+    let oerr = text(&offered.stderr);
+    assert!(joined_ok, "join: {jerr}");
+    assert!(offered.status.success(), "offer: {oerr}");
+    // The offering device names the joiner but does not print its words.
+    assert!(oerr.contains("phone asks to join."), "{oerr}");
+    assert!(!oerr.contains(&mine), "{oerr}");
+    assert!(oerr.contains("Type the six words"), "{oerr}");
+    assert!(jout.contains("joined vault"), "{jout}");
 
     // The named folder is granted to the new device, the other is not.
     let has = |folder: &str| {
@@ -133,17 +148,39 @@ fn pairing_asks_shows_both_sides_the_words_and_grants_only_the_named_folder() {
     assert!(has("docs"));
     assert!(!has("photos"));
 
-    // A device the person says no to gets nothing and learns so.
-    let (child, code, port) = offer(&a, &["--folders", "docs"], "n\n");
-    let refused = join(&c, "stranger", &code, port);
+    // Wrong words, given on the command line, admit nobody.
+    let (child, code, port) = offer(
+        &a,
+        &[
+            "--folders",
+            "docs",
+            "--words",
+            "abandon ability able about above absent",
+        ],
+    );
+    let (jchild, _, jerr_r, seen) = join_start(&c, "stranger", &code, port);
     let offered = child.wait_with_output().unwrap();
-    assert!(!refused.status.success());
+    let (refused_ok, refused_err, _) = join_end(jchild, jerr_r, seen);
+    assert!(!refused_ok);
     assert!(
-        text(&refused.stderr).contains("did not let this one join"),
-        "{}",
-        text(&refused.stderr)
+        refused_err.contains("did not let this one join"),
+        "{refused_err}"
     );
     assert!(!offered.status.success(), "the offer closes declined");
+    assert!(!c.join("vault.json").exists());
+
+    // No words at all (an empty answer) admit nobody either.
+    let (mut child, code, port) = offer(&a, &["--folders", "docs"]);
+    let (jchild, _, jerr_r, seen) = join_start(&c, "stranger", &code, port);
+    child.stdin.take().unwrap().write_all(b"\n").unwrap();
+    let offered = child.wait_with_output().unwrap();
+    let (refused_ok, refused_err, _) = join_end(jchild, jerr_r, seen);
+    assert!(!refused_ok);
+    assert!(
+        refused_err.contains("did not let this one join"),
+        "{refused_err}"
+    );
+    assert!(!offered.status.success());
     assert!(!c.join("vault.json").exists());
     let members = ok(&a, &["folder", "members", "docs"]);
     assert!(!members.to_string().contains("stranger"), "{members}");

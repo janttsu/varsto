@@ -22,6 +22,7 @@
     <!-- GoPro import: join the camera's own Wi-Fi as a second network (WifiNetworkSpecifier). -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Scanning QR invitations and pairing codes in the page (getUserMedia in the WebView);
          asked for only when the user opens the scanner. -->
     <uses-permission android:name="android.permission.CAMERA" />

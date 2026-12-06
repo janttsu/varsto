@@ -49,14 +49,13 @@ Long syncs let other requests in between files. Spec section 94, entry in
   service waiting); `SERVICE_WAITING_SINCE` lists every waiting service
   job, aged only while a request holds the engine; after 10 s
   (`SERVICE_FIRST_AFTER`) the oldest goes before new requests.
-- With PR #166 (`round_records`): its `begin_records_round`/
-  `end_records_round` wrap the whole round, so every part of
-  `sync_handing_over` is inside one records round, and its `requeue`
-  suspends and resumes the round's kept reads by itself. If #166 merges
-  first, `sync_handing_over` calls `e.suspend_records_round(true)` before
-  its `requeue` and `e.suspend_records_round(false)` after (not
-  `clear_records_round`), and the round's begin/end cover its early
-  returns.
+- With `round_records` (PR #166, in main): `begin_records_round`/
+  `end_records_round` in `service.rs` wrap the whole round, so every part of
+  `sync_handing_over` (and its early returns) is inside one records round.
+  `sync_handing_over` hands the engine back through `desktop::requeue`,
+  which suspends the round's kept reads before the hand-over and resumes
+  them after taking the engine again (not `clear_records_round`), so
+  whoever has the engine in the gap neither sees nor adds kept reads.
 - Not done: `cache_wanted` (block cache of a folder kept encrypted here),
   `finish_deferred_deletions`, `fill_placeholders`, scans and the upkeep
   steps have no yield point inside (folder or step boundaries only). The
@@ -64,6 +63,261 @@ Long syncs let other requests in between files. Spec section 94, entry in
   budget on a slow link); aborting them would mean uploading them again.
   Tests: `crates/varsto-core/tests/yield_transfers.rs`,
   `crates/varsto-cli/tests/yield_cli.rs`. Not tried on a real phone.
+
+## Branch `fix/offline-membership-p2p` (2026-12-02)
+
+From real phone logs (travelling, full-tunnel VPN home): after one DNS
+failure every sync failed in ~30 ms with "no storage could be reached to
+read the membership: every storage is down or resting in this run", even
+while the home device answered over peer-to-peer. In `## Unreleased` of
+CHANGELOG.md; spec 77.8 ("Records through a peer", "Relay addresses") and
+79.1.
+
+- Root cause: with every storage resting none is opened, and
+  `with_members3_reach` returned a plain `anyhow!` that
+  `is_network_error` did not recognise, so `pull_ledger3` failed the sync.
+  Now a typed `StorageDown`.
+- Records through a peer: new paths `/p2p/records/list/<prefix>` and
+  `/p2p/records/get/<name>` (`p2p/v3/records.rs`, answered by
+  `Responder::handle` from `Snapshot.records`, which the engine fills with
+  `StorageRecords`: its hot metadata storages, opened lazily, secrets in
+  `Zeroizing`). Asking side `engine/peer_records.rs` (`PeerRecords`, a
+  read-only `Storage`). Used only when no storage answered: in
+  `pull_folder_records` (map + manifest records) and as `Reach::Peers` for
+  the membership (`members_through_peers`, from `pull_ledger3`; offline
+  semantics: no write-through, no `resume_pending`, outbox). The mirror is
+  always read beside the peer; `members_gap` stays set.
+- Health (`engine/health.rs`): `HealthStorage::call` tries once and never
+  sleeps (it runs under the engine lock); a resolve error
+  (`storage::is_resolve_error`) rests the storage 30 s doubling up to
+  240 s (`MAX_RESOLVE_REST_SECS`), other network errors up to 600 s;
+  `Conditions::no_network` makes calls fail at once without rest or
+  warning; one WARN per storage per outage, recovery line with duration,
+  `Health::warn_once` for the membership messages. Fault injection
+  `Fault::{Refused, Resolve(n)}` via `set_storage_fault_for_tests`.
+- Changes without a storage (owner's requirement: data moves whenever one
+  other device is reachable): `put_record_parts3`/`highest_seq3`
+  (`records3_io.rs`) keep a record no storage takes in
+  `state/pending-records3/` (`may_keep_records_here`: not a member device,
+  a configured storage is down). Every successful write notes its seq
+  (`Health::note_written_seq`) and every `highest_seq3` that a storage
+  answered seeds it, so an offline write is numbered after what the
+  storages hold. `heal_kept_records3` (called by `heal_partial_writes`)
+  sweeps the pending dir itself, independent of the heal queue (crash
+  window, `HEAL_MAX` overflow), and removes a record only when every
+  storage meant for it holds the same bytes. If a storage holds other bytes
+  under that name, `reseal_kept3` seals the same body at the next free seq
+  (access, notes, thumbs, trash settings: kinds no ledger announces whose
+  body carries its seq); other kinds stay kept with one warning.
+  `trash_settings_fresh` starts from the local copy when no storage
+  answers. `publish_manifest` no longer gives up with every storage down.
+  `head_list` serves the own newest batch even if unpushed (was
+  `min(pushed_max)`). `StorageRecords` answers from the pending dir and the
+  membership mirror first, but says 404 only when one of its storages
+  answered (503 otherwise), and only to full devices of the vault
+  (`RecordSource::may_read`, 403 for others). `PeerRecords` gets from the
+  local mirror and pending dir before asking a peer (a quiet round costs
+  only the lists), tries the next peer on 404/503, and `Tee` keeps only
+  bytes that decode as a record of that name (`record_fits_name`).
+  `pull_folder_records` also asks peers when `manifests.wanted` is
+  non-empty after the storages.
+- Relay: `p2p/candidates.rs` (last good first, demoted after 3 failures,
+  retried every 30 min doubling to 6 h) in `quic::Node::register_with`;
+  the relay thread resets the demotions (`Node::network_changed`) and its
+  waits when the local address changes. The service warns once per relay
+  per outage. NAT thread skips the self-probe when
+  `p2p::public_addr_is_a_peers` (STUN address, IP and port, equals one a
+  peer announces); a certificate refusal in `probe_self` is debug.
+- Tests: `tests/offline_sync.rs` (6: both directions with every storage
+  away and the catch-up, a quiet offline round asks only lists, a failed
+  lookup does not sleep, an offline trash setting incl. a reused seq,
+  junk from a peer), `engine::health::tests`, `p2p::candidates::tests`,
+  `p2p::v3::records::tests`, `p2p::v3::tests::records_are_refused_to_strangers_removed_and_member_devices`,
+  `p2p::tests::a_stun_address_of_a_peer_is_told_apart`.
+- Not tried on a real phone. Known limits:
+  - The answering side (`StorageRecords`) opens its storages without the
+    health wrappers: a peer's request may wait for a storage that is down
+    there (its own timeouts apply).
+  - `head_list` serves unpushed own batches: if the device then loses its
+    state before pushing and writes again, two different batches may carry
+    the same seq (a fork the ledger already detects and reports).
+  - The membership mirror is written with put-if-absent before the
+    readers verify (pre-existing); `record_fits_name` keeps plain junk
+    out, but a well-formed record of that name that fails verification
+    would still shadow the good one in the mirror.
+  - Under `Reach::Peers` the organization (admin list) is not read again;
+    revocations are judged against the admins known locally.
+  - Records through a peer only when *no* storage answered or announced
+    folder records are missing (not per missing membership record); a peer
+    must be a full device; other P2P routes do not use `Candidates` yet;
+    blocks stay on the writer until a storage answers.
+  - Kept manifests and snapshots whose seq a storage already holds with
+    other bytes are not re-sealed (their seq is announced): they stay in
+    `pending-records3` with a warning.
+
+## Branch `feat/drain-upload-first` (2026-12-03)
+
+`varsto storage drain` minimises downloads (egress). Per pack on the drained
+storage (`engine/drain.rs`, spec section 44 "Upload first, download last"):
+drop only (copies elsewhere suffice) -> upload first (devices produce the
+missing blocks from their own files as ordinary sync uploads; the pack waits,
+unread, until the copies appear) -> download (only a pack with a block no
+device holds, copied whole from the cheapest holder). In `CHANGELOG.md`
+Unreleased.
+
+- Nothing new was needed to make devices upload: `upload_missing` already
+  writes every block of a current file that a wanted storage lacks, and a
+  drained or draining storage is not wanted (`WriteTargets::closed`), so the
+  replacement storage receives replicas of existing blocks. The driver pushes
+  its own folders first in a run (`DrainRunLimits::skip_push`; the service
+  sets it, it has just synced).
+- Who can supply a pack: `DrainItem::objects` (new, `storages3/drain.rs`, only
+  when the block map explains the pack) against the manifests' `held` flags
+  (`pack_supply`: `Nobody` / `Mine` / `Others`). `UploadMode::{Off, Estimate,
+  Run}` in `drain_work`: removal uses `Off` (whole-pack copies as before),
+  `--plan` estimates, a run decides. `Others` waits until
+  `UPLOAD_GRACE_SECS` (3 days) pass with no pack leaving the storage
+  (`DrainState::progress_utc`/`last_left`); `Mine` that the push did not upload
+  is downloaded unless the device's conditions held the push (`held_for`).
+- Reads from the source are counted in `MoveReport::bytes_read_source`
+  (`Runner::source_read`); reads from other storages in `drain_packs`
+  (`other_read`). Readers are tried cheapest first by `read_cost(1 GiB)`
+  (unknown = free = configured order); the drained storage is read when its
+  price is not higher.
+- New report/status fields: plan `blocks_upload_first`, `packs_upload_first`,
+  `packs_to_download`; run `packs_dropped`, `packs_waiting_upload`,
+  `blocks_waiting_upload`, `packs_downloaded`, `bytes_downloaded`; status the
+  same totals from the driver's `state/drains.json`. UI: drain dialog facts and
+  the storage row (strings in de/es/fi/ru/sv).
+- `storages3::drain_plan` `replace` (a drain keeps the number of copies) now
+  copies a pack to a target only when some needed block has no live place
+  there; blocks that another pack (a device's upload) put there need no copy of
+  this pack.
+- Limits: a pack is downloaded whole even when only one block cannot be
+  supplied; a non-driver device shows zero totals; waiting is by time since
+  progress, not by whether a device is online. Tests:
+  `tests/drain_upload_first.rs`; `tests/storage_drain.rs` adjusted
+  (`skip_push`, upload-first plan counts).
+
+## Branch `fix/gopro-known-files` (2026-12-02)
+
+GoPro files the owner already has, plus fixes from the first real run (HERO7
+Black, Android). User guide `docs/gopro.md` ("Files you already have").
+
+- Core (`engine/gopro.rs`): `GoproFile.reuse` (`Reuse`: kind vault | local,
+  folder, path, head/tail SHA-256 of the first and last MiB) and
+  `reuse_checked`; `GoproJob.already_in`, `reuse_notes`. `gopro_reuse_step`
+  runs before a download batch: candidates by name and size
+  (`gopro_find_candidates`: destination folder, other folders, the directory),
+  their first/last MiB read (`gopro_read_candidate`, vault through
+  `view_range`), then a camera task `TaskKind::Match` (`match_task`) compares
+  them with ranged reads of the camera. Vault match: the file becomes
+  `AlreadyStored` with `reuse` set; local match: stays `Pending`, the
+  download task copies it (`copy_local`, re-checks the hashes, falls back to
+  the camera when it changed). `gopro_confirm` adds `gopro_vault_problem`
+  for every vault-reused file (the file's blocks on a storage, the folder's
+  policy met), because `import_verify` only covers files the job imported.
+  `FileCounts` has `reused_vault`, `reused_local`, `fetched`;
+  `GoproJob::reuse_summary`.
+- CLI/API/UI: `--already-in`, `already_in`, `GoproInfo.from_earlier/fetched`,
+  Advanced field `already_in`, three count pieces on the row (i18n patterns in
+  all five languages).
+- Tests: `crates/varsto-core/tests/gopro_jobs.rs` (the camera files there are
+  ~2.6 MiB so a ranged check is told from a download by the request log),
+  `scripts/test/import-cards.py` (cards at 7 widths, both schemes, Chromium
+  without a service).
+- Fixes in the same branch: source cards had `height: 44px` from
+  `body[data-mobile] form.card button`; runs wait for an unlocked vault
+  (`waiting_unlock`) instead of failing; the GoPro settings POST is a hidden
+  run (the page posts it every 30 s while the camera is away; a failure used
+  to leave a "GoPro settings" row each time); the task bar wraps on phones;
+  policy banner joins sentences once; the Camera client does not pool
+  connections, falls back past a dropped connection to `/gp/gpMediaList` and
+  `/videos/DCIM/`, keeps older cameras awake with `/gp/gpControl/status`, and
+  asks a broken window again three times. `GoproLink.kt` joins the camera
+  network again by itself after a loss and holds a Wi-Fi lock (not compiled
+  here: no Kotlin toolchain on the machine that wrote it; build the APK
+  before trusting it). The cause of the HERO7 stall after 94 MiB is not
+  proven; phone logs are the next step (`gopro:` lines in the app log).
+
+## Branch `perf/round-records` (2026-12-02)
+
+Each vault record is read once per sync round. Entry in `## Unreleased` (Changed).
+
+- `crates/varsto-core/src/round_records.rs`: `RoundRecords` (shared state, held
+  by `Engine::records`) and `CachedRecords`, a `Storage` wrapper placed in
+  `open_spec_fresh` OUTSIDE `HealthStorage` (a hit is no request and never
+  reports success to the health layer; any error drops everything kept for
+  that storage). Not on disk pools. `vault/storage-id*` is never cached.
+  Bounded: 2000 entries / 16 MiB, expired entries evicted first. A read that
+  began before an own write (generation counter) is not kept. Keeps `get`, `get_bounded`, `list` and `list_after`
+  (keyed by prefix and `after`) for `vault/` and `org/` except
+  `vault/letters/`, per storage name, only while a round is active. Own
+  `put_if_absent`/`delete` drop the key and every listing whose prefix covers
+  it (before and after the call). Entries older than `MAX_AGE` (300 s) are
+  read again: that is the bound on how stale a revocation or epoch can be in a
+  long round (before, every folder's pull re-read them). Errors and values over
+  1 MiB are not kept.
+- Round scope: `Engine::sync_round` (the outermost one) begins and ends it;
+  the service wraps sync plus upkeep (`begin_records_round` /
+  `end_records_round` in `service.rs`); the `sync_round` end is a guard (also on
+  panic). `desktop::requeue` calls `Engine::suspend_records_round(true)`
+  before handing the engine back and `false` after taking it again: whoever
+  has the engine in the gap neither sees nor adds kept reads.
+  `sync_handing_over` (perf/yield-transfers) hands the engine back through the
+  same `requeue`, so it is covered. (`clear_records_round` only forgets what is
+  kept; the round goes on.) `forget_storages` (storage list, secret, device
+  directory changed by another engine) clears it; `finish_storages` at the
+  end of a sync only drops the backends, not the reads.
+- Ledger batches opened under an epoch this device has not read yet are stored
+  closed and opened at replay with `key_for3` once the epoch is known, so a
+  late epoch read delays them, it does not skip them (test
+  `a_revocation_and_an_epoch_published_mid_round_are_seen`).
+- `replica.rs` opens its own storages (a separate replica device, own
+  process), never through an engine's round.
+- Not covered: the ledger (it has its own per-round pull reuse), letters, blocks,
+  `exists`, and writes made by another engine or process during the round
+  (seen next round).
+- Tests: `crates/varsto-core/tests/round_records.rs` (counting storage with a
+  read log, `StorageCalls::log_reads`; `Engine::set_round_records_for_tests`
+  switches the cache off for the "before" figure) and unit tests in the
+  module.
+
+## Branch `fix/pair-answer-requires-words` (2026-12-05)
+
+Review finding on the pairing offer: the offerer's confirmation was not enforced. `answer_pair` (desktop.rs) now requires `words` on allow and compares them with `words_match` (pair/v3.rs); `ask` in the status no longer carries the fingerprint (the page keys its dialog on the device name); `pair offer` takes `--words` or reads the typed words from standard input (no `--yes`). Tests: `pair::v3` words_match, desktop `pair_answer` refusals (no words, empty, old `fingerprint` echo, wrong words), `pair_cli` (typed words, wrong `--words`, empty answer). The lab scenarios (`scripts/test/lab/scenarios.py`) use `offer_start` (offer with stdin on a FIFO) and `join_fed` (join in the background, read its words, write them to the FIFO); checked with `py_compile` only, the lab was not run.
+
+## Branch `feat/updater-slh-dsa` (2026-12-03)
+
+Crypto plan WP2 (updater): releases and daily builds carry Ed25519 AND
+SLH-DSA-SHAKE-256s (FIPS 205) signatures; the updater needs both. Spec
+section 89, RELEASING.md ("Two signatures"), CHANGELOG `## Unreleased`.
+
+- `crates/varsto-slhdsa/src/lib.rs` (format, verify, signing half),
+  `update.rs` (`PublicKey` has both keys; `verify_signature` takes both
+  signature texts; `.slh` files fetched next to `.sig`/`.minisig`),
+  `tools/varsto-slh` (standalone crate, own lock file, includes `slh.rs` by
+  path; `keygen|public|sign|verify`), `scripts/sign-release.sh`,
+  `scripts/sign-daily.sh`, `daily.yml` and `android-fast.yml` (build the tool
+  in its own step, then sign; secret `VARSTO_DAILY_SLH_KEY`),
+  `ops/site/daily-sync.py` (mirrors `SHA256SUMS.slh`, shape and key id check
+  only), website scripts that copy or delete signature files.
+- Dependency: `slh-dsa =0.2.0-rc.5` in `crates/varsto-cli` only (0.1.0 needs
+  `signature` 2.3 pre-releases that clash with ed25519-dalek 2). Dev-profile
+  optimisation for `slh-dsa`, `sha3`, `keccak`, `digest`, `hybrid-array` was
+  added to the root `Cargo.toml`: unoptimised SLH-DSA signing takes minutes
+  in the tests. Unaudited; say so publicly.
+- `release-key-slh.pub` (key id `89e67bc070620913`) and `daily-key-slh.pub`
+  (key id `83b1f2c227b0fe8f`) are the real public keys; the copy in
+  `ops/site/daily-sync.py` matches (a test checks it). Before the daily and
+  fast publish steps can sign, the CI secret `VARSTO_DAILY_SLH_KEY` must be
+  set (RELEASING.md); without it they fail with a clear message. The key files in the tests are TEST keys derived
+  from fixed seeds.
+- Not verified: a full real release signing with the owner's keys; the daily
+  and fast workflows on GitHub (only YAML-linted); builds for Android, iOS and
+  Windows (only `cargo check` of the signer for those targets, if listed in
+  the PR); interoperability of the signature with another SLH-DSA
+  implementation (the crate passes its own ACVP and known-answer tests).
 
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
@@ -75,7 +329,6 @@ Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/fo
 - Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
 - Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
 
-||||||| 9294f16b
 ## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
 
 Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.

@@ -155,6 +155,30 @@ pub fn is_network_error(e: &anyhow::Error) -> bool {
     MARKERS.iter().any(|m| text.contains(m))
 }
 
+/// Whether `e` is a name lookup that failed (DNS): the request never left
+/// this device, so it is safe to send again, and one failure says more
+/// about this device's network than about the storage. A subset of
+/// `is_network_error`.
+pub fn is_resolve_error(e: &anyhow::Error) -> bool {
+    for c in e.chain() {
+        if let Some(ureq::Error::HostNotFound) = c.downcast_ref::<ureq::Error>() {
+            return true;
+        }
+    }
+    let text = format!("{e:#}").to_ascii_lowercase();
+    const MARKERS: [&str; 8] = [
+        "host not found",
+        "no such host",
+        "name resolution",
+        "failed to lookup address",
+        "name or service not known",
+        "nodename nor servname",
+        "no address associated with hostname",
+        "dns error",
+    ];
+    MARKERS.iter().any(|m| text.contains(m))
+}
+
 /// The `std::io::Error` kinds that mean the network failed. Not
 /// `UnexpectedEof`: a short read of a local file is a damaged object.
 fn io_is_network(kind: std::io::ErrorKind) -> bool {
@@ -987,6 +1011,11 @@ pub struct StorageCalls {
     pub chunk_gets: AtomicU64,
     /// Reads of letter objects (`vault/letters/`).
     pub letter_gets: AtomicU64,
+    /// Tests: when set, every read (`get`, `list`, `list_after`) is also
+    /// written to `read_log` as "<storage> get <key>", "<storage> list
+    /// <prefix>" or "<storage> list_after <prefix> <after>".
+    pub log_reads: std::sync::atomic::AtomicBool,
+    pub read_log: std::sync::Mutex<Vec<String>>,
 }
 
 /// A plain copy of `StorageCalls` at one moment.
@@ -1009,6 +1038,12 @@ pub struct CallCounts {
 }
 
 impl StorageCalls {
+    fn log_read(&self, line: impl FnOnce() -> String) {
+        if self.log_reads.load(Ordering::Relaxed) {
+            self.read_log.lock().unwrap().push(line());
+        }
+    }
+
     pub fn snapshot(&self) -> CallCounts {
         CallCounts {
             lists: self.lists.load(Ordering::Relaxed),
@@ -1122,6 +1157,8 @@ impl Storage for CountingStorage {
     }
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
         self.calls.gets.fetch_add(1, Ordering::Relaxed);
+        self.calls
+            .log_read(|| format!("{} get {key}", self.inner.name()));
         if key.starts_with("ledger/") {
             self.calls.ledger_gets.fetch_add(1, Ordering::Relaxed);
         }
@@ -1138,6 +1175,8 @@ impl Storage for CountingStorage {
     }
     fn get_bounded(&self, key: &str, max: u64) -> Result<Option<Vec<u8>>> {
         self.calls.gets.fetch_add(1, Ordering::Relaxed);
+        self.calls
+            .log_read(|| format!("{} get {key}", self.inner.name()));
         if key.starts_with("ledger/") {
             self.calls.ledger_gets.fetch_add(1, Ordering::Relaxed);
         }
@@ -1157,11 +1196,15 @@ impl Storage for CountingStorage {
         self.inner.exists(key)
     }
     fn list(&self, prefix: &str) -> Result<Vec<String>> {
+        self.calls
+            .log_read(|| format!("{} list {prefix}", self.inner.name()));
         let out = self.inner.list(prefix)?;
         self.listed(prefix, &out);
         Ok(out)
     }
     fn list_after(&self, prefix: &str, start_after: &str) -> Result<Vec<String>> {
+        self.calls
+            .log_read(|| format!("{} list_after {prefix} {start_after}", self.inner.name()));
         let out = self.inner.list_after(prefix, start_after)?;
         self.listed(prefix, &out);
         Ok(out)

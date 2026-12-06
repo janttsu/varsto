@@ -90,6 +90,7 @@ mod notes;
 mod org_ops;
 mod p2p3;
 mod pack_upkeep;
+mod peer_records;
 mod placement;
 mod protection;
 mod quotas;
@@ -140,9 +141,10 @@ pub use forward::{
 pub use gopro::{
     find_gopro_job, gopro_jobs_at, gopro_settings_at, BlockingGoproEnv,
     FileCounts as GoproFileCounts, FileStatus as GoproFileStatus, GoproAddOptions, GoproEnv,
-    GoproFile, GoproJob, GoproSettings, GoproState, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
+    GoproFile, GoproJob, GoproSettings, GoproState, Reuse as GoproReuse,
+    ReuseKind as GoproReuseKind, ServiceGoproEnv, DEFAULT_GOPRO_FREE_MIN,
 };
-pub use health::{is_network_error, StorageDown, StorageHealth};
+pub use health::{is_network_error, Fault, StorageDown, StorageHealth};
 pub use help::{help_without_vault, HelpObserved};
 pub use history::{
     history_kept, parse_utc, FolderHistory, HistoryItem, HistoryList, HistoryRestoreReport,
@@ -926,6 +928,8 @@ pub struct Engine {
     /// (one connection pool, one view of the packs) instead of opening the
     /// storage again (`open_spec`, `finish_storages`).
     storages_open: std::sync::Mutex<OpenedStorages>,
+    /// Record reads kept for the current sync round (`round_records`).
+    records: crate::round_records::RoundRecords,
     /// Storages that failed with a network error in this run, and those
     /// resting after failures (`health`).
     health: health::Health,
@@ -2229,7 +2233,8 @@ impl Engine {
             chunker: ChunkerParams::DEFAULT,
             storage_calls: None,
             storages_open: Default::default(),
-            health: health::Health::new(home),
+            records: Default::default(),
+            health: health::Health::with_conditions(home, crate::conditions::process()),
             view_cache: Default::default(),
             cycle: None,
             ledger_policy: Default::default(),
@@ -2346,7 +2351,8 @@ impl Engine {
             chunker: ChunkerParams::DEFAULT,
             storage_calls: None,
             storages_open: Default::default(),
-            health: health::Health::new(home),
+            records: Default::default(),
+            health: health::Health::with_conditions(home, crate::conditions::process()),
             view_cache: Default::default(),
             cycle: None,
             ledger_policy: Default::default(),
@@ -2537,6 +2543,8 @@ impl Engine {
     /// Drop the storages opened so far: the list, a spec or a secret changed.
     fn forget_storages(&self) {
         self.storages_open.lock().unwrap().clear();
+        // What the round read came through the storages as they were.
+        self.records.clear();
     }
 
     /// The end of a user-level operation (a sync, a push, a pull): what the
@@ -2548,7 +2556,9 @@ impl Engine {
             return;
         }
         self.learn_conditional_writes();
-        self.forget_storages();
+        // Only the backends go: the round's record reads (`records`) are
+        // still valid for the upkeep that follows the sync.
+        self.storages_open.lock().unwrap().clear();
         // A storage marked down is tried again by the next operation
         // (unless it rests: `health`).
         self.health.end_run();
@@ -2631,11 +2641,21 @@ impl Engine {
             Some(calls) => Box::new(crate::storage::CountingStorage::new(backend, calls.clone())),
             None => backend,
         };
-        // Outermost: a storage marked down answers at once, uncounted.
-        Ok(Box::new(health::HealthStorage::new(
-            backend,
-            self.health.clone(),
-        )))
+        // A storage marked down answers at once, uncounted; its answers
+        // count for its health.
+        let backend: Box<dyn Storage> =
+            Box::new(health::HealthStorage::new(backend, self.health.clone()));
+        // Outermost: record reads kept for the round. A hit never reaches
+        // the health layer, so it is no sign that the storage answers (disk
+        // pools come and go: not cached).
+        if matches!(spec, StorageSpec::Pool { .. }) {
+            Ok(backend)
+        } else {
+            Ok(Box::new(crate::round_records::CachedRecords::new(
+                backend,
+                self.records.clone(),
+            )))
+        }
     }
 
     /// Tests: write packs of `bytes` on hot storages instead of 64 MiB
@@ -3055,8 +3075,11 @@ impl Engine {
             bail!("this device is a member of a shared folder only; it cannot create folders in the owner's vault");
         }
         // The name is checked against the folders this device knows, and
-        // below against the records as read now (the storages when they
-        // answer): adding a folder does not wait for a storage.
+        // below against this device's copy of the records (every sync round
+        // refreshes it): adding a folder reads nothing from a storage, which
+        // on a slow link took minutes and kept the engine from every other
+        // request. Its few records go to the storages that answer, the rest
+        // wait in the outbox for the sync round this starts.
         self.ensure_unique_folder_name_known(name)?;
         crate::names::check_display_name(name)?;
         fs::create_dir_all(path)?;
@@ -3068,7 +3091,7 @@ impl Engine {
         let k1 = self.f3.recovery.clone();
         let wanted = name.trim().to_lowercase();
         let id = self
-            .with_enrolled_at(members3::Reach::StoragesOrLocal, |m| {
+            .with_enrolled_at(members3::Reach::LocalWrite, |m| {
                 if let Some(st) = m
                     .registry
                     .folders
@@ -7854,6 +7877,7 @@ impl Engine {
             heads,
             ledger_dir,
             fresh: self.fresh.clone(),
+            records: self.peer_record_source(),
         })
     }
 

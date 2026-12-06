@@ -1491,7 +1491,14 @@ impl Engine {
             .into_iter()
             .filter(|(s, _)| !s.is_carrier())
             .collect();
-        self.trash_read_settings(&storages, true, util::now_utc())?;
+        // No storage answers: the change starts from the settings known
+        // here, and its record waits on this device (`put_record_parts3`).
+        match self.trash_read_settings(&storages, true, util::now_utc()) {
+            Err(e) if is_network_error(&e) => {
+                log::debug!("trash settings changed from this device's copy: {e:#}");
+            }
+            r => r?,
+        }
         Ok(self.trash_settings())
     }
 
