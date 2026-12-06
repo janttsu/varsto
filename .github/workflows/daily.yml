@@ -155,19 +155,27 @@ jobs:
             --date "$DATE" --version "$VERSION" --commit "$SHA" \
             --ci-run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           ls -l dist
+      # The SLH-DSA-SHAKE-256s signer (tools/varsto-slh, pure Rust) is built in
+      # a step of its own, before any signing secret is in an environment.
+      - name: Build the SLH-DSA signing tool
+        run: cargo build --release --locked --manifest-path tools/varsto-slh/Cargo.toml
       - name: Sign SHA256SUMS with the daily key
         env:
           DAILY_KEY_PEM: ${{ secrets.VARSTO_DAILY_KEY }}
+          DAILY_SLH_KEY: ${{ secrets.VARSTO_DAILY_SLH_KEY }}
         run: |
           [ -n "$DAILY_KEY_PEM" ] || { echo "::error::the secret VARSTO_DAILY_KEY of the daily environment is not set (ops/site/README.md)"; exit 1; }
+          [ -n "$DAILY_SLH_KEY" ] || { echo "::error::the secret VARSTO_DAILY_SLH_KEY of the daily environment is not set: the updater refuses a list without its SLH-DSA signature (RELEASING.md, Daily builds)"; exit 1; }
           umask 077
           keydir="$(mktemp -d)"
           trap 'rm -rf "$keydir"' EXIT
           printf '%s\n' "$DAILY_KEY_PEM" > "$keydir/daily-key.pem"
+          printf '%s\n' "$DAILY_SLH_KEY" > "$keydir/daily-slh.key"
+          export VARSTO_SLH="$PWD/tools/varsto-slh/target/release/varsto-slh"
           # The 8-byte key id sits in the public key file after the "Ed" tag; sign-daily.sh
           # then refuses the key unless it reproduces daily-key.pub exactly.
           sed -n 2p daily-key.pub | base64 -d | head -c 10 | tail -c 8 | od -An -v -tx1 | tr -d ' \n' > "$keydir/daily-key.id"
-          VARSTO_DAILY_KEY="$keydir/daily-key.pem" scripts/sign-daily.sh --build-id "$BUILD_ID" dist/SHA256SUMS
+          VARSTO_DAILY_KEY="$keydir/daily-key.pem" VARSTO_DAILY_SLH_KEY="$keydir/daily-slh.key" scripts/sign-daily.sh --build-id "$BUILD_ID" dist/SHA256SUMS
           scripts/sign-daily.sh --verify dist/SHA256SUMS
           (cd dist && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4

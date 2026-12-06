@@ -157,6 +157,18 @@ impl RecordTrust for EngineTrust<'_> {
     ) -> Option<crate::crypto::VerifyingKey> {
         self.inner.signer_key(device, kind, scope)
     }
+    fn signer_keys_at(
+        &self,
+        device: &Id16,
+        kind: crate::record::Kind,
+        scope: &Id16,
+        seq: u64,
+        epoch: Option<u32>,
+        recipient: Option<Id16>,
+    ) -> Vec<crate::crypto::VerifyingKey> {
+        self.inner
+            .signer_keys_at(device, kind, scope, seq, epoch, recipient)
+    }
     fn may_write(&self, device: &Id16, kind: Kind, scope: &Id16, key_id: &KeyId) -> bool {
         self.inner.may_write(device, kind, scope, key_id)
     }
@@ -293,6 +305,12 @@ pub(crate) enum Reach {
     /// This device's copy alone, no network (falls back to
     /// `StoragesOrLocal` while the copy knows no device).
     Local,
+    /// Reads from this device's copy alone (as `Local`), but the records
+    /// written go to the storages that answer at once (a few puts, no
+    /// reads), the rest to the outbox. For changes that need no fresh
+    /// read, such as a new folder: they do not wait on a slow link for
+    /// every record of the vault.
+    LocalWrite,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -455,13 +473,14 @@ impl Engine {
             return Ok(None);
         }
         let vault = bin(&self.vault.vault_id)?;
+        let me = self.me3();
         // Every membership record read is kept in a local mirror, so that
         // a later process knows the membership without reading a storage.
         let mirror = self.records_mirror()?;
         let outbox = self.records_outbox()?;
         // A copy that knows no device yet cannot stand in for the storages.
         let reach = match reach {
-            Reach::Local
+            Reach::Local | Reach::LocalWrite
                 if mirror
                     .list("vault/devices/")
                     .map(|l| l.is_empty())
@@ -489,7 +508,8 @@ impl Engine {
         // Spec 27: revocations are judged against the administrator list.
         // Read the organization first when a storage is in reach, then
         // again after a new vault key (below, in `refresh_members`).
-        if reach != Reach::Local && !self.vault.member && self.removal.is_none() {
+        let local_reads = matches!(reach, Reach::Local | Reach::LocalWrite);
+        if !local_reads && !self.vault.member && self.removal.is_none() {
             if let Err(e) = self.sync_org() {
                 log::warn!("organization not read before the membership: {e:#}");
             }
@@ -517,9 +537,10 @@ impl Engine {
                 bail!("this device has no KEM key (K8); it cannot take part in format-3 folders");
             };
             let mut offline = reach == Reach::Local;
-            let mut m = if offline {
-                Membership::open_with_admins(
+            let mut m = if local_reads {
+                Membership::open_as(
                     vault,
+                    Some(me),
                     &only_local,
                     &self.keys.signer,
                     kem,
@@ -528,8 +549,9 @@ impl Engine {
                     admins.clone(),
                 )?
             } else {
-                match Membership::open_with_admins(
+                match Membership::open_as(
                     vault,
+                    Some(me),
                     &with_local,
                     &self.keys.signer,
                     kem,
@@ -565,8 +587,9 @@ impl Engine {
                             "the storages could not be read ({e:#}); working from this device's copy of the membership, changes wait to upload"
                         );
                         offline = true;
-                        Membership::open_with_admins(
+                        Membership::open_as(
                             vault,
+                            Some(me),
                             &only_local,
                             &self.keys.signer,
                             kem,
@@ -590,7 +613,7 @@ impl Engine {
                 }
             }
             let ready = m.own_revocation.is_none() && m.unresolved_vault_forks().is_empty();
-            if !offline && ready && !pending.is_empty() {
+            if !offline && !local_reads && ready && !pending.is_empty() {
                 match m.resume_pending(&pending) {
                     Ok(done) => {
                         for d in &done {
@@ -707,14 +730,16 @@ impl Engine {
             return self.read_member3(&[&mirror]);
         }
         let vault = bin(&self.vault.vault_id)?;
+        let me = self.me3();
         let mirror = self.records_mirror()?;
         let refs: Vec<&dyn Storage> = vec![&mirror];
         let (snapshot, keys) = {
             let Some(kem) = self.epochs.kem.as_ref() else {
                 return Ok(());
             };
-            let m = Membership::open_with_admins(
+            let m = Membership::open_as(
                 vault,
+                Some(me),
                 &refs,
                 &self.keys.signer,
                 kem,
