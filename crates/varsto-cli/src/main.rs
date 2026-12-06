@@ -657,10 +657,11 @@ enum PairCmd {
         /// The role in those folders: editor or viewer.
         #[arg(long, default_value = "editor")]
         role: String,
-        /// Do not ask whether the six words match (scripts that compared
-        /// them another way).
+        /// The six words the new device shows (for scripts that read them
+        /// from it). Without this you type them when the device connects;
+        /// the offer never admits a device without comparing them.
         #[arg(long)]
-        yes: bool,
+        words: Option<String>,
     },
     /// On the new device: join the vault of the device showing the code.
     Join {
@@ -2058,16 +2059,14 @@ fn vault_key_from_text(text: &str) -> Result<zeroize::Zeroizing<String>> {
         .context("this is neither 64 hex digits nor 24 recovery words")
 }
 
-/// Ask a yes/no question on the terminal; without one the answer is no.
-/// Ask on standard error and read the answer from standard input, also
-/// when it is not a terminal (a script or a test answers through a pipe).
-fn ask_stdin(question: &str) -> Result<bool> {
+/// Read one line from the terminal after `prompt` (empty when none).
+fn ask_line(prompt: &str) -> Result<String> {
     use std::io::{BufRead, Write};
-    eprint!("{question} [y/N] ");
+    eprint!("{prompt}");
     std::io::stderr().flush()?;
     let mut line = String::new();
     std::io::stdin().lock().read_line(&mut line)?;
-    Ok(matches!(line.trim(), "y" | "Y" | "yes" | "Yes"))
+    Ok(line.trim().to_string())
 }
 
 fn confirm(question: &str) -> Result<bool> {
@@ -5398,7 +5397,7 @@ fn run(cli: &Cli) -> Result<()> {
                     qr,
                     folders,
                     role,
-                    yes,
+                    words,
                 } => {
                     use std::sync::mpsc;
                     use varsto_core::pair::v3::Joiner;
@@ -5467,9 +5466,16 @@ fn run(cli: &Cli) -> Result<()> {
                     );
                     loop {
                         if let Ok(j) = ask_rx.recv_timeout(std::time::Duration::from_millis(500)) {
-                            eprintln!("{} asks to join. Its six words: {}", j.name, j.fingerprint);
-                            eprintln!("The new device shows its own six words; compare them.");
-                            let mut allow = *yes || ask_stdin("Do the six words match?")?;
+                            eprintln!("{} asks to join.", j.name);
+                            let typed = match words {
+                                Some(w) => w.clone(),
+                                None => ask_line("Type the six words the new device shows: ")?,
+                            };
+                            let mut allow =
+                                varsto_core::pair::v3::words_match(&j.fingerprint, &typed);
+                            if !allow {
+                                eprintln!("those are not the words of {}", j.name);
+                            }
                             if allow && !folders.is_empty() {
                                 match engine.f3_pair_grants(
                                     &j.name,
