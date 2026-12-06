@@ -114,6 +114,10 @@ fn agent(connect: Duration, response: Duration, body: Option<Duration>) -> ureq:
         .timeout_recv_body(body)
         // A camera on a hotspot is not behind a proxy.
         .proxy(None)
+        // An older camera (HERO7) closes idle connections without saying so;
+        // a pooled one then fails on its next request. Every request opens
+        // its own connection (it costs a round trip on the camera's network).
+        .max_idle_connections(0)
         .build()
         .into()
 }
@@ -123,6 +127,9 @@ pub struct Camera {
     base: String,
     short: ureq::Agent,
     long: ureq::Agent,
+    /// Which keep-alive the camera answers: 0 not known yet, 1 Open GoPro,
+    /// 2 the older `/gp/gpControl/status`.
+    keep: std::sync::atomic::AtomicU8,
 }
 
 impl Camera {
@@ -139,6 +146,7 @@ impl Camera {
                 Duration::from_secs(20),
                 Some(Duration::from_secs(300)),
             ),
+            keep: std::sync::atomic::AtomicU8::new(0),
         }
     }
 
@@ -167,9 +175,27 @@ impl Camera {
     }
 
     /// Keep the camera awake (it sleeps after a while without requests);
-    /// errors do not matter.
+    /// errors do not matter. Open GoPro cameras (HERO9 and newer) have
+    /// `/gopro/camera/keep_alive`; an older one (HERO7 and before) answers
+    /// 404 there and is kept awake by asking for its status, which is what
+    /// the GoPro app does while it is connected.
     pub fn keep_alive(&self) {
-        let _ = self.short.get(&self.url("/gopro/camera/keep_alive")).call();
+        use std::sync::atomic::Ordering::Relaxed;
+        let mode = self.keep.load(Relaxed);
+        if mode != 2 {
+            match self.short.get(&self.url("/gopro/camera/keep_alive")).call() {
+                Ok(r) if r.status().as_u16() == 200 => {
+                    self.keep.store(1, Relaxed);
+                    return;
+                }
+                Ok(_) => self.keep.store(2, Relaxed),
+                Err(_) => return,
+            }
+        }
+        if let Ok(mut r) = self.short.get(&self.url("/gp/gpControl/status")).call() {
+            // Read the answer so the camera's side is done with the request.
+            let _ = r.body_mut().with_config().limit(1 << 20).read_to_vec();
+        }
     }
 
     /// Everything on the camera, from whichever of the interfaces answers.
@@ -185,8 +211,11 @@ impl Camera {
                     Err(e) => why.push(format!("{path}: {e:#}")),
                 },
                 Ok((status, _)) => why.push(format!("{path}: status {status}")),
-                // Nothing answers at all: the other interfaces will not either.
-                Err(e) if is_unreachable(&e) => return Err(e),
+                // Nothing to connect to: the other interfaces will not answer
+                // either. An older camera that drops the connection or hangs
+                // on an interface it does not have (HERO7: no Open GoPro) is
+                // asked the next way.
+                Err(e) if is_unreachable(&e) && no_connection(&e) => return Err(e),
                 Err(e) => why.push(format!("{path}: {e:#}")),
             }
         }
@@ -323,6 +352,25 @@ impl Camera {
         }
         bail!("the camera did not delete {key} ({last})")
     }
+}
+
+/// The error is that no connection to the camera could be made (as opposed
+/// to a camera that accepted one and then did not answer a request).
+fn no_connection(e: &anyhow::Error) -> bool {
+    e.chain().any(|c| match c.downcast_ref::<ureq::Error>() {
+        Some(ureq::Error::ConnectionFailed | ureq::Error::HostNotFound) => true,
+        Some(ureq::Error::Timeout(t)) => {
+            matches!(t, ureq::Timeout::Connect | ureq::Timeout::Resolve)
+        }
+        Some(ureq::Error::Io(io)) => matches!(
+            io.kind(),
+            std::io::ErrorKind::ConnectionRefused
+                | std::io::ErrorKind::HostUnreachable
+                | std::io::ErrorKind::NetworkUnreachable
+                | std::io::ErrorKind::TimedOut
+        ),
+        _ => false,
+    })
 }
 
 fn is_unreachable(e: &anyhow::Error) -> bool {

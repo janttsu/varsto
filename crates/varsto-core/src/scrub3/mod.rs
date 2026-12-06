@@ -144,6 +144,11 @@ pub fn scrub_packs(
             .map_or(0, |s| s.pass_started_utc)
     });
     for t in order {
+        // The service's run stops between targets and results when the
+        // conditions stop allowing checks (`conditions::CheckGate`).
+        if crate::conditions::check_stop_reason().is_some() {
+            break;
+        }
         let budget = if t.remote { &mut *remote } else { &mut *local };
         let sweep = state.sweeps.entry(t.target.clone()).or_default();
         sweep.label = t.label.clone();
@@ -165,7 +170,7 @@ pub fn scrub_packs(
                 size: t.items[i].1,
             })
             .collect();
-        parverify::run_ordered(
+        let handed = parverify::run_ordered(
             &jobs,
             &[t.lane],
             |&i| crate::storage::guarded(&t.items[i].0, || (t.read)(&t.items[i].0)),
@@ -215,6 +220,8 @@ pub fn scrub_packs(
                 true
             },
         );
+        // Stopped before the end: the pass is not over.
+        let done = done && handed == jobs.len();
         sweep.advance(now_utc, last, tr.checked, done);
         tr.pass_done = done;
         tr.left_in_pass = p.remaining - tr.checked;

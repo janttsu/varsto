@@ -373,6 +373,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # Caches ~/.gradle (dependencies, wrapper) so parallel PR runs do not
+      # all hit Maven Central; only main writes the cache.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            wrapper
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android, x86_64-linux-android
@@ -401,7 +410,7 @@ jobs:
             cp "${signed[0]}" "dist/android/varsto-$version-android-debug.apk"
             # Screenshots use adb run-as, which Android allows only for a debuggable app.
             if [ ! -f apps/android/app/build/outputs/apk/debug/app-debug.apk ]; then
-              ( cd apps/android && ./gradlew --no-daemon -q assembleDebug )
+              ( cd apps/android && for i in 1 2 3; do ./gradlew --no-daemon -q assembleDebug && break; [ "$i" -lt 3 ] || exit 1; sleep $((i * 30)); done )
             fi
           elif [ -f apps/android/app/build/outputs/apk/debug/app-debug.apk ]; then
             echo "no signed release APK; the debug APK is for the emulator only and is not published" >&2

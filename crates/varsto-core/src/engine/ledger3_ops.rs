@@ -551,7 +551,10 @@ impl Engine {
                 if self.forked_self {
                     return Err(e);
                 }
-                log::warn!("ledger batch kept on this device, not pushed yet: {e:#}");
+                self.health.warn_once(
+                    "ledger-push",
+                    &format!("ledger batch kept on this device, not pushed yet: {e:#}"),
+                );
             }
             Ok(last)
         })();
@@ -801,8 +804,20 @@ impl Engine {
             if !is_network_error(&e) {
                 return Err(e);
             }
+            // Still a gap: a peer may know less than the storages.
             members_gap = true;
-            log::warn!("membership not read, no storage answered: {e:#}");
+            match self.members_through_peers() {
+                Ok(true) => log::debug!("membership read through a peer, no storage answered"),
+                Ok(false) => self.health.warn_once(
+                    "membership",
+                    &format!("membership not read, no storage answered: {e:#}"),
+                ),
+                Err(p) if is_network_error(&p) => self.health.warn_once(
+                    "membership",
+                    &format!("membership not read, no storage or peer answered: {e:#}"),
+                ),
+                Err(p) => return Err(p),
+            }
         }
         // Replicas the vault enrolled, and other devices' names for this
         // device's storages (`storages3_ops`).
