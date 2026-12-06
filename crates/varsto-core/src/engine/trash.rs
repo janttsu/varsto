@@ -1873,7 +1873,7 @@ impl Engine {
         }
         // A new version of each file; their blocks go back to the folder's
         // storages if they had left them.
-        self.push(rec.folder_id.as_str())?;
+        crate::yielding::holding(|| self.push(rec.folder_id.as_str()))?;
         Ok(report)
     }
 
@@ -2035,7 +2035,7 @@ impl Engine {
             let ok = !never_synced
                 && self.with_key(&rec).is_ok()
                 && !self.is_held(&fid)
-                && self.pull(fid.as_str()).is_ok();
+                && crate::yielding::holding(|| self.pull(fid.as_str())).is_ok();
             if !ok {
                 stale.insert(fid);
             }

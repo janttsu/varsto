@@ -2648,6 +2648,9 @@ pub fn run(opts: Options) -> Result<()> {
     if opts.open_browser {
         desktop::open_in_browser(&format!("{url}?boot={}", desktop::mint_boot_code()));
     }
+    // A long sync, push or pull lets a waiting request have the engine
+    // between files (`varsto_core::yielding`, `sync_handing_over`).
+    varsto_core::yielding::set_probe(Some(Arc::new(desktop::others_waiting)));
     let http_state = state.clone();
     let server = Arc::new(server);
     let http_server = server.clone();
@@ -3116,46 +3119,42 @@ pub fn run(opts: Options) -> Result<()> {
             if let Some(e) = st.engine.as_ref() {
                 e.begin_records_round();
             }
-            let result = st.engine.as_mut().map(|e| {
-                // A file watcher names the folders that changed. An interval
-                // or an explicit request still syncs every folder.
-                let only_files = due_change && !requested && !due_timer;
-                if !only_files || dirty_paths.is_empty() {
-                    return e.sync(None);
-                }
-                let mounts: Vec<(String, PathBuf)> = e
-                    .folders()
-                    .into_iter()
-                    .filter_map(|(r, m)| m.map(|p| (r.name.clone(), p)))
-                    .collect();
-                let mut ids: Vec<String> = Vec::new();
-                for path in &dirty_paths {
-                    let mut best: Option<(usize, String)> = None;
-                    for (name, root) in &mounts {
-                        if path.starts_with(root) {
-                            let n = root.as_os_str().len();
-                            if best.as_ref().map(|(len, _)| n > *len).unwrap_or(true) {
-                                best = Some((n, name.clone()));
+            // A file watcher names the folders that changed. An interval
+            // or an explicit request still syncs every folder.
+            let only_files = due_change && !requested && !due_timer;
+            let only: Option<Vec<String>> = match st.engine.as_ref() {
+                Some(e) if only_files && !dirty_paths.is_empty() => {
+                    let mounts: Vec<(String, PathBuf)> = e
+                        .folders()
+                        .into_iter()
+                        .filter_map(|(r, m)| m.map(|p| (r.name.clone(), p)))
+                        .collect();
+                    let mut ids: Vec<String> = Vec::new();
+                    for path in &dirty_paths {
+                        let mut best: Option<(usize, String)> = None;
+                        for (name, root) in &mounts {
+                            if path.starts_with(root) {
+                                let n = root.as_os_str().len();
+                                if best.as_ref().map(|(len, _)| n > *len).unwrap_or(true) {
+                                    best = Some((n, name.clone()));
+                                }
+                            }
+                        }
+                        if let Some((_, name)) = best {
+                            if !ids.iter().any(|id| id == &name) {
+                                ids.push(name);
                             }
                         }
                     }
-                    if let Some((_, name)) = best {
-                        if !ids.iter().any(|id| id == &name) {
-                            ids.push(name);
-                        }
-                    }
+                    dirty_paths.clear();
+                    (!ids.is_empty() && ids.len() != mounts.len()).then_some(ids)
                 }
-                dirty_paths.clear();
-                if ids.is_empty() || ids.len() == mounts.len() {
-                    e.sync(None)
-                } else {
-                    let mut all = Vec::new();
-                    for name in &ids {
-                        all.extend(e.sync(Some(name))?);
-                    }
-                    Ok(all)
-                }
-            });
+                _ => None,
+            };
+            // The sync lets waiting requests have the engine between its
+            // parts (`sync_handing_over`).
+            let (back, result) = sync_handing_over(st, only);
+            st = back;
             if let Some(Ok(reports)) = &result {
                 {
                     let (pulled, pushed) = reports.iter().fold((0, 0), |(a, b), (pl, ps)| {
@@ -3459,6 +3458,100 @@ fn upkeep_steps(failed: bool) -> impl Iterator<Item = &'static Upkeep> {
     })
 }
 
+/// Every folder's pull and push report of a sync round.
+type RoundReports = Vec<(
+    varsto_core::engine::PullReport,
+    varsto_core::engine::PushReport,
+)>;
+
+/// Sync every folder (or the folders named in `only`) on the engine out of
+/// the state. When a request waits for the engine (a phone's upload, a
+/// file being opened, a button in the interface), the sync stops at its
+/// next safe point (`varsto_core::yielding`), the engine is handed back for
+/// a moment so the request gets it first ([`desktop::requeue`]), and the
+/// sync goes on where it stopped. The parts make one round: one result
+/// with every part's reports. `None` when the vault is locked.
+fn sync_handing_over(
+    mut st: desktop::Work<'_>,
+    only: Option<Vec<String>>,
+) -> (desktop::Work<'_>, Option<Result<RoundReports>>) {
+    let targets: Vec<Option<String>> = match only {
+        None => vec![None],
+        Some(names) => names.into_iter().map(Some).collect(),
+    };
+    let mut all = Vec::new();
+    let mut started = false;
+    let mut parts = 0u32;
+    for target in targets {
+        let mut cursor = varsto_core::engine::SyncCursor::default();
+        loop {
+            let Some(e) = st.engine.as_mut() else {
+                // Locked while a request had the engine: what was synced
+                // so far is the round.
+                return (st, started.then_some(Ok(all)));
+            };
+            started = true;
+            let part = e.sync_part(target.as_deref(), &mut cursor);
+            // This round goes on by itself; nothing more to ask for.
+            varsto_core::yielding::take_left_work();
+            match part {
+                Ok(part) => {
+                    add_part(&mut all, part.reports);
+                    if !part.more {
+                        break;
+                    }
+                }
+                // A later part failed as a whole (no storage, say): the
+                // parts before it still count, unless the device was
+                // removed (the caller wipes it).
+                Err(err)
+                    if !all.is_empty()
+                        && err
+                            .downcast_ref::<varsto_core::engine::DeviceRemoved>()
+                            .is_none() =>
+                {
+                    log::warn!("sync stopped after {} folders: {err:#}", all.len());
+                    st.service.last_error = Some(format!("{err:#}"));
+                    return (st, Some(Ok(all)));
+                }
+                Err(err) => return (st, Some(Err(err))),
+            }
+            parts += 1;
+            let handed = Instant::now();
+            st = desktop::requeue(st, "sync");
+            log::debug!(
+                part = parts,
+                ms = handed.elapsed().as_millis() as u64;
+                "sync handed the engine to a waiting request and goes on"
+            );
+            if st.service.paused {
+                // Paused meanwhile: the rest waits for the next round.
+                return (st, Some(Ok(all)));
+            }
+        }
+    }
+    (st, started.then_some(Ok(all)))
+}
+
+/// Add the reports of one part of a round. A folder that stopped early in
+/// an earlier part and is reported again counts what waits (held by the
+/// device's conditions) once, as of its latest report.
+fn add_part(all: &mut RoundReports, part: RoundReports) {
+    for (pl, ps) in &part {
+        for (old_pl, old_ps) in all.iter_mut() {
+            if old_pl.folder == pl.folder {
+                old_pl.held_by_conditions = 0;
+                old_pl.held_for = None;
+            }
+            if old_ps.folder == ps.folder {
+                old_ps.held_by_conditions = 0;
+                old_ps.held_for = None;
+            }
+        }
+    }
+    all.extend(part);
+}
+
 /// Run the upkeep steps on the engine out of the state; between them the
 /// engine goes back for a moment, so a request waiting for it gets it first.
 fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
@@ -3481,6 +3574,11 @@ fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
                 continue;
             }
             (step.run)(&mut st.service, e);
+            // A push or pull of the step stopped early for a request
+            // (`varsto_core::yielding`): the next round finishes it.
+            if varsto_core::yielding::take_left_work() {
+                st.service.request_sync();
+            }
         }
     }
     desktop::requeue(st, "upkeep")
