@@ -4,6 +4,20 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/credential-warning-all-devices` (2026-12-03)
+
+Phase 0 of `docs/plans/share-storage-to-devices.md`: the removal warning for
+every device. `Engine::note_remote_revocations` (called at the end of
+`refresh_members`) marks `config.credential_rotation` for every S3 storage
+the first time it sees a removed device it has not seen before
+(`config.revocations_seen`; `None` at the first look: baseline, no mark).
+`revoke_device` marks the same way and records its targets as seen so the
+mark is not set again after the user cleared it. Directories, pools and
+rclone remotes are never marked. `POST /api/storage/mark-rotated {name}`
+and the banner/row button on the Storages page; three new strings in all
+five dictionaries. Test: `tests/revocation.rs` (needs `rclone serve s3`, else
+skipped; `tests/common/s3server.rs`).
+
 ## Branch `feat/folder-network-rules` (2026-12-03)
 
 A folder's network rule is two choices, and the Android service is pinned to
