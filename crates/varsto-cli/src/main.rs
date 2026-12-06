@@ -442,9 +442,12 @@ enum Cmd {
         /// The checksum list (default: SHA256SUMS next to the file).
         #[arg(long)]
         sums: Option<PathBuf>,
-        /// Its signature (default: the checksum list's path + .sig).
+        /// Its Ed25519 (minisign) signature (default: the checksum list's path + .sig).
         #[arg(long)]
         sig: Option<PathBuf>,
+        /// Its SLH-DSA signature (default: the checksum list's path + .slh).
+        #[arg(long)]
+        slh_sig: Option<PathBuf>,
         /// Also compare with the checksum list of the GitHub release.
         #[arg(long)]
         github: bool,
@@ -595,6 +598,34 @@ enum DeviceCmd {
         wipe: bool,
         #[arg(long)]
         yes: bool,
+    },
+    /// Replace this device's signing key (K6) and key-exchange key (K8) with
+    /// new ones. The device keeps its id; the other devices take the new
+    /// keys from a record signed by both the old and the new key, and refuse
+    /// the old key for anything written after the rotation. A removed device
+    /// cannot rotate its keys. In a vault with other devices the rotation
+    /// is NOT in force until another device endorses it (`device
+    /// endorse-rotation`): until then the OLD key stays fully in force, and
+    /// this command says so and stops; run it again after the endorsement.
+    /// If the only other device was removed nobody can endorse: the current
+    /// key keeps working; enrol a new device and endorse from it.
+    RotateKeys {
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Counter-sign another device's pending key rotation. A rotation of a
+    /// device in a vault with other devices counts only once one of them
+    /// has done this: it is what tells the real rotation from one made with
+    /// a stolen retired key. Compare the fingerprint with the owner of the
+    /// device first. Key rotation does NOT recover from a stolen current
+    /// key (the thief can rotate first): remove the device instead.
+    EndorseRotation {
+        /// The device (name or id).
+        device: String,
+        /// The first hex digits of the BLAKE3 hash of its new signing key,
+        /// when several rotations are pending.
+        #[arg(long)]
+        fingerprint: Option<String>,
     },
     /// Two devices wrote the same key epoch at once (each removing a
     /// device): keep the epoch of one of them. Until then this device signs
@@ -5224,6 +5255,51 @@ fn run(cli: &Cli) -> Result<()> {
                     )
                 })?;
             }
+            DeviceCmd::EndorseRotation {
+                device,
+                fingerprint,
+            } => {
+                let pass = passphrase()?;
+                let mut engine = Engine::open(&home, &pass)?;
+                let fp = engine.endorse_device_rotation(device, fingerprint.as_deref())?;
+                print(cli, &fp, |f| {
+                    format!("endorsed the rotation to the key {f}")
+                })?;
+            }
+            DeviceCmd::RotateKeys { yes } => {
+                if !*yes {
+                    bail_usage::<()>(
+                        "this replaces this device's signing and key-exchange keys: the other devices accept the new ones from a record both keys sign and refuse the old signing key for anything written afterwards. Sync first. Run again with --yes",
+                    )?;
+                }
+                let report: varsto_core::engine::RotationReport =
+                    if let Some((sf, _)) = service::status(&home) {
+                        // The running service owns the keys file: let it do the change.
+                        let base = format!("http://127.0.0.1:{}", sf.port);
+                        let body = serde_json::json!({"passphrase": passphrase()?});
+                        let r = service::http_post(
+                            &format!("{base}/api/device/rotate-keys"),
+                            &sf.token,
+                            &body.to_string(),
+                        )?;
+                        serde_json::from_str(&r)
+                            .map_err(|_| anyhow!("unexpected answer from the service: {r}"))?
+                    } else {
+                        let pass = passphrase()?;
+                        let mut engine = Engine::open(&home, &pass)?;
+                        engine.rotate_device_keys(&pass)?
+                    };
+                print(cli, &report, |r| {
+                    format!(
+                        "rotated the keys of device {} (rotation {}); {} streams of the old key cut off, {} folders re-sealed, ledger re-anchored at batch {}",
+                        &r.device_id[..8],
+                        r.rotation,
+                        r.streams_cut,
+                        r.folders_resealed,
+                        r.ledger_checkpoint
+                    )
+                })?;
+            }
             DeviceCmd::List => {
                 let engine = open_engine(&home)?;
                 let list = engine.devices_list();
@@ -6079,17 +6155,26 @@ fn run(cli: &Cli) -> Result<()> {
             file,
             sums,
             sig,
+            slh_sig,
             github,
         } => {
-            let r = update::verify_release(file, sums.as_deref(), sig.as_deref(), *github)?;
+            let r = update::verify_release(
+                file,
+                sums.as_deref(),
+                sig.as_deref(),
+                slh_sig.as_deref(),
+                *github,
+            )?;
             print(cli, &r, |r| {
                 let what = match &r.sha256 {
                     Some(h) => format!("{} matches the signed checksum list (SHA-256 {h})", r.file),
                     None => format!("{} carries a valid signature", r.file),
                 };
                 format!(
-                    "OK: {what}\nsigned by the Varsto release key {} ({}){}",
+                    "OK: {what}\nsigned by the Varsto release keys {} (Ed25519) and {} ({}); {}{}",
                     r.key_id,
+                    r.slh_key_id,
+                    varsto_slhdsa::ALGORITHM,
                     r.signed.replace('\t', " "),
                     if r.github == Some(true) {
                         "\nthe GitHub release lists the same checksum"

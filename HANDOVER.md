@@ -47,6 +47,38 @@ Each vault record is read once per sync round. Entry in `## Unreleased` (Changed
   switches the cache off for the "before" figure) and unit tests in the
   module.
 
+## Branch `feat/updater-slh-dsa` (2026-12-03)
+
+Crypto plan WP2 (updater): releases and daily builds carry Ed25519 AND
+SLH-DSA-SHAKE-256s (FIPS 205) signatures; the updater needs both. Spec
+section 89, RELEASING.md ("Two signatures"), CHANGELOG `## Unreleased`.
+
+- `crates/varsto-slhdsa/src/lib.rs` (format, verify, signing half),
+  `update.rs` (`PublicKey` has both keys; `verify_signature` takes both
+  signature texts; `.slh` files fetched next to `.sig`/`.minisig`),
+  `tools/varsto-slh` (standalone crate, own lock file, includes `slh.rs` by
+  path; `keygen|public|sign|verify`), `scripts/sign-release.sh`,
+  `scripts/sign-daily.sh`, `daily.yml` and `android-fast.yml` (build the tool
+  in its own step, then sign; secret `VARSTO_DAILY_SLH_KEY`),
+  `ops/site/daily-sync.py` (mirrors `SHA256SUMS.slh`, shape and key id check
+  only), website scripts that copy or delete signature files.
+- Dependency: `slh-dsa =0.2.0-rc.5` in `crates/varsto-cli` only (0.1.0 needs
+  `signature` 2.3 pre-releases that clash with ed25519-dalek 2). Dev-profile
+  optimisation for `slh-dsa`, `sha3`, `keccak`, `digest`, `hybrid-array` was
+  added to the root `Cargo.toml`: unoptimised SLH-DSA signing takes minutes
+  in the tests. Unaudited; say so publicly.
+- `release-key-slh.pub` (key id `89e67bc070620913`) and `daily-key-slh.pub`
+  (key id `83b1f2c227b0fe8f`) are the real public keys; the copy in
+  `ops/site/daily-sync.py` matches (a test checks it). Before the daily and
+  fast publish steps can sign, the CI secret `VARSTO_DAILY_SLH_KEY` must be
+  set (RELEASING.md); without it they fail with a clear message. The key files in the tests are TEST keys derived
+  from fixed seeds.
+- Not verified: a full real release signing with the owner's keys; the daily
+  and fast workflows on GitHub (only YAML-linted); builds for Android, iOS and
+  Windows (only `cargo check` of the signer for those targets, if listed in
+  the PR); interoperability of the signature with another SLH-DSA
+  implementation (the crate passes its own ACVP and known-answer tests).
+
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
 Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.
@@ -57,7 +89,6 @@ Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/fo
 - Tests that need real handshakes use fixed per-number K6 keys (`test_sk` in `p2p/v3/tests.rs`) so every test device's binder knows the others. The OpenSSL interop test in `pqkx.rs` skips visibly without OpenSSL 4 (or any with `X25519MLKEM768`).
 - Open: the ML-KEM-1024 private group has no independent implementation to test against (the 768 group does, with OpenSSL); the keys behind a binding are only as fresh as the last directory read.
 
-||||||| 9294f16b
 ## Branch `feat/pairing-rendezvous-hybrid` (2026-12-03)
 
 Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-core`: retarget the PR to `main` once that merges.
@@ -65,6 +96,17 @@ Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-co
 - Pairing (`pair/v3.rs`): hello `v` 4 with an ephemeral hybrid KEM key `eph` (held by `PairingKeys`, passed to `JoinKeys.eph`); the offerer answers `kem_ct`; `mixed_key` derives the session key from the SPAKE2 key, KEM secret, ciphertext and transcript. `words_of_hello` gives the six words; `PairingKeys::fingerprint(name)` now takes the device name. Callers of `JoinKeys` literals must add `eph`.
 - Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
 - Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
+
+## Branch `feat/device-key-rotation` (2026-12-03)
+
+Work package 5 of the crypto plan: device key rotation, on top of `feat/format4-core` (retarget the PR to `main` once that merges). Spec section 92.
+
+- A device id is `BLAKE3(enrolment K6)[..16]` (the K8 is not hashed in on purpose, see the spec). `DeviceRecord` carries `enrol_sign_pub`; `record::accept` no longer ties a `device` record's embedded key to the id (the body's check does), and gained the defaulted `RecordTrust::signer_keys_at` hook, the one edit outside this package's files besides `record/kinds.rs` (new kind `DeviceKey` = 31) and `record/tests.rs`.
+- `membership3/rotation.rs` has the body, the two signatures and `all_stream_cuts`; `DeviceRegistry::rebuild` builds the key chain (`eras`, `rotations_of`, `signing_key_at`, `signing_keys`) and is re-run after a read of the revocations (a removed device's rotations count up to its cut-off, which `signed_stream_cuts` now lists for `vault/device-keys/`). `Membership::rotate_keys` writes the rotation, the device record and a self-grant per folder; `Membership::open_as` takes the stable id (the engine passes `me3()`; `open_with_admins` still derives it from the key).
+- Engine: `engine/rotation.rs` (`rotate_device_keys`, pending keys in `rotation-pending.enc`, `reanchor_ledger3`, `device_key_state`), ledger code takes the key in force per batch (`batch_signer3`, `own_signing_keys3`). CLI `device rotate-keys`, API `POST /api/device/rotate-keys`.
+- Not done: member devices of other people's vaults (their ids come from the request code's keys); `p2p_catch_up` and member views verify peer batches with the key in force only (leave to the transport package: a TODO, `engine/p2p3.rs` and `p2p/**` are untouched); vault grants are not re-sealed (the vault keys are held locally); no UI button yet.
+- Review hardening (PR #190): a fork of the chain (two records under one number) freezes the device (no key in force) until another device's `device-key-endorsement` (kind 32, `Membership::endorse_rotation`, CLI `device endorse-rotation`) names one; with other devices in the vault a rotation counts only when endorsed, and an endorsement for a record that is not visible (overwritten) freezes the device. Rotations carry cut-offs for the vault and folder epoch streams (highest epoch the old key signed) and `tips` (body hash of the record that ends each cut, checked on read). The self-grant rule accepts only keys already held (the session keeps what it held as `recovered` across the rotation; the engine feeds the keyring's keys on open). `signed_stream_cuts` counts only the verified chain for `device-key`. Known follow-ups (separate PR): pin the rotation by hash against an overwritten record plus a second endorsement; cache verified tips per rotation hash. Key rotation is NOT recovery from a stolen current key.
+- Tests: `membership3::tests` (rotation tests), `crates/varsto-core/tests/rotation.rs` (slow: each engine start unlocks with 256 MiB Argon2id).
 
 ## Branch `feat/format4-core` (2026-12-03)
 

@@ -301,6 +301,7 @@ impl Engine {
             let Some(key) = self.key_for3(&rec.key_id) else {
                 return false;
             };
+            let pk = self.batch_signer3(&me, &rec.scope, seq, &pk);
             let Ok(Some(batch)) = crate::ledger3::store::check_batch(&rec, &vault, &pk, Some(&key))
             else {
                 return false;
