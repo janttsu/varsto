@@ -82,6 +82,44 @@ def run(vm, cmd, check_rc=True, timeout_note=""):
     return r
 
 
+PW_FIFO = "~/pw.fifo"
+
+
+def offer_start(extra, log, env=ENV, json_flag=""):
+    """Start `varsto pair offer` on the laptop with its standard input on a FIFO: the offer
+    asks for the six words the new device shows and only the person (here: the lab, after
+    reading them from the new device's output) can supply them. `0<>` opens the FIFO
+    read-write, so the start does not block waiting for a writer."""
+    run("vl-laptop", f"rm -f {PW_FIFO}; mkfifo {PW_FIFO}")
+    run("vl-laptop", f"{env} nohup varsto {json_flag}pair offer {extra} 0<> {PW_FIFO} > {log} 2>&1 &")
+
+
+def join_fed(vm, cmd, timeout=240, check_rc=True):
+    """Run a `pair join` command on `vm` in the background, read the six words it shows,
+    type them into the offer (the FIFO of `offer_start`) and wait for the join to end.
+    Returns an object with `.stdout` (the join's output) and `.returncode`."""
+    from types import SimpleNamespace
+    run(vm, "rm -f ~/join.out")
+    run(vm, f"nohup sh -c {shlex.quote(cmd + '; echo __rc=$?')} > ~/join.out 2>&1 &")
+    words = None
+    out = ""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        out = run(vm, "cat ~/join.out", check_rc=False).stdout
+        m = re.search(r"This device's six words: (.+)", out)
+        if m and words is None:
+            words = m.group(1).strip()
+            run("vl-laptop", f"echo {shlex.quote(words)} > {PW_FIFO}")
+        m = re.search(r"__rc=(\d+)", out)
+        if m:
+            rc = int(m.group(1))
+            if check_rc and rc != 0:
+                raise Fail(f"{vm}: `{cmd[:160]}` failed ({rc}): {out[-600:]}")
+            return SimpleNamespace(stdout=out, returncode=rc)
+        time.sleep(1)
+    raise Fail(f"{vm}: `{cmd[:160]}` did not finish in {timeout} s: {out[-600:]}")
+
+
 def v(vm, args, json_out=True, check_rc=True, env=""):
     """Run varsto on a VM; parsed JSON (or text) out. `env` adds variables
     (a vault key for `join`) to this one command."""
@@ -407,7 +445,7 @@ def s_pair():
     """Pairing in format 3: the offering device names the folders (`--folders docs`), both
     devices show six words and they are the same, and the new device holds the folder at
     once. A wrong code joins nothing."""
-    run("vl-laptop", f"{ENV} nohup varsto pair offer --yes --folders docs > ~/pair.log 2>&1 &")
+    offer_start("--folders docs", "~/pair.log")
     code = None
     for _ in range(30):
         m = re.search(r"Pairing code: (\d{3}-\d{3}-\d{3})", run("vl-laptop", "cat ~/pair.log").stdout)
@@ -417,7 +455,7 @@ def s_pair():
         time.sleep(0.5)
     check(code, "no pairing code: " + run("vl-laptop", "cat ~/pair.log").stdout[-300:])
     t0 = time.time()
-    out = run("vl-desktop", f"{ENV} varsto pair join --name desktop --code {code} 2>&1").stdout
+    out = join_fed("vl-desktop", f"{ENV} varsto pair join --name desktop --code {code} 2>&1").stdout
     CTX["pair_secs"] = round(time.time() - t0, 1)
     check("joined vault" in out, out[-300:])
     check("cloud: joined through it" in out, "desktop did not join through the S3 storage: " + out)
@@ -425,13 +463,14 @@ def s_pair():
     check(joiner_words and len(joiner_words.group(1).split()) == 6, "the new device showed no six words: " + out[-300:])
     time.sleep(1)
     offer = run("vl-laptop", "cat ~/pair.log").stdout
-    offer_words = re.search(r"desktop asks to join\. Its six words: (.+)", offer)
-    check(offer_words and offer_words.group(1).split() == joiner_words.group(1).split(),
-          f"the six words differ: offer {offer_words and offer_words.group(1)!r}, new device {joiner_words.group(1)!r}")
+    # The offer took the words the new device showed (typed in by the lab) and does not
+    # print the joiner's own: the join succeeding is the proof that they were the same.
+    check("desktop asks to join." in offer and joiner_words.group(1) not in offer,
+          "the offer did not ask for the six words: " + offer[-300:])
     check("granted editor: docs" in offer, "the offer did not grant the folder: " + offer[-300:])
     check("Sent the vault to desktop" in offer, "offer did not report the pairing: " + offer[-300:])
     # A wrong code is refused and the offer is closed after it.
-    run("vl-laptop", f"{ENV} nohup varsto pair offer --yes > ~/pair2.log 2>&1 &")
+    run("vl-laptop", f"{ENV} nohup varsto pair offer 0<> {PW_FIFO} > ~/pair2.log 2>&1 &")
     time.sleep(2)
     bad = v("vl-pub", "pair join --name x --code 000-000-000 --address 10.78.1.10:1", json_out=False, check_rc=False)
     check(isinstance(bad, dict) and bad.get("_failed"), "a wrong code joined")
@@ -949,7 +988,7 @@ def s_rv_pair():
     network, no address typed, nothing on its LAN) finds the offer through the rendezvous
     and pairs through its relay; both show the same six words."""
     run("vl-laptop", "pkill -f 'varsto pair offer'", check_rc=False)
-    run("vl-laptop", f"{ENV} {RV_ENV} nohup varsto pair offer --yes > ~/rvpair.log 2>&1 &")
+    offer_start("", "~/rvpair.log", env=f"{ENV} {RV_ENV}")
     code = None
     for _ in range(30):
         m = re.search(r"Pairing code: (\d{3}-\d{3}-\d{3})", run("vl-laptop", "cat ~/rvpair.log").stdout)
@@ -961,17 +1000,16 @@ def s_rv_pair():
     time.sleep(3)  # the offer registers in the background
     run("vl-work", "rm -rf ~/rvjoin", check_rc=False)
     t0 = time.time()
-    out = run("vl-work", f"{ENV} {RV_ENV} varsto --home ~/rvjoin pair join --name office-new --code {code} 2>&1",
-              check_rc=False).stdout
+    out = join_fed("vl-work", f"{ENV} {RV_ENV} varsto --home ~/rvjoin pair join --name office-new --code {code} 2>&1",
+                   check_rc=False).stdout
     CTX["rv_pair_secs"] = round(time.time() - t0, 1)
     check("joined vault" in out, out[-600:])
     check("rendezvous" in out, "the join did not go through the rendezvous: " + out[-600:])
     joiner = re.search(r"This device's six words: (.+)", out)
     time.sleep(1)
     offer = run("vl-laptop", "cat ~/rvpair.log").stdout
-    asked = re.search(r"office-new asks to join\. Its six words: (.+)", offer)
-    check(joiner and asked and joiner.group(1).split() == asked.group(1).split(),
-          f"the six words differ: {joiner and joiner.group(1)!r} vs {asked and asked.group(1)!r}")
+    check(joiner and "office-new asks to join." in offer and joiner.group(1) not in offer,
+          "the offer did not ask for the six words: " + offer[-300:])
     run("vl-work", "rm -rf ~/rvjoin", check_rc=False)
 
 
@@ -983,7 +1021,7 @@ def s_rv_pair_link():
     names no rendezvous at all opens the link: it finds the offer by the token at the
     server the link names and pairs through the relay; both show the same six words."""
     run("vl-laptop", "pkill -f 'varsto pair offer'", check_rc=False)
-    run("vl-laptop", f"{ENV} {RV_ENV} nohup varsto --json pair offer --yes > ~/rvlink.log 2>&1 &")
+    offer_start("", "~/rvlink.log", env=f"{ENV} {RV_ENV}", json_flag="--json ")
     link = None
     for _ in range(30):
         m = re.search(r'"link":"(varsto://pair\?[^"]+)"', run("vl-laptop", "cat ~/rvlink.log").stdout)
@@ -1000,18 +1038,17 @@ def s_rv_pair_link():
     time.sleep(3)  # the offer registers in the background
     run("vl-work", "rm -rf ~/rvjoin", check_rc=False)
     t0 = time.time()
-    out = run("vl-work", f"{ENV} env -u VARSTO_RENDEZVOUS VARSTO_RENDEZVOUS_PLAIN_HTTP=1 "
-                         f"varsto --home ~/rvjoin pair join --name office-link --code {shlex.quote(link)} 2>&1",
-              check_rc=False).stdout
+    out = join_fed("vl-work", f"{ENV} env -u VARSTO_RENDEZVOUS VARSTO_RENDEZVOUS_PLAIN_HTTP=1 "
+                              f"varsto --home ~/rvjoin pair join --name office-link --code {shlex.quote(link)} 2>&1",
+                   check_rc=False).stdout
     CTX["rv_link_secs"] = round(time.time() - t0, 1)
     check("joined vault" in out, out[-600:])
     check("rendezvous" in out, "the join did not go through the rendezvous: " + out[-600:])
     joiner = re.search(r"This device's six words: (.+)", out)
     time.sleep(1)
     offer = run("vl-laptop", "cat ~/rvlink.log").stdout
-    asked = re.search(r"office-link asks to join\. Its six words: (.+)", offer)
-    check(joiner and asked and joiner.group(1).split() == asked.group(1).split(),
-          f"the six words differ: {joiner and joiner.group(1)!r} vs {asked and asked.group(1)!r}")
+    check(joiner and "office-link asks to join." in offer and joiner.group(1) not in offer,
+          "the offer did not ask for the six words: " + offer[-300:])
     run("vl-work", "rm -rf ~/rvjoin", check_rc=False)
 
 
@@ -2506,7 +2543,7 @@ def s_pair_fallback():
     gen_data("vl-laptop", "/home/varsto/data/docs", seed=3, big_mb=1, small=10)
     folder_add("vl-laptop", "docs", "/home/varsto/data/docs")
     v("vl-laptop", "push docs")
-    run("vl-laptop", f"{ENV} nohup varsto pair offer --yes > ~/pair.log 2>&1 &")
+    offer_start("", "~/pair.log")
     code = None
     for _ in range(30):
         m = re.search(r"Pairing code: (\d{3}-\d{3}-\d{3})", run("vl-laptop", "cat ~/pair.log").stdout)
@@ -2515,15 +2552,14 @@ def s_pair_fallback():
             break
         time.sleep(0.5)
     check(code, "no pairing code: " + run("vl-laptop", "cat ~/pair.log").stdout[-300:])
-    out = run("vl-desktop", f"{ENV} varsto pair join --name desktop --code {code} --address 10.78.1.99:4 2>&1").stdout
+    out = join_fed("vl-desktop", f"{ENV} varsto pair join --name desktop --code {code} --address 10.78.1.99:4 2>&1").stdout
     check("joined vault" in out, out[-400:])
     check("looking for the device on the network" in out, "the new device did not fall back to the LAN search: " + out[-400:])
     joiner = re.search(r"This device's six words: (.+)", out)
     time.sleep(1)
     offer = run("vl-laptop", "cat ~/pair.log").stdout
-    asked = re.search(r"desktop asks to join\. Its six words: (.+)", offer)
-    check(joiner and asked and joiner.group(1).split() == asked.group(1).split(),
-          f"the six words differ: {joiner and joiner.group(1)!r} vs {asked and asked.group(1)!r}")
+    check(joiner and "desktop asks to join." in offer and joiner.group(1) not in offer,
+          "the offer did not ask for the six words: " + offer[-300:])
     check("Sent the vault to desktop" in offer, "the offer did not report the pairing")
     st = v("vl-desktop", "status")
     check(len(st.get("devices", [])) == 2, f"desktop sees {st.get('devices')}")
@@ -3627,7 +3663,7 @@ def s_offline_pair_join():
     want = tree_hashes("vl-laptop", "/home/varsto/data/docs")
     block_wan(src="10.78.1.11")
     try:
-        run("vl-laptop", f"{ENV} nohup varsto pair offer --yes --folders docs > ~/pair.log 2>&1 &")
+        offer_start("--folders docs", "~/pair.log")
         code = None
         for _ in range(30):
             m = re.search(r"Pairing code: (\d{3}-\d{3}-\d{3})", run("vl-laptop", "cat ~/pair.log").stdout)
@@ -3637,7 +3673,7 @@ def s_offline_pair_join():
             time.sleep(0.5)
         check(code, "no pairing code: " + run("vl-laptop", "cat ~/pair.log").stdout[-300:])
         t0 = time.time()
-        out = run("vl-desktop", f"{ENV} varsto pair join --name desktop --code {code} 2>&1", check_rc=False).stdout
+        out = join_fed("vl-desktop", f"{ENV} varsto pair join --name desktop --code {code} 2>&1", check_rc=False).stdout
         CTX["offline_pair_join_secs"] = round(time.time() - t0, 1)
         check("joined vault" in out, out[-500:])
         check("joined without reaching a storage" in out, "the join did not say it was deferred: " + out[-500:])
