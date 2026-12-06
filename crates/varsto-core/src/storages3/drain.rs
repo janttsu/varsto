@@ -84,6 +84,9 @@ pub struct DrainItem {
     pub copy_to: Vec<String>,
     /// Blocks in the pack that something still uses.
     pub needed_blocks: u64,
+    /// Those blocks' objects, when the map explains the pack (empty when
+    /// it does not: nothing can then be produced from local files).
+    pub objects: Vec<ObjectBin>,
     /// Why the copies that stay do not hold even with `copy_to`.
     pub shortfall: Option<String>,
 }
@@ -325,6 +328,7 @@ pub fn drain_plan(
             folder,
             copy_to: Vec::new(),
             needed_blocks: 0,
+            objects: Vec::new(),
             shortfall: None,
         };
         let need = folder.and_then(|f| needs.get(&f));
@@ -333,6 +337,7 @@ pub fn drain_plan(
         let referenced = need.and_then(|n| n.referenced.as_ref());
         // The copies each needed block keeps without this storage.
         let mut afters: Vec<BlockSides> = Vec::new();
+        let mut needed_objects: Vec<ObjectBin> = Vec::new();
         let rows = members.get(&pack);
         let explained = folder.is_some_and(|f| {
             map_caught_up(view, &pack, tables[&f]) && rows.is_some_and(|r| members_cover(r))
@@ -365,6 +370,7 @@ pub fn drain_plan(
                     }
                 }
                 afters.push((before, after));
+                needed_objects.push(m.object);
             }
         } else {
             // The map does not explain the pack. A claim this device has
@@ -401,6 +407,7 @@ pub fn drain_plan(
         } else {
             0
         };
+        item.objects = needed_objects;
         if folder.is_some() && afters.is_empty() {
             // Every live block is unused and another readable copy is
             // known. The pack only has to be dropped.
@@ -438,10 +445,16 @@ pub fn drain_plan(
             && !afters.is_empty()
             && need.is_some_and(|n| n.replace)
         {
-            if let Some(t) = candidates
-                .iter()
-                .find(|t| t.as_str() != storage && !holders.contains(*t))
-            {
+            // Only where some needed block has no live place yet: blocks
+            // another pack (a device's upload from its files) already put
+            // there need no copy of this pack.
+            if let Some(t) = candidates.iter().find(|t| {
+                t.as_str() != storage
+                    && !holders.contains(*t)
+                    && afters
+                        .iter()
+                        .any(|(_, after)| !after.iter().any(|(s, _)| s == *t))
+            }) {
                 item.copy_to.push(t.clone());
             }
         }

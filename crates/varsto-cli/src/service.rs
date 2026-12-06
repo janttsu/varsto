@@ -3111,6 +3111,11 @@ pub fn run(opts: Options) -> Result<()> {
             };
             let started = Instant::now();
             varsto_core::events::publish("sync.started", json!({ "reason": why }));
+            // The records the sync reads are kept until the upkeep after it
+            // is done (`round_records`): each is asked of a storage once.
+            if let Some(e) = st.engine.as_ref() {
+                e.begin_records_round();
+            }
             let result = st.engine.as_mut().map(|e| {
                 // A file watcher names the folders that changed. An interval
                 // or an explicit request still syncs every folder.
@@ -3225,6 +3230,9 @@ pub fn run(opts: Options) -> Result<()> {
                     }
                 }
                 None => {}
+            }
+            if let Some(e) = st.engine.as_ref() {
+                e.end_records_round();
             }
             st.service.folders_changed = true; // folders may have arrived from other devices
             next_sync = Instant::now() + Duration::from_secs(interval);

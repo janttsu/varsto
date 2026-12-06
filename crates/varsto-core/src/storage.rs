@@ -1011,6 +1011,11 @@ pub struct StorageCalls {
     pub chunk_gets: AtomicU64,
     /// Reads of letter objects (`vault/letters/`).
     pub letter_gets: AtomicU64,
+    /// Tests: when set, every read (`get`, `list`, `list_after`) is also
+    /// written to `read_log` as "<storage> get <key>", "<storage> list
+    /// <prefix>" or "<storage> list_after <prefix> <after>".
+    pub log_reads: std::sync::atomic::AtomicBool,
+    pub read_log: std::sync::Mutex<Vec<String>>,
 }
 
 /// A plain copy of `StorageCalls` at one moment.
@@ -1033,6 +1038,12 @@ pub struct CallCounts {
 }
 
 impl StorageCalls {
+    fn log_read(&self, line: impl FnOnce() -> String) {
+        if self.log_reads.load(Ordering::Relaxed) {
+            self.read_log.lock().unwrap().push(line());
+        }
+    }
+
     pub fn snapshot(&self) -> CallCounts {
         CallCounts {
             lists: self.lists.load(Ordering::Relaxed),
@@ -1146,6 +1157,8 @@ impl Storage for CountingStorage {
     }
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
         self.calls.gets.fetch_add(1, Ordering::Relaxed);
+        self.calls
+            .log_read(|| format!("{} get {key}", self.inner.name()));
         if key.starts_with("ledger/") {
             self.calls.ledger_gets.fetch_add(1, Ordering::Relaxed);
         }
@@ -1162,6 +1175,8 @@ impl Storage for CountingStorage {
     }
     fn get_bounded(&self, key: &str, max: u64) -> Result<Option<Vec<u8>>> {
         self.calls.gets.fetch_add(1, Ordering::Relaxed);
+        self.calls
+            .log_read(|| format!("{} get {key}", self.inner.name()));
         if key.starts_with("ledger/") {
             self.calls.ledger_gets.fetch_add(1, Ordering::Relaxed);
         }
@@ -1181,11 +1196,15 @@ impl Storage for CountingStorage {
         self.inner.exists(key)
     }
     fn list(&self, prefix: &str) -> Result<Vec<String>> {
+        self.calls
+            .log_read(|| format!("{} list {prefix}", self.inner.name()));
         let out = self.inner.list(prefix)?;
         self.listed(prefix, &out);
         Ok(out)
     }
     fn list_after(&self, prefix: &str, start_after: &str) -> Result<Vec<String>> {
+        self.calls
+            .log_read(|| format!("{} list_after {prefix} {start_after}", self.inner.name()));
         let out = self.inner.list_after(prefix, start_after)?;
         self.listed(prefix, &out);
         Ok(out)

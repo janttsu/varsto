@@ -127,6 +127,11 @@ pub struct GoproInfo {
     /// Copied files the camera still holds (what `delete-from-camera` removes).
     pub deletable: u64,
     pub deleted: u64,
+    /// Files taken from the directory of earlier downloads, and files
+    /// fetched from the camera (`already_stored` of the row is the files
+    /// Varsto had).
+    pub from_earlier: u64,
+    pub fetched: u64,
     /// The camera does not answer: the page shows how to turn its Wi-Fi on.
     pub waiting_for_camera: bool,
 }
@@ -326,6 +331,8 @@ pub fn gopro_row(j: &GoproJob) -> JobRow {
             },
             deletable: j.deletable(),
             deleted: c.deleted_from_camera,
+            from_earlier: c.reused_local,
+            fetched: c.fetched,
             waiting_for_camera: j.state == GoproState::Connecting,
         }),
         ..Default::default()
@@ -351,7 +358,12 @@ struct Run {
     updated_utc: i64,
     /// What the import reported (`ImportReport`), when done.
     report: Option<Value>,
+    /// Never listed: a settings change, not an import (a failure is logged).
+    hidden: bool,
 }
+
+/// How long a run waits for the vault to be unlocked.
+const UNLOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
 
 static RUNS: Mutex<Vec<Run>> = Mutex::new(Vec::new());
 static NEXT_RUN: AtomicU64 = AtomicU64::new(1);
@@ -389,6 +401,8 @@ struct RunInfo {
     /// Kept in the list once done (a directory, annex or cloud import);
     /// otherwise the job's own row takes over.
     keep: bool,
+    /// Not in the list at all (a settings change).
+    hidden: bool,
 }
 
 /// Run `work` with the engine on a thread of its own, once the state is
@@ -411,6 +425,7 @@ fn spawn(state: &Shared, info: RunInfo, work: Work) -> String {
             started_utc: now,
             updated_utc: now,
             report: None,
+            hidden: info.hidden,
         });
         // The oldest finished ones go first.
         while list.len() > RUNS_KEPT {
@@ -427,16 +442,33 @@ fn spawn(state: &Shared, info: RunInfo, work: Work) -> String {
     }
     changed();
     let keep = info.keep;
+    let hidden = info.hidden;
     let state = state.clone();
     let spawned = std::thread::Builder::new()
         .name("import-run".into())
         .spawn(move || {
-            let result = {
+            // A locked vault is not a failure: the run waits and goes on by
+            // itself once the vault is unlocked.
+            let waited_since = std::time::Instant::now();
+            let result = loop {
                 let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
+                let st = &mut *guard;
+                if st.engine.is_none() {
+                    drop(guard);
+                    if hidden {
+                        break Err(anyhow!("the vault is locked: unlock it first"));
+                    }
+                    if waited_since.elapsed() > UNLOCK_WAIT {
+                        break Err(anyhow!("the vault stayed locked; start again"));
+                    }
+                    set_run(n, |r| r.state = "waiting_unlock");
+                    changed();
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    continue;
+                }
                 set_run(n, |r| r.state = "running");
                 changed();
-                let st = &mut *guard;
-                match st.engine.as_mut() {
+                break match st.engine.as_mut() {
                     None => Err(anyhow!("the vault is locked: unlock it and start again")),
                     Some(e) => {
                         let r =
@@ -446,7 +478,7 @@ fn spawn(state: &Shared, info: RunInfo, work: Work) -> String {
                         st.service.request_sync();
                         r
                     }
-                }
+                };
             };
             match result {
                 Ok(v) if keep => set_run(n, |r| {
@@ -487,6 +519,11 @@ fn run_row(r: &Run, task: Option<&varsto_core::activity::TaskView>) -> JobRow {
         state: r.state.to_string(),
         unit: "files",
         last_error: r.error.clone(),
+        text: if r.state == "waiting_unlock" {
+            "Waiting for unlock. It carries on by itself when the vault is unlocked.".into()
+        } else {
+            String::new()
+        },
         finished,
         pending: if finished { None } else { r.verb.clone() },
         started_utc: r.started_utc,
@@ -568,7 +605,7 @@ pub fn rows(home: &Path) -> Vec<JobRow> {
     let list = runs().clone();
     // Actions waiting for the state show on their job's row.
     for r in list.iter().filter(|r| r.target.is_some()) {
-        if matches!(r.state, "waiting" | "running") {
+        if matches!(r.state, "waiting" | "waiting_unlock" | "running") {
             if let Some(row) = out.iter_mut().find(|x| Some(&x.id) == r.target.as_ref()) {
                 row.pending = r.verb.clone();
             }
@@ -581,7 +618,7 @@ pub fn rows(home: &Path) -> Vec<JobRow> {
             }
         }
     }
-    for r in &list {
+    for r in list.iter().filter(|r| !r.hidden) {
         // A pending action is on its job's row; a failed one stays visible.
         if r.target.is_some() && r.state != "failed" {
             continue;
@@ -812,6 +849,7 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
             verb: None,
             target: None,
             keep: false,
+            hidden: false,
         };
         return Ok(spawn(
             state,
@@ -834,6 +872,7 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
         verb: None,
         target: None,
         keep: true,
+        hidden: false,
     };
     let id = match kind.as_str() {
         "dir" => {
@@ -964,6 +1003,7 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
                 verb: None,
                 target: None,
                 keep: false,
+                hidden: false,
             };
             spawn(
                 state,
@@ -1030,6 +1070,7 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
                 verb: None,
                 target: None,
                 keep: false,
+                hidden: false,
             };
             spawn(
                 state,
@@ -1061,6 +1102,9 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
                 include_lrv: yes(&input, "include_lrv"),
                 delete_after: yes(&input, "delete_after"),
                 mobile_data: yes(&input, "mobile_data"),
+                already_in: Some(text(&input, "already_in"))
+                    .filter(|d| !d.is_empty())
+                    .map(PathBuf::from),
             };
             let ri = RunInfo {
                 kind: "gopro".into(),
@@ -1070,6 +1114,7 @@ fn start(state: &Shared, home: &Path, input: &Value) -> Result<String> {
                 verb: None,
                 target: None,
                 keep: false,
+                hidden: false,
             };
             spawn(
                 state,
@@ -1136,6 +1181,7 @@ fn action(state: &Shared, home: &Path, rest: &str) -> (u16, Value) {
             verb: Some("remove".into()),
             target: Some(id.clone()),
             keep: false,
+            hidden: false,
         };
         let run = spawn(
             state,
@@ -1181,6 +1227,7 @@ fn action(state: &Shared, home: &Path, rest: &str) -> (u16, Value) {
         verb: Some(verb.clone()),
         target: Some(id.clone()),
         keep: false,
+        hidden: false,
     };
     let run = spawn(
         state,
@@ -1356,6 +1403,7 @@ fn gopro_settings_post(state: &Shared, input: &Value) -> Result<String> {
         verb: None,
         target: None,
         keep: false,
+        hidden: true,
     };
     Ok(spawn(
         state,
@@ -1651,6 +1699,7 @@ pub(crate) mod tests {
             report: Some(
                 json!({"folder": "photos", "imported_files": 3, "already_ids": 2, "failed_count": 1, "imported_bytes": 4096}),
             ),
+            hidden: false,
         };
         let row = run_row(&r, None);
         assert_eq!(row.id, "run:7");
