@@ -4,6 +4,49 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `perf/round-records` (2026-12-02)
+
+Each vault record is read once per sync round. Entry in `## Unreleased` (Changed).
+
+- `crates/varsto-core/src/round_records.rs`: `RoundRecords` (shared state, held
+  by `Engine::records`) and `CachedRecords`, a `Storage` wrapper placed in
+  `open_spec_fresh` OUTSIDE `HealthStorage` (a hit is no request and never
+  reports success to the health layer; any error drops everything kept for
+  that storage). Not on disk pools. `vault/storage-id*` is never cached.
+  Bounded: 2000 entries / 16 MiB, expired entries evicted first. A read that
+  began before an own write (generation counter) is not kept. Keeps `get`, `get_bounded`, `list` and `list_after`
+  (keyed by prefix and `after`) for `vault/` and `org/` except
+  `vault/letters/`, per storage name, only while a round is active. Own
+  `put_if_absent`/`delete` drop the key and every listing whose prefix covers
+  it (before and after the call). Entries older than `MAX_AGE` (300 s) are
+  read again: that is the bound on how stale a revocation or epoch can be in a
+  long round (before, every folder's pull re-read them). Errors and values over
+  1 MiB are not kept.
+- Round scope: `Engine::sync_round` (the outermost one) begins and ends it;
+  the service wraps sync plus upkeep (`begin_records_round` /
+  `end_records_round` in `service.rs`); the `sync_round` end is a guard (also on
+  panic). `desktop::requeue` calls `Engine::suspend_records_round(true)`
+  before handing the engine back and `false` after taking it again: whoever
+  has the engine in the gap neither sees nor adds kept reads.
+  **perf/yield-transfers (PR #170): `sync_handing_over` must do the same around
+  its requeue (suspend before, resume after); whichever PR merges second adds
+  it.** (`clear_records_round` only forgets what is kept; the round goes on.) `forget_storages` (storage list, secret, device
+  directory changed by another engine) clears it; `finish_storages` at the
+  end of a sync only drops the backends, not the reads.
+- Ledger batches opened under an epoch this device has not read yet are stored
+  closed and opened at replay with `key_for3` once the epoch is known, so a
+  late epoch read delays them, it does not skip them (test
+  `a_revocation_and_an_epoch_published_mid_round_are_seen`).
+- `replica.rs` opens its own storages (a separate replica device, own
+  process), never through an engine's round.
+- Not covered: the ledger (it has its own per-round pull reuse), letters, blocks,
+  `exists`, and writes made by another engine or process during the round
+  (seen next round).
+- Tests: `crates/varsto-core/tests/round_records.rs` (counting storage with a
+  read log, `StorageCalls::log_reads`; `Engine::set_round_records_for_tests`
+  switches the cache off for the "before" figure) and unit tests in the
+  module.
+
 ## Branch `fix/pair-answer-requires-words` (2026-12-05)
 
 Review finding on the pairing offer: the offerer's confirmation was not enforced. `answer_pair` (desktop.rs) now requires `words` on allow and compares them with `words_match` (pair/v3.rs); `ask` in the status no longer carries the fingerprint (the page keys its dialog on the device name); `pair offer` takes `--words` or reads the typed words from standard input (no `--yes`). Tests: `pair::v3` words_match, desktop `pair_answer` refusals (no words, empty, old `fingerprint` echo, wrong words), `pair_cli` (typed words, wrong `--words`, empty answer). The lab scenarios (`scripts/test/lab/scenarios.py`) use `offer_start` (offer with stdin on a FIFO) and `join_fed` (join in the background, read its words, write them to the FIFO); checked with `py_compile` only, the lab was not run.
