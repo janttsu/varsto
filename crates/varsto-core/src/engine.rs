@@ -3012,8 +3012,11 @@ impl Engine {
             bail!("this device is a member of a shared folder only; it cannot create folders in the owner's vault");
         }
         // The name is checked against the folders this device knows, and
-        // below against the records as read now (the storages when they
-        // answer): adding a folder does not wait for a storage.
+        // below against this device's copy of the records (every sync round
+        // refreshes it): adding a folder reads nothing from a storage, which
+        // on a slow link took minutes and kept the engine from every other
+        // request. Its few records go to the storages that answer, the rest
+        // wait in the outbox for the sync round this starts.
         self.ensure_unique_folder_name_known(name)?;
         crate::names::check_display_name(name)?;
         fs::create_dir_all(path)?;
@@ -3025,7 +3028,7 @@ impl Engine {
         let k1 = self.f3.recovery.clone();
         let wanted = name.trim().to_lowercase();
         let id = self
-            .with_enrolled_at(members3::Reach::StoragesOrLocal, |m| {
+            .with_enrolled_at(members3::Reach::LocalWrite, |m| {
                 if let Some(st) = m
                     .registry
                     .folders
