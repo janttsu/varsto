@@ -17,7 +17,10 @@ use super::requests::{fingerprint, PendingRequest, RequestRecord};
 use super::store::{self, Local, Taken, Writer};
 use super::trust::Trust;
 use super::{derive3, Role, Stamp, VAULT_SCOPE};
-use crate::crypto::{SecretKey, SigningKey, VerifyingKey};
+use crate::crypto::{self, SecretKey, SigningKey, VerifyingKey};
+
+/// What `rotate_keys` says when the rotation waits for a counter-signature.
+pub const AWAITS_ENDORSEMENT: &str = "the rotation is published but NOT in force: until another device endorses it (`varsto device endorse-rotation` there) the OLD key stays fully in force, here and on every device; run rotate-keys again after the endorsement. In a vault whose only other device was removed nobody can endorse: the current key keeps working, and recovery is to enrol a new device and endorse from it";
 use crate::kem::DecapsKey;
 use crate::record::{
     Id16, KeyId, Kind, Record, RecordName, RecordsRefused, SignedRecord, StreamRef,
@@ -100,6 +103,9 @@ pub struct Membership<'a> {
     pub me: Id16,
     sign: &'a SigningKey,
     kem: &'a DecapsKey,
+    /// The keys of a rotation made through this `Membership`
+    /// (`rotate_keys`): they sign and open from then on.
+    swapped: Option<(SigningKey, DecapsKey)>,
     pub vault_keys: VaultKeys,
     pub devices: DeviceRegistry,
     /// Accepted revocations by removed device.
@@ -184,12 +190,33 @@ impl<'a> Membership<'a> {
         vault_kept: BTreeMap<u32, Id16>,
         admins: Option<BTreeSet<Id16>>,
     ) -> Result<Membership<'a>> {
+        Self::open_as(
+            vault, None, storages, sign, kem, vault_keys, vault_kept, admins,
+        )
+    }
+
+    /// `open_with_admins` for a device whose id is `me`. A device that
+    /// rotated its keys keeps the id it enrolled with, which is no longer
+    /// the hash of the K6 it signs with; `None` takes the id from the
+    /// signing key (a device that never rotated).
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_as(
+        vault: Id16,
+        me: Option<Id16>,
+        storages: &'a [&'a dyn Storage],
+        sign: &'a SigningKey,
+        kem: &'a DecapsKey,
+        vault_keys: VaultKeys,
+        vault_kept: BTreeMap<u32, Id16>,
+        admins: Option<BTreeSet<Id16>>,
+    ) -> Result<Membership<'a>> {
         let mut m = Membership {
             vault,
             storages,
-            me: super::devices::device_id(&sign.public()),
+            me: me.unwrap_or_else(|| super::devices::device_id(&sign.public())),
             sign,
             kem,
+            swapped: None,
             vault_keys,
             devices: DeviceRegistry::default(),
             revocations: BTreeMap::new(),
@@ -300,13 +327,21 @@ impl<'a> Membership<'a> {
         Ok(m)
     }
 
+    fn signer(&self) -> &SigningKey {
+        self.swapped.as_ref().map_or(self.sign, |(s, _)| s)
+    }
+
+    fn decaps(&self) -> &DecapsKey {
+        self.swapped.as_ref().map_or(self.kem, |(_, k)| k)
+    }
+
     fn writer(&self) -> Writer<'_> {
         Writer {
             vault: self.vault,
             storages: self.remotes.unwrap_or(self.storages),
             local: self.local,
             device: self.me,
-            key: self.sign,
+            key: self.signer(),
         }
     }
 
@@ -314,7 +349,7 @@ impl<'a> Membership<'a> {
         KeyRing {
             me: self.me,
             vault: &self.vault_keys,
-            kem: Some(self.kem),
+            kem: Some(self.decaps()),
             devices: Some(&self.devices),
             folders: Some(&self.granted),
             recovery: None,
@@ -488,6 +523,10 @@ impl<'a> Membership<'a> {
     fn read_devices(&mut self) -> Result<()> {
         let ring = KeyRing::vault_only(self.me, &self.vault_keys);
         self.devices = DeviceRegistry::read(self.storages, self.vault, &ring, &mut self.refused)?;
+        if self.admins.is_some() {
+            self.devices.set_endorsers(self.admins.clone());
+            self.devices.rebuild(&self.revoked);
+        }
         Ok(())
     }
 
@@ -497,6 +536,8 @@ impl<'a> Membership<'a> {
     /// keeps this device.
     fn adopt_vault_grants(&mut self) -> Result<bool> {
         let mut counter = std::mem::take(&mut self.refused);
+        let mut scratch = RecordsRefused::default();
+        let rotated = self.devices.rotations_of(&self.me) > 0;
         let grants = {
             let ring = self.ring();
             let trust = Trust {
@@ -511,7 +552,7 @@ impl<'a> Membership<'a> {
                 &self.me,
                 &ring,
                 &trust,
-                &mut counter,
+                if rotated { &mut scratch } else { &mut counter },
             )
         };
         self.refused = counter;
@@ -585,13 +626,22 @@ impl<'a> Membership<'a> {
             epochs::walk_vault_chain(self.storages, self.vault, top, k3, &self.vault_kept)?;
         let mut backing: BTreeMap<u32, (Id16, Vec<Id16>)> = BTreeMap::new();
         for o in &opened {
-            let pk = self.devices.signing_key(&o.record.issuer).ok_or_else(|| {
-                anyhow!(
+            let pks = self.devices.numbered_signer(
+                &o.record.issuer,
+                Kind::Epoch,
+                &VAULT_SCOPE,
+                u64::from(o.record.epoch),
+            );
+            if pks.is_empty() {
+                bail!(
                     "vault epoch {} is signed by an unknown device",
                     o.record.epoch
-                )
-            })?;
-            if o.envelope.iter().any(|e| e.verify(&pk).is_err()) {
+                );
+            }
+            if o.envelope
+                .iter()
+                .any(|e| !pks.iter().any(|pk| e.verify(pk).is_ok()))
+            {
                 bail!(
                     "the signature of vault epoch {} does not verify",
                     o.record.epoch
@@ -613,7 +663,7 @@ impl<'a> Membership<'a> {
             self.vault,
             Kind::Epoch,
             "vault/epochs/",
-            &|d| devices.signing_key(d),
+            &|d, sc, n| devices.numbered_signer(d, Kind::Epoch, sc, n),
         )?;
         let revs: Vec<Record<RevocationRecord>> = {
             let ring = KeyRing::vault_only(self.me, &self.vault_keys);
@@ -672,6 +722,8 @@ impl<'a> Membership<'a> {
                 self.devices.registry_cuts.insert(*d, c.clone());
             }
         }
+        // A removed device's rotations count up to the revocation's cut-off.
+        self.devices.rebuild(&self.revoked);
         Ok(())
     }
 
@@ -685,7 +737,7 @@ impl<'a> Membership<'a> {
             self.vault,
             Kind::Epoch,
             "vault/epochs/",
-            &|d| devices.signing_key(d),
+            &|d, sc, n| devices.numbered_signer(d, Kind::Epoch, sc, n),
         )?;
         self.vault_forks.clear();
         self.vault_signed.clear();
@@ -758,6 +810,11 @@ impl<'a> Membership<'a> {
     /// Read folder epochs and grants to this device, folder by folder.
     fn read_folder_keys(&mut self) -> Result<()> {
         let mut counter = std::mem::take(&mut self.refused);
+        // A device that rotated its K8 cannot open the grants sealed to the
+        // old one (they are re-sealed, `rotate_keys`): those are expected,
+        // not junk, so they are not counted.
+        let mut scratch = RecordsRefused::default();
+        let rotated = self.devices.rotations_of(&self.me) > 0;
         let grants = {
             let ring = self.ring();
             let trust = Trust {
@@ -772,7 +829,7 @@ impl<'a> Membership<'a> {
                 &self.me,
                 &ring,
                 &trust,
-                &mut counter,
+                if rotated { &mut scratch } else { &mut counter },
             )
         };
         self.refused = counter;
@@ -813,9 +870,13 @@ impl<'a> Membership<'a> {
             .prefix()
             .unwrap_or_default();
         let devices = &self.devices;
-        let envs = store::numbered(self.storages, self.vault, Kind::ShareEpoch, &prefix, &|d| {
-            devices.signing_key(d)
-        })?;
+        let envs = store::numbered(
+            self.storages,
+            self.vault,
+            Kind::ShareEpoch,
+            &prefix,
+            &|d, sc, n| devices.numbered_signer(d, Kind::ShareEpoch, sc, n),
+        )?;
         // The creator's grants first: two different K9₀ cannot both be right.
         list.sort_by_key(|g| {
             (
@@ -889,7 +950,26 @@ impl<'a> Membership<'a> {
                     continue;
                 }
                 let k9 = SecretKey(b.k9);
-                let ok = if e == 0 {
+                // A device that rotated its K8 re-sealed what it holds to
+                // the new one: a grant to itself from itself counts without
+                // an owner's say (it can only carry keys the device held,
+                // and the keys already held must agree with it).
+                let resealed = b.issuer == self.me
+                    && b.recipient == self.me
+                    && !self.revoked.contains(&self.me)
+                    && self.devices.rotations_of(&self.me) > 0;
+                let ok = if resealed {
+                    // Only what is already held: a self-grant never brings a
+                    // key this device did not have (a thief holding a
+                    // retired key could plant one).
+                    keys.as_ref().is_some_and(|h| {
+                        h.k11.0 == b.k11
+                            && h.epochs.get(&e).is_some_and(|k| k.0 == b.k9)
+                            && b.older
+                                .iter()
+                                .all(|(oe, ok9)| h.epochs.get(oe).is_some_and(|k| k.0 == *ok9))
+                    })
+                } else if e == 0 {
                     Self::owner_at(&st, &ep, &b.issuer, 0)
                 } else if ep.applied.contains_key(&e) {
                     Self::owner_at(&st, &ep, &b.issuer, e)
@@ -1035,11 +1115,17 @@ impl<'a> Membership<'a> {
         details: Option<super::devices::DeviceDetails>,
     ) -> Result<()> {
         let stamp = self.next_stamp();
+        // The key the device enrolled with names it for good.
+        let enrol_sign_pub = self
+            .devices
+            .enrol_key(&self.me)
+            .unwrap_or_else(|| self.signer().public().to_bytes());
         let rec = DeviceRecord {
             device: self.me,
             name: name.to_string(),
-            sign_pub: self.sign.public().to_bytes(),
-            kem_pub: self.kem.public().to_bytes(),
+            sign_pub: self.signer().public().to_bytes(),
+            kem_pub: self.decaps().public().to_bytes(),
+            enrol_sign_pub,
             stamp,
             details,
         };
@@ -1052,6 +1138,176 @@ impl<'a> Membership<'a> {
             &rec,
         )?;
         self.read_devices()
+    }
+
+    /// Replace this device's K6 and K8 (spec 92). Writes the `device-key`
+    /// record (signed by the new K6, and inside by the old one, with the
+    /// cut-offs of every stream the old key wrote), publishes the device
+    /// record again under the new K6, and re-seals every folder key this
+    /// device holds to the new K8 (a grant to itself). From here on this
+    /// `Membership` signs and opens with the new keys.
+    ///
+    /// Refused for a removed device, and for one that is not enrolled. The
+    /// caller persists the new keys (the engine keeps them as pending first).
+    pub fn rotate_keys(&mut self, new_sign: &SigningKey, new_kem: &DecapsKey) -> Result<()> {
+        if self.own_revocation.is_some() || self.revoked.contains(&self.me) {
+            bail!("this device was removed from the vault: it cannot rotate its keys");
+        }
+        let Some(current) = self.devices.get(&self.me).cloned() else {
+            bail!("this device has no device record: enrol it before rotating its keys");
+        };
+        let me = self.me;
+        let already = self
+            .devices
+            .signing_key(&me)
+            .is_some_and(|k| k.to_bytes() == new_sign.public().to_bytes());
+        let held = self.granted.clone();
+        // What this device holds now is what a self-grant may carry: keep it
+        // as held across the refreshes below (the old K8 stops opening the
+        // grants sealed to it).
+        for k in held.folders.values() {
+            self.recovered.add(k.clone());
+        }
+        let rotation = self.devices.rotations_of(&me) + 1;
+        let new_pub = new_sign.public().to_bytes();
+        let published = self
+            .devices
+            .visible_rotations(&me, rotation)
+            .iter()
+            .any(|(_, k)| *k == new_pub);
+        if !already && !published {
+            let (cuts, tips) = {
+                let devices = &self.devices;
+                let all = devices.signing_keys(&me);
+                super::rotation::all_stream_cuts(
+                    self.storages,
+                    &self.vault,
+                    me,
+                    &|n| devices.signing_key_at(&me, n.kind, &n.scope, n.seq, n.epoch, n.recipient),
+                    &all,
+                )?
+            };
+            let stamp = self.next_stamp();
+            let body = super::rotation::DeviceKeyRecord::signed(
+                &self.vault,
+                me,
+                rotation,
+                self.signer(),
+                &new_sign.public(),
+                &new_kem.public(),
+                cuts,
+                tips,
+                stamp,
+            );
+            let key = self.newest_registry();
+            // The envelope is signed by the NEW key; the old one signed inside.
+            Writer {
+                vault: self.vault,
+                storages: self.remotes.unwrap_or(self.storages),
+                local: self.local,
+                device: me,
+                key: new_sign,
+            }
+            .write(
+                &self.ring(),
+                &super::rotation::DeviceKeyRecord::stream(me),
+                Some(rotation),
+                &key,
+                &body,
+            )?;
+        }
+        self.read_devices()?;
+        if self.devices.signing_key(&me).map(|k| k.to_bytes()) != Some(new_pub.clone()) {
+            if self.devices.endorsement_required(&me, &self.revoked) {
+                bail!("{AWAITS_ENDORSEMENT}");
+            }
+            bail!("the rotation record was not accepted: the registry still names the old key");
+        }
+        self.swapped = Some((
+            SigningKey::from_bytes(&new_sign.to_bytes())?,
+            DecapsKey::from_bytes(&new_kem.to_bytes())?,
+        ));
+        self.enrol_with(&current.name, current.details.clone())?;
+        // Re-seal what this device holds to the new K8.
+        for (folder, keys) in &held.folders {
+            let Some((epoch, _)) = keys.newest() else {
+                continue;
+            };
+            let Some(role) = self.registry.role(&me, folder, epoch) else {
+                continue;
+            };
+            self.write_grant(keys, epoch, me, role)?;
+        }
+        self.refresh()?;
+        for (folder, keys) in &held.folders {
+            if let (Some(want), Some(have)) = (keys.newest(), self.granted.get(folder)) {
+                if !have.holds(want.0) {
+                    bail!(
+                        "the folder keys of {} were not re-sealed to the new K8",
+                        hex::encode(folder)
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Counter-sign the pending rotation of another device: this device
+    /// vouches that the `device-key` record naming a new K6 whose BLAKE3
+    /// hash starts with `key_fingerprint` (hex, as `device keys` prints it)
+    /// is the real one. Without a fingerprint the rotation must be the only
+    /// one visible. Returns the fingerprint endorsed.
+    pub fn endorse_rotation(
+        &mut self,
+        device: &Id16,
+        key_fingerprint: Option<&str>,
+    ) -> Result<String> {
+        if *device == self.me {
+            bail!("a device cannot endorse its own rotation");
+        }
+        if self.revoked.contains(&self.me) || self.own_revocation.is_some() {
+            bail!("this device was removed from the vault");
+        }
+        if !self.issuer_may_epoch(&self.me) {
+            bail!("only an administrator of the organization may endorse a rotation");
+        }
+        let number = self.devices.rotations_of(device) + 1;
+        let found: Vec<([u8; 32], Vec<u8>)> = self
+            .devices
+            .visible_rotations(device, number)
+            .into_iter()
+            .filter(|(_, k)| {
+                key_fingerprint.is_none_or(|f| {
+                    hex::encode(&crypto::hash(k)[..8]).starts_with(&f.to_ascii_lowercase())
+                })
+            })
+            .collect();
+        let [(hash, k)] = found.as_slice() else {
+            bail!(
+                "{} pending rotations of this device match (new keys: {}): name the new key by its fingerprint",
+                found.len(),
+                found
+                    .iter()
+                    .map(|(_, k)| hex::encode(&crypto::hash(k)[..8]))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        };
+        let key = self.newest_registry();
+        let body = super::rotation::EndorseRecord {
+            device: *device,
+            rotation: number,
+            hash: *hash,
+        };
+        self.writer().write(
+            &self.ring(),
+            &super::rotation::EndorseRecord::stream(self.me),
+            None,
+            &key,
+            &body,
+        )?;
+        self.read_devices()?;
+        Ok(hex::encode(&crypto::hash(k)[..8]))
     }
 
     fn write_folder_record(
@@ -1222,7 +1478,7 @@ impl<'a> Membership<'a> {
         self.refresh()
     }
 
-    fn write_grant(
+    pub(super) fn write_grant(
         &mut self,
         keys: &FolderKeys,
         epoch: u32,
@@ -1395,7 +1651,7 @@ impl<'a> Membership<'a> {
         let body = RequestRecord {
             device: self.me,
             name,
-            kem_pub: self.kem.public().to_bytes(),
+            kem_pub: self.decaps().public().to_bytes(),
             role_wanted,
         };
         let key = self.newest_registry();
@@ -1612,6 +1868,7 @@ impl<'a> Membership<'a> {
                     name: name.to_string(),
                     sign_pub: k6_public.to_vec(),
                     kem_pub: k8_public.to_vec(),
+                    enrol_sign_pub: k6_public.to_vec(),
                     stamp,
                     details: None,
                 },
@@ -1930,7 +2187,7 @@ impl<'a> Membership<'a> {
             self.vault,
             Kind::Epoch,
             "vault/epochs/",
-            &|d| devices.signing_key(d),
+            &|d, sc, n| devices.numbered_signer(d, Kind::Epoch, sc, n),
         )?;
         let listed = epochs::highest_number(self.storages)?;
         if !unchecked && found.keys().any(|s| *s > u64::from(old)) {
@@ -2164,12 +2421,17 @@ impl<'a> Membership<'a> {
     /// numbers its streams without gaps; one appears only when a record
     /// never reached a storage, or a name above it was planted).
     fn signed_stream_cuts(&self, device: Id16) -> Result<Vec<StreamCut>> {
-        let Some(pk) = self.devices.signing_key(&device) else {
+        if self.devices.signing_key(&device).is_none() {
             return Ok(Vec::new());
-        };
+        }
         let mut found: BTreeMap<(u8, Id16, u32, Id16), BTreeSet<u64>> = BTreeMap::new();
         for storage in self.storages {
-            for prefix in ["vault/folders/", "vault/grants/", "vault/escrow/"] {
+            for prefix in [
+                "vault/folders/",
+                "vault/grants/",
+                "vault/escrow/",
+                "vault/device-key-endorsements/",
+            ] {
                 for name in storage.list(prefix)? {
                     let Some(n) = RecordName::parse(&name) else {
                         continue;
@@ -2177,7 +2439,10 @@ impl<'a> Membership<'a> {
                     if n.device != Some(device) {
                         continue;
                     }
-                    if !matches!(n.kind, Kind::Folder | Kind::Grant | Kind::Escrow) {
+                    if !matches!(
+                        n.kind,
+                        Kind::Folder | Kind::Grant | Kind::Escrow | Kind::DeviceKeyEndorse
+                    ) {
                         continue;
                     }
                     if n.kind == Kind::Grant && n.scope == VAULT_SCOPE {
@@ -2190,11 +2455,17 @@ impl<'a> Membership<'a> {
                     let Ok(env) = SignedRecord::decode(&bytes) else {
                         continue;
                     };
+                    // A rotation carries the key that signs it; the other
+                    // streams are verified with the key in force at the number.
+                    let signed = self
+                        .devices
+                        .signing_key_at(&device, n.kind, &n.scope, n.seq, n.epoch, n.recipient)
+                        .is_some_and(|pk| env.verify(&pk).is_ok());
                     if env.device != device
                         || env.vault != self.vault
                         || env.seq != n.seq
                         || env.kind != n.kind.code()
-                        || env.verify(&pk).is_err()
+                        || !signed
                     {
                         continue;
                     }
@@ -2208,7 +2479,7 @@ impl<'a> Membership<'a> {
                 }
             }
         }
-        Ok(found
+        let mut out: Vec<StreamCut> = found
             .into_iter()
             .filter_map(|((kind, scope, epoch, recipient), seqs)| {
                 // Seqs start at 1; `seq` ends the run without a gap.
@@ -2225,7 +2496,21 @@ impl<'a> Membership<'a> {
                     seq,
                 })
             })
-            .collect())
+            .collect();
+        // Rotations count only as far as the verified chain goes: a name
+        // under `vault/device-keys/` that holds junk or a record that does
+        // not fit the chain cannot raise the cut.
+        let rotations = self.devices.rotations_of(&device);
+        if rotations > 0 {
+            out.push(StreamCut {
+                kind: Kind::DeviceKey.code(),
+                scope: VAULT_SCOPE,
+                epoch: 0,
+                recipient: [0u8; 16],
+                seq: rotations,
+            });
+        }
+        Ok(out)
     }
 
     fn write_revocation(
@@ -2307,7 +2592,7 @@ impl<'a> Membership<'a> {
                 self.vault,
                 Kind::Epoch,
                 "vault/epochs/",
-                &|d| devices.signing_key(d),
+                &|d, sc, n| devices.numbered_signer(d, Kind::Epoch, sc, n),
             )?;
             let Some(list) = found.get(&u64::from(epoch)) else {
                 return Ok(false);
@@ -2379,10 +2664,13 @@ impl<'a> Membership<'a> {
                 .prefix()
                 .unwrap_or_default();
             let devices = &self.devices;
-            let envs =
-                store::numbered(self.storages, self.vault, Kind::ShareEpoch, &prefix, &|d| {
-                    devices.signing_key(d)
-                })?;
+            let envs = store::numbered(
+                self.storages,
+                self.vault,
+                Kind::ShareEpoch,
+                &prefix,
+                &|d, sc, n| devices.numbered_signer(d, Kind::ShareEpoch, sc, n),
+            )?;
             let Some(list) = envs.get(&u64::from(epoch)) else {
                 return Ok(false);
             };
@@ -2693,14 +2981,21 @@ impl<'a> Membership<'a> {
                 if st.role(&dev) != Some(Role::Owner) && st.creator != dev {
                     continue;
                 }
-                let Some(pk): Option<VerifyingKey> = self.devices.signing_key(&dev) else {
+                let pks: Vec<VerifyingKey> = self
+                    .devices
+                    .signing_key_at(&dev, Kind::Escrow, &n.scope, n.seq, n.epoch, n.recipient)
+                    .into_iter()
+                    .collect();
+                if pks.is_empty() {
                     continue;
-                };
+                }
                 let Ok(Some(b)) = s.get_bounded(&name, crate::record::MAX_PART_READ) else {
                     continue;
                 };
                 if SignedRecord::decode(&b).is_ok_and(|e| {
-                    e.vault == self.vault && e.device == dev && e.verify(&pk).is_ok()
+                    e.vault == self.vault
+                        && e.device == dev
+                        && pks.iter().any(|pk| e.verify(pk).is_ok())
                 }) {
                     return Ok(true);
                 }

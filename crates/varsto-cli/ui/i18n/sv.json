@@ -1869,7 +1869,8 @@
   "Recovery copies let the vault words and the recovery words together rebuild these folders if every device is lost. Type the 24 recovery words from your kit; they are used once and not stored.": "Med återställningskopior kan valvorden och återställningsorden tillsammans bygga upp de här mapparna igen om alla enheter försvinner. Skriv de 24 återställningsorden från ditt återställningspaket; de används en gång och sparas inte.",
   "Recovery words": "Återställningsord",
   "Let this device join?": "Låt den här enheten ansluta?",
-  "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.": "En enhet som känner till parkopplingskoden ber om att få ansluta. Jämför de sex orden med dem på den anslutande enheten. Kryssa bara för mappar den får öppna; som standard får den inga och ber om dem senare.",
+  "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.": "En enhet som känner till parkopplingskoden ber om att få ansluta. Skriv de sex orden som den anslutande enheten visar; inget skickas om de inte är desamma som de ord den här enheten fick. Kryssa bara för mappar den får öppna; som standard får den inga och ber om dem senare.",
+  "Six words on the joining device": "Sex ord på den anslutande enheten",
   "Folders to give": "Mappar att ge",
   "This device owns no folder with keys to give.": "Den här enheten äger ingen mapp vars nycklar kan ges.",
   "Let it join": "Låt den ansluta",
@@ -1987,6 +1988,7 @@
   "Command line": "Kommandorad",
   "started on the command line": "startad på kommandoraden",
   "Waiting for the service": "Väntar på tjänsten",
+  "Waiting for unlock": "Väntar på upplåsning",
   "Failed": "Misslyckades",
   "Adding": "Läggs till",
   "Fetching the file list": "Hämtar fillistan",
@@ -2132,6 +2134,8 @@
   "Camera address": "Kamerans adress",
   "only if the camera is not at its usual address": "bara om kameran inte finns på sin vanliga adress",
   "Also copy the low-resolution videos (.LRV)": "Kopiera även videorna med låg upplösning (.LRV)",
+  "Folder with files already copied from this camera": "Mapp med filer som redan kopierats från den här kameran",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "filer i den som är kamerans filer används i stället för att laddas ned igen; mappen läses bara",
   "Delete the files from the camera once everything is stored and checked": "Ta bort filerna från kameran när allt är lagrat och kontrollerat",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Av om du inte väljer det: kameran töms aldrig av sig själv. Du kan också ta bort filerna senare med en knapp, efter kontrollen.",
   "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-importer fungerar än så länge bara på Linux-datorer och Android-telefoner.",
@@ -2978,6 +2982,18 @@
   [
    "^(\\d+) already in the folder$",
    "$1 redan i mappen"
+  ],
+  [
+   "^(\\d+) already in Varsto$",
+   "$1 redan i Varsto"
+  ],
+  [
+   "^(\\d+) taken from earlier downloads$",
+   "$1 hämtade från tidigare nedladdningar"
+  ],
+  [
+   "^(\\d+) downloaded$",
+   "$1 nedladdade"
   ],
   [
    "^(\\d+) in conflict$",

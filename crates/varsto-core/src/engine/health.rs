@@ -551,16 +551,59 @@ impl Engine {
         self.health.simulate_down(storage, down);
     }
 
+    /// Start the record cache's round for a span longer than one
+    /// `sync_round` (the service: sync plus upkeep). End it with
+    /// `end_records_round`.
+    pub fn begin_records_round(&self) {
+        self.records.restart();
+    }
+
+    /// Forget what the round read; the round goes on.
+    pub fn clear_records_round(&self) {
+        self.records.clear();
+    }
+
+    /// While `on`, the round's kept reads are neither used nor added to
+    /// (the engine is handed to someone else for a moment, as the service
+    /// does between upkeep steps).
+    pub fn suspend_records_round(&self, on: bool) {
+        self.records.suspend(on);
+    }
+
+    /// Tests and measurements: keep no record reads for the round (what a
+    /// sync did before `round_records`).
+    #[doc(hidden)]
+    pub fn set_round_records_for_tests(&self, on: bool) {
+        self.records.set_enabled(on);
+    }
+
+    /// Tests: how old a kept record read may get inside a round.
+    #[doc(hidden)]
+    pub fn set_round_records_max_age_for_tests(&self, age: std::time::Duration) {
+        self.records.set_max_age(age);
+    }
+
+    /// End the record cache's round.
+    pub fn end_records_round(&self) {
+        log_round(&self.records);
+    }
+
     /// Run `f` as one sync round: every step in it that pulls the ledger
     /// once (`pull_ledger_once`) reuses the round's first pull instead of
     /// listing every storage again. Nested rounds join the outer one.
     pub fn sync_round<T>(&mut self, f: impl FnOnce(&mut Engine) -> Result<T>) -> Result<T> {
-        if !self.health.begin_round() {
-            return f(self);
+        // The record reads (`round_records`) are kept for the same span.
+        let _round = RecordsRound {
+            records: self.records.clone(),
+            owner: self.records.begin(),
+        };
+        if self.health.begin_round() {
+            let out = f(self);
+            self.health.end_round();
+            out
+        } else {
+            f(self)
         }
-        let out = f(self);
-        self.health.end_round();
-        out
     }
 
     /// Copy the objects queued for storages that were down
@@ -626,6 +669,25 @@ impl Engine {
         }
         Ok(copied)
     }
+}
+
+/// Ends the record cache's round it started, also when the round panics.
+struct RecordsRound {
+    records: crate::round_records::RoundRecords,
+    owner: bool,
+}
+
+impl Drop for RecordsRound {
+    fn drop(&mut self) {
+        if self.owner {
+            log_round(&self.records);
+        }
+    }
+}
+
+fn log_round(records: &crate::round_records::RoundRecords) {
+    let s = records.end();
+    log::debug!(hits = s.hits, misses = s.misses, invalidated = s.invalidated; "round records");
 }
 
 #[cfg(test)]
