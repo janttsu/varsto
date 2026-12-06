@@ -442,9 +442,12 @@ enum Cmd {
         /// The checksum list (default: SHA256SUMS next to the file).
         #[arg(long)]
         sums: Option<PathBuf>,
-        /// Its signature (default: the checksum list's path + .sig).
+        /// Its Ed25519 (minisign) signature (default: the checksum list's path + .sig).
         #[arg(long)]
         sig: Option<PathBuf>,
+        /// Its SLH-DSA signature (default: the checksum list's path + .slh).
+        #[arg(long)]
+        slh_sig: Option<PathBuf>,
         /// Also compare with the checksum list of the GitHub release.
         #[arg(long)]
         github: bool,
@@ -6152,17 +6155,26 @@ fn run(cli: &Cli) -> Result<()> {
             file,
             sums,
             sig,
+            slh_sig,
             github,
         } => {
-            let r = update::verify_release(file, sums.as_deref(), sig.as_deref(), *github)?;
+            let r = update::verify_release(
+                file,
+                sums.as_deref(),
+                sig.as_deref(),
+                slh_sig.as_deref(),
+                *github,
+            )?;
             print(cli, &r, |r| {
                 let what = match &r.sha256 {
                     Some(h) => format!("{} matches the signed checksum list (SHA-256 {h})", r.file),
                     None => format!("{} carries a valid signature", r.file),
                 };
                 format!(
-                    "OK: {what}\nsigned by the Varsto release key {} ({}){}",
+                    "OK: {what}\nsigned by the Varsto release keys {} (Ed25519) and {} ({}); {}{}",
                     r.key_id,
+                    r.slh_key_id,
+                    varsto_slhdsa::ALGORITHM,
                     r.signed.replace('\t', " "),
                     if r.github == Some(true) {
                         "\nthe GitHub release lists the same checksum"

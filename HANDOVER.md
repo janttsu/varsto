@@ -4,6 +4,38 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Branch `feat/updater-slh-dsa` (2026-12-03)
+
+Crypto plan WP2 (updater): releases and daily builds carry Ed25519 AND
+SLH-DSA-SHAKE-256s (FIPS 205) signatures; the updater needs both. Spec
+section 89, RELEASING.md ("Two signatures"), CHANGELOG `## Unreleased`.
+
+- `crates/varsto-slhdsa/src/lib.rs` (format, verify, signing half),
+  `update.rs` (`PublicKey` has both keys; `verify_signature` takes both
+  signature texts; `.slh` files fetched next to `.sig`/`.minisig`),
+  `tools/varsto-slh` (standalone crate, own lock file, includes `slh.rs` by
+  path; `keygen|public|sign|verify`), `scripts/sign-release.sh`,
+  `scripts/sign-daily.sh`, `daily.yml` and `android-fast.yml` (build the tool
+  in its own step, then sign; secret `VARSTO_DAILY_SLH_KEY`),
+  `ops/site/daily-sync.py` (mirrors `SHA256SUMS.slh`, shape and key id check
+  only), website scripts that copy or delete signature files.
+- Dependency: `slh-dsa =0.2.0-rc.5` in `crates/varsto-cli` only (0.1.0 needs
+  `signature` 2.3 pre-releases that clash with ed25519-dalek 2). Dev-profile
+  optimisation for `slh-dsa`, `sha3`, `keccak`, `digest`, `hybrid-array` was
+  added to the root `Cargo.toml`: unoptimised SLH-DSA signing takes minutes
+  in the tests. Unaudited; say so publicly.
+- `release-key-slh.pub` (key id `89e67bc070620913`) and `daily-key-slh.pub`
+  (key id `83b1f2c227b0fe8f`) are the real public keys; the copy in
+  `ops/site/daily-sync.py` matches (a test checks it). Before the daily and
+  fast publish steps can sign, the CI secret `VARSTO_DAILY_SLH_KEY` must be
+  set (RELEASING.md); without it they fail with a clear message. The key files in the tests are TEST keys derived
+  from fixed seeds.
+- Not verified: a full real release signing with the owner's keys; the daily
+  and fast workflows on GitHub (only YAML-linted); builds for Android, iOS and
+  Windows (only `cargo check` of the signer for those targets, if listed in
+  the PR); interoperability of the signature with another SLH-DSA
+  implementation (the crate passes its own ACVP and known-answer tests).
+
 ## Branch `feat/p2p-hybrid-transport` (2026-12-03)
 
 Work package 3 of the crypto plan: transport. Spec section 90. Based on `feat/format4-core`; retarget the pull request to `main` after the format 4 core merges. `Cargo.lock` and every `Cargo.toml` are unchanged.

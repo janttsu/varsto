@@ -3006,6 +3006,83 @@ Storage format 4 changes the record layer's cryptography and nothing else about 
 
 **Tests.** Known-answer vectors made by OpenSSL 4.1 (ML-DSA-87 key from a seed and a deterministic signature; ML-KEM-1024 key from a seed, a ciphertext and its shared secret); old-size keys, signatures and ciphertexts refused; a flipped KEM tag fails signature and AEAD; classical-only, retired and unknown ids refused, also when re-signed; a format 3 record refused; the 256 MiB default and the 64 MiB floor.
 
+## 89. Update verification: two signatures (Ed25519 and SLH-DSA-SHAKE-256s)
+
+Supersedes the single-signature description of section 67 and of "Self-update"
+for every signed file the updater trusts: the release `SHA256SUMS`, the release
+`manifest.json`, and the daily and fast `SHA256SUMS`. No older signature form is
+accepted (alpha: no compatibility).
+
+**Rule.** A file is trusted only when BOTH of these verify, against public keys
+pinned in the binary (`release-key.pub` + `release-key-slh.pub` for releases,
+`daily-key.pub` + `daily-key-slh.pub` for the daily and fast channels):
+
+1. The minisign Ed25519 signature (`<file>.sig`, `manifest.json.minisig`),
+   unchanged: prehashed `ED`, Ed25519 over BLAKE2b-512 of the file, plus a
+   signed trusted comment.
+2. An SLH-DSA-SHAKE-256s signature (FIPS 205, pure mode with a context string)
+   in `<file>.slh` (`SHA256SUMS.slh`, `manifest.json.slh`).
+
+A missing, malformed or wrong-key second signature refuses the file exactly as
+a bad Ed25519 one does, whichever half is missing or damaged.
+
+**What the SLH-DSA signature covers.**
+
+```
+message = trusted comment of the Ed25519 signature (UTF-8, one line) || 0x0A || file bytes
+context = "varsto-release-v1"   (release key)      "varsto-daily-v1" (daily key; channel daily and fast)
+```
+
+Binding the trusted comment (which carries version or channel, build id, file
+name and signing time) means a genuine old signature cannot be combined with a
+fresh comment, and a list signed for one channel is not valid for another even
+before the key pinning. The Ed25519 signature is verified first and yields the
+trusted comment; the same checks on that comment as before follow (version,
+channel, build id, signing time).
+
+**Files** (text; the second line is standard base64, one line):
+
+```
+untrusted comment: <free text>
+"Sp" || key id (8) || public key (64)        release-key-slh.pub, daily-key-slh.pub
+"Ss" || key id (8) || signature (29 792)     <file>.slh
+"Sk" || key id (8) || secret key (128)       secret key file of tools/varsto-slh
+```
+
+The key id is the first 8 bytes of SHA-256 of the 64-byte public key; a public
+key file whose id does not match is refused at start-up. A signature made with
+another key id is refused before any hashing. Release and daily keys are
+separate pairs and are never interchangeable: the pinned key is chosen by the
+channel, and the context string differs as well.
+
+**Code.** `crates/varsto-slhdsa/src/lib.rs` (parse, verify, and the signing half
+shared with the tool), `update.rs` (`PublicKey` holds both keys;
+`verify_signature(key, data, sig, slh_sig)` is the only way to obtain a trusted
+comment; callers: manifest and checksum list of `check_with` /
+`download_verified`, `check_daily_with`, `verify_release`). The signing tool is
+`tools/varsto-slh` (own workspace and lock file; `keygen`, `public`, `sign`,
+`verify`); `scripts/sign-release.sh` and `scripts/sign-daily.sh` call it after
+the minisign signature and refuse a secret key that does not match the pinned
+public key. `varsto verify-release` checks both (`--slh-sig` names the file).
+The web server's `ops/site/daily-sync.py` mirrors `SHA256SUMS.slh` and checks
+its shape and key id, but does not verify the signature (no verifier there).
+
+**Implementation and limits.** SLH-DSA-SHAKE-256s from the RustCrypto
+`slh-dsa` crate (0.2.0-rc.5, pure Rust, no native dependency); it is a release
+candidate and has not been independently audited. SHAKE-256s signatures are
+about 30 KB and signing takes seconds; they are made only for the few files
+above, never per record. Hash-based signatures are the one scheme here that
+survives both a break of elliptic curves and of lattices; Ed25519 is kept so
+that a flaw in the new implementation alone cannot authorise an update.
+
+Tests: `update::tests` (valid Ed25519 with a missing, damaged, wrong-key,
+other-channel-key or replayed-under-another-comment SLH-DSA signature refused,
+and valid SLH-DSA with a missing, damaged or wrong-key Ed25519 one; the same
+for the manifest, the daily list and `verify-release`; release and daily keys
+not interchangeable; an update site that serves a correctly Ed25519-signed
+forged archive without a valid SLH-DSA signature is not installed, tested over
+HTTP against a local site), `varsto-slhdsa::tests` (key files, sign and verify round trip, every change refused), the signing scripts' refusals checked by hand, `ops/site/test_daily_sync.py`.
+
 ## 90. Transport: hybrid key exchange, session binding and beacon MACs
 
 Work package 3 of the crypto plan. It changes how devices talk to each other and how HTTPS clients talk to servers; it changes no record, no vault layout and no storage format.
@@ -3099,3 +3176,4 @@ A device can replace its signing key (K6) and its key-exchange key (K8) without 
 **Tests.** `membership3::tests` (`a_competing_rotation_freezes_the_device_until_an_endorsement_picks_one` with the late joiner that sees a thief-overwritten record, `a_retired_key_signs_epochs_only_up_to_the_cut_off_in_the_rotation`, the self-grant checks inside the first test, `a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off`, `a_rotation_signed_by_one_key_only_is_refused`, `a_removed_device_cannot_rotate_its_keys`) and `crates/varsto-core/tests/rotation.rs` (three devices rotate, peers accept the new and refuse the old key after the cut-off, a device that joins later reads the old history; a rotation signed by only one key is refused; a removed device cannot rotate).
 
 **Known follow-ups (separate change).** (1) Pin the rotation by hash against an overwritten rotation record plus a second endorsement. (2) Cache verified tips per rotation hash, so a registry read does not fetch each cut's record again. Organization vaults (endorsers are administrators) are not affected by (1); the non-organization residual above stays.
+
