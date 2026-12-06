@@ -87,6 +87,21 @@ pub fn words_of_hello(name: &str, signing_pub: &[u8], kem_pub: &[u8], eph_pub: &
     ))
 }
 
+/// Whether the words a person typed (or a caller passed) are the words of
+/// `expected`: case, spacing and punctuation do not matter; the comparison
+/// takes the same time wherever the words differ. Empty words never match.
+pub fn words_match(expected: &str, given: &str) -> bool {
+    let norm = |s: &str| {
+        s.split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(|w| w.to_ascii_lowercase())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let (a, b) = (norm(expected), norm(given));
+    !a.is_empty() && crypto::ct_eq(a.as_bytes(), b.as_bytes())
+}
+
 /// The session key: the SPAKE2 key mixed with the ephemeral KEM secret, its
 /// ciphertext and the transcript. Without the KEM secret the SPAKE2 key
 /// (and so the code) is not enough.
@@ -626,6 +641,20 @@ mod tests {
             keys.fingerprint("tablet")
         );
         assert_ne!(keys.fingerprint("tablet"), keys.fingerprint("phone"));
+    }
+
+    #[test]
+    fn typed_words_match_only_the_same_words() {
+        let w = "abandon ability able about above absent";
+        assert!(words_match(w, w));
+        assert!(words_match(
+            w,
+            "  Abandon, ABILITY able about  above absent "
+        ));
+        assert!(!words_match(w, "abandon ability able about above"));
+        assert!(!words_match(w, "abandon ability able about above abuse"));
+        assert!(!words_match(w, ""));
+        assert!(!words_match("", ""));
     }
 
     #[test]

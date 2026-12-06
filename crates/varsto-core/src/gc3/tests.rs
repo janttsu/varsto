@@ -193,6 +193,7 @@ impl World {
                     name: format!("dev{i}"),
                     sign_pub: sk.public().to_bytes(),
                     kem_pub: Vec::new(),
+                    enrol_sign_pub: sk.public().to_bytes(),
                     stamp: Default::default(),
                     details: None,
                 },

@@ -1156,6 +1156,10 @@ def main() -> None:
         shutil.copyfile(RELEASE_KEY, OUT / "release-key.pub")
     if DAILY_KEY.exists():
         shutil.copyfile(DAILY_KEY, OUT / "daily-key.pub")
+    # The SLH-DSA-SHAKE-256s halves of the two keys (release and daily; the updater needs both halves).
+    for name in ("release-key-slh.pub", "daily-key-slh.pub"):
+        if (ROOT / name).exists():
+            shutil.copyfile(ROOT / name, OUT / name)
     slugs = build_docs()
     build_blog(slugs)
     build_pages(slugs)

@@ -5020,17 +5020,17 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   };
   // The offering side of pairing asks its person before anything is sent.
   function f3PairAsk(s) {
-    if (!s.ask || f3Asked === s.ask.fingerprint) { return; }
-    f3Asked = s.ask.fingerprint;
+    if (!s.ask || f3Asked === s.ask.name) { return; }
+    f3Asked = s.ask.name;
     var folders = s.ask.folders || [];
     dialog({
       title: "Let this device join?",
-      text: "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.",
-      facts: [["Device", s.ask.name], ["Six words", s.ask.fingerprint]],
-      fields: [{ name: "folders", label: "Folders to give", checks: folders.map(function (f) { return [f.id, f.name, false, true]; }), empty: "This device owns no folder with keys to give." }],
+      text: "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.",
+      facts: [["Device", s.ask.name]],
+      fields: [{ name: "words", label: "Six words on the joining device", required: true }, { name: "folders", label: "Folders to give", checks: folders.map(function (f) { return [f.id, f.name, false, true]; }), empty: "This device owns no folder with keys to give." }],
       ok: "Let it join", cancel: "Decline", danger: false
     }).then(function (r) {
-      var body = r ? { allow: true, fingerprint: s.ask.fingerprint, folders: r.values.folders ? r.values.folders.split(",") : [] } : { allow: false };
+      var body = r ? { allow: true, words: r.values.words, folders: r.values.folders ? r.values.folders.split(",") : [] } : { allow: false };
       return api("POST", "/api/pair/answer", body);
     }).catch(function (e) { f3Asked = ""; alertBox(e.message); }).then(function () { loadF3(); });
   }

@@ -2447,7 +2447,7 @@ What the second part of the switch built for folder membership and the people ar
 - **Roles.** Readers judge a record by the highest role its writer held while it took part (`FolderRegistry::writer_role`), and the ledger decides when it wrote: folder events of members and full devices count only while the writer was an owner or editor at the batch's Lamport time. So what an editor wrote before it became a viewer stays, and a viewer's later announcements are refused. A device removed by a later folder epoch keeps its role for the epochs before it. A member device removed from its folder (a folder epoch) counts up to its cut-off like a removed device.
 - **Strongroom** (kind 24). The record carries the wraps (method, credential, salt, wrap, label, time), the key commitment, `updated_utc`, `converted_from`, the manifests of each device the converted copy includes (`covered`) and `rekey`; escrow under K2 is not written yet. **As built:** the folder id is `folder_id(creator, nonce)` with `nonce` derived from K13 (`strongrooms::creation_nonce`), so the device holding the key names the id before anything is written; K13 is never granted (unlocking gives it for a while; the record keys of the folder come from it then). A conversion fetches every placeholder under the old key, writes the new folder's records (its participants copied), switches this device to it and pushes every file; the old folder's record then carries `removed` and its packs and records are deleted. Other devices take the new folder in the old one's place when they read its record (`adopt_conversions`).
 - **Organizations.** **As built:** the manifest, roster and log keep their own sealed and signed objects under `org/` (with the claim of a sequence number by put-if-absent that lets two administrators converge); they are not yet wrapped in kinds 25 to 27. They are read with every read of the membership, and a device the roster does not list, or on a platform the policy refuses, writes nothing that counts (`EventScope` none for its batches). Joining an organization gives the vault key; folders still come with an owner's approval of the device's request.
-- **Recovery.** `join --recovery-words` (`recover_folders`) takes every escrowed folder key, which gives read access. **As built:** the recovering device becomes an owner of a recovered folder once every owner of it is removed from the vault: it writes a folder record naming itself owner, and readers take an entry by a non-owner that makes its own writer owner when every owner at that stamp is removed (`FolderState::build_with`). The usual order after losing every device: join with the vault words and the recovery words, remove the lost devices (`varsto device remove`), which also starts the folder epochs, then approve new devices.
+- **Recovery.** `join --recovery-words` (`recover_folders`) takes every escrowed folder key, which gives read access. **As built:** the recovering device becomes an owner of a recovered folder once every owner of it is removed from the vault: it writes a folder record naming itself owner, and readers take an entry by a non-owner that makes its own writer owner when every owner at that stamp is removed (`FolderState::build_with`). The usual order after losing every device: join with the vault words and the recovery words, remove the lost devices (`varsto device revoke`), which also starts the folder epochs, then approve new devices.
 
 ### 77.18 Part B: backups, access, notes, thumbnails, change history and manifest pruning (as built)
 
@@ -3008,6 +3008,83 @@ Storage format 4 changes the record layer's cryptography and nothing else about 
 
 **Tests.** Known-answer vectors made by OpenSSL 4.1 (ML-DSA-87 key from a seed and a deterministic signature; ML-KEM-1024 key from a seed, a ciphertext and its shared secret); old-size keys, signatures and ciphertexts refused; a flipped KEM tag fails signature and AEAD; classical-only, retired and unknown ids refused, also when re-signed; a format 3 record refused; the 256 MiB default and the 64 MiB floor.
 
+## 89. Update verification: two signatures (Ed25519 and SLH-DSA-SHAKE-256s)
+
+Supersedes the single-signature description of section 67 and of "Self-update"
+for every signed file the updater trusts: the release `SHA256SUMS`, the release
+`manifest.json`, and the daily and fast `SHA256SUMS`. No older signature form is
+accepted (alpha: no compatibility).
+
+**Rule.** A file is trusted only when BOTH of these verify, against public keys
+pinned in the binary (`release-key.pub` + `release-key-slh.pub` for releases,
+`daily-key.pub` + `daily-key-slh.pub` for the daily and fast channels):
+
+1. The minisign Ed25519 signature (`<file>.sig`, `manifest.json.minisig`),
+   unchanged: prehashed `ED`, Ed25519 over BLAKE2b-512 of the file, plus a
+   signed trusted comment.
+2. An SLH-DSA-SHAKE-256s signature (FIPS 205, pure mode with a context string)
+   in `<file>.slh` (`SHA256SUMS.slh`, `manifest.json.slh`).
+
+A missing, malformed or wrong-key second signature refuses the file exactly as
+a bad Ed25519 one does, whichever half is missing or damaged.
+
+**What the SLH-DSA signature covers.**
+
+```
+message = trusted comment of the Ed25519 signature (UTF-8, one line) || 0x0A || file bytes
+context = "varsto-release-v1"   (release key)      "varsto-daily-v1" (daily key; channel daily and fast)
+```
+
+Binding the trusted comment (which carries version or channel, build id, file
+name and signing time) means a genuine old signature cannot be combined with a
+fresh comment, and a list signed for one channel is not valid for another even
+before the key pinning. The Ed25519 signature is verified first and yields the
+trusted comment; the same checks on that comment as before follow (version,
+channel, build id, signing time).
+
+**Files** (text; the second line is standard base64, one line):
+
+```
+untrusted comment: <free text>
+"Sp" || key id (8) || public key (64)        release-key-slh.pub, daily-key-slh.pub
+"Ss" || key id (8) || signature (29 792)     <file>.slh
+"Sk" || key id (8) || secret key (128)       secret key file of tools/varsto-slh
+```
+
+The key id is the first 8 bytes of SHA-256 of the 64-byte public key; a public
+key file whose id does not match is refused at start-up. A signature made with
+another key id is refused before any hashing. Release and daily keys are
+separate pairs and are never interchangeable: the pinned key is chosen by the
+channel, and the context string differs as well.
+
+**Code.** `crates/varsto-slhdsa/src/lib.rs` (parse, verify, and the signing half
+shared with the tool), `update.rs` (`PublicKey` holds both keys;
+`verify_signature(key, data, sig, slh_sig)` is the only way to obtain a trusted
+comment; callers: manifest and checksum list of `check_with` /
+`download_verified`, `check_daily_with`, `verify_release`). The signing tool is
+`tools/varsto-slh` (own workspace and lock file; `keygen`, `public`, `sign`,
+`verify`); `scripts/sign-release.sh` and `scripts/sign-daily.sh` call it after
+the minisign signature and refuse a secret key that does not match the pinned
+public key. `varsto verify-release` checks both (`--slh-sig` names the file).
+The web server's `ops/site/daily-sync.py` mirrors `SHA256SUMS.slh` and checks
+its shape and key id, but does not verify the signature (no verifier there).
+
+**Implementation and limits.** SLH-DSA-SHAKE-256s from the RustCrypto
+`slh-dsa` crate (0.2.0-rc.5, pure Rust, no native dependency); it is a release
+candidate and has not been independently audited. SHAKE-256s signatures are
+about 30 KB and signing takes seconds; they are made only for the few files
+above, never per record. Hash-based signatures are the one scheme here that
+survives both a break of elliptic curves and of lattices; Ed25519 is kept so
+that a flaw in the new implementation alone cannot authorise an update.
+
+Tests: `update::tests` (valid Ed25519 with a missing, damaged, wrong-key,
+other-channel-key or replayed-under-another-comment SLH-DSA signature refused,
+and valid SLH-DSA with a missing, damaged or wrong-key Ed25519 one; the same
+for the manifest, the daily list and `verify-release`; release and daily keys
+not interchangeable; an update site that serves a correctly Ed25519-signed
+forged archive without a valid SLH-DSA signature is not installed, tested over
+HTTP against a local site), `varsto-slhdsa::tests` (key files, sign and verify round trip, every change refused), the signing scripts' refusals checked by hand, `ops/site/test_daily_sync.py`.
+
 ## 90. Transport: hybrid key exchange, session binding and beacon MACs
 
 Work package 3 of the crypto plan. It changes how devices talk to each other and how HTTPS clients talk to servers; it changes no record, no vault layout and no storage format.
@@ -3043,7 +3120,6 @@ with `role` `client` or `server`, the sig_alg id 2 of section 88, and the TLS ex
 **Dependencies and platforms.** Nothing was added to any `Cargo.toml` and `Cargo.lock` is unchanged, so the dependency graph, and with it every cross build's toolchain needs, is the one of section 88: the new code is `pqkx.rs` (ring and rustls, already used, and `ml-kem`), `p2p/v3/bind.rs` and edits in `p2p/**`, in plain Rust. Checked: `cargo check -p varsto-core` for `x86_64-pc-windows-gnu` passes. Not checked on the machine this was written on: Android (no NDK clang for the C build scripts of `ring` and `zstd-sys`, which exist at the base too) and iOS; they are left to the CI builds. The `ml-kem` crate is a RustCrypto implementation that has not been independently audited; the X25519 half keeps a session as private as classical TLS would be if it were broken. Section 75's beacon (`VARSTO3`, an Ed25519 half-signature) is replaced by 90.3.
 
 **Tests.** `pqkx`: an ML-KEM-768 known answer from OpenSSL 4.1 (and the 1024 one of section 88 through the same generic code); both groups agree and refuse short or damaged shares; in-process handshakes of the HTTPS provider with a stock server (falls back to X25519), with a hybrid server (negotiates `0x11EC`), a server that requires the hybrid refusing a stock client, and a TLS 1.2-only server still reached (the hybrid group is for TLS 1.3 only); device sessions need the private group on both ends and fail against every stock or standard-group peer; a live handshake against `openssl s_server` offering X25519MLKEM768 (and, for the fallback, X25519), skipped with a visible message where OpenSSL lacks the group. `p2p::v3`: a stock-group client refused over TCP and QUIC, a device refusing a stock server; a peer with only the certificate key (and a K6 of its own) gets no session, and a client with a valid token but no binding gets `403`; an impostor server holding a device's certificate key but not its K6 gets no request from an honest client; a binding replayed on another connection, a server-role signature sent as the client's, a second binding, and every field of the signed message changed are refused; QUIC serves nothing before the binding and refuses a replayed one; forged, relabelled, wrong-epoch, wrong-key, replayed and unknown-device beacons are ignored.
-||||||| 9294f16b
 
 
 ## 91. Pairing with a post-quantum exchange, and hybrid rendezvous slot owners
@@ -3060,6 +3136,8 @@ Pairing keeps the SPAKE2 exchange over the nine-digit code (section 68) and adds
 - The **session key** is `K_spake.derive("pair-session-4", [kem_secret, kem_ct, transcript])`, where `K_spake` is the hash of the SPAKE2 output. The bundle is sealed under `session_key.derive("pair-bundle-4")` and, as before, the vault key inside it is also sealed to the joiner's K8. Whoever records the whole exchange and later learns the code (and, with a quantum computer, breaks the SPAKE2 group) still lacks the ephemeral KEM secret and cannot open the bundle; neither can an active attacker who swaps `eph`, K6, K8 or the name, because the confirmations bind the transcript.
 - The **six words** are `words(BLAKE3.derive_key("varsto format-4 pairing words v1", transcript))` (`words_of_hello`): over the name, K6, K8 and the ephemeral key. The joining device shows them from its own keys before it connects (`PairingKeys::fingerprint(name)`); the offering device shows the words of the hello it received (`Joiner::fingerprint`) and releases nothing until its person confirms they are the same (`Approve`). A device in the middle that substitutes any of the four shows other words, and the offerer is refused (`Declined`).
 
+The offering side enforces the comparison itself; no caller can admit a joiner without it. `POST /api/pair/answer` with `allow: true` must carry `words`, the six words the person read on the joining device, and the service compares them with those computed from the received hello (`words_match`: case, spacing and punctuation ignored, constant-time comparison) and refuses with an error otherwise; the page's status (`ask`) does not include the words. `varsto pair offer` has no `--yes`: it asks you to type the six words (or takes `--words "<six words>"` for scripts that read them from the new device) and prints only the joiner's name. The lab scenarios start the offer with its standard input on a FIFO, run the join in the background, read the words it prints and write them into the FIFO (`offer_start`, `join_fed`).
+
 ### 91.2 Rendezvous slot owners (`rendezvous/proto.rs`, `varsto-rendezvous`)
 
 A slot's owner is a hybrid key, version 2 of the protocol (`VERSION` is 2; the signed strings begin `varsto-rv/2`).
@@ -3072,3 +3150,34 @@ A slot's owner is a hybrid key, version 2 of the protocol (`VERSION` is 2; the s
 ### 91.3 Tests
 
 `pair::v3::tests`: transcript, code and SPAKE2 key without the KEM secret cannot open the bundle (a wrong secret, another transcript or ciphertext give other keys); a swapped K8 changes the six words and the offerer refuses; a hello without `eph` is ignored; the joining and offering sides show the same words, which depend on the name and each key. `rendezvous::proto::tests`: a classical-only put, a put with either half damaged, a key that does not hash to the id, and an Ed25519-only claim and delete are refused; the owner id covers both halves. `varsto-rendezvous` `selftest`: a classical-only put is refused with `bad_signature`.
+
+## 92. Device key rotation: stable device id and the `device-key` record
+
+A device can replace its signing key (K6) and its key-exchange key (K8) without leaving the vault, for hygiene or to move to a newer algorithm set. Work package 5 of the crypto plan; builds on section 88's registry.
+
+**Stable device id.** A device id is the first 16 bytes of BLAKE3 of the K6 public key the device enrolled with (the *enrolment key*), not of the key it signs with today. A `device` record therefore carries `enrol_sign_pub` besides `sign_pub` and `kem_pub` (the keys in force); its check is `id == BLAKE3(enrol_sign_pub)[..16]`, so a record cannot be written for someone else's id. Hashing the enrolment K6 alone, not the K6 and K8 together, is deliberate: a K8 is authenticated by the K6 that signs its device record and by the rotation chain below, so putting it in the id would add no security and would change every place that derives an id from a request code or a pairing hello. The record is signed by `sign_pub`, so the acceptance rule no longer ties the embedded key to the id (`record::accept` leaves that to the body's check and to the registry).
+
+**The `device-key` record** (kind 31, `vault/device-keys/<device>/`, key_id `registry@<e>`, vault-wide, numbered 1, 2, ... in rotation order). The body carries the device, the rotation number (equal to the record's number), the K6 it replaces, the new K6 and K8 public keys with their algorithm tags (`sig_alg` and `kem_alg` from section 88's registry, only the current ids pass), the stream cut-offs (below), a stamp and `prev_signature`. Two signatures make a rotation: the envelope is signed by the NEW K6 (the key the body carries, as a `device` record is), and `prev_signature` is the old K6's signature over `aad("device-key-rotation", [vault, device, rotation, prev K6, new K6, new K8, algorithm tags, cut-offs, stamp])`. A record with either signature missing, wrong, or made by another key is refused (`Junk::BadSignature` or `Junk::BadBody`). A removed device's `Trust::may_write` is false for it.
+
+**The chain.** `DeviceRegistry::rebuild` starts from the enrolment key and applies the `device-key` records in number order: each must be numbered after the one before, name the key in force as the key it replaces, and fit. A gap, or a link that does not fit, ends the chain there. A fork (two different records under one number) freezes the device: neither record counts and no key of the device is in force (`DeviceRegistry::is_frozen`) until an endorsement picks one (below). Order of arrival and storage position decide nothing: a device that joins later and reads a storage a thief can write reaches the same answer as the others. `DeviceRegistry.devices` holds one record per device with the keys the chain gives; of the `device` records the newest one written with the key in force counts, and a `device` record signed by an older key of the chain changes nothing about the keys (it counts only when no newer one exists, with the keys in force put in its place). The chain is the only source of keys: an old-key `device` record with another K8 is not adopted.
+
+**Cut-off.** The old key keeps what it signed and signs nothing new. `cuts` lists, per stream the device wrote (`kind`, `scope`, `epoch`, `recipient`), the end of the run of numbers from 1 that hold a record the key in force then signed (`rotation::all_stream_cuts`, read from the storages; a number held by junk ends the run, as in a revocation's `registry_cuts`). `Trust::signer_keys_at` gives the acceptance rule the key per record: for a stream named by its device, the key of the first era whose cut-off reaches the number, else the key in force; for the numbered kinds (vault and folder epochs, one record per number) the same: their cut-off, listed under kind `epoch` (scope: the vault) and `share-epoch` (scope: the folder), is the highest epoch number the device signed there with any key it had, and a higher number verifies only under the key in force. A number above the cut-off, or in a stream the old key never wrote, verifies only under the new key. Ledger batches are verified the same way (`Engine::batch_signer3`).
+
+**Tips.** Every cut-off comes with a tip, the body hash of the record that ends it (`tips` in the body, covered by the old key's signature). On read, a record at the cut that holds another body hash freezes the device like a fork, but only when the key of that era signed it (bytes anyone could write freeze nothing; the signature check is remembered per record), so the old key cannot swap the last record it signed. Records below the cut are not individually pinned.
+
+**Endorsement** (kind 32, `device-key-endorsement`, `vault/device-key-endorsements/<endorser>/`). A rotation cannot be told from a thief's by its signatures alone: the thief holds the retired key and can write a rotation that both keys sign. When the vault has another registered device that is not removed (and, in an organization, is an administrator), a rotation counts only when such a device wrote an endorsement naming the rotation's number and its record hash (`device endorse-rotation <device>`, `Membership::endorse_rotation`; the endorser compares the new key's fingerprint with the device's owner first; the endorsement is not automatic, since an endorser that signed whatever it saw would let the thief race the owner). The rotating device writes the record, waits (`rotate-keys` says so and keeps its pending keys), and finishes when run again after the endorsement. Endorsements verify under the endorser's key in force at the endorsement's number (the registry is rebuilt with the endorsements read until nothing changes, bounded by the number of rotations), so a retired key of the endorser, a stolen enrolment key included, cannot endorse above the cut-off its rotation declared, and an endorser that has rotated endorses with its new key. An endorsement that names a record nobody holds changes nothing; one that names a record while the number holds only a different one, or two endorsed records under one number, freezes that device. A removed endorser's endorsements made within the cut-off its removal recorded (`registry_cuts` lists the endorsement stream) stay valid, so removing the endorser does not undo a rotation or bring the retired key back; a rotation that needs an endorsement stays pending, never accepted, while the only other devices are removed. An endorser of the rotating device itself is refused. Residual: in a vault without an organization a thief who holds the vault key can enrol a fake device that endorses his rotation (organizations restrict endorsers to administrators; a lost administrator status makes the rotation pending again); and a vault with one device cannot be protected against a thief who holds the retired key: the rotation then counts without an endorsement. In a two-device vault whose other device was removed the remaining device cannot complete a rotation (its current key keeps working); recovery is to enrol a new device and endorse from it. A removal that lists no cut for the endorsement stream counts none of that device's endorsements (the kind is newer than any such revocation). Endorsements are read off the storages once per registry read and verified again in memory in each round; devices whose keys still change when the rounds end are frozen. Devices do not pin the set of devices they have seen: local memory would differ between devices and late joiners. A thief who also holds the vault key can enrol a device of his own, which then counts as another device in a vault without an organization: the endorsement protects against a retired key plus storage access, not against vault-key theft in such a vault. Key rotation is NOT recovery from a stolen CURRENT key: the thief can rotate first. The remedy is removing the device (`varsto device revoke`).
+
+**Re-anchoring the ledger.** After the keys are swapped the device writes a checkpoint of its own ledger up to its newest batch (`ledger3/checkpoint.rs`'s record, unchanged), signed by the new K6. A device that joins later takes the checkpoint as the stand-in for the batches it covers and anchors it with the batch at its number, which verifies under the old key by the cut-off; devices that already hold the batches keep them.
+
+**Grants re-sealed.** Grants to the rotated device are sealed to its old K8. The device, which holds every folder key in memory at rotation, writes a grant to itself per folder (newest epoch, with the older epochs' keys), sealed to the new K8 (`Membership::rotate_keys`). A grant from a device to itself counts without an owner's say once the device has rotated only if it is signed by the key in force at its number (a retired key's record above the cut is refused) and every key it seals (the newest epoch's, the older ones', K11) equals a key the device already holds: a self-grant never brings a key. What the device holds is what the session had when it rotated and, after a restart, what the keyring holds (the engine hands it to the session as held); a removed device's self-grant does not count. Grants other devices wrote to the old K8 cannot be opened any more and are not counted as refused records for a rotated device.
+
+**Revoked devices.** `Membership::rotate_keys` and `Engine::rotate_device_keys` refuse a device that was removed from the vault. A removal's cut-offs (`registry_cuts`) now include the `device-key` stream, so a rotation a removed device writes after its removal is past the cut-off and is ignored by every device that read the revocation, and one it wrote before stays.
+
+**Interface.** `varsto device rotate-keys --yes` (the running service does it over `POST /api/device/rotate-keys` with the passphrase, which seals the new key file; a wrong one is refused before anything is written). The new keys are kept in `rotation-pending.enc` until the records are out and `keys.enc` and `vault-keys.enc` are rewritten, so a run that stopped part-way finishes at the next try. The ledger and the membership records must be on the storages before the cut-offs are read; the command refuses while a storage lacks the device's batches. `Engine::device_key_state` tells how often a device rotated and which key is in force.
+
+**Limits.** A member device of another person's vault (section 77.6) is identified by the keys in its request code; rotating the keys of such a device is not supported, and a member's view of a rotated device of the owner's vault verifies only its current key. Batches fetched from peers (`p2p_catch_up`) are verified with the key in force. The old K8 secret is not kept after a rotation: what was sealed to it (old grants on the storages) can be read by whoever holds it, which a rotation cannot change.
+
+**Tests.** `membership3::tests` (`a_competing_rotation_freezes_the_device_until_an_endorsement_picks_one` with the late joiner that sees a thief-overwritten record, `a_retired_key_signs_epochs_only_up_to_the_cut_off_in_the_rotation`, the self-grant checks inside the first test, `a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off`, `a_rotation_signed_by_one_key_only_is_refused`, `a_removed_device_cannot_rotate_its_keys`) and `crates/varsto-core/tests/rotation.rs` (three devices rotate, peers accept the new and refuse the old key after the cut-off, a device that joins later reads the old history; a rotation signed by only one key is refused; a removed device cannot rotate).
+
+**Known follow-ups (separate change).** (1) Pin the rotation by hash against an overwritten rotation record plus a second endorsement. (2) Cache verified tips per rotation hash, so a registry read does not fetch each cut's record again. Organization vaults (endorsers are administrators) are not affected by (1); the non-organization residual above stays.
+
