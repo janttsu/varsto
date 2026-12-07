@@ -16,8 +16,25 @@ Work package 6 of the crypto plan (spec section 93, `docs/api-letters.md`), stac
 - Review fixes: `Card.proofs` (per-device proof of possession, engine card lists only this device), revoked devices excluded, `accepts_update` refuses a changed device set, rendezvous registry keyed `(Kind, Tag)` with `put_from` source quotas, `Book.invalid` list, quarantine per-key cap and `flagged` (`quarantine keep`), `letters_cmd::clean` for terminal output.
 - Not verified: Android/iOS builds, a real public rendezvous server, the Contacts page in a browser (JS syntax checked, strings covered by `interface_translations_cover_the_page`, no screenshot).
 
-||||||| 34d63b50
-=======
+## Branch `feat/android-updater` (2026-12-02)
+
+Android updates itself: `crates/varsto-cli/src/apk_update.rs` (service side:
+looks, downloads to `exports/updates`, verifies, reports; never installs),
+`apps/android/.../AppUpdater.kt` (installs through PackageInstaller after its own
+checks), UI in Settings, Updates. Channel is the user's choice (`update-channel-choice`):
+release (signed manifest + GitHub cross-check, `varsto-<v>-android.apk`) or daily (newer of the
+daily list `varsto-daily-android-debug.apk` and the fast list `varsto-fast-android-arm64.apk`,
+both daily key, trusted comment `channel:daily|fast`). The daily APK is the release-signed build
+(same cert), so it installs over releases. The fast pre-release comes from PR #172 and may not exist yet
+(a missing fast list is not an error). Android has no curl: `update.rs` `Curl` uses ureq there.
+Installed build identity: SHA-256 of the installed APK (`VARSTO_APK_PATH`, set by VarstoService).
+Not built or run here: all Kotlin (no SDK), so CI is the first compile; needs a real-device test of
+the install session, the confirmation dialog, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, the notification
+button and the service restart after `MY_PACKAGE_REPLACED` (a dataSync foreground service started from a
+receiver on Android 14/15). Rust: 16 unit tests in `apk_update.rs`. Lab run `VARSTO_ANDROID_UPDATER=1`
+exercises the routes on a desktop. Known gap: the installed build is unknown after a release/sideload
+install, so a stale daily list may be offered; the app then shows "older" and refuses.
+
 ## Branch `feat/credential-warning-all-devices` (2026-12-03)
 
 Phase 0 of `docs/plans/share-storage-to-devices.md`: the removal warning for
@@ -886,8 +903,7 @@ two branches added functions at the same place (both kept).
 - #120 `fix/share-request-keys-sealed`: a pending share request's K6/K8
   keys are sealed under the device passphrase (`share-request.enc`;
   review CRYPTO-2). `share request` asks for the passphrase and `share
-  accept` needs the same one; a clear `share-request.json` of alpha.16 is
-  sealed and removed by the next read. The organization request
+  accept` needs the same one. The organization request
   (`org.rs`, `org-request.enc`) is sealed the same way on the branch
   `fix/org-request-sealed`.
 

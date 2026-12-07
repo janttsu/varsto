@@ -15,6 +15,7 @@ use varsto_core::Engine;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+mod apk_update;
 mod backup;
 mod desktop;
 mod device_name;

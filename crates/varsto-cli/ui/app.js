@@ -3497,6 +3497,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   var updateInfo = null;
   function checkUpdate() {
     if (!token) { return; }
+    if (androidUpdates) { refreshAndroidUpdate(); return; }
     api("GET", "/api/update/check").then(function (c) {
       updateInfo = c;
       var note = $("update-note"), btn = $("update");
@@ -3509,7 +3510,100 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   setTimeout(checkUpdate, 3000);
   setInterval(checkUpdate, 6 * 3600 * 1000);
+  // Android: the service downloads and verifies a package, the app installs it (Settings, Updates).
+  // The channel (Release or Daily) is the user's choice; see docs/user-guide.md.
+  var androidUpdates = false, androidUpd = null, installPoll = null;
+  function updLine(label, value) {
+    var dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = label; dd.textContent = value; dd.style.marginLeft = "0";
+    $("update-lines").appendChild(dt); $("update-lines").appendChild(dd);
+  }
+  function updBlocked(code) {
+    if (code === "older_version") { return "This package is older than the installed app and cannot be installed."; }
+    if (code === "other_certificate") { return "This package is signed with another certificate than the installed app and was refused."; }
+    return "This package cannot be installed.";
+  }
+  function installFailure(st) {
+    if (st === "needs_permission") { return "Allow Varsto to install updates first."; }
+    if (st === "sha256_mismatch") { return "The package changed after it was checked; it was not installed."; }
+    if (st === "busy") { return "A sync kept running; try again when it has finished."; }
+    if (st === "aborted") { return "The installation was cancelled."; }
+    if (st === "no_service" || st === "not_ready" || st === "no_file") { return "There is no verified package to install."; }
+    return "The installation failed.";
+  }
+  // The status line and buttons of Settings → Updates and the card on the overview.
+  function renderAndroidUpdate(s) {
+    var lines = $("update-lines"); lines.textContent = "";
+    var state = $("update-state"), go = $("update-go"), note = $("update-note"), btn = $("update");
+    var ins = s.install || {}, text = "", action = null;
+    updLine("Installed version", s.installed_version + (s.installed_build ? " (" + s.installed_build + ")" : ""));
+    if (s.available) { updLine("Available build", s.available.build + " (" + s.available.source + ")"); }
+    if (s.checked_utc) { updLine("Last checked", new Date(s.checked_utc * 1000).toLocaleString()); }
+    if (ins.state === "waiting") { text = "Waiting for the sync to finish, then installing."; }
+    else if (ins.state === "starting" || ins.state === "verifying" || ins.state === "installing") { text = "Installing…"; }
+    else if (ins.state === "confirm") { text = "Android is asking for your confirmation."; }
+    else if (ins.state === "done") { text = "Updated. Varsto restarts."; }
+    else if (s.running && s.state === "downloading") { text = "Downloading…"; }
+    else if (s.running) { text = "Checking…"; }
+    else if (s.newer && s.verified) {
+      if (s.blocked) { text = updBlocked(s.blocked); }
+      else if (!s.can_install) { text = "Downloaded and verified. Varsto needs your permission to install it."; action = "allow"; }
+      else { text = "Downloaded and verified."; action = "install"; }
+    } else if (s.newer) {
+      text = s.waiting_for_unmetered ? "An update is available. It waits for Wi-Fi; download it now if you like." : "An update is available.";
+      action = "download";
+    } else if (s.error) { text = "The last check failed."; }
+    else if (s.checked_utc) { text = "Up to date."; }
+    if (!s.running && ins.state && ["failed", "aborted", "sha256_mismatch", "busy", "needs_permission", "error", "no_service", "not_ready", "no_file", "older_version", "other_certificate"].indexOf(ins.state) >= 0 && !action) { text = installFailure(ins.state); }
+    state.textContent = text;
+    if (s.error && !s.newer) { var e = document.createElement("div"); e.className = "muted small"; e.textContent = s.error; state.appendChild(e); }
+    var label = action === "install" ? "Install update" : action === "allow" ? "Allow installing updates" : "Download update";
+    go.dataset.action = action || "";
+    go.textContent = label; go.classList.toggle("hidden", !action);
+    if (s.newer && action) { note.textContent = "A new Varsto build is available."; note.classList.remove("hidden"); btn.textContent = label; btn.classList.remove("hidden"); btn.dataset.action = action; }
+    else { note.classList.add("hidden"); btn.classList.add("hidden"); }
+    updateInfo = { newer: !!s.newer, latest: s.available ? s.available.build : s.installed_version, current: s.installed_version };
+    $("update-channel").value = s.channel;
+    var busyNow = s.running || ["starting", "verifying", "installing", "waiting", "confirm"].indexOf(ins.state) >= 0;
+    if (busyNow && !installPoll) { installPoll = setTimeout(function () { installPoll = null; refreshAndroidUpdate(); }, 2000); }
+  }
+  function refreshAndroidUpdate() {
+    if (!androidUpdates) { return; }
+    var s; try { s = JSON.parse(droid.updateStatus()); } catch (e) { return; }
+    if (!s.service) { return; }
+    androidUpd = s; renderAndroidUpdate(s);
+  }
+  function androidUpdateAction(action) {
+    if (action === "allow") { droid.updateAllowInstalls(); return; }
+    if (action === "install") {
+      confirmBox("Install the update now? Varsto restarts afterwards.", { title: "Update Varsto", ok: "Install" }).then(function (yes) {
+        if (!yes) { return; }
+        var r = {}; try { r = JSON.parse(droid.updateInstall()); } catch (e) {}
+        if (!r.ok) { $("update-state").textContent = installFailure(r.state); }
+        setTimeout(refreshAndroidUpdate, 500);
+      });
+      return;
+    }
+    api("POST", "/api/update", { action: "download" }).then(function () { setTimeout(refreshAndroidUpdate, 800); }).catch(function (e) { log("error: " + e.message); });
+  }
+  function startAndroidUpdates(on) {
+    if (!on) { return; }
+    androidUpdates = true;
+    $("update-android").classList.remove("hidden");
+    $("auto-update-label").textContent = "Check for updates automatically";
+    $("auto-update-note").textContent = "The service looks for updates in the background and downloads them on Wi-Fi or another unmetered network; you decide when to install.";
+    $("update-channel").onchange = function () {
+      api("POST", "/api/update/settings", { channel: $("update-channel").value }).then(function () { setTimeout(refreshAndroidUpdate, 1000); }).catch(function (e) { log("error: " + e.message); });
+    };
+    $("update-check").onclick = function () {
+      api("POST", "/api/update", { action: "check" }).then(function () { setTimeout(refreshAndroidUpdate, 600); }).catch(function (e) { log("error: " + e.message); });
+    };
+    $("update-go").onclick = function () { androidUpdateAction($("update-go").dataset.action); };
+    setInterval(refreshAndroidUpdate, 60000);
+    refreshAndroidUpdate();
+  }
   $("update").onclick = function () {
+    if (androidUpdates) { androidUpdateAction($("update").dataset.action); return; }
     var c = updateInfo; if (!c) { return; }
     if (!c.available) { window.open(c.download_page, "_blank", "noopener"); return; }
     confirmBox("Install Varsto " + c.latest + " now? Varsto restarts afterwards.", { title: "Update Varsto", ok: "Install" }).then(function (yes) {
@@ -3533,7 +3627,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }).catch(function (e) { log("update failed: " + e.message); busy(false); });
   };
   // Daily check and automatic installation (off: only the button above, when a version is out).
-  api("GET", "/api/update/settings").then(function (r) { $("auto-update").checked = !!r.auto; }).catch(function () {});
+  api("GET", "/api/update/settings").then(function (r) { $("auto-update").checked = !!r.auto; startAndroidUpdates(!!(r.android && droid && droid.updateStatus)); }).catch(function () {});
   $("auto-update").onchange = function () { api("POST", "/api/update/settings", { auto: $("auto-update").checked }).catch(function (e) { log("error: " + e.message); }); };
   $("quit").onclick = function () {
     confirmBox("Folders stop syncing until the service is started again.", { title: "Quit Varsto?", ok: "Quit", danger: true }).then(function (yes) {
@@ -6428,7 +6522,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     setTimeout(function () { a.focus(); try { a.setSelectionRange(pos, pos); } catch (e) { /* not every type has a selection */ } }, 60);
   }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { refocusNumberField(); } });
-  window.varstoResumed = function () { refocusNumberField(); refreshAllFiles(); if (document.body.dataset.view === "app") { refreshStatus(); } takeLink(); };
+  window.varstoResumed = function () { refreshAndroidUpdate(); refocusNumberField(); refreshAllFiles(); if (document.body.dataset.view === "app") { refreshStatus(); } takeLink(); };
   window.addEventListener("focus", function () { if (document.body.dataset.view && document.body.dataset.view !== "unlock") { takeLink(); } });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { refreshAllFiles(); } trafficWatch(); activityWatch(); });
 
