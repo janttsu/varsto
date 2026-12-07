@@ -42,6 +42,7 @@ mod remember;
 mod restic;
 mod service;
 mod sse;
+mod storage_share;
 mod torrent;
 mod trash;
 mod tray;
@@ -1242,6 +1243,8 @@ enum ServiceCmd {
 
 #[derive(Subcommand)]
 enum StorageCmd {
+    #[command(flatten)]
+    Share(storage_share::ShareCmd),
     /// Add a local directory (local disk, removable disk or network mount).
     AddLocal {
         name: String,
@@ -2108,7 +2111,7 @@ fn vault_key_from_text(text: &str) -> Result<zeroize::Zeroizing<String>> {
 }
 
 /// Read one line from the terminal after `prompt` (empty when none).
-fn ask_line(prompt: &str) -> Result<String> {
+pub(crate) fn ask_line(prompt: &str) -> Result<String> {
     use std::io::{BufRead, Write};
     eprint!("{prompt}");
     std::io::stderr().flush()?;
@@ -3630,6 +3633,9 @@ fn run(cli: &Cli) -> Result<()> {
             }
         }
         Cmd::Storage { cmd } => {
+            if let StorageCmd::Share(share) = cmd {
+                return storage_share::run(cli, &home, share);
+            }
             if let StorageCmd::Set { name, min_free } = cmd {
                 // Through the running service when there is one: its own
                 // copy of the configuration takes the change at once.
@@ -3821,7 +3827,7 @@ fn run(cli: &Cli) -> Result<()> {
                     *clear,
                     *measure,
                 )?,
-                StorageCmd::Set { .. } => unreachable!("handled above"),
+                StorageCmd::Set { .. } | StorageCmd::Share(_) => unreachable!("handled above"),
                 StorageCmd::MarkRotated { name } => {
                     engine.mark_credentials_rotated(name)?;
                     println!("{name}: credentials marked as replaced");

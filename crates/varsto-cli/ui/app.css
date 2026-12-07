@@ -1335,3 +1335,14 @@ body[data-mobile="1"] .nt-card { max-height: 92vh; }
 .rich-bar { margin-bottom: 6px; }
 .rich-body, .letter-plain { white-space: normal; overflow-wrap: anywhere; margin: 6px 0; }
 .letter-plain { white-space: pre-wrap; }
+
+/* Giving a storage to another device: the six words are the point of the card. */
+.share-item { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
+.share-item .li-title { margin-bottom: 6px; }
+.share-words { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; margin: 10px 0; font-size: 1.5rem; font-weight: 600; line-height: 1.3; text-align: center; }
+.share-words span { overflow-wrap: anywhere; }
+.share-item .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+@media (max-width: 640px) {
+  .share-words { font-size: 1.35rem; }
+  .share-item .buttons button { flex: 1 1 100%; }
+}

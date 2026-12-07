@@ -18,6 +18,28 @@ Work package 6 of the crypto plan (spec section 93, `docs/api-letters.md`), stac
 - Open after the second review (spec 93.8): a contact keeps sealing to the card of a device that was removed later, until the person hands out a new code (no vault-signed card, no withdrawal); a contact's card names the server this device then talks to (outbound requests to a host the contact chose); a pool kept full by many separate networks answers `full` to newcomers and takes from holders above the floor first; users of one /24, /48 or /32 share a quota; a multi-device card above 16 KiB counts for its real size. The client treats `full` like any failed put: the outbox retries on the next cycle for 7 days.
 - Not verified: Android/iOS builds, a real public rendezvous server, the Contacts page in a browser (JS syntax checked, strings covered by `interface_translations_cover_the_page`, no screenshot).
 
+## Branch `feat/share-storage` (2026-12-03)
+
+Phases 1 and 2 of `docs/plans/share-storage-to-devices.md` (the owner's
+decisions are in its section 0 and override the rest): giving an S3 storage
+to another device, started from either side, approved by typing the six words
+the asking device shows (the approving side is never served the expected
+words; the engine compares them with `words_match`, as pairing does). Core: `storage_share.rs` (wire types, words, sealing,
+`sendable_spec`, state files, views) and `engine/storage_share.rs` (all
+operations, `storage_share_round` after `pull_messages` in every sync round,
+grant application). New record kinds 40 `storage-request` (registry key,
+newest seq wins) and 41 `storage-grant` (`kem:<recipient>` key, one record
+per grant). CLI `varsto storage share|request|requests|approve|deny|cancel|accept|decline`
+(`crates/varsto-cli/src/storage_share.rs`), local API `/api/storage/share...`
+in `desktop.rs`, service watcher `watch_storage_requests`, UI cards and
+dialogs in `ui/app.js`. Tests: `crates/varsto-core/tests/storage_share.rs`
+(two in-process devices over `rclone serve s3`, skipped without rclone: both
+start directions, wrong words, expiry, one use, wrong bucket identity,
+organization rules, removed device) and
+`crates/varsto-cli/tests/storage_share_cli.rs`. Not done: phase 3 (refresh of
+a rotated secret has the engine path and `--refresh`, no UI polish); the
+Android app only gets the shared web UI and was not built or run here.
+
 ## Branch `feat/android-updater` (2026-12-02)
 
 Android updates itself: `crates/varsto-cli/src/apk_update.rs` (service side:
@@ -426,16 +448,6 @@ Work package 4 of the crypto plan (spec section 91), stacked on `feat/format4-co
 - Rendezvous (`rendezvous/proto.rs`): `VERSION` 2, owner = hybrid. The owner key stays one `ed25519_dalek::SigningKey` (the ML-DSA half is derived from its seed), so `client.rs` and `keys.rs` signatures did not change; the wire carries `owner` (id), `owner_key` and `sig` as base64 blobs. `MAX_CONTROL_MSG` is 128 KiB. The server crate now depends on `ml-dsa` directly.
 - Not done: nothing in `client.rs` (the work package 3 branch owns it); the self-hosted server and clients must be updated together because the protocol version changed.
 
-
-## Branch `feat/device-key-rotation` (2026-12-03)
-
-Work package 5 of the crypto plan: device key rotation, on top of `feat/format4-core` (retarget the PR to `main` once that merges). Spec section 92.
-
-- A device id is `BLAKE3(enrolment K6)[..16]` (the K8 is not hashed in on purpose, see the spec). `DeviceRecord` carries `enrol_sign_pub`; `record::accept` no longer ties a `device` record's embedded key to the id (the body's check does), and gained the defaulted `RecordTrust::signer_keys_at` hook, the one edit outside this package's files besides `record/kinds.rs` (new kind `DeviceKey` = 31) and `record/tests.rs`.
-- `membership3/rotation.rs` has the body, the two signatures and `all_stream_cuts`; `DeviceRegistry::rebuild` builds the key chain (`eras`, `rotations_of`, `signing_key_at`, `signing_keys`) and is re-run after a read of the revocations (a removed device's rotations count up to its cut-off, which `signed_stream_cuts` now lists for `vault/device-keys/`). `Membership::rotate_keys` writes the rotation, the device record and a self-grant per folder; `Membership::open_as` takes the stable id (the engine passes `me3()`; `open_with_admins` still derives it from the key).
-- Engine: `engine/rotation.rs` (`rotate_device_keys`, pending keys in `rotation-pending.enc`, `reanchor_ledger3`, `device_key_state`), ledger code takes the key in force per batch (`batch_signer3`, `own_signing_keys3`). CLI `device rotate-keys`, API `POST /api/device/rotate-keys`.
-- Not done: member devices of other people's vaults (their ids come from the request code's keys); `p2p_catch_up` and member views verify peer batches with the key in force only (leave to the transport package: a TODO, `engine/p2p3.rs` and `p2p/**` are untouched); vault grants are not re-sealed (the vault keys are held locally); no UI button yet.
-- Tests: `membership3::tests` (three rotation tests), `crates/varsto-core/tests/rotation.rs` (slow: each engine start unlocks with 256 MiB Argon2id).
 
 ## Branch `feat/device-key-rotation` (2026-12-03)
 
