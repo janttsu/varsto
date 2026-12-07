@@ -227,7 +227,12 @@ impl PassphraseParams {
     /// of times. Release builds, the only ones published, never do; a test of
     /// the default calls [`PassphraseParams::desktop`].
     pub fn new() -> Self {
-        if cfg!(any(target_os = "android", target_os = "ios", test, debug_assertions)) {
+        if cfg!(any(
+            target_os = "android",
+            target_os = "ios",
+            test,
+            debug_assertions
+        )) {
             Self::with_memory(ARGON2_M_KIB)
         } else {
             Self::desktop()
