@@ -221,11 +221,13 @@ pub struct PassphraseParams {
 
 impl PassphraseParams {
     /// Parameters for a new key file: the desktop default (256 MiB, t=3)
-    /// on desktops and servers, the 64 MiB floor on phones. This crate's own
-    /// unit tests use the floor so that the suite stays quick; a test of the
-    /// default calls [`PassphraseParams::desktop`].
+    /// on desktops and servers, the 64 MiB floor on phones. Debug builds use
+    /// the floor too, so that the test suites stay quick: the integration
+    /// tests and the tests that run the `varsto` binary derive a key hundreds
+    /// of times. Release builds, the only ones published, never do; a test of
+    /// the default calls [`PassphraseParams::desktop`].
     pub fn new() -> Self {
-        if cfg!(any(target_os = "android", target_os = "ios", test)) {
+        if cfg!(any(target_os = "android", target_os = "ios", test, debug_assertions)) {
             Self::with_memory(ARGON2_M_KIB)
         } else {
             Self::desktop()
