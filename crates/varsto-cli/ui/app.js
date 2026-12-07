@@ -501,6 +501,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     document.querySelectorAll(".tabbar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === tab) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     if (document.body.dataset.view === "app") { $("pagetitle").textContent = pageTitle(page); }
     if (page === "letters") { loadLetters(true); }
+    if (page === "storages" && lastStatus) { loadShare(); }
     if (page === "peers") { loadP2p(); }
     if (page === "organization") { loadOrg(); }
     if (page === "backups") { loadBackups(); }
@@ -1860,7 +1861,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       });
       $("storages-empty").classList.toggle("hidden", s.storages.length > 0);
       loadKnownStorages();
-      loadShare();
+      if (currentPage === "storages") { loadShare(); }
       loadStorageCosts();
       loadStorageUsage();
       renderPools(s.storages);

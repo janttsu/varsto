@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import example_data  # noqa: E402
 
 from PIL import Image
+from playwright.sync_api import TimeoutError as PWTimeout
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser()
@@ -58,6 +59,63 @@ def url(dev):
 _IMGS = "Array.from(document.querySelectorAll('#files img.thumb, #files .mrow-thumb img'))"
 THUMBS = (f"{_IMGS}.length >= 3 && {_IMGS}.every(i => i.complete && i.naturalWidth > 0)")
 
+
+ROWS2 = "#folders tbody tr:nth-child(2)"
+
+
+def with_reload(pg, what, fn, tries=3):
+    """Run fn() (a wait on the page); if it times out, reload the page and try again.
+    A slow or busy service only needs a second look: the page is rebuilt from caches."""
+    for n in range(1, tries + 1):
+        try:
+            return fn()
+        except PWTimeout:
+            print(f"[ui-shots] {what}: timeout (try {n}/{tries})", flush=True)
+            if n == tries:
+                raise
+            pg.reload()
+
+
+def wait_rows(pg, what, selector=ROWS2, timeout=25000, tries=3):
+    """Wait for the folder rows of the first page, reloading a slow page."""
+    return with_reload(pg, what, lambda: pg.wait_for_selector(selector, timeout=timeout), tries)
+
+
+def thumbs_state(pg):
+    try:
+        return pg.evaluate(f"""() => {{
+            const imgs = {_IMGS};
+            return {{
+                imgs: imgs.map(i => [(i.getAttribute('src') || '').slice(0, 40), i.complete,
+                                     i.naturalWidth, Math.round(i.getBoundingClientRect().top)]),
+                icons: document.querySelectorAll('#files .icon').length,
+                rows: document.querySelectorAll('#files tbody tr').length,
+            }};
+        }}""")
+    except Exception as e:  # the page may be mid-reload
+        return f"unavailable: {e}"
+
+
+def wait_thumbs(pg, what, tries=3, per=25000, reopen=None):
+    """Wait until the thumbnails of the Files list have loaded. They load lazily and a
+    busy service can make one give up for good, after which THUMBS can never become
+    true: dump the state, reload the page (thumbnails come from a cache) and retry.
+    reopen() brings the page back to the Photos list after a reload."""
+    for n in range(1, tries + 1):
+        try:
+            pg.evaluate(f"() => {_IMGS}.forEach(i => i.scrollIntoView({{block: 'nearest'}}))")
+            pg.wait_for_function(THUMBS, timeout=per)
+            return
+        except PWTimeout:
+            print(f"[ui-shots] {what}: thumbnails not loaded (try {n}/{tries}): {thumbs_state(pg)}", flush=True)
+            if n == tries:
+                raise
+            pg.reload()
+            wait_rows(pg, "folder rows after reload", "#folders tbody tr", per, 2)
+            if reopen:
+                reopen()
+            pg.wait_for_selector("#files tbody tr:nth-child(3)", timeout=per)
+
 with sync_playwright() as p:
     exe = os.environ.get("CHROMIUM")
     b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
@@ -74,7 +132,7 @@ with sync_playwright() as p:
         c = ctx(scheme, scale=1)
         pg = c.new_page()
         pg.goto(url("laptop"))
-        pg.wait_for_selector("#folders tbody tr:nth-child(2)", timeout=60000)
+        wait_rows(pg, "folder rows")
         time.sleep(2)
         pg.screenshot(path=f"{out}/desktop-overview-{scheme}.png")
         c.close()
@@ -96,7 +154,7 @@ with sync_playwright() as p:
         # No event stream here: its live traffic events would replace the example.
         pg.route("**/api/events*", lambda r: r.abort())
         pg.goto(url("laptop"))
-        pg.wait_for_selector("#folders tbody tr:nth-child(2)", timeout=60000)
+        wait_rows(pg, "folder rows")
         pg.wait_for_selector("#wherecard:not(.hidden)", timeout=60000)
         time.sleep(1.5)
         pg.query_selector("#wherecard").screenshot(path=f"{out}/desktop-where-{scheme}.png")
@@ -116,7 +174,7 @@ with sync_playwright() as p:
         c = ctx(scheme, scale=1)
         pg = c.new_page()
         pg.goto(url("laptop"))
-        pg.wait_for_selector("#folders tbody tr:nth-child(2)", timeout=60000)
+        wait_rows(pg, "folder rows")
         # The organization page of the same vault (the laptop is its administrator).
         pg.click(".sidebar .nav-item[data-nav=organization]")
         pg.wait_for_selector("#org-users li", timeout=60000)
@@ -132,7 +190,7 @@ with sync_playwright() as p:
                                                               body=json.dumps(example_data.import_jobs())))
             pg.route("**/api/events*", lambda r: r.abort())
             pg.goto(url(dev))
-            pg.wait_for_selector("#folders tbody tr", timeout=60000)
+            wait_rows(pg, "folder rows", "#folders tbody tr")
             pg.evaluate("() => { try { sessionStorage.setItem('varsto-import-kind', 'youtube'); } catch (e) {} }")
             if dev == "laptop":
                 pg.click(".sidebar .nav-item[data-nav=import]")
@@ -151,10 +209,10 @@ with sync_playwright() as p:
         c = ctx(scheme)
         pg = c.new_page()
         pg.goto(url("laptop"))
-        pg.wait_for_selector("#folders tbody tr:nth-child(2)", timeout=60000)
+        wait_rows(pg, "folder rows")
         pg.click(".tree-item[data-folder=Photos]")
         pg.wait_for_selector("#files tbody tr:nth-child(3)")
-        pg.wait_for_function(THUMBS, timeout=60000)
+        wait_thumbs(pg, "desktop Photos", reopen=lambda: pg.click(".tree-item[data-folder=Photos]"))
         pg.click("#files tbody tr:nth-child(2)")
         pg.wait_for_selector("#filedetails:not(.hidden)")
         pg.wait_for_function("(function(){var i=document.querySelector('#fd-preview img');"
@@ -174,13 +232,16 @@ with sync_playwright() as p:
         c = ctx(scheme, 412, 915)
         pg = c.new_page()
         pg.goto(url("phone"))
-        pg.wait_for_selector("#folders tbody tr", timeout=60000)
+        wait_rows(pg, "folder rows", "#folders tbody tr")
         pg.wait_for_function("document.body.dataset.mobile === '1'")
         pg.click(".tabbar .nav-item[data-nav=files]")
         time.sleep(0.4)
         pg.click(".folder-card[data-folder=Photos]")
         pg.wait_for_selector("#files tbody tr:nth-child(3)")
-        pg.wait_for_function(THUMBS, timeout=60000)
+        wait_thumbs(pg, "mobile Photos", reopen=lambda: (
+            pg.wait_for_function("document.body.dataset.mobile === '1'"),
+            pg.click(".tabbar .nav-item[data-nav=files]"), time.sleep(0.4),
+            pg.click(".folder-card[data-folder=Photos]")))
         time.sleep(0.5)
         pg.screenshot(path=f"{out}/mobile-{scheme}.png")
         c.close()
