@@ -93,6 +93,11 @@ pub struct Config {
     /// Lookup answers that may be on their way to one source address
     /// (a /64 for IPv6) at a time.
     pub lookup_streams_per_ip: usize,
+    /// Blob bytes that all lookup answers on their way may hold together
+    /// (each holds a snapshot of its tag, which may outlive the slots in
+    /// the registry). A lookup that would go over it is answered
+    /// `rate_limited`.
+    pub lookup_held_bytes: usize,
 }
 
 impl Default for Config {
@@ -124,6 +129,7 @@ impl Default for Config {
             lookup_stall: std::time::Duration::from_secs(30),
             lookup_time: std::time::Duration::from_secs(120),
             lookup_streams_per_ip: 8,
+            lookup_held_bytes: 128 << 20,
         }
     }
 }

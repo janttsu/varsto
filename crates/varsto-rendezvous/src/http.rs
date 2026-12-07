@@ -81,29 +81,46 @@ pub struct Shared {
 /// sent or given up: the count per address and the time limits of an
 /// answer bound what all of them can hold.
 #[derive(Default)]
-struct Streams(Mutex<HashMap<[u8; 16], usize>>);
+struct Streams(Mutex<StreamCounts>);
+
+#[derive(Default)]
+struct StreamCounts {
+    /// Answers on their way, per address key.
+    open: HashMap<[u8; 16], usize>,
+    /// Blob bytes all of them hold.
+    bytes: usize,
+}
 
 /// One answer on its way; dropping it gives the place back.
 struct StreamGuard {
     streams: Arc<Streams>,
     key: [u8; 16],
+    bytes: usize,
 }
 
 impl Streams {
-    /// A place for one more answer to `key`, unless `max` are open.
-    fn open(self: &Arc<Self>, key: [u8; 16], max: usize) -> Option<StreamGuard> {
+    /// A place for one more answer to `key` that holds `bytes` of blobs,
+    /// unless `max` are open for that address or all answers together
+    /// would hold more than `cap` bytes. An empty answer holds nothing
+    /// and is never refused for `cap`.
+    fn open(
+        self: &Arc<Self>,
+        key: [u8; 16],
+        max: usize,
+        bytes: usize,
+        cap: usize,
+    ) -> Option<StreamGuard> {
         let mut m = self.0.lock().unwrap();
-        let n = m.entry(key).or_insert(0);
-        if *n >= max {
-            if *n == 0 {
-                m.remove(&key);
-            }
+        let n = m.open.get(&key).copied().unwrap_or(0);
+        if n >= max || (bytes > 0 && m.bytes.saturating_add(bytes) > cap) {
             return None;
         }
-        *n += 1;
+        m.open.insert(key, n + 1);
+        m.bytes += bytes;
         Some(StreamGuard {
             streams: self.clone(),
             key,
+            bytes,
         })
     }
 }
@@ -111,10 +128,11 @@ impl Streams {
 impl Drop for StreamGuard {
     fn drop(&mut self) {
         let mut m = self.streams.0.lock().unwrap();
-        if let Some(n) = m.get_mut(&self.key) {
+        m.bytes = m.bytes.saturating_sub(self.bytes);
+        if let Some(n) = m.open.get_mut(&self.key) {
             *n = n.saturating_sub(1);
             if *n == 0 {
-                m.remove(&self.key);
+                m.open.remove(&self.key);
             }
         }
     }
@@ -625,14 +643,6 @@ async fn lookup(
     if let Err(e) = l.verify() {
         return refuse(&shared, e);
     }
-    // Only so many answers on their way to one address: each holds a
-    // snapshot until it is sent or given up (below).
-    let Some(open) = shared
-        .lookup_streams
-        .open(crate::limits::ip_key(ip), shared.cfg.lookup_streams_per_ip)
-    else {
-        return refuse(&shared, ErrorCode::RateLimited);
-    };
     // A lookup needs no key, so it is budgeted by the asker's address only
     // (above): a budget per tag could be spent by anyone who knows the tag.
     // The snap shares the registry's blobs. The JSON is written as the
@@ -643,6 +653,18 @@ async fn lookup(
         .lock()
         .unwrap()
         .lookup_snap(l.kind, &l.tag.0, unix_now());
+    // Only so many answers on their way to one address, and only so many
+    // bytes of blobs held by all answers together: each holds its snap
+    // until it is sent or given up (below).
+    let held: usize = snap.slots.iter().map(|s| s.blob.len()).sum();
+    let Some(open) = shared.lookup_streams.open(
+        crate::limits::ip_key(ip),
+        shared.cfg.lookup_streams_per_ip,
+        held,
+        shared.cfg.lookup_held_bytes,
+    ) else {
+        return refuse(&shared, ErrorCode::RateLimited);
+    };
     // A reader that stops reading, or reads slowly, must not hold the
     // snap (the blobs of slots that may be long gone) for as long as it
     // keeps the connection: a task hands the chunks over one at a time
@@ -1028,7 +1050,7 @@ mod tests {
         // One answer at a time for this address.
         let streams = Arc::new(Streams::default());
         let key = [7u8; 16];
-        let place = || streams.open(key, 1);
+        let place = || streams.open(key, 1, 100, 1000);
         let open = place().unwrap();
         let held = Arc::new(());
         let (tx, mut rx) = mpsc::channel::<Bytes>(1);
@@ -1100,22 +1122,39 @@ mod tests {
     }
 
     #[test]
-    fn only_so_many_lookup_answers_are_open_for_one_address() {
+    fn only_so_many_lookup_answers_are_open_for_one_address_and_hold_so_much() {
         let s = Arc::new(Streams::default());
         let (a, b) = ([1u8; 16], [2u8; 16]);
-        let held: Vec<StreamGuard> = (0..8).map(|_| s.open(a, 8).unwrap()).collect();
-        assert!(s.open(a, 8).is_none());
+        let cap = 1000;
+        let held: Vec<StreamGuard> = (0..8).map(|_| s.open(a, 8, 10, cap).unwrap()).collect();
+        assert!(s.open(a, 8, 10, cap).is_none());
         // Another address has its own count.
-        let other = s.open(b, 8).unwrap();
+        let other = s.open(b, 8, 10, cap).unwrap();
         // A place comes back when an answer ends.
         drop(held);
-        assert!(s.0.lock().unwrap().get(&a).is_none());
-        let again = s.open(a, 8).unwrap();
+        assert!(!s.0.lock().unwrap().open.contains_key(&a));
+        let again = s.open(a, 8, 10, cap).unwrap();
         drop((other, again));
-        assert!(s.0.lock().unwrap().is_empty());
+        assert!(s.0.lock().unwrap().open.is_empty());
+        assert_eq!(s.0.lock().unwrap().bytes, 0);
         // None allowed: none opened, and nothing is kept.
-        assert!(s.open(a, 0).is_none());
-        assert!(s.0.lock().unwrap().is_empty());
+        assert!(s.open(a, 0, 10, cap).is_none());
+        assert!(s.0.lock().unwrap().open.is_empty());
+
+        // All answers together hold at most `cap` bytes of blobs, whoever
+        // asks; an empty answer holds nothing and always has a place.
+        let big: Vec<StreamGuard> = (0..4u8)
+            .map(|i| s.open([i; 16], 8, 250, cap).unwrap())
+            .collect();
+        assert_eq!(s.0.lock().unwrap().bytes, 1000);
+        assert!(s.open([9; 16], 8, 1, cap).is_none());
+        let empty = s.open([9; 16], 8, 0, cap).unwrap();
+        drop(big.into_iter().next());
+        assert_eq!(s.0.lock().unwrap().bytes, 0);
+        assert!(s.open([9; 16], 8, 1000, cap).is_some());
+        assert!(s.open([9; 16], 8, 1001, cap).is_none());
+        drop(empty);
+        assert!(s.0.lock().unwrap().open.is_empty());
     }
 
     #[test]

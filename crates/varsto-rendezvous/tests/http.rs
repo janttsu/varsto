@@ -270,6 +270,122 @@ fn a_lookup_over_the_open_answers_of_its_address_is_refused() {
     h.stop();
 }
 
+/// Fill a peer tag: 64 slots of the largest blob, 8 MiB in all.
+fn fill_tag(url: &str, tag: [u8; 16]) {
+    let a = agent();
+    let k = SigningKey::from_bytes(&[5; 32]);
+    for i in 0..proto::MAX_SLOTS_PER_TAG as u8 {
+        let p = PutSlot::sign(
+            Kind::Peer,
+            tag,
+            [i; 16],
+            &k,
+            now(),
+            3600,
+            vec![i; proto::MAX_BLOB],
+        );
+        assert_eq!(post(&a, &format!("{url}/v1/put"), &p).0, 200);
+    }
+}
+
+/// Ask for a tag and read only the status of the answer, through a small
+/// receive buffer: the rest of a large answer stays with the server.
+fn lookup_and_stop_reading(
+    addr: std::net::SocketAddr,
+    tag: [u8; 16],
+) -> (std::net::TcpStream, u16) {
+    use std::io::{Read, Write};
+    let sock = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    sock.set_recv_buffer_size(4096).unwrap();
+    sock.connect(&addr.into()).unwrap();
+    let mut s: std::net::TcpStream = sock.into();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let req = serde_json::to_vec(&Lookup::new(Kind::Peer, tag)).unwrap();
+    let head = format!(
+        "POST /v1/lookup HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        req.len()
+    );
+    s.write_all(head.as_bytes()).unwrap();
+    s.write_all(&req).unwrap();
+    let mut line = [0u8; 12];
+    s.read_exact(&mut line).unwrap();
+    let status = std::str::from_utf8(&line[9..12]).unwrap().parse().unwrap();
+    (s, status)
+}
+
+#[test]
+fn slow_readers_hold_only_so_many_answers_of_their_address() {
+    // Two answers at a time for an address, and two seconds for each.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
+        c.lookup_streams_per_ip = 2;
+        c.lookup_time = Duration::from_secs(2);
+    });
+    let (big, small) = ([0x51; 16], [0x52; 16]);
+    fill_tag(&url, big);
+    let a = agent();
+    let lookup = format!("{url}/v1/lookup");
+    let held: Vec<_> = (0..2)
+        .map(|_| lookup_and_stop_reading(h.http, big))
+        .collect();
+    assert!(held.iter().all(|(_, status)| *status == 200));
+    // A third lookup from the address is refused, whatever it asks for;
+    // a put is not.
+    assert_eq!(post(&a, &lookup, &Lookup::new(Kind::Peer, small)).0, 429);
+    assert_eq!(lookup_and_stop_reading(h.http, big).1, 429);
+    let p = PutSlot::sign(
+        Kind::Peer,
+        small,
+        [1; 16],
+        &SigningKey::from_bytes(&[6; 32]),
+        now(),
+        3600,
+        vec![1],
+    );
+    assert_eq!(post(&a, &format!("{url}/v1/put"), &p).0, 200);
+    // When their time is up the answers are given up, read or not, and
+    // the places are free.
+    std::thread::sleep(Duration::from_millis(2600));
+    assert_eq!(post(&a, &lookup, &Lookup::new(Kind::Peer, small)).0, 200);
+    drop(held);
+    h.stop();
+}
+
+#[test]
+fn all_open_answers_together_hold_only_so_many_bytes() {
+    // Room for one full tag (8 MiB of blobs) in all answers on their way.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
+        c.lookup_held_bytes = 9 << 20;
+        c.lookup_time = Duration::from_secs(2);
+    });
+    let (big, small, none) = ([0x53; 16], [0x54; 16], [0x55; 16]);
+    fill_tag(&url, big);
+    let a = agent();
+    let lookup = format!("{url}/v1/lookup");
+    let p = PutSlot::sign(
+        Kind::Peer,
+        small,
+        [1; 16],
+        &SigningKey::from_bytes(&[6; 32]),
+        now(),
+        3600,
+        vec![1; 2 << 10],
+    );
+    assert_eq!(post(&a, &format!("{url}/v1/put"), &p).0, 200);
+    let held = lookup_and_stop_reading(h.http, big);
+    assert_eq!(held.1, 200);
+    // A second full tag would go over; a small answer still fits, and an
+    // empty one holds nothing.
+    assert_eq!(lookup_and_stop_reading(h.http, big).1, 429);
+    assert_eq!(post(&a, &lookup, &Lookup::new(Kind::Peer, small)).0, 200);
+    assert_eq!(post(&a, &lookup, &Lookup::new(Kind::Peer, none)).0, 200);
+    // Given up after its time, the first answer holds nothing any more.
+    std::thread::sleep(Duration::from_millis(2600));
+    let again = lookup_and_stop_reading(h.http, big);
+    assert_eq!(again.1, 200);
+    drop((held, again));
+    h.stop();
+}
+
 fn post_from<T: serde::Serialize>(a: &ureq::Agent, url: &str, body: &T, client: &str) -> u16 {
     a.post(url)
         .header("Content-Type", "application/json")
