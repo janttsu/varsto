@@ -323,6 +323,14 @@ fn a_tag_is_one_tag_per_kind_over_http() {
     // The old protocol version is refused.
     let old = serde_json::json!({"v": 2, "kind": "peer", "tag": hex::encode(tag)});
     assert_eq!(post(&a, &lookup, &old).0, 400);
+    // A version 2 client names no kind: it is told `version`, not that its
+    // request is malformed, for a lookup, a put and a delete alike.
+    let old = serde_json::json!({"v": 2, "tag": hex::encode(tag)});
+    for path in ["lookup", "put", "delete"] {
+        let (status, body) = post(&a, &format!("{url}/v1/{path}"), &old);
+        assert_eq!(status, 400);
+        assert!(body.contains("\"version\""), "{path}: {body}");
+    }
     h.stop();
 }
 
@@ -351,6 +359,15 @@ fn only_a_signed_put_spends_a_tags_budget_and_lookups_have_none() {
     }
     let p = PutSlot::sign(Kind::LetterIntro, tag, [9; 16], &k, now(), 600, vec![9; 30]);
     assert_eq!(post(&a, &put, &p).0, 429);
+    // The budget is the tag's of that kind. Intros may be written under
+    // any tag by anyone, so they must not spend what a vault's devices or
+    // a card have under the same sixteen bytes.
+    for n in 0..2u8 {
+        let p = PutSlot::sign(Kind::Peer, tag, [n; 16], &k, now(), 600, vec![n; 30]);
+        assert_eq!(post(&a, &put, &p).0, 200, "peer write {n}");
+    }
+    let p = PutSlot::sign(Kind::Peer, tag, [9; 16], &k, now(), 600, vec![9; 30]);
+    assert_eq!(post(&a, &put, &p).0, 429);
     // Lookups need no key, so nobody can spend a tag's lookups for its
     // owner: there is no budget per tag, only per asking address.
     let l = Lookup::new(Kind::LetterIntro, tag);
@@ -374,6 +391,12 @@ fn the_client_address_comes_from_a_trusted_proxy_only() {
     assert_eq!(post_from(&a, &u, &l, "198.51.100.2"), 200);
     // Only the entry the proxy added (the last) counts.
     assert_eq!(post_from(&a, &u, &l, "203.0.113.9, 198.51.100.1"), 429);
+    // A last entry that is no address is not taken for the proxy's own
+    // address: such requests share a budget of their own.
+    assert_eq!(post_from(&a, &u, &l, "198.51.100.9, nonsense"), 200);
+    assert_eq!(post_from(&a, &u, &l, "nonsense"), 200);
+    assert_eq!(post_from(&a, &u, &l, "nonsense"), 429);
+    assert_eq!(post(&a, &u, &l).0, 200, "the loopback budget is untouched");
     h.stop();
     // Not trusted: the header is ignored, and everyone behind the proxy is
     // one address (the server logs that loudly, once).

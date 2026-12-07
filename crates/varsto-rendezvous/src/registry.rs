@@ -192,16 +192,6 @@ struct Holder {
     order: BTreeSet<u64>,
 }
 
-/// `(bytes, oldest first, id)`: the last entry of a set of these is the
-/// holder with the most bytes, and among equals the one whose oldest slot
-/// arrived first.
-type Rank = (usize, u64, u64);
-
-fn rank(h: &Holder, id: u64) -> Rank {
-    let oldest = h.order.first().copied().unwrap_or(u64::MAX);
-    (h.bytes, u64::MAX - oldest, id)
-}
-
 #[derive(Debug)]
 struct PoolState {
     lim: PoolLimits,
@@ -209,9 +199,6 @@ struct PoolState {
     slots: usize,
     owners: HashMap<[u8; 32], Holder>,
     groups: [HashMap<u64, Holder>; LEVELS],
-    /// The groups of each size in order of what they hold, so the biggest
-    /// is found without looking at every slot.
-    ranked: [BTreeSet<Rank>; LEVELS],
 }
 
 impl PoolState {
@@ -222,7 +209,6 @@ impl PoolState {
             slots: 0,
             owners: HashMap::new(),
             groups: Default::default(),
-            ranked: Default::default(),
         }
     }
 
@@ -241,12 +227,8 @@ impl PoolState {
                 continue;
             }
             let h = self.groups[level].entry(id).or_default();
-            if !h.order.is_empty() {
-                self.ranked[level].remove(&rank(h, id));
-            }
             h.bytes += s.charged;
             h.order.insert(s.arrival);
-            self.ranked[level].insert(rank(h, id));
         }
     }
 
@@ -267,13 +249,10 @@ impl PoolState {
             let Some(h) = self.groups[level].get_mut(&id) else {
                 continue;
             };
-            self.ranked[level].remove(&rank(h, id));
             h.bytes -= s.charged;
             h.order.remove(&s.arrival);
             if h.order.is_empty() {
                 self.groups[level].remove(&id);
-            } else {
-                self.ranked[level].insert(rank(h, id));
             }
         }
     }
@@ -452,11 +431,12 @@ impl Registry {
     /// 2. An address group over its quota loses the oldest slots **of the
     ///    writing owner** in that group, never another owner's; when that
     ///    is not enough the put is refused.
-    /// 3. A full pool: the biggest address group pays with its oldest
-    ///    slot. Another writer's group pays only when it holds more than
-    ///    the writer's own group of the same size would after this put;
-    ///    the writer's own group pays first with the writer's slots. When
-    ///    nobody may pay, the put is refused and nothing is lost.
+    /// 3. A full pool, by bytes or by number of slots: the writing owner's
+    ///    own oldest slots go; when it has none left, the put is refused.
+    ///
+    /// So a put never costs another owner a slot, whoever holds how much:
+    /// a refusal can be tried again, a slot taken from its owner could be
+    /// taken by anyone with a fresh key.
     ///
     /// What was taken out is in `undo`; the caller puts it back when this
     /// answers false.
@@ -491,47 +471,11 @@ impl Registry {
                 self.evict(a, undo);
             }
         }
-        while self.pools[pi].bytes + add > lim.max_bytes {
-            // The best payer of each size of group: the writer's own
-            // group, or the biggest other one if it is big enough.
-            let mut best: Option<(usize, usize, u64, bool)> = None;
-            for (level, mine) in src.groups.iter().copied().enumerate() {
-                if mine == 0 {
-                    continue;
-                }
-                let ps = &self.pools[pi];
-                let mine_bytes = ps.group_bytes(level, mine);
-                let other = ps.ranked[level]
-                    .iter()
-                    .rev()
-                    .take(2)
-                    .find(|r| r.2 != mine)
-                    .filter(|r| r.0 > mine_bytes + add)
-                    .map(|r| (r.0, level, r.2, false));
-                let own = (mine_bytes > 0).then_some((mine_bytes, level, mine, true));
-                for c in [other, own].into_iter().flatten() {
-                    if best.is_none_or(|b| c.0 > b.0) {
-                        best = Some(c);
-                    }
-                }
-            }
-            let Some((_, level, id, own)) = best else {
+        while self.pools[pi].bytes + add > lim.max_bytes || self.pools[pi].slots >= lim.max_slots {
+            let Some(a) = self.oldest_of_owner(pool, owner, None) else {
                 return false;
             };
-            let victim = if own {
-                self.oldest_of_owner(pool, owner, Some((level, id)))
-            } else {
-                None
-            }
-            .or_else(|| {
-                self.pools[pi].groups[level]
-                    .get(&id)
-                    .and_then(|h| h.order.first().copied())
-            });
-            match victim {
-                Some(a) if self.evict(a, undo) => {}
-                _ => return false,
-            }
+            self.evict(a, undo);
         }
         true
     }
@@ -572,12 +516,25 @@ impl Registry {
         now: u64,
         src: Source,
     ) -> Result<PutAnswer, ErrorCode> {
+        self.put_prepared(p, Arc::from(p.blob.0.as_slice()), now, src)
+    }
+
+    /// [`Registry::put_verified`] with the blob already copied into the
+    /// bytes the registry keeps (`blob` must be `p.blob`), so a caller
+    /// that holds a lock on the registry does not copy under it.
+    pub fn put_prepared(
+        &mut self,
+        p: &PutSlot,
+        blob: Arc<[u8]>,
+        now: u64,
+        src: Source,
+    ) -> Result<PutAnswer, ErrorCode> {
+        debug_assert!(blob.as_ref() == p.blob.0.as_slice());
         let expires = now + p.ttl as u64;
         let tag = p.tag.0;
         let slot = p.slot.0;
         let key: Key = (p.kind, tag);
         self.drop_expired_in(&key, now);
-        let blob: Arc<[u8]> = Arc::from(p.blob.0.clone());
         let blob_len = blob.len();
         let existing = self
             .tags
@@ -635,11 +592,6 @@ impl Registry {
             .enumerate()
             .any(|(level, id)| *id != 0 && charged > lim.group_quota[level]);
         if charged > lim.owner_quota || charged > lim.max_bytes || over_group {
-            return Err(ErrorCode::Full);
-        }
-        // A full intro tag gives its oldest slot's place to the new one,
-        // so only a slot that takes no other's place adds to the count.
-        if created && !tag_full && self.pools[pool.index()].slots >= lim.max_slots {
             return Err(ErrorCode::Full);
         }
         let mut undo: Undo = Vec::new();
@@ -830,10 +782,9 @@ impl Registry {
             assert_eq!((pool_bytes[i], pool_slots[i]), (ps.bytes, ps.slots));
             assert_eq!(ps.owners.values().map(|h| h.bytes).sum::<usize>(), ps.bytes);
             for level in 0..LEVELS {
-                assert_eq!(ps.ranked[level].len(), ps.groups[level].len());
-                for (id, h) in &ps.groups[level] {
-                    assert!(ps.ranked[level].contains(&rank(h, *id)));
-                }
+                let held: usize = ps.groups[level].values().map(|h| h.bytes).sum();
+                assert!(held <= ps.bytes);
+                assert!(ps.groups[level].values().all(|h| !h.order.is_empty()));
             }
         }
     }
@@ -1629,8 +1580,8 @@ mod tests {
             r.put_from(&letter(&keyn(50), 1, 1), NOW, alone(60)),
             Err(ErrorCode::Full)
         );
-        // An explicit cap on the number of slots refuses before anything
-        // is evicted.
+        // A cap on the number of slots works like the cap on bytes: the
+        // writer's own oldest slot makes room, nobody else's does.
         let mut l = lim(1000, 1000, [1000; LEVELS], 0);
         l.max_slots = 3;
         let mut r = letters_reg(l);
@@ -1638,8 +1589,16 @@ mod tests {
         for n in 0..3u8 {
             r.put(&letter(&k, n, 10), NOW).unwrap();
         }
-        assert_eq!(r.put(&letter(&k, 3, 10), NOW), Err(ErrorCode::Full));
+        assert_eq!(
+            r.put_from(&letter(&key(2), 0, 10), NOW, alone(2)),
+            Err(ErrorCode::Full)
+        );
         assert_eq!(held(&r, &k), 3);
+        r.put(&letter(&k, 3, 10), NOW).unwrap();
+        let slots = r.lookup(Kind::Letter, &tag_of(&k), NOW).slots;
+        assert_eq!(slots.len(), 3);
+        assert_eq!(slots[0].slot.0, [1; 16], "its own first arrival went");
+        r.check_counts();
         // The default limits come from the floors.
         let d = Registry::new(1, 1);
         let l = d.pool_limits(Pool::Letter);
@@ -1862,8 +1821,8 @@ mod tests {
     }
 
     #[test]
-    fn in_a_full_pool_the_biggest_network_pays_and_first_of_all_the_writers_own() {
-        // The attacker: two /48s of one /32, 500 bytes each, under many
+    fn a_full_pool_only_ever_costs_the_writers_own_slots() {
+        // A big network: two /48s of one /32, 500 bytes each, under many
         // owner keys and /64s. The rest of the pool: a victim with two
         // letters and eight single holders elsewhere.
         let mut r = letters_reg(lim(2000, 300, [300, 500, 2000], 0));
@@ -1879,29 +1838,165 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(r.counts().letter_bytes, 2000);
-        // The attacker writes from new /64s of two more /48s with new keys.
-        // The victim holds more than each of them would, but the
-        // attacker's own /32 is the biggest holder: it pays, oldest first.
+        let everyone = |r: &Registry| {
+            (0..10u32)
+                .chain(500..508)
+                .map(|i| held(r, &keyn(i)))
+                .collect::<Vec<_>>()
+        };
+        let before = everyone(&r);
+        // New keys, from the big network or from anywhere else, small or
+        // not: refused, and nobody loses a slot. However much another
+        // holder has, a fresh key cannot take any of it.
         for i in 0..10u32 {
             let src = Source::groups([300 + i as u64, 12 + (i / 5) as u64, 70]);
-            r.put_from(&letter(&keyn(600 + i), 1, 100), NOW, src)
-                .unwrap();
-            assert_eq!(held(&r, &victim), 2, "after {} more", i + 1);
+            assert_eq!(
+                r.put_from(&letter(&keyn(600 + i), 1, 100), NOW, src),
+                Err(ErrorCode::Full)
+            );
         }
-        assert_eq!(r.group_bytes(Pool::Letter, 2, 70), 1000);
-        assert_eq!(held(&r, &keyn(0)), 0, "its first arrivals went");
-        assert_eq!(held(&r, &keyn(9)), 0);
-        // A small newcomer from elsewhere makes the biggest network pay
-        // too, not the victim and not a single holder.
-        r.put_from(&letter(&key(77), 1, 100), NOW, alone(77))
-            .unwrap();
-        assert_eq!(r.group_bytes(Pool::Letter, 2, 70), 900);
+        assert_eq!(
+            r.put_from(&letter(&key(77), 1, 10), NOW, alone(77)),
+            Err(ErrorCode::Full)
+        );
+        assert_eq!(everyone(&r), before);
         assert_eq!(held(&r, &victim), 2);
-        // The victim's third letter: nobody but the big network holds more
-        // than the victim would, so again that one pays.
+        // A holder writes again or writes more: its own oldest slot makes
+        // the room.
         r.put_from(&letter(&victim, 3, 100), NOW, alone(1)).unwrap();
-        assert_eq!(r.group_bytes(Pool::Letter, 2, 70), 800);
-        assert_eq!(held(&r, &victim), 3);
+        let slots = r.lookup(Kind::Letter, &tag_of(&victim), NOW).slots;
+        assert_eq!(slots.len(), 2);
+        assert_eq!(slots[0].slot.0, [2; 16]);
+        r.put_from(
+            &bound(Kind::Letter, &keyn(3), 1, NOW + 1, vec![9; 100]),
+            NOW + 1,
+            Source::groups([103, 10, 70]),
+        )
+        .unwrap();
+        // A bigger blob than the writer's own slots can pay for is refused
+        // and leaves the writer's slots where they were.
+        assert_eq!(
+            r.put_from(&letter(&keyn(500), 2, 250), NOW, alone(20)),
+            Err(ErrorCode::Full)
+        );
+        assert_eq!(everyone(&r), before);
+        assert_eq!(r.counts().letter_bytes, 2000);
+        r.check_counts();
+    }
+
+    /// A put that the caller is taken to have verified: no signature, so
+    /// thousands are cheap.
+    fn raw(kind: Kind, tag: Tag, slot: u32, owner: u32, len: usize) -> PutSlot {
+        let mut o = [0x77u8; 32];
+        o[..4].copy_from_slice(&owner.to_le_bytes());
+        let mut sl = [0u8; 16];
+        sl[..4].copy_from_slice(&slot.to_le_bytes());
+        PutSlot {
+            v: crate::proto::VERSION,
+            kind,
+            tag: Hex(tag),
+            slot: Hex(if kind == Kind::Card { PAIR_SLOT } else { sl }),
+            owner: Hex(o),
+            owner_key: Blob(Vec::new()),
+            ts: NOW,
+            ttl: 600,
+            blob: Blob(vec![1; len]),
+            sig: Blob(Vec::new()),
+        }
+    }
+
+    fn tagn(n: u32) -> Tag {
+        let mut t = [0x33u8; 16];
+        t[..4].copy_from_slice(&n.to_le_bytes());
+        t
+    }
+
+    #[test]
+    fn a_squatter_inside_its_quotas_can_fill_a_default_pool_but_costs_nobody_a_slot() {
+        // The limits a server starts with (`PoolLimits::for_cap`): what
+        // sixteen addresses in eight IPv4 /24s can do with one-byte blobs,
+        // and what they cannot.
+        let mut r = Registry::new(1000, 1 << 20);
+        let addr = |a: u32| Source::of(format!("10.9.{}.{}", a / 2, 1 + a % 2).parse().unwrap());
+        let elsewhere = Source::of("192.0.2.7".parse().unwrap());
+
+        // Cards: one slot per tag, a key per card.
+        let cl = r.pool_limits(Pool::Card);
+        assert_eq!(cl.max_slots, DEFAULT_MAX_CARD_BYTES / CARD_FLOOR);
+        let per_addr = cl.group_quota[0] / CARD_FLOOR;
+        let victim = raw(Kind::Card, tagn(1), 0, 1, 9000);
+        r.put_verified(&victim, NOW, elsewhere).unwrap();
+        let mut stored = 0;
+        let mut n = 1000u32;
+        for a in 0..16u32 {
+            // One more than its share from every address.
+            for _ in 0..per_addr + 1 {
+                n += 1;
+                if r.put_verified(&raw(Kind::Card, tagn(n), 0, n, 1), NOW, addr(a))
+                    .is_ok()
+                {
+                    stored += 1;
+                }
+            }
+        }
+        // Every address got its share and no more, except that the pool
+        // was one card short of sixteen shares.
+        assert_eq!(stored, cl.max_slots - 1);
+        assert_eq!(r.counts().card_slots, cl.max_slots);
+        assert_eq!(r.counts().card_bytes, DEFAULT_MAX_CARD_BYTES);
+        // What it costs the others: a newcomer is refused for as long as
+        // the squatter keeps its slots alive...
+        let newcomer = raw(Kind::Card, tagn(2), 0, 2, 9000);
+        assert_eq!(
+            r.put_verified(&newcomer, NOW, Source::of("192.0.2.8".parse().unwrap())),
+            Err(ErrorCode::Full)
+        );
+        // ...and that is all: who has a card keeps it and can renew it.
+        let mut again = victim.clone();
+        again.ts = NOW + 1;
+        r.put_verified(&again, NOW + 1, elsewhere).unwrap();
+        assert_eq!(r.lookup(Kind::Card, &tagn(1), NOW + 1).slots.len(), 1);
+        // The card pool being full says nothing about the letter pool.
+        assert_eq!(r.counts().letter_slots, 0);
+        // When the squatter's slots run out, there is room again.
+        r.expire(NOW + 601);
+        r.put_verified(&newcomer, NOW + 601, elsewhere).unwrap();
+
+        // Intros, letters and receipts: here one key may hold a whole
+        // share (intro tags are anyone's to write under, 32 slots a tag).
+        let ll = r.pool_limits(Pool::Letter);
+        assert_eq!(ll.max_slots, DEFAULT_MAX_LETTER_BYTES / LETTER_FLOOR);
+        let per_addr = (ll.group_quota[0] / LETTER_FLOOR) as u32;
+        let mine = raw(Kind::Letter, tagn(3), 1, 3, 8192);
+        r.put_verified(&mine, NOW, elsewhere).unwrap();
+        for a in 0..16u32 {
+            // One more than the share: the key's own oldest slot goes.
+            for i in 0..per_addr + 1 {
+                let p = raw(
+                    Kind::LetterIntro,
+                    tagn(5000 + a * 1000 + i / 32),
+                    i,
+                    100 + a,
+                    1,
+                );
+                let _ = r.put_verified(&p, NOW, addr(a));
+            }
+        }
+        // The victim's letter counts for two floors here.
+        assert_eq!(r.counts().letter_bytes, DEFAULT_MAX_LETTER_BYTES);
+        assert_eq!(r.counts().letter_slots, ll.max_slots - 1);
+        assert_eq!(r.lookup(Kind::Letter, &tagn(3), NOW).slots.len(), 1);
+        assert_eq!(
+            r.put_verified(&raw(Kind::Letter, tagn(4), 1, 4, 100), NOW, elsewhere),
+            Err(ErrorCode::Full)
+        );
+        // A holder's next letter takes the place of its own oldest one.
+        r.put_verified(&raw(Kind::Letter, tagn(3), 2, 3, 8192), NOW, elsewhere)
+            .unwrap();
+        let slots = r.lookup(Kind::Letter, &tagn(3), NOW).slots;
+        assert_eq!(slots.len(), 1);
+        assert_eq!(slots[0].slot.0[0], 2);
+        assert_eq!(r.counts().letter_slots, ll.max_slots - 1);
         r.check_counts();
     }
 

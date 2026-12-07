@@ -83,6 +83,15 @@ if [ -f ~/.config/varsto-rendezvous.env ]; then
 else
   mv ~/.config/varsto-rendezvous.env.new ~/.config/varsto-rendezvous.env
 fi
+# The server refuses to start on loopback when told not to believe its
+# reverse proxy (every client would be one address): say so before the
+# restart instead of leaving a dead service.
+if grep -Eq '^[[:space:]]*VARSTO_RV_NO_TRUST_PROXY=' ~/.config/varsto-rendezvous.env \
+   && grep -Eq '^[[:space:]]*VARSTO_RV_LISTEN=(127\.|\[?::1)' ~/.config/varsto-rendezvous.env; then
+  echo "ERROR: ~/.config/varsto-rendezvous.env sets VARSTO_RV_NO_TRUST_PROXY while the server listens on loopback." >&2
+  echo "       The new server refuses to start like that: remove the line and run this again." >&2
+  exit 1
+fi
 loginctl show-user "$USER" -p Linger | grep -q yes || echo "note: run 'sudo loginctl enable-linger $USER' so the service runs without a login"
 systemctl --user daemon-reload
 systemctl --user enable varsto-rendezvous.service >/dev/null

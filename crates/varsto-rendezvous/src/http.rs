@@ -4,7 +4,7 @@
 //! `handle_path /rv/*` strips it, `handle /rv/*` keeps it).
 
 use crate::control::{Ctx, Hub, SessionId};
-use crate::limits::{Buckets, Class, RateLimit};
+use crate::limits::{tag_key, Buckets, Class, RateLimit};
 use crate::proto::{
     self, DeleteSlot, ErrorAnswer, ErrorCode, Health, Info, Lookup, PutSlot, ToClient, Token,
 };
@@ -157,12 +157,22 @@ impl Shared {
 
     /// The totals as one log line (no tags, no addresses).
     pub fn stats_line(&self) -> String {
+        // How full the letter and card pools are: a pool that stays full
+        // refuses newcomers (`full`).
+        let c = self.registry.lock().unwrap().counts();
         format!(
-            "stats {} dropped={} slow_closed={} quota_stopped={}",
+            "stats {} dropped={} slow_closed={} quota_stopped={} letters={}/{} letter_bytes={}/{} cards={} card_bytes={}/{}",
             self.health().line(),
             self.counters.control_dropped.load(Ordering::Relaxed),
             self.counters.control_slow.load(Ordering::Relaxed),
             self.counters.quota_stopped.load(Ordering::Relaxed),
+            c.letter_slots,
+            self.cfg.max_letter_bytes / crate::registry::LETTER_FLOOR,
+            c.letter_bytes,
+            self.cfg.max_letter_bytes,
+            c.card_slots,
+            c.card_bytes,
+            self.cfg.max_card_bytes,
         )
     }
 }
@@ -327,6 +337,36 @@ fn is_private(ip: IpAddr) -> bool {
     }
 }
 
+/// What the `X-Forwarded-For` headers of a request say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Forwarded {
+    /// No such header.
+    None,
+    /// The last entry of the last header line: the one the nearest proxy
+    /// added.
+    Ip(IpAddr),
+    /// The last entry is not an address.
+    Unreadable,
+}
+
+/// The address every request with an unreadable forwarded address counts
+/// as.
+const UNREADABLE_CLIENT: IpAddr = IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
+
+/// The last entry over all `X-Forwarded-For` header lines: a client may
+/// send a line of its own, and a proxy may add a second line instead of
+/// extending the first.
+fn forwarded_for(headers: &HeaderMap) -> Forwarded {
+    let Some(last) = headers.get_all("x-forwarded-for").iter().next_back() else {
+        return Forwarded::None;
+    };
+    last.to_str()
+        .ok()
+        .and_then(|v| v.rsplit(',').next())
+        .and_then(|v| v.trim().parse::<IpAddr>().ok())
+        .map_or(Forwarded::Unreadable, Forwarded::Ip)
+}
+
 /// The client's address: the connection's, or behind a trusted proxy (one
 /// on loopback, or one named in `trusted_proxies`) the last
 /// `X-Forwarded-For` entry (the one the proxy added).
@@ -335,11 +375,7 @@ fn is_private(ip: IpAddr) -> bool {
 /// trusted makes all its clients one address; that is logged once, loudly,
 /// when a forwarded request arrives from a private address.
 fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
-    let forwarded = headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.rsplit(',').next())
-        .and_then(|v| v.trim().parse::<IpAddr>().ok());
+    let forwarded = forwarded_for(headers);
     // A dual-stack listener reports an IPv4 peer as `::ffff:a.b.c.d`.
     let peer_ip = peer.ip().to_canonical();
     let trusted = (shared.cfg.trust_proxy && peer_ip.is_loopback())
@@ -349,10 +385,22 @@ fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
             .iter()
             .any(|p| p.to_canonical() == peer_ip);
     if trusted {
-        if let Some(ip) = forwarded {
-            return ip.to_canonical();
+        match forwarded {
+            Forwarded::Ip(ip) => return ip.to_canonical(),
+            Forwarded::Unreadable => {
+                // Not the proxy's own address: that would give whoever
+                // sent this the budget of the proxy itself. All such
+                // requests share one address of their own.
+                if !shared.proxy_warned.swap(true, Ordering::Relaxed) {
+                    log::error!(
+                        "the trusted proxy at {peer_ip} sent an X-Forwarded-For whose last                          entry is not an address: such requests all count as one client                          ({UNREADABLE_CLIENT}). The proxy must add the client's address as                          the last entry"
+                    );
+                }
+                return UNREADABLE_CLIENT;
+            }
+            Forwarded::None => {}
         }
-    } else if forwarded.is_some()
+    } else if forwarded != Forwarded::None
         && (is_private(peer_ip) || peer_ip.is_loopback())
         && !shared.proxy_warned.swap(true, Ordering::Relaxed)
     {
@@ -406,6 +454,17 @@ fn parse<T: serde::de::DeserializeOwned>(body: &Bytes) -> Result<T, ErrorCode> {
     if body.len() > proto::MAX_BODY {
         return Err(ErrorCode::TooLarge);
     }
+    // The version first: a client of another version gets `version`, not
+    // `bad_request` for a field its version does not have.
+    #[derive(serde::Deserialize)]
+    struct Versioned {
+        v: u32,
+    }
+    match serde_json::from_slice::<Versioned>(body) {
+        Ok(h) if h.v != proto::VERSION => return Err(ErrorCode::Version),
+        Ok(_) => {}
+        Err(_) => return Err(ErrorCode::BadRequest),
+    }
     serde_json::from_slice(body).map_err(|_| ErrorCode::BadRequest)
 }
 
@@ -432,15 +491,20 @@ async fn put(
     if let Err(e) = p.verify(unix_now()) {
         return refuse(&shared, e);
     }
-    if !shared.limiter.allow_tag(Class::Put, &p.tag.0, now) {
+    if !shared
+        .limiter
+        .allow_tag(Class::Put, &tag_key(p.kind, &p.tag.0), now)
+    {
         return refuse(&shared, ErrorCode::RateLimited);
     }
     let src = Source::of(client_ip(&shared, peer, &headers));
+    // The copy of the blob is made before the registry is locked.
+    let blob: Arc<[u8]> = Arc::from(p.blob.0.as_slice());
     let r = shared
         .registry
         .lock()
         .unwrap()
-        .put_verified(&p, unix_now(), src);
+        .put_prepared(&p, blob, unix_now(), src);
     match r {
         Ok(a) => json(&a),
         Err(e) => refuse(&shared, e),
@@ -621,9 +685,17 @@ fn handle_control(
 ) -> Vec<(SessionId, ToClient)> {
     use proto::ToServer;
     let now = Instant::now();
-    if let ToServer::Punch { id: n, tag, .. } | ToServer::Relay { id: n, tag, .. } = &msg {
+    if let ToServer::Punch {
+        id: n, kind, tag, ..
+    }
+    | ToServer::Relay {
+        id: n, kind, tag, ..
+    } = &msg
+    {
         if !shared.limiter.allow_ip(Class::Coordinate, ip, now)
-            || !shared.limiter.allow_tag(Class::Coordinate, &tag.0, now)
+            || !shared
+                .limiter
+                .allow_tag(Class::Coordinate, &tag_key(*kind, &tag.0), now)
         {
             shared.counters.rate_limited.fetch_add(1, Ordering::Relaxed);
             return vec![(
@@ -636,8 +708,11 @@ fn handle_control(
             )];
         }
     }
-    if let ToServer::Relay { id: n, tag, .. } = &msg {
-        if shared.tag_bytes.exhausted(&tag.0, now) {
+    if let ToServer::Relay {
+        id: n, kind, tag, ..
+    } = &msg
+    {
+        if shared.tag_bytes.exhausted(&tag_key(*kind, &tag.0), now) {
             shared.counters.rate_limited.fetch_add(1, Ordering::Relaxed);
             return vec![(
                 id,
@@ -839,5 +914,33 @@ async fn sweeper(shared: Arc<Shared>) {
         if gone > 0 {
             log::debug!("{gone} slots expired");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_forwarded_address_is_the_last_entry_of_the_last_header_line() {
+        let mut h = HeaderMap::new();
+        assert_eq!(forwarded_for(&h), Forwarded::None);
+        // What a client sent itself, then what the proxy added as a line
+        // of its own.
+        h.append("x-forwarded-for", "203.0.113.9".parse().unwrap());
+        h.append(
+            "x-forwarded-for",
+            "203.0.113.10, 198.51.100.4".parse().unwrap(),
+        );
+        assert_eq!(
+            forwarded_for(&h),
+            Forwarded::Ip("198.51.100.4".parse().unwrap())
+        );
+        // An unreadable last entry does not fall back to an earlier one.
+        h.append("x-forwarded-for", "unknown".parse().unwrap());
+        assert_eq!(forwarded_for(&h), Forwarded::Unreadable);
+        let mut h = HeaderMap::new();
+        h.append("x-forwarded-for", "198.51.100.4,".parse().unwrap());
+        assert_eq!(forwarded_for(&h), Forwarded::Unreadable);
     }
 }

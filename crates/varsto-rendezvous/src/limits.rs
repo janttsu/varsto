@@ -102,6 +102,18 @@ pub trait RateLimit: Send + Sync {
     fn prune(&self, _now: Instant) {}
 }
 
+/// The key of a tag's budgets: one per kind, like the registry's tags. A
+/// budget keyed by the tag alone could be spent through another kind (an
+/// intro may be written under any tag by anyone).
+pub fn tag_key(kind: crate::proto::Kind, tag: &Tag) -> Tag {
+    let mut h = blake3::Hasher::new_derive_key("varsto-rv/3 budget of a tag and kind");
+    h.update(&[kind as u8]);
+    h.update(tag);
+    let mut out = [0u8; 16];
+    out.copy_from_slice(&h.finalize().as_bytes()[..16]);
+    out
+}
+
 /// The key of an address: IPv4 as it is, IPv6 by its /64 (one household
 /// or one host usually holds a whole /64).
 pub fn ip_key(ip: IpAddr) -> [u8; 16] {

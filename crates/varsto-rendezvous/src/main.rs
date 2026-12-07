@@ -212,9 +212,12 @@ fn main() -> anyhow::Result<()> {
     };
     if cfg.listen.ip().is_loopback() && !cfg.trust_proxy {
         anyhow::bail!(
-            "listening on loopback with --no-trust-proxy: every client would reach this server \
-             through one local address and count as one, so the quotas and rate limits would \
-             protect nobody. Drop --no-trust-proxy, or listen on a public address"
+            "refusing to start: listening on loopback ({}) with --no-trust-proxy \
+             (VARSTO_RV_NO_TRUST_PROXY in the environment file). Every client would reach this \
+             server through one local address and count as one, so the quotas and rate limits \
+             would protect nobody. Remove --no-trust-proxy / VARSTO_RV_NO_TRUST_PROXY (a reverse \
+             proxy on this host is then believed), or listen on a public address",
+            cfg.listen
         );
     }
     cfg.rates.put_per_ip = a.rate_put;

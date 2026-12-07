@@ -301,7 +301,10 @@ impl Hub {
                         Ok(t) => t,
                         Err(e) => return vec![(id, error(Some(n), e, ""))],
                     };
-                let (a, b) = match ctx.relays.create(tag.0, ctx.now) {
+                let (a, b) = match ctx
+                    .relays
+                    .create(crate::limits::tag_key(kind, &tag.0), ctx.now)
+                {
                     Ok(x) => x,
                     Err(e) => return vec![(id, error(Some(n), e, ""))],
                 };

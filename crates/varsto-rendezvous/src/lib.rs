@@ -98,7 +98,7 @@ impl Default for Config {
             trusted_proxies: Vec::new(),
             relay: true,
             max_slots: 200_000,
-            max_bytes: 1 << 30,
+            max_bytes: 512 << 20,
             max_letter_bytes: registry::DEFAULT_MAX_LETTER_BYTES,
             max_card_bytes: registry::DEFAULT_MAX_CARD_BYTES,
             max_controls: 50_000,
