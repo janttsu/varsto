@@ -4591,11 +4591,17 @@ fn api_unlocked(
         (Method::Post, "/api/storage/share/request/cancel") => {
             Ok(serde_json::to_value(engine.storage_request_cancel(&s(input, "id")?)?)?)
         }
-        // approve: true with the words the page showed; false declines.
+        // approve: true with the six words typed from the asking device; false declines.
         (Method::Post, "/api/storage/share/answer") => {
             let id = s(input, "id")?;
             if input.get("approve").and_then(|v| v.as_bool()).unwrap_or(false) {
-                Ok(serde_json::to_value(engine.storage_approve(&id, &s(input, "words")?)?)?)
+                // The words the person typed from the asking device's screen; the
+                // engine compares them. The page is never given the expected words.
+                let words = opt(input, "words").unwrap_or_default();
+                if words.trim().is_empty() {
+                    bail!("type the six words the asking device shows");
+                }
+                Ok(serde_json::to_value(engine.storage_approve(&id, &words)?)?)
             } else {
                 Ok(serde_json::to_value(engine.storage_deny(&id)?)?)
             }
@@ -8011,6 +8017,40 @@ mod tests {
 
     /// The pairing question on the offering side: the joining device's name
     /// and words wait for the person; nothing is sent before the answer;
+    /// The storage approval route takes the six words the person typed: missing,
+    /// blank and echoed values are refused before the engine is asked.
+    #[test]
+    fn storage_approval_needs_typed_words() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, _b, _) = f3_pair(tmp.path());
+        let mut st = State {
+            home: tmp.path().join("a"),
+            engine: Some(a),
+            token: String::new(),
+            bound: "127.0.0.1:0".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        for body in [
+            json!({"id": "00000000", "approve": true}),
+            json!({"id": "00000000", "approve": true, "words": "  "}),
+            json!({"id": "00000000", "approve": true, "words": ""}),
+        ] {
+            let e = api(
+                &mut st,
+                Method::Post,
+                "/api/storage/share/answer",
+                "",
+                &body,
+            )
+            .unwrap_err();
+            assert!(format!("{e:#}").contains("six words"), "{e:#}");
+        }
+    }
+
     /// ticked folders are granted before the vault key goes out.
     #[test]
     fn pairing_asks_the_person_and_grants_only_ticked_folders() {

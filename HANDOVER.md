@@ -8,8 +8,9 @@ English only, no personal data, no secrets.
 
 Phases 1 and 2 of `docs/plans/share-storage-to-devices.md` (the owner's
 decisions are in its section 0 and override the rest): giving an S3 storage
-to another device, started from either side, approved by a button that
-confirms the six words. Core: `storage_share.rs` (wire types, words, sealing,
+to another device, started from either side, approved by typing the six words
+the asking device shows (the approving side is never served the expected
+words; the engine compares them with `words_match`, as pairing does). Core: `storage_share.rs` (wire types, words, sealing,
 `sendable_spec`, state files, views) and `engine/storage_share.rs` (all
 operations, `storage_share_round` after `pull_messages` in every sync round,
 grant application). New record kinds 40 `storage-request` (registry key,

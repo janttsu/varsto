@@ -7,7 +7,7 @@ Status: **built as described in the decisions below** (phases 0 to 2; phase 3 on
 These replace the recommendations in sections 5, 7, 16 and 17.
 
 1. **Both directions ship in the first version.** The device that has the storage (the *source*) can start the share with an **invite** (`varsto storage share <name> --to <device>`, "Send to another device..."). The invite carries nothing secret. When the other device accepts it (`varsto storage accept`, "Accept") the accepting device makes an ordinary request, and the flow is the same request and approval as when the target starts (`varsto storage request`, "Get from another device..."). So there is exactly one approval and one place where credentials are sealed. The invite lives in the same `storage-request` record as requests (section 6.1 `invites`); it is part of phase 1, not phase 3.
-2. **Approval is a button.** The person at the source confirms that the six words shown there are the ones on the other device's screen ("The words match: send", `varsto storage approve <id>` asking "Do the six words match?"). Nothing is typed: no words, no passphrase. The engine checks the words the page showed against the request as it is at that moment, so a request that changed after it was shown is refused. `--yes` skips the question for a person who has compared the words.
+2. **Approval is typing the six words.** The person at the source reads the six words on the other device's screen and types them (a dialog in the interface, "Type the six words the asking device shows" at `varsto storage approve <id>`, or `--words`). No passphrase. The source never shows or serves the expected words, so a page or script cannot echo them: the engine compares the typed words (`pair::v3::words_match`) with the words it derives from the request as it is at that moment, so a wrong word or a request that changed since is refused. There is no `--yes`. This is the rule of pairing (`/api/pair/answer`).
 3. **A request lives 30 minutes by default and at most 24 hours** (`--valid 2h`).
 4. **No automatic distribution** of credentials to all devices (option B0 stays rejected). Every share is an explicit human approval at the source.
 5. **S3 storages only.** Never a directory, a pool, a transferrer, a replica or a member device; `allow_insecure_http` is not inherited; a loopback endpoint is not sent. rclone (open question 7) is left out.
@@ -182,15 +182,15 @@ phone will be able to read, write and delete on box until you replace the creden
 Send? [y/N]
 ```
 
-`--yes` skips the question for a person who has compared the words (decision 2: nothing is typed). `varsto storage approve <id>` with no open request writes an invite (phase 3) and says what to do on the phone. `varsto storage deny <id|device>` removes a request from the list.
+The approval asks you to type the six words the other device shows, or takes `--words` (decision 2); there is no `--yes`, and `varsto storage requests` does not print the expected words of an incoming request. `varsto storage approve <id>` with no open request writes an invite (phase 3) and says what to do on the phone. `varsto storage deny <id|device>` removes a request from the list.
 
-Local API: `GET /api/storage/requests` (incoming and own, with words, never a secret), `POST /api/storage/request {storage, from, valid_minutes}`, `POST /api/storage/request/cancel {id}`, `POST /api/storage/requests/answer {id, approve, words}`. Events: `storage.request` on the source, `storage.granted` and `storage.request.ended` on the target. Notification category: Requests. None of these routes is offered to MCP keys or tools, should the MCP server be part of the program at that time (the spec index says it was removed; restoring it is under discussion).
+Local API: `GET /api/storage/requests` (incoming without words, own with their words, never a secret), `POST /api/storage/request {storage, from, valid_minutes}`, `POST /api/storage/request/cancel {id}`, `POST /api/storage/share/answer {id, approve, words}` (`words` typed by the person; required when approving; the incoming list carries none). Events: `storage.request` on the source, `storage.granted` and `storage.request.ended` on the target. Notification category: Requests. None of these routes is offered to MCP keys or tools, should the MCP server be part of the program at that time (the spec index says it was removed; restoring it is under discussion).
 
 ### 7.2 Desktop interface
 
 Target, Storages page: the row of a storage that is "not set up here" gets a first button **Get from another device…** next to "Add credentials…". The dialog lists the devices that have the storage (from `GET /api/storage/known`; one is preselected when there is only one), then shows the waiting state: the storage and device names, the six words in large type, "Open Varsto on home-server and approve the request there. Compare these six words on both screens.", the time left and Cancel request. The row shows a "waiting for home-server" pill while a request is open. When the grant arrives the dialog closes with "box was added from home-server." and the row becomes an ordinary storage.
 
-Source: a notification and a card at the top of the Storages page, "phone asks for the credentials of box", with the six words, the sentence "Approve only if the same six words are on the screen of phone right now.", the warning of section 10, and the buttons **The words match: send** and **Do not send**. Every configured S3 storage row also gets **Send to another device…** (phase 3), which picks a device and writes an invite.
+Source: a notification and a card at the top of the Storages page, "phone asks for the credentials of box", with the sentence "Approve only if you can read six words on the screen of phone right now; you will type them.", the warning of section 10, and the buttons **Type the words and send…** (a dialog with one field, "Six words on the asking device") and **Do not send**. The card shows no words. Every configured S3 storage row also gets **Send to another device…** (phase 3), which picks a device and writes an invite.
 
 ### 7.3 Android
 
@@ -200,7 +200,7 @@ The Android app is the same page in a WebView over the same service (the app shi
 2. Tapping it opens a sheet: "Ask home-server for box?", one line of explanation, Ask.
 3. The waiting screen fills the view: the storage name, "Waiting for approval", the six words in two rows of three, large enough to read from arm's length, the instruction sentence, the time left, Cancel request. Keeping the screen on while it is open would help; nothing in the page or the bridge does that today (**unsure** whether the WebView grants the Screen Wake Lock API; otherwise one bridge method).
 4. On approval: a check mark, "box was added from home-server.", Done. If the app was in the background, a system notification ("box was added from home-server", and on a source phone "laptop asks for the credentials of box"); it never contains the words or any field of the storage. **Unsure:** the Android service today keeps one persistent notification whose text it changes (`VarstoService.kt`); whether the service's `notification` events reach Android as separate notifications was not verified, so this may need a small native addition.
-5. When the phone is the source, the approval card is the same as on desktop, stacked: words, sentence, warning, two buttons, with "Do not send" as the default.
+5. When the phone is the source, the approval card is the same as on desktop, stacked: sentence, warning, two buttons, with "Do not send" as the default.
 
 Native work is at most the notification and the screen-on point above, with their strings in all six `res/values*/strings.xml`. No camera, no new permission.
 
@@ -335,7 +335,7 @@ Unit (`varsto-core`):
 Integration, two or three engines in one process (`crates/varsto-core/tests/storage_grants.rs`, against the local S3 server the remote-storage tests already use, skipped without rclone like them):
 
 - `phone` asks, `home-server` approves, `phone` adds the bucket and syncs through it; the grant object is gone from the storages; the sender kept no secret outside `secrets.enc`.
-- Words mismatch given to `--yes --words`: refused, nothing written.
+- Wrong, empty or echoed words given to approve (`--words`, `/answer`): refused, nothing written; the incoming list carries no words.
 - A third trusted device cannot open the grant; a device that was not asked answers and is ignored.
 - Replay: the same grant object put back, and an old request record put back.
 - Expiry on both sides; cancellation.
@@ -386,4 +386,4 @@ Phases 0 to 2 are the feature as asked for. Each phase is one pull request that 
 
 ## 17. Open questions for the owner
 
-Decided on 2026-12-03, see section 0: 1 both directions in the first version; 2 a button, not typed words; 3 30 minutes by default, 24 hours at most; 4 no passphrase; 5 reuse `members_may_add_storages`, no log event yet; 6 send environment-only secrets; 7 no rclone; 8 silent decline; 9 every device marks its S3 storages, no narrower mark; 10 no automatic distribution; 11 the sync cadence is used (the page polls every five seconds while the Storages page shows a request; the service syncs on its usual schedule).
+Decided on 2026-12-03, see section 0: 1 both directions in the first version; 2 the person types the six words (never served to the approving side); 3 30 minutes by default, 24 hours at most; 4 no passphrase; 5 reuse `members_may_add_storages`, no log event yet; 6 send environment-only secrets; 7 no rclone; 8 silent decline; 9 every device marks its S3 storages, no narrower mark; 10 no automatic distribution; 11 the sync cadence is used (the page polls every five seconds while the Storages page shows a request; the service syncs on its usual schedule).

@@ -8,7 +8,7 @@ Only S3 storages can be given. A directory belongs to one computer, a disk pool 
 
 On `phone`, Storages page: the row of `box` has a button **Get from another device...**. Press it, then **Ask**. The phone shows **Waiting for approval** with six words.
 
-On `home-server` the Storages page shows a card "phone asks for the credentials of box" with six words. Approve only if they are the same six words as on the phone, right now. Press **The words match: send**. At its next sync (a few seconds when the service runs) the phone adds `box` and the card disappears.
+On `home-server` the Storages page shows a card "phone asks for the credentials of box" (no words are shown there). Read the six words on the phone, press **Type the words and send…**, type them and press **Send**. Nothing is sent if they are not the phone's words. At its next sync (a few seconds when the service runs) the phone adds `box` and the card disappears.
 
 With the command line:
 

@@ -282,18 +282,6 @@ pub fn request_words(vault: &Id16, requester: &Id16, r: &Request) -> String {
     crate::fingerprint::words(&blake3::derive_key(WORDS_CONTEXT, &ikm))
 }
 
-/// Compare words as a person typed or a page echoed them: case and spacing
-/// do not matter.
-pub fn same_words(a: &str, b: &str) -> bool {
-    let norm = |s: &str| {
-        s.split_whitespace()
-            .map(|w| w.to_lowercase())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
-    crypto::ct_eq(norm(a).as_bytes(), norm(b).as_bytes())
-}
-
 fn payload_aad(vault: &Id16, request: &Request, sender: &Id16, recipient: &Id16) -> Vec<u8> {
     let eph = crypto::hash(&request.eph_kem_pub);
     crypto::aad(
@@ -596,7 +584,9 @@ pub struct ShareRequestView {
     /// The storage, by this device's name when it has it, else the asker's.
     pub storage: String,
     pub storage_identity: String,
-    /// The six words both devices show. Not a secret.
+    /// The six words both devices show. Not a secret. Outgoing requests only:
+    /// an incoming request carries none, the approving person types the words
+    /// the asking device shows.
     pub words: String,
     /// What the storage is (`s3`) and where, for the person to recognise it.
     pub kind: String,
@@ -730,8 +720,15 @@ mod tests {
         let mut named = r.clone();
         named.name = "renamed".into();
         assert_eq!(w, request_words(&vault, &me, &named));
-        assert!(same_words(&w, &format!("  {}  ", w.to_uppercase())));
-        assert!(!same_words(&w, "maple orbit cedar tunnel velvet harbor"));
+        assert!(crate::pair::v3::words_match(
+            &w,
+            &format!("  {}  ", w.to_uppercase())
+        ));
+        assert!(!crate::pair::v3::words_match(
+            &w,
+            "maple orbit cedar tunnel velvet harbor"
+        ));
+        assert!(!crate::pair::v3::words_match(&w, ""));
     }
 
     #[test]

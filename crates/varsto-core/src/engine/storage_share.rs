@@ -25,10 +25,10 @@ use crate::record::{
     Refusal,
 };
 use crate::storage_share::{
-    check_valid_secs, grant_stream, open_payload, request_stream, request_words, same_words,
-    seal_payload, sendable_spec, Answered, GrantBody, GrantPayload, GrantState, Invite, OwnInvite,
-    OwnRequest, OwnRequests, Request, RequestsBody, ShareInviteView, ShareOverview,
-    ShareRequestView, MAX_INVITES, MAX_REQUESTS,
+    check_valid_secs, grant_stream, open_payload, request_stream, request_words, seal_payload,
+    sendable_spec, Answered, GrantBody, GrantPayload, GrantState, Invite, OwnInvite, OwnRequest,
+    OwnRequests, Request, RequestsBody, ShareInviteView, ShareOverview, ShareRequestView,
+    MAX_INVITES, MAX_REQUESTS,
 };
 use rand::RngCore;
 use std::collections::{BTreeMap, BTreeSet};
@@ -397,7 +397,7 @@ impl Engine {
         out.requests = self
             .share_incoming(all)?
             .into_iter()
-            .map(|(v, _)| v)
+            .map(|(v, _)| without_words(v))
             .collect();
         let own = self.load_own_requests()?;
         for o in &own.requests {
@@ -923,7 +923,7 @@ impl Engine {
                 }
             );
         }
-        if !same_words(words, &view.words) {
+        if !crate::pair::v3::words_match(&view.words, words) {
             bail!(
                 "the words differ from the request ({}): nothing was sent",
                 view.device_name
@@ -1005,11 +1005,11 @@ impl Engine {
             "storage.sent",
             serde_json::json!({"storage": name, "device": view.device_name}),
         );
-        Ok(ShareRequestView {
+        Ok(without_words(ShareRequestView {
             state: "answered".into(),
             can_send: false,
             ..view
-        })
+        }))
     }
 
     /// Decline a request: nothing is published; the other device sees it
@@ -1030,11 +1030,11 @@ impl Engine {
                 outcome: "declined".into(),
             });
             state.save(&e.home)?;
-            Ok(ShareRequestView {
+            Ok(without_words(ShareRequestView {
                 state: "answered".into(),
                 can_send: false,
                 ..view
-            })
+            }))
         })
     }
 
@@ -1476,4 +1476,14 @@ fn find_id(ids: &[String], id: &str) -> Result<usize> {
         [] => bail!("no open request or offer {id}"),
         _ => bail!("several start with {id}: give more digits"),
     }
+}
+
+/// An incoming request as shown to the approving side: the expected words
+/// are never served to it, so nobody can echo them back. The person types
+/// the words the asking device shows, and the engine compares them.
+fn without_words(mut v: ShareRequestView) -> ShareRequestView {
+    if v.direction == "incoming" {
+        v.words.clear();
+    }
+    v
 }

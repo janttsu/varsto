@@ -123,7 +123,6 @@ fn request_text(r: &ShareRequestView) -> String {
             },
             minutes_left(r.expires_utc)
         );
-        s += &format!("  words: {}\n", r.words);
         s += &format!("  id: {}", r.id);
         if r.state != "open" {
             s += &format!("   ({})", r.state);
@@ -311,14 +310,13 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ShareCmd) -> Result<()> {
                 Some(w) => w.clone(),
                 None => crate::ask_line("Type the six words the asking device shows: ")?,
             };
-            if !varsto_core::pair::v3::words_match(&r.words, &typed) {
-                bail!("those are not the words of {}; not sent", r.device_name);
-            }
-            let body = json!({"id": r.id, "approve": true, "words": r.words});
+            // The typed words go to the service or the engine, which compares
+            // them with the request's words; this side never learns the expected ones.
+            let body = json!({"id": r.id, "approve": true, "words": typed});
             let done: ShareRequestView =
                 match via_service(home, "POST", "/api/storage/share/answer", body)? {
                     Some(v) => serde_json::from_value(v)?,
-                    None => open_engine(home)?.storage_approve(&r.id, &r.words)?,
+                    None => open_engine(home)?.storage_approve(&r.id, &typed)?,
                 };
             print(cli, &done, |d| {
                 format!("Sent {} to {}.", d.storage, d.device_name)

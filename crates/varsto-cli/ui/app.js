@@ -810,16 +810,25 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   function incomingRequestCard(r) {
     var d = el("div", "share-item"); d.dataset.request = r.id;
     d.appendChild(el("div", "li-title", r.device_name + " asks for the credentials of " + r.storage));
-    d.appendChild(shareWords(r.words));
-    d.appendChild(el("p", "small", "Approve only if the same six words are on the screen of " + r.device_name + " right now."));
+    // The words are never served to this side: the person types what the asking device shows.
+    d.appendChild(el("p", "small", "Approve only if you can read six words on the screen of " + r.device_name + " right now; you will type them."));
     d.appendChild(el("p", "notice warn small", r.device_name + " will be able to read, write and delete on " + r.storage + " until you replace the credentials at the storage provider."));
     if (!r.can_send) { d.appendChild(el("p", "notice small", "This storage cannot be sent: " + r.reason)); }
     d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
     var row = el("div", "buttons");
     row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.id, approve: false }); }));
     if (r.can_send) {
-      row.appendChild(shareButton("The words match: send", null, function () {
-        return api("POST", "/api/storage/share/answer", { id: r.id, approve: true, words: r.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
+      row.appendChild(shareButton("Type the words and send\u2026", null, function () {
+        return dialog({
+          title: "Send the storage?",
+          text: "Type the six words the asking device shows right now. Nothing is sent unless they are the same as the words this device worked out for the request.",
+          facts: [["Device", r.device_name], ["Storage", r.storage]],
+          fields: [{ name: "words", label: "Six words on the asking device", required: true }],
+          ok: "Send"
+        }).then(function (a) {
+          if (!a) { return; }
+          return api("POST", "/api/storage/share/answer", { id: r.id, approve: true, words: a.values.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
+        });
       }));
     }
     d.appendChild(row);

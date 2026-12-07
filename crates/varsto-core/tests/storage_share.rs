@@ -170,10 +170,16 @@ fn the_phone_asks_and_the_server_approves_by_confirming_the_words() {
         "already open"
     );
 
-    // The server sees the request with the same words; the laptop sees nothing.
+    // The server sees the request but never the words: the person types what the
+    // phone shows, so the list cannot be echoed back. The laptop sees nothing.
     let seen = incoming(&mut w.a);
     assert_eq!(seen.len(), 1);
-    assert_eq!(seen[0].words, asked.words);
+    assert!(
+        seen[0].words.is_empty(),
+        "the approving side is not given the words"
+    );
+    let overview = serde_json::to_string(&w.a.storage_share_overview(true).unwrap()).unwrap();
+    assert!(!overview.contains(&asked.words), "{overview}");
     assert_eq!(seen[0].device_name, "phone");
     assert!(seen[0].can_send, "{}", seen[0].reason);
     assert_eq!(seen[0].kind, "s3");
@@ -181,11 +187,16 @@ fn the_phone_asks_and_the_server_approves_by_confirming_the_words() {
 
     // Words that are not the request's: refused, nothing is written.
     assert!(w.a.storage_approve(&seen[0].id, WRONG_WORDS).is_err());
+    // Empty or blank words never match, and an empty list entry cannot be echoed.
+    assert!(w.a.storage_approve(&seen[0].id, "").is_err());
+    assert!(w.a.storage_approve(&seen[0].id, "   ").is_err());
+    assert!(w.a.storage_approve(&seen[0].id, &seen[0].words).is_err());
     assert!(w.grant_objects().is_empty());
     assert!(!has_storage(&phone, "box"));
 
-    // Confirming the words sends it; an id is answered once.
-    let sent = w.a.storage_approve(&seen[0].id[..8], &asked.words).unwrap();
+    // Typing the words (case and spacing do not matter) sends it; an id is answered once.
+    let typed = format!("  {}  ", asked.words.to_uppercase());
+    let sent = w.a.storage_approve(&seen[0].id[..8], &typed).unwrap();
     assert_eq!(sent.state, "answered");
     assert!(w.a.storage_approve(&seen[0].id, &asked.words).is_err());
     assert!(incoming(&mut w.a).is_empty());
@@ -277,7 +288,7 @@ fn the_server_offers_and_the_phone_accepts_into_the_same_approval() {
     let seen = incoming(&mut w.a);
     assert_eq!(seen.len(), 1);
     assert!(seen[0].from_invite);
-    assert_eq!(seen[0].words, asked.words);
+    assert!(seen[0].words.is_empty());
     // Accepted offers are not offered again.
     assert!(phone
         .storage_share_overview(false)
