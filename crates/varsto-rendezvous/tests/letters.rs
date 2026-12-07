@@ -1062,13 +1062,138 @@ fn a_server_that_is_not_reached_is_asked_once_a_cycle() {
     assert_eq!(rep.errors.len(), rep.put_failed, "{rep:?}");
     assert!(!rep.late);
     assert!(started.elapsed() < std::time::Duration::from_secs(20));
-    for l in ann.lb.letters(Some("sent")).unwrap() {
-        if l.status == "queued" {
-            assert_eq!(l.last_error, "unreachable");
-            // Not reached is no refusal: the wait does not grow.
-            assert_eq!(l.next_try_utc, t + 180);
-        }
+    let sent = ann.lb.letters(Some("sent")).unwrap();
+    let queued: Vec<_> = sent.iter().filter(|l| l.status == "queued").collect();
+    assert_eq!(queued.len(), 3, "{sent:?}");
+    for l in queued {
+        assert_eq!(l.last_error, "unreachable");
+        // Not reached is no refusal: the wait does not grow.
+        assert_eq!(l.next_try_utc, t + 180);
     }
+}
+
+/// A server that takes a request, sends the head of an answer and then
+/// nothing more. Counts the requests it got.
+fn stalling_server(addr: std::net::SocketAddr) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
+    use std::io::{Read, Write};
+    let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = n.clone();
+    let l = (0..50)
+        .find_map(|_| {
+            std::net::TcpListener::bind(addr).ok().or_else(|| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                None
+            })
+        })
+        .expect("the address is free again");
+    std::thread::spawn(move || {
+        let mut kept = Vec::new();
+        for s in l.incoming() {
+            let Ok(mut s) = s else { continue };
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf);
+            let _ = s.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 4096\r\n\r\n{",
+            );
+            let _ = s.flush();
+            kept.push(s);
+        }
+    });
+    n
+}
+
+#[test]
+fn a_server_that_stalls_in_its_answers_costs_one_timeout_and_holds_up_nothing_else() {
+    use std::sync::atomic::Ordering;
+    // Ann and Bea on one server, Hos on another.
+    let (url, _udp, h) = Server::spawn_for_tests();
+    let (url2, _udp2, h2) = Server::spawn_for_tests();
+    let addr2 = h2.http;
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let hos = Person::new("Hos", &url2);
+    let (ann_code, bea_code, hos_code) = (ann.publish(), bea.publish(), hos.publish());
+    ann.add(&bea_code);
+    ann.add(&hos_code);
+    bea.add(&ann_code);
+    hos.add(&ann_code);
+    settle(&ann, &bea);
+    // A letter to Hos is put while the server still answers; Hos does not
+    // read it, so its receipt is looked for from now on.
+    ann.lb
+        .send(&ann.id, "Hos", "early", FORMAT_PLAIN, now())
+        .unwrap();
+    let rep = ann.cycle();
+    assert!(rep.put >= 2 && rep.errors.is_empty(), "{rep:?}");
+    // Hos's server is replaced by one that begins every answer and never
+    // ends it.
+    h2.stop();
+    let asked = stalling_server(addr2);
+    // Two letters to Hos wait, older than the one to Bea; the card is due
+    // again too (six hours later).
+    let t = now() + 6 * 3600 + 60;
+    for text in ["first", "second"] {
+        ann.lb.send(&ann.id, "Hos", text, FORMAT_PLAIN, t).unwrap();
+    }
+    ann.lb
+        .send(&ann.id, "Bea", "for Bea", FORMAT_PLAIN, t)
+        .unwrap();
+    let before = ann.lb.card(&ann.id, t).unwrap();
+    let started = std::time::Instant::now();
+    let rep = ann.lb.cycle(&ann.id, t, false);
+    let took = started.elapsed();
+    // One request to the stalling server in the whole cycle: one timeout,
+    // not one for each put and lookup there.
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "{rep:?}");
+    assert!(took < std::time::Duration::from_secs(25), "{took:?}");
+    assert!(!rep.late, "{rep:?}");
+    // The own card was renewed and the letter to Bea went out in this
+    // same cycle.
+    assert!(
+        !rep.errors.iter().any(|e| e.starts_with("card:")),
+        "{rep:?}"
+    );
+    let card = ann.lb.card(&ann.id, t).unwrap();
+    assert!(card.published && card.last_error.is_empty());
+    assert!(before.published);
+    assert!(rep.put >= 1, "{rep:?}");
+    bea.lb.cycle(&bea.id, t, false);
+    bea.lb.cycle(&bea.id, t, false);
+    let inbox = bea.lb.letters(Some("inbox")).unwrap();
+    assert!(inbox.iter().any(|l| l.body == "for Bea"), "{inbox:?}");
+    // The letters to Hos say why they wait: at most one put was tried
+    // and had a broken answer; the others were not sent at all.
+    let sent = ann.lb.letters(Some("sent")).unwrap();
+    let to_hos: Vec<_> = sent.iter().filter(|l| l.body != "for Bea").collect();
+    assert_eq!(to_hos.len(), 3);
+    let broken = to_hos
+        .iter()
+        .filter(|l| l.last_error == "broken_answer")
+        .count();
+    let not_sent = to_hos
+        .iter()
+        .filter(|l| l.last_error == "unreachable")
+        .count();
+    assert!(broken <= 1 && broken + not_sent == 3, "{to_hos:?}");
+    assert!(to_hos.iter().all(|l| l.next_try_utc == t + 180));
+
+    // A little later no put there is due, but the receipt of the early
+    // letter is looked for and that lookup stalls: again one request,
+    // and what is on the own server is still read. Bea writes back.
+    bea.lb
+        .send(&bea.id, "Ann", "from Bea", FORMAT_PLAIN, t)
+        .unwrap();
+    bea.lb.cycle(&bea.id, t, false);
+    let t2 = t + 100;
+    let n0 = asked.load(Ordering::SeqCst);
+    let started = std::time::Instant::now();
+    let rep = ann.lb.cycle(&ann.id, t2, false);
+    assert_eq!(asked.load(Ordering::SeqCst), n0 + 1, "{rep:?}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(25));
+    let inbox = ann.lb.letters(Some("inbox")).unwrap();
+    assert!(inbox.iter().any(|l| l.body == "from Bea"), "{rep:?}");
+    h.stop();
 }
 
 #[test]

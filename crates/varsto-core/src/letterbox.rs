@@ -80,12 +80,20 @@ pub const RETRY_MAX_SECS: i64 = 3600;
 /// every tag of a server that answers gets its turn and
 /// the device stays inside the server's lookup budget for one address.
 pub const LOOKUPS_PER_PASS: usize = 40;
-/// A cycle starts no request after this long, and no put after half of it
-/// (lookups keep the other half): what is left waits for the
-/// next cycle (a put that was not tried is not counted as failed). So a
-/// command that delivers at once returns after this and one request's
-/// timeout at the worst, and within seconds when the servers answer.
+/// A cycle starts no request after this long: what is left waits for the
+/// next cycle. So a command that delivers at once returns after this and
+/// one request's timeout at the worst, and within seconds when the servers
+/// answer.
 pub const CYCLE_TIME_SECS: u64 = 60;
+/// No put of a letter or an intro is started after this long (a put that
+/// was not tried is not counted as failed): the rest of the cycle's time
+/// is for looking at what arrived.
+pub const PUT_TIME_SECS: u64 = 30;
+/// A server that took this long for the puts of a cycle gets no more of
+/// them in it, so one slow server does not use up the time of the others.
+pub const SERVER_PUT_SECS: u64 = 10;
+/// The receipts of a cycle stop when they took this long together.
+pub const RECEIPT_TIME_SECS: u64 = 10;
 
 /// Count a failed put and say how long to wait. A refusal of the server
 /// grows the wait; a server that was not reached does not (the device may
@@ -118,41 +126,105 @@ enum Ask {
     Refused(String),
 }
 
-/// Servers that are left alone for the rest of a cycle, and the time
-/// after which the cycle starts no request.
+/// Servers that are left alone for the rest of a cycle, and the cycle's
+/// time: when no request is started any more, and what the puts took.
 #[derive(Default)]
 struct Stops {
-    /// Not reached (a transport error or a timeout): nothing more is sent
-    /// there, so a server that hangs costs one timeout a cycle, not one
-    /// for each put and lookup.
+    /// Not reached, or stalled in an answer (each such request may cost a
+    /// whole timeout): nothing more is sent there, so a server that hangs
+    /// costs one timeout a cycle, not one for each put and lookup.
     down: BTreeSet<String>,
     /// Still asks to slow down after a wait: no more lookups there.
     slow: BTreeSet<String>,
-    /// No put is started after this (half the cycle's time, so that puts
-    /// to servers that hang leave time to look for what arrived).
+    /// No put of the outbox is started after this.
     put_deadline: Option<std::time::Instant>,
+    /// No request at all is started after this.
     deadline: Option<std::time::Instant>,
+    /// What the outbox puts to each server took, and the receipts.
+    put_spent: BTreeMap<String, Duration>,
+    receipt_spent: Duration,
+    /// Outbox puts or receipts were left for the next cycle for time.
+    cut_puts: bool,
+    /// The cycle's whole time was up with work left.
+    cut_all: bool,
 }
 
 impl Stops {
     fn skip(&self, url: &str) -> bool {
         self.down.contains(url) || self.slow.contains(url)
     }
-    /// Whether the cycle ran out of time; noted in the report if so.
-    fn out_of_time(&self, rep: &mut CycleReport) -> bool {
-        let late = self
-            .deadline
-            .is_some_and(|d| std::time::Instant::now() >= d);
-        rep.late |= late;
-        late
+    fn past(t: Option<std::time::Instant>) -> bool {
+        t.is_some_and(|d| std::time::Instant::now() >= d)
     }
-    /// The same for a put.
-    fn out_of_put_time(&self, rep: &mut CycleReport) -> bool {
-        let late = self
-            .put_deadline
-            .is_some_and(|d| std::time::Instant::now() >= d);
-        rep.late |= late;
-        late || self.out_of_time(rep)
+    /// Whether the cycle's time is up; remembered if so.
+    fn out_of_time(&mut self) -> bool {
+        self.cut_all |= Self::past(self.deadline);
+        self.cut_all
+    }
+    /// Whether no more put of the outbox may go to `url` in this cycle:
+    /// the time for puts is over, or this server has had its share.
+    fn no_put(&mut self, url: &str) -> bool {
+        let no = self.out_of_time()
+            || Self::past(self.put_deadline)
+            || self.put_spent.get(url).copied().unwrap_or_default()
+                >= Duration::from_secs(SERVER_PUT_SECS);
+        self.cut_puts |= no;
+        no
+    }
+    /// Whether no more receipt may be put in this cycle.
+    fn no_receipt(&mut self) -> bool {
+        let no = self.out_of_time() || self.receipt_spent >= Duration::from_secs(RECEIPT_TIME_SECS);
+        self.cut_puts |= no;
+        no
+    }
+    /// The note for the report when something was left for time.
+    fn note(&self) -> Option<String> {
+        if self.cut_all {
+            Some(format!(
+                "stopped after {CYCLE_TIME_SECS} s on the network: the rest waits for the next cycle"
+            ))
+        } else if self.cut_puts {
+            Some(
+                "sending took too long: what was not sent yet waits for the next cycle".to_string(),
+            )
+        } else {
+            None
+        }
+    }
+}
+
+/// The order of the outbox puts of a pass: grouped by server, one put of
+/// each server in rounds, the first server another one each time (`turn`).
+/// So the puts to one server (which may be slow, or hang) are never all
+/// ahead of the puts to another.
+fn put_order(puts: &[PutJob], turn: usize) -> Vec<usize> {
+    let mut by: BTreeMap<&str, std::collections::VecDeque<usize>> = BTreeMap::new();
+    for (i, p) in puts.iter().enumerate() {
+        by.entry(p.url.as_str()).or_default().push_back(i);
+    }
+    let mut lists: Vec<std::collections::VecDeque<usize>> = by.into_values().collect();
+    let n = lists.len().max(1);
+    lists.rotate_left(turn % n);
+    let mut order = Vec::with_capacity(puts.len());
+    while order.len() < puts.len() {
+        for l in lists.iter_mut() {
+            order.extend(l.pop_front());
+        }
+    }
+    order
+}
+
+/// What a lookup's answer or error means for the loop. An error is never
+/// an empty answer: a tag whose lookup failed is not "no letter".
+fn asked(r: std::result::Result<Vec<SlotEntry>, RvError>) -> Ask {
+    match r {
+        Ok(e) => Ask::Got(e),
+        Err(e) if e.code() == Some(proto::ErrorCode::RateLimited) => Ask::Slow,
+        // No answer, or one that stalled: the server is left alone.
+        Err(e) if e.server_fault() => Ask::Unreachable(rv_err(&e)),
+        // A refusal, or a whole answer that is not understood: this tag's
+        // trouble.
+        Err(e) => Ask::Refused(rv_err(&e)),
     }
 }
 
@@ -237,7 +309,7 @@ fn run_lookups(
         if stops.skip(&l.url) {
             continue;
         }
-        if stops.out_of_time(rep) {
+        if stops.out_of_time() {
             break;
         }
         one(l, stops, rep, &mut out);
@@ -266,7 +338,7 @@ fn run_lookups(
             if asked >= LOOKUPS_PER_PASS {
                 break 'pass;
             }
-            if stops.out_of_time(rep) {
+            if stops.out_of_time() {
                 break 'pass;
             }
             asked += 1;
@@ -620,6 +692,9 @@ struct Book {
     lookup_cursors: BTreeMap<String, usize>,
     #[serde(default)]
     lookup_server: usize,
+    /// Which server's outbox puts go first; another one each pass.
+    #[serde(default)]
+    put_turn: usize,
     /// The name on this person's card (empty: the device's name).
     #[serde(default)]
     name: String,
@@ -1162,8 +1237,9 @@ pub struct CycleReport {
     /// One line for each blob that was refused, with the reason.
     pub refused: Vec<String>,
     pub errors: Vec<String>,
-    /// The cycle ran out of time ([`CYCLE_TIME_SECS`]) and left work for
-    /// the next one; the first of `errors` says so.
+    /// The cycle left work for the next one because it took too long
+    /// ([`CYCLE_TIME_SECS`], or the shares of it that puts have); the
+    /// first of `errors` says which.
     #[serde(default)]
     pub late: bool,
 }
@@ -1940,7 +2016,7 @@ impl Letterbox {
         // down: they are left alone for the rest of this cycle.
         let start = std::time::Instant::now();
         let mut stops = Stops {
-            put_deadline: Some(start + Duration::from_secs(CYCLE_TIME_SECS / 2)),
+            put_deadline: Some(start + Duration::from_secs(PUT_TIME_SECS)),
             deadline: Some(start + Duration::from_secs(CYCLE_TIME_SECS)),
             ..Stops::default()
         };
@@ -1955,17 +2031,15 @@ impl Letterbox {
                 rep.errors.push(format!("{e:#}"));
                 break;
             }
-            if rep.late || rep.intros + rep.letters + rep.quarantined == picked {
+            // Puts that were left for time do not end the cycle: a later
+            // pass still reads what arrived and acknowledges it.
+            if stops.cut_all || rep.intros + rep.letters + rep.quarantined == picked {
                 break;
             }
         }
-        if rep.late {
-            rep.errors.insert(
-                0,
-                format!(
-                    "stopped after {CYCLE_TIME_SECS} s on the network: the rest waits for the next cycle"
-                ),
-            );
+        if let Some(note) = stops.note() {
+            rep.late = true;
+            rep.errors.insert(0, note);
         }
         rep
     }
@@ -1989,25 +2063,54 @@ impl Letterbox {
         };
         // ---- network (not locked)
         let mut done = Done::default();
-        // A put, unless its server was not reached earlier in this cycle;
-        // a server that is not reached now is remembered.
+        // A put, unless its server was not reached earlier in this cycle.
+        // A server that does not answer a put, or not with an answer that
+        // is understood, is left alone for the rest of the cycle: every
+        // such put may have cost a whole timeout.
         let mut put_at = |stops: &mut Stops, url: &str, put: &PutSlot| {
             if stops.down.contains(url) {
                 return Err(("unreachable".to_string(), format!("{url} was not reached")));
             }
             net.put(url, put).map_err(|e| {
-                if e.no_answer() {
+                if e.code().is_none() {
                     stops.down.insert(url.to_string());
                 }
                 (why(&e), e.to_string())
             })
         };
-        for p in &plan.puts {
-            if stops.out_of_put_time(rep) {
+        // The own card first, then the receipts, then the outbox: what a
+        // contact's server does with the puts of the outbox cannot keep
+        // the card from being renewed or a letter from being acknowledged.
+        if let Some(c) = &plan.card {
+            if !stops.out_of_time() {
+                done.card_put = Some(put_at(stops, &c.url, &c.put).map_err(|(why, e)| {
+                    rep.errors.push(format!("card: {e}"));
+                    why
+                }));
+            }
+        }
+        for r in &plan.receipts {
+            if stops.no_receipt() {
+                break;
+            }
+            let began = std::time::Instant::now();
+            let put = put_at(stops, &r.url, &r.put);
+            stops.receipt_spent += began.elapsed();
+            match put {
+                Ok(()) => done.receipts_ok.push(r.key.clone()),
+                Err((_, e)) => rep.errors.push(format!("receipt: {e}")),
+            }
+        }
+        for i in put_order(&plan.puts, plan.put_turn) {
+            let p = &plan.puts[i];
+            if !stops.down.contains(&p.url) && stops.no_put(&p.url) {
                 done.put_skipped.push(p.out.clone());
                 continue;
             }
-            match put_at(stops, &p.url, &p.put) {
+            let began = std::time::Instant::now();
+            let put = put_at(stops, &p.url, &p.put);
+            *stops.put_spent.entry(p.url.clone()).or_default() += began.elapsed();
+            match put {
                 Ok(()) => {
                     rep.put += 1;
                     done.put_ok.push((p.out.clone(), p.device.clone()));
@@ -2017,23 +2120,6 @@ impl Letterbox {
                     rep.errors.push(format!("put: {e}"));
                     done.put_err.push((p.out.clone(), why));
                 }
-            }
-        }
-        if let Some(c) = &plan.card {
-            if !stops.out_of_put_time(rep) {
-                done.card_put = Some(put_at(stops, &c.url, &c.put).map_err(|(why, e)| {
-                    rep.errors.push(format!("card: {e}"));
-                    why
-                }));
-            }
-        }
-        for r in &plan.receipts {
-            if stops.out_of_put_time(rep) {
-                break;
-            }
-            match put_at(stops, &r.url, &r.put) {
-                Ok(()) => done.receipts_ok.push(r.key.clone()),
-                Err((_, e)) => rep.errors.push(format!("receipt: {e}")),
             }
         }
         let looked = run_lookups(&plan, stops, rep, |l| {
@@ -2054,7 +2140,7 @@ impl Letterbox {
         // Slots that are no longer needed: the server drops them when
         // they expire, so these are only sent while there is time.
         for d in deletes {
-            if stops.down.contains(&d.url) || stops.out_of_time(rep) {
+            if stops.down.contains(&d.url) || stops.out_of_time() {
                 continue;
             }
             let _ = net.delete(&d.url, &d.del);
@@ -2228,6 +2314,10 @@ impl Letterbox {
         }
         // All of them: the pass asks for at most `LOOKUPS_PER_PASS`, each
         // server's from where it stopped last time (`run_lookups`).
+        if !plan.puts.is_empty() {
+            book.put_turn = book.put_turn.wrapping_add(1);
+        }
+        plan.put_turn = book.put_turn;
         plan.turns = turns.len();
         plan.cursors = book.lookup_cursors.clone();
         plan.server_turn = book.lookup_server;
@@ -2856,6 +2946,8 @@ struct Plan {
     turns: usize,
     cursors: BTreeMap<String, usize>,
     server_turn: usize,
+    /// Which server's puts go first (`put_order`).
+    put_turn: usize,
 }
 
 struct CardPut {
@@ -2951,37 +3043,28 @@ impl Net {
         if self.slow.contains(url) {
             std::thread::sleep(LOOKUP_PACE);
         }
-        let limited = |e: &RvError| e.code() == Some(proto::ErrorCode::RateLimited);
-        // An answer that broke off or does not parse is this tag's
-        // trouble (a slow link, a full tag), not the server's.
-        let other = |e: RvError| match e.no_answer() {
-            true => Ask::Unreachable(rv_err(&e)),
-            false => Ask::Refused(rv_err(&e)),
-        };
-        match client.lookup(kind, tag) {
-            Ok(e) => Ask::Got(e),
-            Err(e) if limited(&e) => {
+        match asked(client.lookup(kind, tag)) {
+            Ask::Slow => {
                 // Once more after a wait, and from now on a wait before
                 // every lookup there.
                 self.slow.insert(url.to_string());
                 std::thread::sleep(LOOKUP_PACE * 2);
-                match client.lookup(kind, tag) {
-                    Ok(e) => Ask::Got(e),
-                    Err(e) if limited(&e) => Ask::Slow,
-                    Err(e) => other(e),
-                }
+                asked(client.lookup(kind, tag))
             }
-            Err(e) => other(e),
+            other => other,
         }
     }
 }
 
 /// Why a put failed, in a word a program can act on: the server's refusal
-/// code (`full`, `rate_limited`, ...) or `unreachable`.
+/// code (`full`, `rate_limited`, ...), `unreachable` (no answer at all) or
+/// `broken_answer` (an answer that stalled, broke off or is not
+/// understood: the put may or may not have been taken).
 fn why(e: &RvError) -> String {
-    match e.code() {
-        Some(c) => c.as_str().to_string(),
-        None => "unreachable".into(),
+    match e {
+        RvError::Refused { code, .. } => code.as_str().to_string(),
+        RvError::Transport(_) => "unreachable".into(),
+        RvError::Stalled(_) | RvError::Answer(_) => "broken_answer".into(),
     }
 }
 
@@ -3552,7 +3635,8 @@ mod tests {
             Ask::Got(Vec::new())
         });
         assert_eq!(n, 0);
-        assert!(rep.late && rep.errors.is_empty());
+        assert!(stops.cut_all && rep.errors.is_empty());
+        assert!(stops.note().unwrap().starts_with("stopped after 60 s"));
         // Puts stop earlier than lookups: with the time for puts over and
         // the cycle's not, the lookups are still made.
         let now_i = std::time::Instant::now();
@@ -3562,8 +3646,12 @@ mod tests {
             ..Stops::default()
         };
         let mut rep = CycleReport::default();
-        assert!(stops.out_of_put_time(&mut rep) && rep.late);
-        assert!(!stops.out_of_time(&mut rep));
+        assert!(stops.no_put(OWN) && !stops.out_of_time());
+        // Receipts have a share of their own, and the note names what
+        // happened: nothing but sending was cut.
+        assert!(!stops.no_receipt());
+        assert!(stops.note().unwrap().starts_with("sending took too long"));
+        assert!(!stops.cut_all);
         let mut n = 0;
         pass(
             &lb,
@@ -3617,6 +3705,103 @@ mod tests {
         let o = &book.outbox[0];
         assert_eq!((o.fails, o.next_try), (1, now + RETRY_FIRST_SECS));
         assert_eq!(o.last_error, "full");
+    }
+
+    #[test]
+    fn puts_go_out_a_server_at_a_time_in_rounds_and_each_server_has_its_share() {
+        let pair = Pair::new([1; 32]);
+        let job = |url: &str, n: u8| PutJob {
+            url: url.into(),
+            out: hex::encode([n; 16]),
+            device: String::new(),
+            put: PutSlot::sign(
+                proto::Kind::Letter,
+                pair.letter_tag(),
+                [n; 16],
+                &pair.letter_owner(),
+                1,
+                proto::LETTER_TTL_MAX,
+                vec![n],
+            ),
+        };
+        // Three old letters to one server ahead of one each to two others.
+        let puts = vec![
+            job("https://a.example.org", 0),
+            job("https://a.example.org", 1),
+            job("https://a.example.org", 2),
+            job("https://b.example.org", 3),
+            job("https://c.example.org", 4),
+        ];
+        // One of each server before the second of any, and another server
+        // first each time.
+        assert_eq!(put_order(&puts, 0), [0, 3, 4, 1, 2]);
+        assert_eq!(put_order(&puts, 1), [3, 4, 0, 1, 2]);
+        assert_eq!(put_order(&puts, 2), [4, 0, 3, 1, 2]);
+        assert_eq!(put_order(&puts, 3), [0, 3, 4, 1, 2]);
+        assert!(put_order(&[], 5).is_empty());
+        // A server that used up its share gets no more puts in the cycle;
+        // the others do.
+        let mut stops = Stops::default();
+        assert!(!stops.no_put("https://a.example.org"));
+        stops.put_spent.insert(
+            "https://a.example.org".into(),
+            Duration::from_secs(SERVER_PUT_SECS),
+        );
+        assert!(stops.no_put("https://a.example.org"));
+        assert!(!stops.no_put("https://b.example.org"));
+        assert!(stops.cut_puts && !stops.cut_all);
+        // The receipts' share.
+        let mut stops = Stops::default();
+        assert!(!stops.no_receipt());
+        stops.receipt_spent = Duration::from_secs(RECEIPT_TIME_SECS);
+        assert!(stops.no_receipt() && !stops.no_put("https://a.example.org"));
+        // The plan moves the first server on with every pass that puts.
+        let mut book = Book::default();
+        let dir = tempfile::tempdir().unwrap();
+        let lb = Letterbox::open(dir.path());
+        let me = Identity::generate("Me", OWN);
+        let t0 = book.put_turn;
+        lb.plan(&mut book, &me, 1_800_000_000, false).unwrap();
+        assert_eq!(book.put_turn, t0);
+    }
+
+    #[test]
+    fn a_lookup_that_failed_is_never_an_empty_answer() {
+        let refused = |code| RvError::Refused {
+            code,
+            message: String::new(),
+        };
+        assert!(matches!(asked(Ok(Vec::new())), Ask::Got(e) if e.is_empty()));
+        assert!(matches!(
+            asked(Err(refused(proto::ErrorCode::RateLimited))),
+            Ask::Slow
+        ));
+        // No answer, or one that stalled: the server is left alone.
+        for e in [
+            RvError::Transport(anyhow!("connection refused")),
+            RvError::Stalled(anyhow!("timed out reading the body")),
+        ] {
+            assert!(e.server_fault());
+            assert!(matches!(asked(Err(e)), Ask::Unreachable(_)));
+        }
+        // A whole answer that is not understood, or another refusal: the
+        // tag's trouble, and the server is asked on.
+        for e in [
+            RvError::Answer(anyhow!("expected value at line 1")),
+            refused(proto::ErrorCode::Full),
+        ] {
+            assert!(!e.server_fault());
+            assert!(matches!(asked(Err(e)), Ask::Refused(_)));
+        }
+        // The reasons a put is remembered with.
+        assert_eq!(why(&RvError::Transport(anyhow!("x"))), "unreachable");
+        assert_eq!(why(&RvError::Stalled(anyhow!("x"))), "broken_answer");
+        assert_eq!(why(&RvError::Answer(anyhow!("x"))), "broken_answer");
+        assert_eq!(why(&refused(proto::ErrorCode::Full)), "full");
+        // Only a server that was not reached keeps the wait flat.
+        let mut fails = 0;
+        assert_eq!(wait_after(&mut fails, "broken_answer"), 180);
+        assert_eq!(wait_after(&mut fails, "broken_answer"), 360);
     }
 
     #[test]

@@ -284,6 +284,7 @@ fn why_text(e: &str, next_try_utc: i64) -> String {
         "full" => "the server has no room right now".to_string(),
         "rate_limited" => "the server asked to slow down".to_string(),
         "unreachable" => "the server could not be reached".to_string(),
+        "broken_answer" => "the server's answer broke off".to_string(),
         other => format!("the server refused it ({})", clean(other)),
     };
     let left = next_try_utc - varsto_core::util::now_utc();

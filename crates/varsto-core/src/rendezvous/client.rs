@@ -48,9 +48,13 @@ pub enum RvError {
     /// something in front of it answered for it (a bare HTTP error).
     #[error("rendezvous not reached: {0:#}")]
     Transport(anyhow::Error),
-    /// The server began an answer that then broke off or does not parse.
-    /// It says nothing about the server's other answers.
-    #[error("rendezvous answer broken: {0:#}")]
+    /// The server began an answer that then stalled or broke off.
+    #[error("rendezvous answer broke off: {0:#}")]
+    Stalled(anyhow::Error),
+    /// A whole answer that is not what was asked for: it does not parse,
+    /// or is of another kind. It says nothing about the server's other
+    /// answers.
+    #[error("rendezvous answer not understood: {0:#}")]
     Answer(anyhow::Error),
 }
 
@@ -59,13 +63,14 @@ impl RvError {
     pub fn code(&self) -> Option<ErrorCode> {
         match self {
             RvError::Refused { code, .. } => Some(*code),
-            RvError::Transport(_) | RvError::Answer(_) => None,
+            RvError::Transport(_) | RvError::Stalled(_) | RvError::Answer(_) => None,
         }
     }
-    /// Whether the server gave no answer at all, so that asking it more
-    /// right now is pointless.
-    pub fn no_answer(&self) -> bool {
-        matches!(self, RvError::Transport(_))
+    /// Whether the server gave no answer or stalled in one (each such
+    /// call may have cost a whole timeout), so that asking it more right
+    /// now is pointless.
+    pub fn server_fault(&self) -> bool {
+        matches!(self, RvError::Transport(_) | RvError::Stalled(_))
     }
 }
 
@@ -283,7 +288,7 @@ impl RvClient {
     pub fn lookup(&self, kind: proto::Kind, tag: &Tag) -> Result<Vec<SlotEntry>, RvError> {
         let a: LookupAnswer = self.post(proto::PATH_LOOKUP, &Lookup::new(kind, *tag))?;
         if a.kind != kind {
-            return Err(RvError::Transport(anyhow::anyhow!(
+            return Err(RvError::Answer(anyhow::anyhow!(
                 "the server answered a lookup with another kind of slot"
             )));
         }
@@ -317,7 +322,7 @@ fn answer<A: serde::de::DeserializeOwned>(
         .with_config()
         .limit(proto::MAX_LOOKUP_ANSWER as u64)
         .read_to_vec()
-        .map_err(|e| RvError::Answer(e.into()))?;
+        .map_err(|e| RvError::Stalled(e.into()))?;
     if status == 200 {
         return serde_json::from_slice(&bytes).map_err(|e| RvError::Answer(e.into()));
     }
