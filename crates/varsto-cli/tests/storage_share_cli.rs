@@ -109,7 +109,7 @@ fn the_share_commands_refuse_what_cannot_be_given_and_list_nothing_at_first() {
     for sub in ["approve", "deny", "cancel", "accept", "decline"] {
         let mut args = vec!["storage", sub, "00000000"];
         if sub == "approve" {
-            args.push("--yes");
+            args.extend(["--words", "one two three four five six"]);
         }
         let (good, _, _) = run(root, &phone, &args);
         assert!(!good, "{sub} of an unknown id must fail");

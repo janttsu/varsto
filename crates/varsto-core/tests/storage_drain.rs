@@ -182,11 +182,12 @@ fn a_drain_moves_every_block_checked_and_never_weakens_a_policy() {
     let plan = a.drain_start("old", &DrainOptions::default()).unwrap();
     assert_eq!(plan.policy, "ok", "{}", plan.summary);
     assert_eq!(plan.blocks as usize, blocks.len());
-    assert_eq!(plan.blocks_to_copy as usize, blocks.len());
-    assert_eq!(
-        plan.targets.keys().cloned().collect::<Vec<_>>(),
-        vec!["new".to_string()]
-    );
+    // The device holds its files: nothing is downloaded, everything is
+    // uploaded from them first.
+    assert_eq!(plan.blocks_to_copy, 0);
+    assert_eq!(plan.packs_to_download, 0);
+    assert_eq!(plan.blocks_upload_first as usize, blocks.len());
+    assert!(plan.targets.is_empty(), "{:?}", plan.targets);
 
     let mut marks = policy_marks(&a);
     let mut runs = 0;
@@ -197,6 +198,7 @@ fn a_drain_moves_every_block_checked_and_never_weakens_a_policy() {
                 &DrainRunLimits {
                     max_items: Some(3),
                     max_bytes: None,
+                    skip_push: false,
                 },
             )
             .unwrap();
@@ -352,6 +354,7 @@ fn a_drain_resumes_after_interruption_and_removes_the_storage_when_empty() {
             &DrainRunLimits {
                 max_items: Some(2),
                 max_bytes: None,
+                skip_push: false,
             },
         )
         .unwrap();

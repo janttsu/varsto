@@ -9,7 +9,14 @@ of the script in a temp tree with the throw-away public key, since the real
 script insists on the key in the repository); the build comes out of
 scripts/daily-assemble.py, so the whole chain publisher -> server is covered
 without network access. Needs OpenSSL 3 (as sign-daily.sh does).
+
+The SLH-DSA-SHAKE-256s half is NOT computed here (that needs the Rust tool
+tools/varsto-slh and takes seconds per signature): a stand-in for the tool
+writes a well-formed signature file with the right key id, which is all the
+server checks (the updater verifies the signature; Rust tests cover that).
 """
+import base64
+import hashlib
 import importlib.util
 import io
 import json
@@ -30,6 +37,24 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 20
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
+def fake_slh_key(d: pathlib.Path, seed: bytes) -> str:
+    """A well-formed SLH-DSA key file pair stand-in in `d`: daily-key-slh.pub,
+    a stand-in secret, a signature file with the right id and a stub tool."""
+    pk = hashlib.sha512(seed).digest()
+    kid = hashlib.sha256(pk).digest()[:8]
+    pub = "untrusted comment: test\n" + base64.b64encode(b"Sp" + kid + pk).decode() + "\n"
+    (d / "daily-key-slh.pub").write_text(pub)
+    (d / "slh.secret").write_text("not a key\n")
+    sig = "untrusted comment: test\n" + base64.b64encode(b"Ss" + kid + b"\0" * 29792).decode() + "\n"
+    (d / "fake.slh").write_text(sig)
+    tool = d / "fake-varsto-slh"
+    tool.write_text('#!/bin/sh\ncmd="$1"; shift\n[ "$cmd" = verify ] && exit 0\n'
+                    'while [ $# -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done\n'
+                    'cp "$(dirname "$0")/fake.slh" "$out"\n')
+    tool.chmod(0o755)
+    return pub
+
+
 def run(*cmd, env=None, cwd=None):
     return subprocess.run(cmd, check=True, capture_output=True, text=True, env=env, cwd=cwd).stdout
 
@@ -37,7 +62,8 @@ def run(*cmd, env=None, cwd=None):
 class Publisher:
     """What the daily workflow does, in a temp dir: assemble, sign, and a fake API."""
 
-    def __init__(self, tmp: pathlib.Path, build_id: str, key: pathlib.Path, pub_text: str, sign_script: pathlib.Path, payload: bytes = b"a"):
+    def __init__(self, tmp: pathlib.Path, build_id: str, key: pathlib.Path, pub_text: str, sign_script: pathlib.Path,
+                 slh_pub_text: str, payload: bytes = b"a"):
         art = tmp / f"art-{build_id}"
         for rel, data in {
             "packages-linux-windows/varsto-1-x86_64-unknown-linux-musl.tar.gz": b"linux" + payload,
@@ -58,9 +84,12 @@ class Publisher:
         run(sys.executable, "-I", str(ROOT / "scripts/daily-assemble.py"), "--art", str(art), "--out", str(self.dist),
             "--build-id", build_id, "--date", f"{build_id[:4]}-{build_id[4:6]}-{build_id[6:8]}", "--version", "0.0.1-test",
             "--commit", COMMIT, "--ci-run", "https://github.com/janttsu/varsto/actions/runs/1")
-        env = {"VARSTO_DAILY_KEY": str(key), "PATH": "/usr/bin:/bin:/usr/local/bin"}
+        d = key.parent
+        env = {"VARSTO_DAILY_KEY": str(key), "VARSTO_DAILY_SLH_KEY": str(d / "slh.secret"),
+               "VARSTO_SLH": str(d / "fake-varsto-slh"), "PATH": "/usr/bin:/bin:/usr/local/bin"}
         run("bash", str(sign_script), "--build-id", build_id, str(self.dist / "SHA256SUMS"), env=env)
         self.pub_text = pub_text
+        self.slh_pub_text = slh_pub_text
 
     def fetch(self):
         files = {p.name: p for p in self.dist.iterdir()}
@@ -90,6 +119,7 @@ class DailySyncTest(unittest.TestCase):
             env = {"VARSTO_DAILY_KEY": str(d / "k.pem"), "PATH": "/usr/bin:/bin:/usr/local/bin"}
             pub = run("bash", str(d / "scripts/sign-daily.sh"), "--public-key", env=env)
             (d / "daily-key.pub").write_text(pub)
+            fake_slh_key(d, name.encode())
             setattr(cls, name + "_dir", d)
 
     @classmethod
@@ -98,17 +128,41 @@ class DailySyncTest(unittest.TestCase):
 
     def publisher(self, build_id, **kw):
         d = self.key_dir
-        return Publisher(self.tmp, build_id, d / "k.pem", (d / "daily-key.pub").read_text(), d / "scripts/sign-daily.sh", **kw)
+        return Publisher(self.tmp, build_id, d / "k.pem", (d / "daily-key.pub").read_text(), d / "scripts/sign-daily.sh",
+                         (d / "daily-key-slh.pub").read_text(), **kw)
 
     def site(self):
         return pathlib.Path(tempfile.mkdtemp(prefix="site-", dir=self.tmp))
 
     def sync(self, site, pub, verifier=ds.ed25519_verify):
         return ds.sync(site, fetch=pub.fetch(), api="api", download="https://x/", pub_text=pub.pub_text,
-                       verifier=verifier, log=lambda *_: None)
+                       verifier=verifier, log=lambda *_: None, slh_pub_text=pub.slh_pub_text)
 
     def test_embedded_key_is_the_repository_key(self):
         self.assertEqual(ds.DAILY_PUBLIC_KEY.strip(), (ROOT / "daily-key.pub").read_text().strip())
+
+    def test_embedded_slh_key_is_the_repository_key(self):
+        self.assertEqual(ds.DAILY_SLH_PUBLIC_KEY.strip(), (ROOT / "daily-key-slh.pub").read_text().strip())
+
+    def test_slh_signature_is_required_and_must_be_the_daily_keys(self):
+        pub = self.publisher("20261022-316c579")
+        # No SHA256SUMS.slh among the assets: refused, nothing written.
+        (pub.dist / "SHA256SUMS.slh").unlink()
+        site = self.site()
+        with self.assertRaisesRegex(ds.SyncError, "SHA256SUMS.slh"):
+            self.sync(site, pub)
+        self.assertFalse((site / "daily/latest.json").exists())
+        # Made with another SLH-DSA key (another key id): refused.
+        pub = self.publisher("20261023-316c579")
+        pub.slh_pub_text = (self.other_dir / "daily-key-slh.pub").read_text()
+        with self.assertRaisesRegex(ds.SyncError, "different key"):
+            self.sync(self.site(), pub)
+        # Truncated: refused.
+        pub = self.publisher("20261024-316c579")
+        sig = (pub.dist / "SHA256SUMS.slh").read_text().splitlines()
+        (pub.dist / "SHA256SUMS.slh").write_text(sig[0] + "\n" + sig[1][:100] + "\n")
+        with self.assertRaises(ds.SyncError):
+            self.sync(self.site(), pub)
 
     def test_verify_ok_and_layout(self):
         pub = self.publisher("20261016-316c579")
@@ -116,7 +170,7 @@ class DailySyncTest(unittest.TestCase):
         self.assertEqual(self.sync(site, pub), "20261016-316c579")
         d = site / "daily"
         b = d / "builds/20261016-316c579"
-        for name in ("SHA256SUMS", "SHA256SUMS.sig", "latest.json", "index.html", "shots/desktop-overview-light.png",
+        for name in ("SHA256SUMS", "SHA256SUMS.sig", "SHA256SUMS.slh", "latest.json", "index.html", "shots/desktop-overview-light.png",
                      "varsto-daily-linux-x86_64.tar.gz", "varsto-daily-windows-setup.exe", "varsto-daily-screenshots.tar.gz"):
             self.assertTrue((b / name).is_file(), name)
         link = d / "latest/varsto-daily-android-debug.apk"

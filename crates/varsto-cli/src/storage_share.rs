@@ -5,8 +5,8 @@
 //!
 //! Through the running service when there is one (its own copy of the
 //! configuration takes the change at once), else the engine directly.
-//! Nothing is released without the person confirming the six words: a
-//! prompt at the terminal, or `--yes` after having compared them.
+//! Nothing is released without the person typing the six words the asking
+//! device shows: at the terminal, or with `--words` (as in `pair offer`).
 
 use crate::{open_engine, print, service_call, Cli};
 use anyhow::{anyhow, bail, Result};
@@ -54,14 +54,14 @@ pub enum ShareCmd {
         all: bool,
     },
     /// Send a storage's credentials to the device that asked: shows its six
-    /// words, which must be the ones on that device's screen, and asks you
-    /// to confirm that they match.
+    /// words to compare with that device's screen, and asks you to type the
+    /// words shown there.
     Approve {
         /// The request id (or at least 4 digits of it) from `storage requests`.
         id: String,
-        /// Do not ask: you have compared the words.
+        /// The six words the asking device shows (asked for when left out).
         #[arg(long)]
-        yes: bool,
+        words: Option<String>,
     },
     /// Do not send. Nothing is published; the request runs out on the other device.
     Deny { id: String },
@@ -282,7 +282,7 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ShareCmd) -> Result<()> {
             let o = overview(home, *all)?;
             print(cli, &o, overview_text)
         }
-        ShareCmd::Approve { id, yes } => {
+        ShareCmd::Approve { id, words } => {
             let o = overview(home, false)?;
             let mine: Vec<&ShareRequestView> = o
                 .requests
@@ -303,14 +303,16 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ShareCmd) -> Result<()> {
                     }
                 );
             }
-            if !yes {
-                eprintln!(
-                    "{} asks for the credentials of {} ({}, {}).\nIts screen must show these six words right now:\n  {}\n{} will be able to read, write and delete on {} until you replace the credentials at the storage provider.",
-                    r.device_name, r.storage, r.kind, r.detail, r.words, r.device_name, r.storage
-                );
-                if !crate::ask_stdin("Do the six words match? Send the credentials?")? {
-                    bail!("not sent");
-                }
+            eprintln!(
+                "{} asks for the credentials of {} ({}, {}).\n{} will be able to read, write and delete on {} until you replace the credentials at the storage provider.",
+                r.device_name, r.storage, r.kind, r.detail, r.device_name, r.storage
+            );
+            let typed = match words {
+                Some(w) => w.clone(),
+                None => crate::ask_line("Type the six words the asking device shows: ")?,
+            };
+            if !varsto_core::pair::v3::words_match(&r.words, &typed) {
+                bail!("those are not the words of {}; not sent", r.device_name);
             }
             let body = json!({"id": r.id, "approve": true, "words": r.words});
             let done: ShareRequestView =

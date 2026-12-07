@@ -1169,12 +1169,20 @@ Disk pools keep space free on each disk instead (section 19) and transferrers em
 
 1. Every block some claim places on the storage, under any device's name for it (section 20 identities), is worked out from the ledger. The copies that stay are the other claimed copies on storages this device knows (transferrers excluded, replicas included). The folder's copy rules (`min_copies`, `min_per_place`; not the verification window) are capped at what the copies met *before*, the storage being drained included, exactly as for a move (section 23): a drain never makes a policy weaker, and does not make a policy it did not meet a reason to keep a copy elsewhere.
 2. A block of a current file (or a known snapshot) is copied to every storage the folder's placement takes (drained storages excepted) that lacks it and has room under its quota; a block nothing uses any more only needs one copy elsewhere. Then the rules must hold for the copies that stay plus the planned ones, and there must be at least one; otherwise the block stays and the reason is reported ("folder X needs 2 copies in external storage (S3 and the like) and no other storage there can take them: add another cloud storage or lower the policy", with "(storage Y is at its quota (...))" when a quota is why). A block whose only readable copy is on a cold storage being drained stays until `confirm_cold_read`.
-3. Blocks that only need dropping come first (no egress), then the others oldest first. The ciphertext comes from the files on this device (re-encrypted, which is deterministic), the block cache, another readable storage, or the storage being drained. Each new copy is written, read back and hash-checked (a cold target is checked by name only), and recorded (`ChunkStored`, `ChunkVerified`); the rules are checked again with the copies actually made; then the copy is recorded as dropped under every name it was claimed under (`ChunkDropped`). Each group of 64 blocks is sealed and pushed as one ledger batch before any of its objects is deleted from the storage, and an object still claimed there, or claimed on a storage this device cannot match to one of its own, is not deleted.
+3. Blocks that only need dropping come first (no egress), then the others oldest first, after the upload-first step below has had its chance. The ciphertext comes from the files on this device (re-encrypted, which is deterministic), the block cache, another readable storage, or the storage being drained. Each new copy is written, read back and hash-checked (a cold target is checked by name only), and recorded (`ChunkStored`, `ChunkVerified`); the rules are checked again with the copies actually made; then the copy is recorded as dropped under every name it was claimed under (`ChunkDropped`). Each group of 64 blocks is sealed and pushed as one ledger batch before any of its objects is deleted from the storage, and an object still claimed there, or claimed on a storage this device cannot match to one of its own, is not deleted.
 4. When no claim places a block on the storage, the block objects still there that no claim counts are deleted (drops recorded by an interrupted run), and every other object on the storage except its identity (`vault/storage-id.json`) is copied to every other storage that holds records and lacks it: ledger batches, manifests, records, snapshots and thumbnails. If there is no such storage, or a record can be read only there (a cold class), the drain waits and says so. Then `phase: drained` is published: no device writes to the storage or reads records from it any more (`metadata_storages` leaves it out). With `remove_when_empty` the driver then removes it from its configuration as `storage remove` does (`StorageRetired`); otherwise it stays, empty and marked drained, until the user removes it or stops the drain to use it again.
+
+**Upload first, download last.** A drain keeps what is read from storages (egress) to the least that is possible. Per pack on the storage, in this order:
+
+1. *Drop only*: the pack's needed blocks already have the copies they need elsewhere (above). Nothing is read or written. These packs come first in every run, so the storage empties continuously as copies appear.
+2. *Upload first*: some needed block is missing on a storage the folder's placement takes. The blocks are produced from local files by the vault's own devices as ordinary uploads, with no read from any storage. Every device does this in its sync round: a push writes every block of a current file that a wanted storage lacks (`upload_missing`: no live place of the block on that storage, the placement and the quotas allowing), and the drained storage is not wanted (`WriteTargets::closed`), so a replacement storage receives replicas of the folders' existing blocks and not only new writes; with the default placement (section 23) the replacement joins the chosen set because the drained storage no longer counts. The driver also pushes its own folders at the start of a drain run (`skip_push` off; the service has just synced). Which devices can supply a pack is read from the manifests' `held` flags (`HeldIndex::holders`) for the pack's needed blocks (`DrainItem::objects`, filled when the block map explains the pack). A pack whose missing blocks only other devices hold *waits* ("waiting for uploads"): the driver does not read it from the storage. When those devices' copies appear the pack is a *drop only*. A pack with a block only this device holds that its push did not upload (the conditions held it back, `held_for`) waits too; otherwise it is downloaded. A wait ends when no pack has left the storage and the claims on it have not decreased for 3 days (`UPLOAD_GRACE_SECS`, counted from `progress_utc` in `state/drains.json`, else from the start): the device that was to upload is then taken to be away, and the pack takes the next way.
+3. *Download*: a pack with a needed block no device holds (selective sync or freed files on every device, the file gone and only the trash, history or a snapshot keeping the block, a pack the block map does not explain) is copied whole as before (step 3 above), but read from the cheapest holder: other storages that hold the pack in the order of their known read price (egress plus retrieval, per GiB), and the drained storage itself when its price is not higher; without prices, other storages first, then the drained one. A cold source is read only with `confirm_cold_read`. The budget counts these copies only. Packs are read whole, so a pack with one block no device can supply is downloaded for all its blocks.
+
+The plan (`--plan`) counts, besides the packs that are only dropped, the blocks and packs to upload from devices' own files (`blocks_upload_first`, `packs_upload_first`) and the packs to download (`packs_to_download`, `blocks_to_copy`, `bytes_to_copy`, `bytes_read_here`, `egress_cost`); the estimate treats every pack whose blocks some device holds as an upload. A run reports `packs_dropped`, `packs_waiting_upload`, `blocks_waiting_upload`, `packs_downloaded` and `bytes_downloaded` (bytes read from the storage itself and from other storages); the driver keeps the totals in `state/drains.json` and the status shows them (`packs_waiting_upload`, `blocks_waiting_upload`, `packs_dropped`, `packs_downloaded`, `bytes_downloaded`; CLI, `GET /api/storage/drains`, and the storage row in the interface). The totals are the driver's; another device's status shows zeros.
 
 `--stop` (`POST /api/storage/drain {name, stop: true}`) publishes the settings without `drain`: the storage takes new blocks again, and blocks already moved stay where they are (a dropped copy is not written back while another exists, section 23). Running `storage drain <name>` on another device makes that device the driver. Progress is kept by the driver in `state/drains.json` (bytes when it started, bytes today, bytes moved, the reasons blocks wait); `varsto storage drain status` and `GET /api/storage/drains` show phase (`draining`, `blocked` when the last run moved nothing because of those reasons, `drained`), blocks and bytes left, percent by bytes, an estimated finish (the pace so far, at most the daily budget), the budget and the reasons. The live activity of a run is kind `drain`, steps `copy` and `records` (section 32).
 
-`varsto storage drain <name> --plan` and `GET /api/storage/drain-plan?name=` show the plan without changing anything: blocks and bytes on the storage, blocks that are only dropped, blocks copied first with the bytes per receiving storage, bytes read from the storage itself with their egress and retrieval cost from the price data (section 20), what the storage still bills for its minimum storage duration, days at the daily budget, whether every folder's policy holds without it and why not, and notes (cold storage, quotas, cold targets). The interface shows the same in the Drain dialog of each storage row, with the budget, "remove when empty" and, for cold storage, the cold-read confirmation; the row then shows the drain's progress bar and a Stop button. The Prices and quota dialog sets the quota, and the row shows a usage bar against it.
+`varsto storage drain <name> --plan` and `GET /api/storage/drain-plan?name=` show the plan without changing anything: blocks and bytes on the storage, blocks that are only dropped, blocks and packs devices upload from their own files, blocks downloaded and copied first with the bytes per receiving storage, bytes read from the storage itself with their egress and retrieval cost from the price data (section 20), what the storage still bills for its minimum storage duration, days at the daily budget, whether every folder's policy holds without it and why not, and notes (cold storage, quotas, cold targets). The interface shows the same in the Drain dialog of each storage row, with the budget, "remove when empty" and, for cold storage, the cold-read confirmation; the row then shows the drain's progress bar and a Stop button. The Prices and quota dialog sets the quota, and the row shows a usage bar against it.
 
 **Commands and API.** `varsto storage drain <NAME> [--plan] [--stop] [--remove-when-empty] [--budget-gb-per-day N] [--confirm-cold-read] [--background]`, `varsto storage drain status`, `varsto storage quota <NAME> [--bytes 1TB | --clear] [--objects N] [--measure]` (sizes in kB, MB, GB, TB or KiB, MiB, GiB, TiB), `--json` on all of them; `storage list` shows the quota, use and drain state. `GET /api/storage/quotas`, `POST /api/storage/quota {name, bytes ("1TB", bytes, or "" to clear), objects, clear}`, `GET /api/storage/drains`, `GET /api/storage/drain-plan?name=&budget_gb_per_day=&confirm_cold_read=`, `POST /api/storage/drain {name, stop, remove_when_empty, budget_gb_per_day, confirm_cold_read}` (the service runs it after its next sync).
 
@@ -1186,7 +1194,7 @@ Disk pools keep space free on each disk instead (section 19) and transferrers em
 - The policy rules a drain keeps are the copy rules; the verification window (`verified_within_days`) starts again for the new copies, which the drain itself reads back (a check by the writer, not by another device).
 - Copies on storages this device does not know (another device's own storage under a name that maps to nothing here) are not counted as copies that stay, and their objects on the storage being drained are not deleted.
 
-Tests: `varsto_core::storage_settings::tests` (sizes, the margin, records open only for their storage and writer and, when required, signed), `crates/varsto-core/tests/storage_drain.rs` (a drain copies every block to the new storage, reads it back and records the check before the drop, the policy is never weaker after any batch, the records are on the other storages, a drained storage takes no writes, stopping makes it an ordinary storage again; a policy that cannot be met elsewhere stops the drain with "add another cloud storage or lower the policy" and nothing leaves until a storage is added; a drain resumes after the device stops and removes the storage when empty; a quota sends what does not fit to the other storage, makes blocks wait when no storage has room, puts the reason in the policy report and lets them go when there is room; a drain fills a storage only up to its quota and says so; quotas and drains reach a device that names the storages differently, which respects them, and that device's copies are moved by the other device's drain).
+Tests: `varsto_core::storage_settings::tests` (sizes, the margin, records open only for their storage and writer and, when required, signed), `crates/varsto-core/tests/storage_drain.rs` (a drain copies every block to the new storage, reads it back and records the check before the drop, the policy is never weaker after any batch, the records are on the other storages, a drained storage takes no writes, stopping makes it an ordinary storage again; a policy that cannot be met elsewhere stops the drain with "add another cloud storage or lower the policy" and nothing leaves until a storage is added; a drain resumes after the device stops and removes the storage when empty; a quota sends what does not fit to the other storage, makes blocks wait when no storage has room, puts the reason in the policy report and lets them go when there is room; a drain fills a storage only up to its quota and says so; quotas and drains reach a device that names the storages differently, which respects them, and that device's copies are moved by the other device's drain), `crates/varsto-core/tests/drain_upload_first.rs` (a drain of a device that holds its files downloads 0 bytes and no pack of the storage is read, no block is ever without a cloud copy; a freed folder's packs, and only they, are downloaded; packs whose blocks only another device holds wait, then are only dropped once that device uploaded, with 0 bytes downloaded; after the grace period a pack nobody uploads is downloaded; an interrupted drain resumes with 0 bytes downloaded).
 
 **Placement and drain agree.** A drain is refused while a folder's placement still names the storage (by name, or by its place when it is the only open storage in that place); the message names the folders and says to change their placement first, in the CLI, the API and the interface alike. In the other direction a storage being drained or drained cannot be named by a placement (`set_placement` refuses it), so a folder is never left with a target that takes nothing. A drain also ends by dropping every location the view still lists on the storage, claims or a verification made by a device that had not yet seen the drop, for every file: a verification alone, after a drop, no longer brings the storage back into the view (`ledger::apply_drops`).
 
@@ -2326,6 +2334,9 @@ Sections 75 and 76 are the as-built text; the rules of the design's section 8 in
 - **Rollback warning.** Storage S is expected to hold batch n of device D when D's accepted peer record lists S's identity in `pushed` with seq ≥ n, or this device pushed it there itself. After a pull, when S shows less than n and a proof of n older than the pull exists, the pair is suspect; after two such pulls in a row the warning is `storage <S> may be withholding or rolled back: it shows ledger batches of <D> up to <shown>, but <source> proved <n>`. Only full devices' heads within their cut-off count; a storage D never confirmed is not judged; an unreachable storage is not judged; the pair clears when S shows the batch or D's record stops listing S. Showing it in `varsto status`, `varsto ledger status`, the Help page and notifications, in English, Finnish and Swedish, is the engine's part (work package 12).
 - **As built (the switch, part B).** The format-2 transport is gone: no plain HTTP over TCP, no `p2p-auth` keyed tokens, no unsigned `vault/peers/<device>.enc` records, no `VARSTO1` beacons, no format-2 pairing exchange and no signed head statements of section 74 (`ledger/heads-seen.json`). The TCP listener (`p2p::Server::bind`) takes the TLS side of the responder, the QUIC node starts only as `quic::Node::start_v3`, the peer table is built only from the directory (`Peers::build_v3`). The engine (`engine/p2p3.rs`) reads the directory over every hot metadata storage, newest seq of each trusted full device (an organization's platform policy applies as for every peer), and builds this device's record (`peer_body`: interface addresses ranked as section 68 ranks them, the configured public addresses, the certificate, `heads` and `pushed`); the service adds STUN, router and relay facts, publishes it when it changed or once an hour, and reads the directory again before each sync and after it when the records changed (the responder's directory and the QUIC node's admitted certificates follow, `set_known`); a handshake refused for a certificate the directory does not name makes the service read the records again, at most every 5 s, and the asking side rests only 3 s after such a refusal (instead of a minute), so a device that just published its record is admitted within seconds. **Rests.** A device that no route reached rests: when it answered within the last minute (a restart, a lost connection or handshake), 1 s, doubling per failure in a row up to a minute; when it answered earlier in this table's life, a minute; when it never answered, a minute doubling per failure in a row up to 15 minutes, so a device whose record stays in the vault long after it is gone costs an attempt now and then. A TCP address that answered within the minute before it failed rests 1 s instead of a minute. A failure while another request reached the device meanwhile does not count. While it rests a device is left out of the order; when no other peer had an object, `Peers::get` tries a device resting after a blip once more, one request at a time (the others wait for its outcome), at most every second doubling per failure, and up to its second failure in a row a request waits for that try rather than giving the block up. (One failed request used to rest the address and the device a minute, and every block asked for in that minute was reported unavailable without asking: a 10 000-file pull stopped part-way, 2026-11.) A rest ends at once on a newer record of the device (it started again and published), a signed LAN beacon from it (at most every 30 s), and an explicit sync (`POST /api/sync`, `Engine::retry_peers_now`: devices that answered before, or failed at most twice in a row). `ask_each` (head exchange, `changed`) asks up to 8 peers at once, live ones first: devices that are gone cost one timeout together, not one each in turn. A command-line run reaches its peers over TLS on TCP only (`Engine::p2p_peers_tcp`). The LAN beacon's tag is `keyed_hash(derive3(K3₀, "p2p-tag"), vault id)[..12]`. The snapshot a device serves carries its head list (its own head: the newest batch a storage confirmed) and its ledger directory, from which `/p2p/heads`, `/p2p/changed` and `/p2p/ledger/` are answered; a request of a removed device is refused before any of them. Proofs are kept in `ledger/proofs.json` (the design's `ledger/watch.json` holds the pull's own freshness state). The engine exposes the catch-up (`Engine::p2p_catch_up`: proofs from every peer and from the writers' own peer records, batches fetched from the peer that proved them, checked by the acceptance rule and taken into the ledger without being pushed) and the judge (`Engine::p2p_judge_rollback`, with the pull's listing or its own per-device listing of each hot metadata storage, `Engine::storage_views`); the pull calls them. Pairing is only the exchange of this section: the joining device makes its K6 and K8 first (`pair::v3::PairingKeys`), shows their six words (`varsto pair join`, the pairing page), and joins with them (`Engine::join_paired`), so the grants the offering device wrote (`varsto pair offer --folders A,B [--role] [--yes]` asks "Do the six words match?" first; the page through `/api/pair/answer`) are sealed to its K8; `POST /api/pair/start` always opens such an offer.
 - **Offline (peers without a storage).** The directory is kept on the device, in `peer-records.json` under the device home: every accepted peer record as it was read (each part as its storage name and hex bytes). It is no source of trust: on load every record goes through the acceptance rule again against the membership held here (signer trusted now, registry key held, body checked), and records of devices removed or no longer trusted drop out. Opening the vault (`Engine::open`) and starting peer-to-peer (`Engine::p2p_responder`, the listener, the QUIC node and the beacons) use only this saved directory and ask no storage; a command-line run reads the storages' records at its first sync, the service before each sync. A read starts from the saved directory and merges every storage that answers, newest seq per device; a storage that fails or lists nothing changes no entry, and the file is written again only when a storage answered and something changed (`Engine::peer_directory_read` tells how many answered). While none answers, a refused handshake makes the service list the records again after 5 s, doubling up to 5 minutes. Publishing the record tries every storage; one that fails does not stop the others, and the publish counts as done only when all took it: otherwise it is tried again after 30 s, doubling up to 10 minutes. The storage identities in `pushed` are cached per storage location in memory (a failure for 5 minutes; a directory on this device is read every time). Several routes to a peer are raced with `/p2p/info` (each starting 300 ms after the one before it, in the order above) and the request goes over the first that answered; private IPv4 addresses on none of this device's subnets are not tried, unless a tunnel interface (VPN) or an unknown interface list means another private network may be routed. QUIC and TLS answers have a 30 s idle timeout per read instead of one 30 s deadline for the whole answer (and, on QUIC, a floor of 16 KiB/s on average once the length is known); a relay passes the registrant's answer on as it arrives. The handshake waits three times the last handshake time with that host, at least 1.5 s (3 s when punching), at most 6 s, and once more as long beyond the LAN. STUN server names are looked up on a helper thread for at most 3 s, answers are cached for 10 minutes (a stale one is used when a lookup fails), and nothing is looked up without a route out. Unlocking a service that started locked starts peer-to-peer at once. `varsto p2p status` without the service reads the records once for the list and the probe and asks at most two STUN servers while it probes.
+- **Records through a peer (2026-12).** A full device answers two more paths, for a device of the vault whose storages do not answer: `GET /p2p/records/list/<prefix>` (the record names under `prefix` on its hot metadata storages, one per line, only names that parse as record names, at most 100 000 names and 16 MiB; the prefix only of `[A-Za-z0-9/._-]`, relative, no `.` or `..` segment, at most 512 bytes) and `GET /p2p/records/get/<name>` (one record part as a storage holds it, at most `MAX_PART_READ`). Both answer only a full device of the vault (403 for any other, also an authenticated member device or a removed one). It answers from what it holds itself first (the records it kept while no storage answered, below, and its mirror of the membership records), then from its storages (opened on the first request after each snapshot, never written). A list is 503 only when it holds nothing under the prefix and none of its storages answers; a part it lacks is 404 `not here` only when one of its storages answered, else 503. The asker (`engine/peer_records.rs`, a read-only `Storage` over its full peers, the one that answered last first; on 404 or 503 the next peer is asked, and a part is missing only when no peer has it and one said `not here`) reads a part from its own mirror and kept records first and asks a peer only for parts it lacks, so a round with nothing new costs the lists; it keeps a part in its mirror only when the bytes decode as a record of that name. It uses it when no storage answered or when the ledger announces manifest records no storage gave: the folders' block map and manifest records in a pull, and the membership (`Reach::Peers`: this device's mirror and the peer, nothing written to a storage, no epoch finished, records it writes wait in the outbox). Every record is checked exactly as when read from a storage (envelope, signature, trust, the revocation of this device stops it), and the local mirror is always read beside the peer, so a peer can add records but cannot hide one this device holds. The pull still counts the membership as a gap (`pull_gap`), so nothing is deleted because a peer showed less. A peer of an older version answers 404 `not found` and is skipped. Tests: `tests/offline_sync.rs`, `p2p::v3::records::tests`.
+- **Changes without a storage (2026-12).** A record of this device's own stream that no storage takes (every one is down or resting) is kept on the device in `state/pending-records3/` under its storage name, numbered after the highest seq any storage, this directory and the health file know; it is queued for every hot storage (the heal queue of 79.1), and `heal_partial_writes` sweeps the directory itself (not only the queue, which a crash or its bound may lose) and copies each record to every storage meant for it once one answers; it is removed here only when all of them hold the same bytes. Every write that a storage takes notes its seq for the stream, and every highest-seq read a storage answered seeds it, so a seq given while no storage answers follows what the storages hold. If a storage still holds other bytes under a kept record's name, the record is never just dropped: an access, notes, thumbnails or settings record (kinds no ledger announces, whose body carries its seq) is sealed again with the same body at the next free seq; any other kind stays kept with a warning. Not on a member device and not without a configured storage. The ledger batch is sealed and kept as before; the head list a device serves and publishes now carries its own newest batch, also one no storage confirmed yet, so peers prove and fetch it over `/p2p/ledger/` (the rollback judge still expects a batch on a storage only where the writer's `pushed` says so). With the snapshot serving the new files' blocks, a change made while no storage answers reaches every device that reaches this one: file list (manifest record) and batch through the records paths and the head exchange, blocks by object name; the storages get everything when they answer again (records healed, batches and packs pushed). Tests: `offline_sync.rs`, changes both ways with every storage away and the storage catching up.
+- **Relay addresses.** A relay registration dials the address that answered last first; an address that failed 3 times in a row is tried again only after 30 minutes, doubling per further failure up to 6 hours (`p2p::candidates`), and the warning of a failed registration comes once per relay until it succeeds. When the local address changes (another network) every demotion ends. The NAT self-probe is not sent to a STUN-reported address (IP and port) that another device of the vault announces as its public address (a full-tunnel VPN into that device's network; two devices behind one NAT share the IP but not the port): the device counts as not reachable, and a probe that meets another device's certificate is a debug line.
 - **Rendezvous (section 83).** The rendezvous service is one more source of the directory and one more place a device publishes to: its peer record goes, sealed once more under `derive3(K3₀, "rendezvous-blob")`, into its slot under the vault tag after every publish (and every 6 h), and the vault tag's slots are read at service start and every 3 minutes. Their records go through the same acceptance rule and merge into the saved directory like a storage that answered (newest seq per device; the rendezvous copy carries the seq of the last storage publish, so neither source shadows the other). A device whose storages are all unreachable thus still learns where its peers are; with the rendezvous unreachable or off nothing here changes. Route order: LAN/direct TCP, QUIC with punches, a server-coordinated punch, a peer relay, the rendezvous relay.
 
 ### 77.9 Replicas, pools, transferrers, moves, drains and quotas on packs
@@ -2336,7 +2347,7 @@ Sections 75 and 76 are the as-built text; the rules of the design's section 8 in
 - **Replicas** (`replica`): a replica round copies packs whole, checks each against its id, claims it with `pack_stored` (zero folder, map seq 0) and records that it read it back with `pack_verified`; everything else on the source (maps, manifests, trash and other records, ledger batches) is copied as it is and never opened; a replica writes no map, no mark and no record of any kind.
 - **Pools** (`pools`): a pool keeps `packs/<xx>/<pack id>` files on removable disks; which packs it should keep is known from the ledger (each `pack_stored` names the pack and its class). A disk insert tidies away a pack the ledger dropped from the pool, after a grace period, when the pull read every hot metadata storage and the disk's own index does not list it; a pack the ledger has not seen is kept. It also removes packs of the wrong size and returns `pack_dropped` for packs the pool holds on no other disk; a disk check hashes every pack against its id (`pack_verified` for good packs, `pack_dropped` for bad or gone ones the pool holds nowhere else; bad packs are removed from the disk and the repair reads them from another storage); "next disk to dock" counts pack copies; a disk group rule counts the places that hold the pack.
 - **Moves and staged moves** (`moves`): a pack whose live members are all in scope is copied **whole** (no key, bytes checked against the pack id), claimed with a zero folder, read back, and only then dropped from the source; a pack that holds live members outside the scope is not copied: the members in scope go into new packs on the destination, the members outside into a new pack on the source (the remainder), and then the old pack goes. New places are returned as written packs for the mover's map record. A move never deletes a source pack before the map record is published and the batch with its drop is pushed (`MoveRun::delete_dropped`); a move that stops halfway is continued by planning it again. A pool destination whose disk has no room for a whole pack gets the members in halves, each in the smallest class it fits.
-- **Drains and quotas** (`drain`): draining or removing a storage works through the packs the ledger shows held on it; each block must keep, without this storage, the copies the folder's rules held before (capped at what was there), and is never left without a copy; missing copies are whole copies of the pack onto the folder's other storages, and then the pack is dropped; a pack whose needs cannot be met elsewhere is a refusal that says what is missing. A storage's use against its quota is the packs claimed on it and not dropped, counted by class, padding included (`storage_usage`: bytes and packs).
+- **Drains and quotas** (`drain`): draining or removing a storage works through the packs the ledger shows held on it; each block must keep, without this storage, the copies the folder's rules held before (capped at what was there), and is never left without a copy; missing copies are produced by devices' uploads from local files where some device holds the blocks (the pack then only waits to be dropped), else they are whole copies of the pack onto the folder's other storages, read from the cheapest holder, and then the pack is dropped (section 44, "Upload first, download last"); a pack whose needs cannot be met elsewhere is a refusal that says what is missing. A storage's use against its quota is the packs claimed on it and not dropped, counted by class, padding included (`storage_usage`: bytes and packs).
 - **Transferrers** (`carriers`): a carrier takes what no other device has yet (with destinations: what one of them still lacks) and is emptied when every destination holds it; "holds" is the `held` flag of the manifests (`ObjectHolders`, `HeldIndex`). A transferrer holds whole packs, so a pack is emptied from it when every live member is delivered.
 - A whole pack copied by anyone other than its writer is claimed with a zero folder and map seq 0 (as a replica's claims), so the claim that decides a pack's folder, writer and map record in the view stays the writer's.
 
@@ -2576,14 +2587,16 @@ Every Varsto function works as far as possible when the internet is bad or absen
 
 **Per run.** The first network error of a storage marks it down for the rest of the operation (a sync with its upkeep, a push, a pull, a snapshot). A network error is a refused, reset or aborted connection, a timeout, a host name that does not resolve, an unreachable network, an HTTP 502, 503 or 504, or an rclone error that says so (`dial tcp`, `i/o timeout`, `no such host`, ...); `is_network_error` decides. A refused key, a damaged object, a full disk or a pool without its disk are not network errors and keep their own handling. A storage marked down is left out when the storages are opened, and a backend opened before answers every later call at once with `StorageDown` (itself a network error), so nothing waits for its timeout twice. The marks end with the operation.
 
+**Name lookups.** A call whose host name does not resolve (`storage::is_resolve_error`: a DNS failure, a subset of the network errors) fails at once like any network error: a storage call never waits or is sent again inside a round (it runs while the engine is held, and the round's peer-to-peer work waits behind it). Such a storage rests 30 s, doubling per failure in a row up to 240 s (other network errors: up to 600 s), so a lost lookup is soon over and broken DNS does not cost every round. **No network.** While fresh device conditions (section 87) say there is no network at all, a storage call fails at once as a network error without being tried; it marks the storage down for the run but does not rest it and warns about nothing. **Warnings.** A storage outage is one warning when it starts and one line when the storage answers again, with how long it was away; the failures between are debug lines. Messages of the same outage elsewhere (the membership read from this device's copy) are warned once per outage too (`Health::warn_once`).
+
 **Across runs.** A storage that failed rests: `state/storage-health.json` keeps, per storage name, when its failures in a row began, the last failure and its error, the number of failures in a row, and when it is tried next (30 seconds after the first failure, doubling up to 10 minutes). A sync that starts while a storage rests leaves it out from the start. The first call to it that succeeds ends the rest. `Engine::retry_storages_now` ends every rest (a "Retry" button, or the network came back); `Engine::storage_health` lists the storages that are down or resting with the error, the next try and the objects waiting for them, and `status` carries it as `storages_down`. The file holds storage names and error texts only.
 
 **Per storage, per folder.** Every loop over storages goes on with the others when one fails with a network error, and fails only when none answers:
 
-- the membership read (`Membership::open_with` through the local mirror tee): a storage that does not answer reads as empty; when no storage answers nothing is adopted, so the membership known here stays;
+- the membership read (`Membership::open_with` through the local mirror tee): a storage that does not answer reads as empty; when no storage answers nothing is adopted, so the membership known here stays. Every storage down or resting is a network error too (`StorageDown`), so the ledger pull goes on: it reads the membership through a full peer when one answers (77.8, records through a peer), else keeps this device's copy (2026-12: with every storage resting this failed the whole sync in milliseconds);
 - the ledger pull (`pull_ledger3`): the storage is skipped and reported to the rollback judge (section 74) as not reachable with its last known identity, so an outage is never taken for a rollback; the peers' head exchange still runs, also when the membership could not be read;
 - the push of this device's batches: a storage that does not answer keeps its `pushed` mark and gets the batches at a later push;
-- the folder records (block maps and manifests) and every other record stream read (`each_store`);
+- the folder records (block maps and manifests) and every other record stream read (`each_store`); when no storage answers, the block map and manifest records come through a full peer (77.8);
 - uploads: a storage that fails with a network error is treated like a pool without its disk, left out for the rest of the push (`storages_unavailable`), and the packs the others stored are published; the storages of one target set are written by one thread each, so a slow storage does not hold back the fast ones;
 - downloads: a block that one storage fails to give is asked of the next; the failure is the answer only when no storage had it;
 - record writes (`write_record3`, manifests, snapshots): the highest seq is the largest that any storage that answers shows, and never below a seq this device wrote while a storage was down (kept in the health file, because the storage that holds it may be the one not answering now); the first storage that answers decides whether the seq is free; the others take the parts where they can;
@@ -2596,7 +2609,7 @@ A sync reports a folder that fails in that folder's `PullReport.error` and syncs
 
 **One ledger pull per round.** `Engine::sync_round` runs a sync and its upkeep (and anything else a caller puts in it, such as the service's forwarding and move steps) as one round: every step that pulls the ledger once (`pull_ledger_once`) reuses the round's first pull instead of listing every storage again.
 
-Tests: `crates/varsto-core/tests/storage_health.rs` (a dead storage does not fail the sync and a device that reaches only the other storage has everything; a resting storage is not tried by the next sync, `retry_storages_now` tries it and what it missed is copied there; the first storage down still publishes; a download asks the next storage; with every storage down the membership stays; a snapshot with its cold storage down, healed later; two syncs in one round list the ledger less than two rounds), `engine::health::tests` (network errors told apart, the rest schedule, marks per run and rests across engines, a marked storage answering at once), `engine::fetch::tests` (a failing storage passed over).
+Tests: `crates/varsto-core/tests/storage_health.rs` (a dead storage does not fail the sync and a device that reaches only the other storage has everything; a resting storage is not tried by the next sync, `retry_storages_now` tries it and what it missed is copied there; the first storage down still publishes; a download asks the next storage; with every storage down the membership stays; a snapshot with its cold storage down, healed later; two syncs in one round list the ledger less than two rounds), `engine::health::tests` (network errors told apart, the rest schedule, marks per run and rests across engines, a marked storage answering at once, a failed lookup asked again, a failed lookup resting briefly, one warning per outage, no network skipped quietly), `tests/offline_sync.rs` (no storage but the home device over peer-to-peer: the sync reads the membership and the folder records through it and pulls a new file from it, also while the storage rests, and the phone's own file goes out once the storage answers; no storage and no peer: the sync does not fail; one or two failed lookups do not take the storage out of the run, three do), `engine::fetch::tests` (a failing storage passed over).
 
 ### 79.2 S3 and rclone transport
 
@@ -2848,6 +2861,8 @@ Tests: `engine::local_blocks::tests` (a block read and checked, a changed file d
 
 **A job.** `state/gopro/<job id>.json` (16 random hex digits; `<job id>.lock` as for YouTube jobs): the camera network's name (`ssid`), the camera's address (optional), the folder, the storages, the reserve (`free_min`), the spool `<download dir>/<job id>`, the folder parent, `include_lrv`, `delete_after`, the state and a sentence about it, the files (`dir`, `name`, `size`, `mtime`, `path` in the spool and the folder, `status` pending | downloaded | stored | already_stored, `got_bytes`, `sha256` of the copy, `head_sha256` and `tail_sha256` of its first and last MiB, `deleted_utc`), the task in flight (`kind` list | download | check | delete), the interface that listed last, the listing and check times, the camera failures and next try, the reserve and free space at the last step, `blockers` (why it is not safe to erase the camera), `confirmed_utc`, `announced`, `delete_requested`, the last 20 errors. States: `connecting` (the camera does not answer; tried again after 20 s, doubling to 5 min), `listing`, `downloading`, `importing`, `waiting_space`, `waiting_network` (copies wait in the spool for a storage to be reachable), `waiting_policy`, `confirmed`, `failed` (the folder is gone), `paused`. The Wi-Fi password is not in the job: it is `gopro-wifi:<ssid>` in the device's secret store (`secrets.enc`, never synced), and the device's settings (`state/gopro/settings.json`: network name, camera address, join with `nmcli`, whether a password is kept) hold no secret.
 
+**Earlier copies.** A job may name a directory of earlier downloads (`already_in`). A file's `reuse` (`kind` vault | local, `folder`, `path`, `head_sha256`, `tail_sha256` of the first and last MiB) and `reuse_checked` record what was found for it before it is fetched: a `pending` file with no part and not yet checked gets candidates of the same name (case-insensitive) and exactly the same size, first from the job's folder (its own path first), then any other folder of the vault, then the directory (closest modification time first, no time required). Their first and last MiB are read (vault copies through the viewer's range read, never written anywhere) and a `match` task compares them with ranged reads of the camera; the first candidate that is equal counts. A vault copy makes the file `already_stored` with `reuse` set; a local copy leaves it `pending` and the download task copies it into the spool (hashes checked again, the camera's file fetched instead when it changed). Candidates that differ are logged in the job's `reuse_notes`. The confirmation also requires, for each vault copy, the file to exist unchanged with every block on a storage and its folder's policy met.
+
 **A step** (`Engine::gopro_tick`): the camera is never talked to inside a step. Listing, a download batch, the check and the deletion run on a thread of their own that the step polls (a blocking environment, the command line and the tests, joins it); a task that died with its process is simply started again, and a finished copy found in the spool is hashed again instead of fetched. (1) The task in flight is taken in: a listing is merged (files new to the job are added in `dir/name` order; a file with the same name and another size or time replaces a copy not stored yet, and is added under `<dir>/<stem> (<size>-<mtime>)<ext>` when the earlier one is stored; files the folder's import book already has, and the folder holds at that path, become `already_stored`); (2) `downloaded` files are imported (section 42, the spool as a `gopro` source with the content ids below, `remove_source`, selective) and removed by the import's cleanup under the rules of section 82; with no storage taking the blocks the files stay and the state is `waiting_network`; a file that left the spool and is in the folder is `stored`; (3) a listing when none was made; (4) a batch of `pending` files in list order, about 2 GiB, every file of which fits above the reserve (`waiting_space` with the bytes missing otherwise); each file is written to `<spool>/<path>.part`, hashed as it arrives, continued from the part with a ranged request, renamed when its size is the camera's and given the camera's time; (5) with nothing pending, once: the check, a listing and, for each copied or stored file the camera still lists unchanged, a ranged read of its first and last MiB compared with the hashes taken at the copy; a new or changed file puts the job back to (4), a stored file that differs on the camera is a blocker; (6) the confirmation (below).
 
 **Confirmed** is set only when: no file is `pending` or `downloaded`; the check of (5) succeeded; no blocker was recorded; and `import_verify` of the folder is complete (every file of the folder's book is in the folder with the imported content, every block is on a storage, the policy is met). It is kept (`confirmed_utc`) and announced once. Deleting from the camera is a later, separate request (`delete_requested`, or `delete_after`): the camera is listed again and a file is deleted only if its listing is equal to the job's (name, size, time); a deletion that failed or a file that changed is recorded and the rest goes on.
@@ -2893,7 +2908,7 @@ temperature allow it now (`varsto_core::conditions`, user guide
 it is synced; no record format changes.
 
 **Conditions.** `DeviceConditions {network: none|wifi|ethernet|cellular|unknown,
-metered, ssid?, roaming, data_saver, charging, battery_pct?, power_save,
+metered, ssid?, net_handle?, roaming, data_saver, charging, battery_pct?, power_save,
 thermal?: none|light|moderate|severe|critical|emergency|shutdown, updated_utc}`.
 The Android app posts them (`POST /api/device/conditions`); the Linux service
 reads `/sys/class/power_supply` (mains or no battery: charging; peripheral
@@ -2915,16 +2930,31 @@ or power saving, makes the rest wait (`battery`) except an upload of a folder
 held for 24 hours (`held_since`, started by the first push that held it,
 cleared by one that held nothing); the escape never overrides the folder's
 network rule. Upload and Download
-follow the folder's rule `FolderMount.network` (`config.json`, absent: `wifi-only`
-on a phone, `any` elsewhere; JSON `"any"`, `"wifi-only"`, `{"ssids": [..]}`):
-`wifi-only` waits on mobile data (`wifi`), `ssids` waits unless on one of the
-named Wi-Fi networks (`ssid`; no provider reports the name yet, so the
-command line and the API refuse to set it); an upload on a phone on battery under 30 % waits
+follow the folder's rule `FolderMount.network` (`config.json`, absent: mobile data
+off and any Wi-Fi on a phone, mobile data on and any Wi-Fi elsewhere), two
+independent choices: `mobile` (mobile data and any metered network allowed)
+and `wifi`, `any`, `only` (an allow-list of names) or `except` (a deny-list).
+JSON `{"mobile": bool, "wifi": "any" | {"only": [..]} | {"except": [..]}}`
+(the first form, `"any"`, `"wifi-only"` and `{"ssids": [..]}`, still reads).
+Not `mobile` and on mobile data (or a metered network) waits (`wifi`). Then
+the names, which count for Wi-Fi only: on Wi-Fi, `only` waits unless the
+name is listed and `except` waits when it is, or when the name is not known
+(`ssid`; a rule that cannot be checked is not assumed met); not on Wi-Fi,
+`except` goes, and `only` waits unless mobile data is allowed and in use.
+Text form (`FolderNetwork::parse`, `setting`): `any`, `wifi`, `ssid:<names>`
+(not mobile, only these), `any;only=<names>`, `wifi;except=<names>`, ..., a
+backslash before a comma, semicolon or backslash inside a name; one text for
+each rule. The API and the interface carry the names as a list. An upload on a phone on battery under 30 % waits
 (`battery`) unless held for 24 hours. P2p (serving blocks) waits on a phone on
-mobile data. Upkeep and Check (verify, scrub, repair) on a phone need an
-unmetered network (`wifi`) and the charger (`charger`); Check also goes on a
-battery of 50 % or more while a policy is not fully met. A computer on
-battery defers Check only. "Do it now" (`POST
+mobile data. Upkeep and Check (verify, scrub, repair) need an unmetered
+network (`wifi`: not mobile data, not a metered Wi-Fi or hotspot, on a
+computer too) and, on a phone, the charger (`charger`); Check also goes on a
+battery of 50 % or more while a policy is not fully met (never on a metered
+network). A computer on battery defers Check only. A check the service
+started (`CheckGate`, put up around the verify, scrub and repair steps of its
+upkeep) stops between two results (`parverify::run_ordered`, the repair
+queue) when `decide` no longer lets it go, and its pass is not marked done;
+a check a person started has no gate. "Do it now" (`POST
 /api/sync {"now": true}`) makes every class go for six hours or until the
 network changes.
 
@@ -2971,10 +3001,28 @@ folder may run now; otherwise the files stay in the spool and the job is
 `waiting_network`. `GoproJob.mobile_data` (`--mobile-data`, `mobile_data` in
 `POST /api/import/start`; left out when false) decides by `any` instead of the
 folder's rule. `POST /api/folder/network {folder, network:
-any|wifi|ssid:<names>|default}`; `varsto folder network <folder> <rule>`.
+any|wifi|ssid:<names>|default}` or `{folder, mobile?, wifi?: any|only|except, ssids?: [..]}`;
+`varsto folder network <folder> [<rule>] [--mobile true|false] [--only <name>].. [--except <name>].. [--any-wifi]`.
+Every folder row of the status also carries `network_mobile`, `network_wifi`
+and `network_ssids`.
+
+**Pinning to the Wi-Fi (`netbind`).** The phone picks the Wi-Fi network with
+validated internet that is not a VPN (none under a VPN, none while joined to
+a camera's Wi-Fi), reports that network's kind, metered flag and name, and
+posts its handle (`net_handle`). The service, a child process of the app,
+binds its traffic to it with the NDK (`android_setprocnetwork`,
+`android_setsocknetwork` for the peer-to-peer UDP socket, which follows every
+change) and lets go when the post carries none or conditions go stale. The
+name of the Wi-Fi is read with the location permission (kept per network when
+Android hides it from a background app); an unknown name makes a folder with
+a list wait. A change of Wi-Fi name, network or metered flag starts a round.
 
 Tests: `conditions::tests` (the decision table, the escapes, stale and missing
-conditions, saved conditions, Linux power supplies), `crates/varsto-core/tests/conditions.rs`
+conditions, saved conditions, Linux power supplies, the mobile and Wi-Fi name
+matrix, metered networks for upkeep and checks, rule texts and old stored
+rules, the check gate), `netbind::tests`, `parverify::tests` (the gate stops
+between results), `crates/varsto-core/tests/scrub.rs` (a service run stops
+off the charger), `crates/varsto-core/tests/conditions.rs`
 (records pushed and zero blocks on mobile data, all blocks after Wi-Fi with no
 new change; a held pull keeps files and edits; leaving the Wi-Fi during an
 upload; an encrypted folder's blocks not freed; `any` and "Do it now"), the
@@ -3030,6 +3078,83 @@ Storage format 4 changes the record layer's cryptography and nothing else about 
 
 **Tests.** Known-answer vectors made by OpenSSL 4.1 (ML-DSA-87 key from a seed and a deterministic signature; ML-KEM-1024 key from a seed, a ciphertext and its shared secret); old-size keys, signatures and ciphertexts refused; a flipped KEM tag fails signature and AEAD; classical-only, retired and unknown ids refused, also when re-signed; a format 3 record refused; the 256 MiB default and the 64 MiB floor.
 
+## 89. Update verification: two signatures (Ed25519 and SLH-DSA-SHAKE-256s)
+
+Supersedes the single-signature description of section 67 and of "Self-update"
+for every signed file the updater trusts: the release `SHA256SUMS`, the release
+`manifest.json`, and the daily and fast `SHA256SUMS`. No older signature form is
+accepted (alpha: no compatibility).
+
+**Rule.** A file is trusted only when BOTH of these verify, against public keys
+pinned in the binary (`release-key.pub` + `release-key-slh.pub` for releases,
+`daily-key.pub` + `daily-key-slh.pub` for the daily and fast channels):
+
+1. The minisign Ed25519 signature (`<file>.sig`, `manifest.json.minisig`),
+   unchanged: prehashed `ED`, Ed25519 over BLAKE2b-512 of the file, plus a
+   signed trusted comment.
+2. An SLH-DSA-SHAKE-256s signature (FIPS 205, pure mode with a context string)
+   in `<file>.slh` (`SHA256SUMS.slh`, `manifest.json.slh`).
+
+A missing, malformed or wrong-key second signature refuses the file exactly as
+a bad Ed25519 one does, whichever half is missing or damaged.
+
+**What the SLH-DSA signature covers.**
+
+```
+message = trusted comment of the Ed25519 signature (UTF-8, one line) || 0x0A || file bytes
+context = "varsto-release-v1"   (release key)      "varsto-daily-v1" (daily key; channel daily and fast)
+```
+
+Binding the trusted comment (which carries version or channel, build id, file
+name and signing time) means a genuine old signature cannot be combined with a
+fresh comment, and a list signed for one channel is not valid for another even
+before the key pinning. The Ed25519 signature is verified first and yields the
+trusted comment; the same checks on that comment as before follow (version,
+channel, build id, signing time).
+
+**Files** (text; the second line is standard base64, one line):
+
+```
+untrusted comment: <free text>
+"Sp" || key id (8) || public key (64)        release-key-slh.pub, daily-key-slh.pub
+"Ss" || key id (8) || signature (29 792)     <file>.slh
+"Sk" || key id (8) || secret key (128)       secret key file of tools/varsto-slh
+```
+
+The key id is the first 8 bytes of SHA-256 of the 64-byte public key; a public
+key file whose id does not match is refused at start-up. A signature made with
+another key id is refused before any hashing. Release and daily keys are
+separate pairs and are never interchangeable: the pinned key is chosen by the
+channel, and the context string differs as well.
+
+**Code.** `crates/varsto-slhdsa/src/lib.rs` (parse, verify, and the signing half
+shared with the tool), `update.rs` (`PublicKey` holds both keys;
+`verify_signature(key, data, sig, slh_sig)` is the only way to obtain a trusted
+comment; callers: manifest and checksum list of `check_with` /
+`download_verified`, `check_daily_with`, `verify_release`). The signing tool is
+`tools/varsto-slh` (own workspace and lock file; `keygen`, `public`, `sign`,
+`verify`); `scripts/sign-release.sh` and `scripts/sign-daily.sh` call it after
+the minisign signature and refuse a secret key that does not match the pinned
+public key. `varsto verify-release` checks both (`--slh-sig` names the file).
+The web server's `ops/site/daily-sync.py` mirrors `SHA256SUMS.slh` and checks
+its shape and key id, but does not verify the signature (no verifier there).
+
+**Implementation and limits.** SLH-DSA-SHAKE-256s from the RustCrypto
+`slh-dsa` crate (0.2.0-rc.5, pure Rust, no native dependency); it is a release
+candidate and has not been independently audited. SHAKE-256s signatures are
+about 30 KB and signing takes seconds; they are made only for the few files
+above, never per record. Hash-based signatures are the one scheme here that
+survives both a break of elliptic curves and of lattices; Ed25519 is kept so
+that a flaw in the new implementation alone cannot authorise an update.
+
+Tests: `update::tests` (valid Ed25519 with a missing, damaged, wrong-key,
+other-channel-key or replayed-under-another-comment SLH-DSA signature refused,
+and valid SLH-DSA with a missing, damaged or wrong-key Ed25519 one; the same
+for the manifest, the daily list and `verify-release`; release and daily keys
+not interchangeable; an update site that serves a correctly Ed25519-signed
+forged archive without a valid SLH-DSA signature is not installed, tested over
+HTTP against a local site), `varsto-slhdsa::tests` (key files, sign and verify round trip, every change refused), the signing scripts' refusals checked by hand, `ops/site/test_daily_sync.py`.
+
 ## 90. Transport: hybrid key exchange, session binding and beacon MACs
 
 Work package 3 of the crypto plan. It changes how devices talk to each other and how HTTPS clients talk to servers; it changes no record, no vault layout and no storage format.
@@ -3065,7 +3190,6 @@ with `role` `client` or `server`, the sig_alg id 2 of section 88, and the TLS ex
 **Dependencies and platforms.** Nothing was added to any `Cargo.toml` and `Cargo.lock` is unchanged, so the dependency graph, and with it every cross build's toolchain needs, is the one of section 88: the new code is `pqkx.rs` (ring and rustls, already used, and `ml-kem`), `p2p/v3/bind.rs` and edits in `p2p/**`, in plain Rust. Checked: `cargo check -p varsto-core` for `x86_64-pc-windows-gnu` passes. Not checked on the machine this was written on: Android (no NDK clang for the C build scripts of `ring` and `zstd-sys`, which exist at the base too) and iOS; they are left to the CI builds. The `ml-kem` crate is a RustCrypto implementation that has not been independently audited; the X25519 half keeps a session as private as classical TLS would be if it were broken. Section 75's beacon (`VARSTO3`, an Ed25519 half-signature) is replaced by 90.3.
 
 **Tests.** `pqkx`: an ML-KEM-768 known answer from OpenSSL 4.1 (and the 1024 one of section 88 through the same generic code); both groups agree and refuse short or damaged shares; in-process handshakes of the HTTPS provider with a stock server (falls back to X25519), with a hybrid server (negotiates `0x11EC`), a server that requires the hybrid refusing a stock client, and a TLS 1.2-only server still reached (the hybrid group is for TLS 1.3 only); device sessions need the private group on both ends and fail against every stock or standard-group peer; a live handshake against `openssl s_server` offering X25519MLKEM768 (and, for the fallback, X25519), skipped with a visible message where OpenSSL lacks the group. `p2p::v3`: a stock-group client refused over TCP and QUIC, a device refusing a stock server; a peer with only the certificate key (and a K6 of its own) gets no session, and a client with a valid token but no binding gets `403`; an impostor server holding a device's certificate key but not its K6 gets no request from an honest client; a binding replayed on another connection, a server-role signature sent as the client's, a second binding, and every field of the signed message changed are refused; QUIC serves nothing before the binding and refuses a replayed one; forged, relabelled, wrong-epoch, wrong-key, replayed and unknown-device beacons are ignored.
-||||||| 9294f16b
 
 
 ## 91. Pairing with a post-quantum exchange, and hybrid rendezvous slot owners
@@ -3081,6 +3205,8 @@ Pairing keeps the SPAKE2 exchange over the nine-digit code (section 68) and adds
 - The **transcript** is `BLAKE3(aad_for_format(FORMAT, "pair-hello", [name, k6, k8, eph]))`. Both key confirmations are keyed with the session key and bind it.
 - The **session key** is `K_spake.derive("pair-session-4", [kem_secret, kem_ct, transcript])`, where `K_spake` is the hash of the SPAKE2 output. The bundle is sealed under `session_key.derive("pair-bundle-4")` and, as before, the vault key inside it is also sealed to the joiner's K8. Whoever records the whole exchange and later learns the code (and, with a quantum computer, breaks the SPAKE2 group) still lacks the ephemeral KEM secret and cannot open the bundle; neither can an active attacker who swaps `eph`, K6, K8 or the name, because the confirmations bind the transcript.
 - The **six words** are `words(BLAKE3.derive_key("varsto format-4 pairing words v1", transcript))` (`words_of_hello`): over the name, K6, K8 and the ephemeral key. The joining device shows them from its own keys before it connects (`PairingKeys::fingerprint(name)`); the offering device shows the words of the hello it received (`Joiner::fingerprint`) and releases nothing until its person confirms they are the same (`Approve`). A device in the middle that substitutes any of the four shows other words, and the offerer is refused (`Declined`).
+
+The offering side enforces the comparison itself; no caller can admit a joiner without it. `POST /api/pair/answer` with `allow: true` must carry `words`, the six words the person read on the joining device, and the service compares them with those computed from the received hello (`words_match`: case, spacing and punctuation ignored, constant-time comparison) and refuses with an error otherwise; the page's status (`ask`) does not include the words. `varsto pair offer` has no `--yes`: it asks you to type the six words (or takes `--words "<six words>"` for scripts that read them from the new device) and prints only the joiner's name. The lab scenarios start the offer with its standard input on a FIFO, run the join in the background, read the words it prints and write them into the FIFO (`offer_start`, `join_fed`).
 
 ### 91.2 Rendezvous slot owners (`rendezvous/proto.rs`, `varsto-rendezvous`)
 
@@ -3124,3 +3250,85 @@ A device can replace its signing key (K6) and its key-exchange key (K8) without 
 **Tests.** `membership3::tests` (`a_competing_rotation_freezes_the_device_until_an_endorsement_picks_one` with the late joiner that sees a thief-overwritten record, `a_retired_key_signs_epochs_only_up_to_the_cut_off_in_the_rotation`, the self-grant checks inside the first test, `a_rotation_keeps_the_id_and_old_records_verify_up_to_the_cut_off`, `a_rotation_signed_by_one_key_only_is_refused`, `a_removed_device_cannot_rotate_its_keys`) and `crates/varsto-core/tests/rotation.rs` (three devices rotate, peers accept the new and refuse the old key after the cut-off, a device that joins later reads the old history; a rotation signed by only one key is refused; a removed device cannot rotate).
 
 **Known follow-ups (separate change).** (1) Pin the rotation by hash against an overwritten rotation record plus a second endorsement. (2) Cache verified tips per rotation hash, so a registry read does not fetch each cut's record again. Organization vaults (endorsers are administrators) are not affected by (1); the non-organization residual above stays.
+
+## 94. Long transfers let other requests in
+
+A sync round of the background service, and the push behind a request such
+as `/api/upload`, hold the engine for as long as they run; a pull of a few
+gigabytes or a camera folder uploaded at 1 MB/s holds it for many minutes.
+Since this section they stop at a safe point when something else waits for
+the engine, and go on afterwards (`varsto_core::yielding`). Nothing of it is
+synced; no record format changes.
+
+**Opt-in.** Only two kinds of work may stop early: the folders' pulls and
+pushes of `Engine::sync_part` (the service's rounds), and code a caller runs
+inside `yielding::allowing` (the push behind `/api/upload`). Everything else
+runs to its end whatever waits: `Engine::sync` (the command line, `POST
+/api/sync`, restic), `pull` and `push` called directly, and internal steps
+that trust a pull or push to be complete afterwards (a Strongroom
+conversion, placement changes, trash restores, history restores, imports),
+which also run inside `yielding::holding` so that an allowed scope around
+them changes nothing.
+
+**When.** A process may install a probe (`yielding::set_probe`). A run stops
+at a safe point only after it made progress in this part (a file applied, a
+pack handed to the writer threads, a folder synced to its end) and has worked
+for at least a second since its first safe point (what comes before, reading
+the ledger and records and scanning the folder, does not count), and when the
+probe, told how long that is, says so. Without a probe nothing stops early.
+The service's probe: its round stops once it has worked 4 s and a request
+that waits at least 5 s for the engine waits (`checkout_within`,
+`lock_idle_within`; a shorter wait, such as a thumbnail's 2 s, gives up before
+a stop could help it, and a route that only needs the state lock does not
+count); a request stops for such a request or a job of the service. While the
+round stops for them, those requests wait up to 180 s longer than their own
+limit, so the stop is not wasted on a request that has gone. A job of the
+service that has waited 10 s while requests held the engine goes before new
+requests (each job counts on its own; time while another job of the service
+holds the engine does not count), so a stream of requests cannot keep a round
+from going on.
+
+**Push** (`PushReport.yielded`). Checked before each file and each block of
+the upload; a file read to its end, or a pack handed to the writers, is
+progress. On a stop after a pack went to the writers in this push: the
+blocks collected for the next pack are not written (their quota room is
+given back) and the batches queued for the writer threads are dropped
+unwritten; on a stop before any pack went out, what is collected goes out
+as a smaller pack, so every part stores something. Then the packs being
+written are waited for, and
+the push ends through its normal end: map record of the packs stored, file
+list, trash record, one ledger batch, the folder's state saved. The second
+pass of thumbnails is left out. The next push finds the remaining blocks
+missing on the storages (nothing claims them) and uploads them, each once.
+The wait after a stop is the time to finish the packs being written, at most
+the upload budget (`upload_budget`) on a slow link.
+
+**Pull** (`PullReport.yielded`). Checked before each file that waited
+(`pending_remote`) and before each file of a writer's changes, while no block
+fetched ahead waits to be used. On a stop the files not tried stay in
+`pending_remote`, and the writer whose files were being applied (and every
+writer after it) is not marked as applied (`last_seen`): the next pull scans
+the folder first and merges that writer's whole file list again. Files
+already taken merge as unchanged; a file written here meanwhile (an upload
+into the same folder) is a local edit and meets the incoming version as a
+conflict, never written over. What a pull does after the files (filling the
+block cache of a folder kept encrypted here, the restores of deletions a
+failed pull deferred, emptying transferrers) waits for the pull that runs to
+its end; there a pull stops only between folders.
+
+**Sync** (`Engine::sync_part`, `SyncCursor`, `SyncPart {reports, more}`).
+Checked between folders; a folder whose pull or push stopped ends the part,
+its push not run after a stopped pull. The ledger batch of the part is
+sealed, and the steps after the folders (healing partial writes, device
+details, ledger upkeep, access records, analyses, letters, manifest upkeep,
+trash records) wait for the part that ends the sync. The caller keeps the
+cursor (folders synced to their end, and over every part how many folders
+synced and the first failure: the sync fails only when every folder of the
+whole sync failed) and calls again with it. The service does that within one
+round: one `sync.started`, one `record_sync` with every part's reports (a
+folder reported again counts what waits for the device's conditions once),
+one upkeep after the last part; between parts it hands the engine over
+(`requeue`), and stops the round when the vault was locked or the service
+paused meanwhile. A later part that fails as a whole keeps the reports of
+the parts before it (unless the device was removed). A request whose push
+stopped early asks for a round when it hands the engine back.

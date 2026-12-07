@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package net.varsto.app
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -25,9 +28,17 @@ import java.net.URL
  * always, a folder's blocks by its network rule ("Wi-Fi only" by default on a
  * phone), checks and repairs on the charger (docs/battery-and-mobile-data.md).
  *
- * Wi-Fi means the default network, so a camera's own Wi-Fi (no internet) never
- * counts. Behind a VPN the transport and the metered flag come from the network
- * underneath. Posted on every change and every five minutes (every 15 seconds
+ * Wi-Fi means a network with validated internet, so a camera's own Wi-Fi (no
+ * internet) never counts. When Wi-Fi and mobile data are both up, the service is
+ * pinned to the Wi-Fi: its handle is posted with the conditions (`net_handle`)
+ * and the service binds its own sockets to it (the service is a child process,
+ * which `bindProcessToNetwork` does not reach), so that it never silently
+ * rides mobile data because Android's default network flipped. The conditions
+ * describe the network the service is bound to, i.e. the transport actually
+ * used. Under a VPN nothing is pinned (that would route around the VPN) and
+ * the transport and the metered flag come from the network underneath; while
+ * the phone is on a camera's Wi-Fi nothing is pinned either. Posted on every
+ * change and every five minutes (every 15 seconds
  * while the service does not answer): the service treats conditions older than twenty
  * minutes as the worst case, and forgets them when it restarts.
  */
@@ -51,7 +62,15 @@ class Conditions(private val context: Context) {
         override fun onLost(n: Network) = requestPost(1000)
         override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) = requestPost(2000)
     }
+    /** Every Wi-Fi network that can reach the internet, validated or not: its coming and going changes what the service is pinned to. */
+    private val wifiWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) = requestPost(500)
+        override fun onLost(n: Network) = requestPost(200)
+        override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) = requestPost(500)
+    }
     private var thermal: Any? = null
+    /** The last Wi-Fi name read, with the network it was read on: the name is readable only while the app is shown (location permission), and stays right while the network does. */
+    @Volatile private var lastSsid: Pair<Long, String>? = null
     /** Android 12+: the system's best network with validated internet that
      *  is not a VPN, i.e. the one a VPN runs over (`registerBestMatchingNetworkCallback`). */
     @Volatile private var bestCaps: NetworkCapabilities? = null
@@ -83,6 +102,15 @@ class Conditions(private val context: Context) {
             context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         } catch (e: Exception) {
             AppLog.w("conditions", "no network callback", e)
+        }
+        try {
+            val req = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            context.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(req, wifiWatch)
+        } catch (e: Exception) {
+            AppLog.w("conditions", "no wifi callback", e)
         }
         if (Build.VERSION.SDK_INT >= 31) {
             try {
@@ -117,6 +145,7 @@ class Conditions(private val context: Context) {
         started = false
         try { context.unregisterReceiver(receiver) } catch (e: Exception) { AppLog.d("conditions", "unregister receiver", e) }
         try { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) } catch (e: Exception) { AppLog.d("conditions", "unregister network callback", e) }
+        try { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(wifiWatch) } catch (e: Exception) { AppLog.d("conditions", "unregister wifi callback", e) }
         if (Build.VERSION.SDK_INT >= 31) {
             try { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(best) } catch (e: Exception) { AppLog.d("conditions", "unregister best-network callback", e) }
         }
@@ -158,7 +187,8 @@ class Conditions(private val context: Context) {
     fun read(): JSONObject {
         val o = JSONObject()
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        val caps = underlying(cm)
+        val chosen = chosen(cm)
+        val caps = chosen.caps
         if (caps == null) {
             o.put("network", "none").put("metered", false)
         } else {
@@ -172,7 +202,10 @@ class Conditions(private val context: Context) {
             if (Build.VERSION.SDK_INT >= 30 && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED)) unmetered = true
             o.put("network", kind).put("metered", !unmetered)
             if (Build.VERSION.SDK_INT >= 28) o.put("roaming", !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING))
+            if (kind == "wifi") wifiName(chosen.network)?.let { o.put("ssid", it) }
         }
+        // The service binds its sockets to this network (see the class comment); none: Android routes as it likes.
+        chosen.pin?.let { o.put("net_handle", it.networkHandle) }
         // Joined to a camera's Wi-Fi: the service pauses what needs another network.
         o.put("camera_link", GoproLink.joined())
         o.put("data_saver", cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)
@@ -202,6 +235,64 @@ class Conditions(private val context: Context) {
         }
         o.put("updated_utc", System.currentTimeMillis() / 1000)
         return o
+    }
+
+    /** The network the conditions describe: its capabilities, and [pin] when the service is to be bound to it. */
+    private class Chosen(val network: Network?, val caps: NetworkCapabilities?, val pin: Network?)
+
+    /**
+     * What the service's traffic goes over. A Wi-Fi network with validated
+     * internet wins over mobile data (the service is pinned to it), also when
+     * Android's default network is mobile data. Not under a VPN (pinning would
+     * route around it: [underlying] says what the VPN runs over) and not while
+     * the phone is on a camera's Wi-Fi (the camera link joined a network of
+     * its own, without internet, and the home network is gone with one radio).
+     * Without a validated Wi-Fi nothing is pinned and the default network is
+     * reported as it is: a folder that must stay off mobile data waits.
+     */
+    @Suppress("DEPRECATION")
+    private fun chosen(cm: ConnectivityManager): Chosen {
+        val active = cm.activeNetwork
+        val activeCaps = active?.let { cm.getNetworkCapabilities(it) }
+        val vpn = activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        if (!vpn && !GoproLink.joined()) {
+            for (n in cm.allNetworks) {
+                val c = cm.getNetworkCapabilities(n) ?: continue
+                if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                    !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                ) return Chosen(n, c, n)
+            }
+        }
+        val caps = underlying(cm)
+        return Chosen(if (vpn) null else active, caps, null)
+    }
+
+    /**
+     * The name of the Wi-Fi [network] is on, or null when it cannot be read:
+     * Android shows it to an app only with the location permission, and only
+     * while the app is shown, so the name read last is kept for the network it
+     * was read on. `<unknown ssid>` is Android's word for "hidden from you".
+     */
+    @Suppress("DEPRECATION")
+    private fun wifiName(network: Network?): String? {
+        val handle = network?.networkHandle
+        val allowed = hasWifiNameAccess(context)
+        if (allowed) {
+            try {
+                val raw = context.applicationContext.getSystemService(WifiManager::class.java).connectionInfo?.ssid
+                val name = raw?.removeSurrounding("\"")
+                if (!name.isNullOrEmpty() && name != "<unknown ssid>") {
+                    if (handle != null) lastSsid = handle to name
+                    return name
+                }
+            } catch (e: Exception) {
+                AppLog.d("conditions", "wifi name", e)
+            }
+        }
+        val kept = lastSsid
+        return if (kept != null && kept.first == handle) kept.second else null
     }
 
     /**
@@ -248,5 +339,11 @@ class Conditions(private val context: Context) {
         } finally {
             c.disconnect()
         }
+    }
+
+    companion object {
+        /** Whether Android lets this app read the name of the connected Wi-Fi (the precise location permission). */
+        fun hasWifiNameAccess(context: Context): Boolean =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 }

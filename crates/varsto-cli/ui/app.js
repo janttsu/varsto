@@ -1550,16 +1550,53 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     "send-only": "This device publishes its changes but never applies other devices' changes to its files (for a camera phone, say). Differences are listed; an override makes everyone match this device.",
     "receive-only": "This device applies other devices' changes but never publishes its own. Local changes are listed; a revert restores the vault's versions."
   };
-  // The choices of "Sync on" (blocks; records go on any network). A rule of
-  // chosen Wi-Fi networks, set elsewhere, stays a choice while it is set.
-  function networkOptions(current) {
-    var o = [["any", "Any network"], ["wifi", "Wi-Fi only"]];
-    if (current && current.indexOf("ssid:") === 0) { o.push([current, "Only on chosen Wi-Fi networks"]); }
-    return o;
+  // "Sync over mobile data" and "Wi-Fi networks" of a folder (blocks; records go on any
+  // network). The names are typed one per line, so that a comma in a name is no problem.
+  function ssidLines(text) {
+    var seen = {}, out = [];
+    String(text || "").split("\n").forEach(function (l) { var n = l.trim(); if (n && !seen[n]) { seen[n] = true; out.push(n); } });
+    return out;
+  }
+  function networkBody(folder, v) {
+    var wifi = v.wifi === "only" || v.wifi === "except" ? v.wifi : "any";
+    return { folder: folder, mobile: v.mobile === "yes", wifi: wifi, ssids: wifi === "any" ? [] : ssidLines(v.ssids) };
+  }
+  function networkSame(f, b) {
+    return !!f.network_mobile === b.mobile && (f.network_wifi || "any") === b.wifi && JSON.stringify(f.network_ssids || []) === JSON.stringify(b.ssids);
+  }
+  function addSsid(text, name) {
+    var l = ssidLines(text);
+    if (l.indexOf(name) < 0) { l.push(name); }
+    return l.join("\n");
+  }
+  // Under the list of names: the Wi-Fi the device is on now, to add with one tap, or why its name is not known
+  // (Android shows the name to an app only with the location permission, which is asked for here, with the reason).
+  function wifiNameRow(row, names) {
+    api("GET", "/api/device/conditions").catch(function () { return null; }).then(function (v) {
+      var c = (v && v.conditions) || {};
+      row.innerHTML = "";
+      if (c.network === "wifi" && c.ssid) {
+        row.appendChild(el("span", "", "Connected Wi-Fi:")); row.appendChild(document.createTextNode(" "));
+        var n = el("strong", null, c.ssid); n.setAttribute("data-no-i18n", ""); row.appendChild(n); row.appendChild(document.createTextNode(" "));
+        var add = el("button", "small", "Add to the list"); add.type = "button";
+        add.onclick = function () { names.value = addSsid(names.value, c.ssid); };
+        row.appendChild(add);
+        return;
+      }
+      if (droid && droid.hasWifiNameAccess && !droid.hasWifiNameAccess()) {
+        row.appendChild(el("p", "hint muted", "Android lets an app read the name of a Wi-Fi network only with the location permission. Varsto uses it for the name alone, never for your location."));
+        var ask = el("button", "small", "Allow reading the Wi-Fi name"); ask.type = "button";
+        ask.onclick = function () { window.varstoWifiNameAccess = function () { setTimeout(function () { wifiNameRow(row, names); }, 3000); }; droid.requestWifiNameAccess(); };
+        row.appendChild(ask);
+        return;
+      }
+      row.appendChild(el("span", "hint muted", c.network === "wifi" ? "The name of the connected Wi-Fi cannot be read now." : "Not connected to Wi-Fi now."));
+    });
   }
   function folderSettings(f) {
     folderAction(f, "pending").then(function (c) {
       var g = c.deletion_guard || {};
+      var wifiMode = f.network_wifi || "any";
       return dialog({
         title: "Sync settings of " + f.name,
         text: "These settings apply to this device only.",
@@ -1569,15 +1606,25 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           { name: "percent", label: "Share of the folder's files (%)", type: "number", value: g.percent },
           { name: "min_files", label: "and more than this many files", type: "number", value: g.min_files },
           { name: "max_files", label: "or more than this many files (0: no limit)", type: "number", value: g.max_files },
-          { name: "network", label: "Sync on", options: networkOptions(f.network), value: f.network || "any", hint: "File names and changes still sync on mobile data." }
+          { name: "mobile", label: "Sync over mobile data", options: [["yes", "Yes"], ["no", "No"]], value: f.network_mobile ? "yes" : "no", hint: "A metered Wi-Fi or a phone hotspot counts as mobile data. File names and changes still sync on mobile data." },
+          { name: "wifi", label: "Wi-Fi networks", options: [["any", "Any Wi-Fi network"], ["only", "Only these Wi-Fi networks"], ["except", "Every Wi-Fi network except these"]], value: wifiMode },
+          { name: "ssids", label: "Wi-Fi network names (one per line)", textarea: true, rows: 4, value: (f.network_ssids || []).join("\n"), hint: "Names must match exactly, capital letters included. While this device cannot read the name of its Wi-Fi, the folder waits." }
         ],
+        onopen: function (fs) {
+          var mode = fs.querySelector("select[name=wifi]"), names = fs.querySelector("textarea[name=ssids]");
+          var box = names.parentNode, row = el("div", "field-group"); box.parentNode.insertBefore(row, box.nextSibling);
+          var show = function () { var on = mode.value !== "any"; box.classList.toggle("hidden", !on); row.classList.toggle("hidden", !on); };
+          mode.onchange = show; show();
+          wifiNameRow(row, names);
+        },
         ok: "Save"
       }).then(function (r) {
         if (!r) { return; }
         var v = r.values;
         var guard = { enabled: v.guard !== "off", percent: Math.max(0, Math.floor(+v.percent) || 0), min_files: Math.max(0, Math.floor(+v.min_files) || 0), max_files: Math.max(0, Math.floor(+v.max_files) || 0) };
         var chain = Promise.resolve();
-        if (v.network && v.network !== (f.network || "any")) { chain = chain.then(function () { return api("POST", "/api/folder/network", { folder: f.name, network: v.network }); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
+        var net = networkBody(f.name, v);
+        if (!networkSame(f, net)) { chain = chain.then(function () { return api("POST", "/api/folder/network", net); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
         if (v.mode !== (c.mode || "normal")) { chain = chain.then(function () { return folderAction(f, "mode", { mode: v.mode }); }).then(function () { log(f.name + ": mode " + v.mode); }); }
         if (guard.enabled !== (g.enabled !== false) || guard.percent !== g.percent || guard.min_files !== g.min_files || guard.max_files !== g.max_files) {
           chain = chain.then(function () { return folderAction(f, "deletion-guard", { guard: guard }); }).then(function (x) { log(f.name + ": deletions are held when " + x.text); });
@@ -1766,9 +1813,13 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           if (cell) { var old = cell.querySelector(".pill"); if (old) { old.replaceWith(pill(cls, label)); } }
           var row = document.querySelector('[data-policy-row="' + r.folder + '"]');
           if (row) { var rp = row.querySelector(".pill"); if (rp) { rp.replaceWith(pill(cls, label)); } var sub = row.querySelector(".li-sub"); var extra = r.reasons.concat(r.warnings).join("; "); if (sub && extra) { sub.textContent = sub.textContent + " — " + extra; } }
-          if (r.state !== "ok") { lines.push(r.folder + ": " + label + ". " + r.reasons.concat(r.warnings).join("; ") + "."); }
+          if (r.state !== "ok") {
+            // Sentences end with one period, whatever the reasons end with.
+            var why = r.reasons.concat(r.warnings).map(function (x) { return String(x).replace(/[.\s]+$/, ""); }).filter(Boolean).join("; ");
+            lines.push(r.folder + ": " + label + "." + (why ? " " + why + "." : ""));
+          }
         });
-        $("policybanner").textContent = lines.join(" ");
+        $("policybanner").textContent = lines.join("\n");
         $("policybanner").classList.toggle("hidden", lines.length === 0);
       }).catch(function () {});
       loadAdvice(); loadAutoVerify(); loadRepair(); loadScrub();
@@ -2008,6 +2059,9 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           w.appendChild(el("span", null, "Drained so far"));
           w.appendChild(rawSpan(d.percent + " % · " + fmtBytes(d.bytes_left) + (d.eta_utc ? " · \u2248 " + new Date(d.eta_utc * 1000).toLocaleString() : "")));
           if (d.remove_when_empty) { w.appendChild(el("span", "muted", "removed when empty")); }
+          w.appendChild(el("span", null, "Packs dropped / downloaded"));
+          w.appendChild(rawSpan(d.packs_dropped + " / " + d.packs_downloaded + " (" + fmtBytes(d.bytes_downloaded) + ")"));
+          if (d.packs_waiting_upload > 0) { w.appendChild(el("span", null, "Waiting for devices to upload their blocks")); w.appendChild(rawSpan(d.packs_waiting_upload + " \u00d7 pack · " + d.blocks_waiting_upload)); }
         }
         (d.phase === "drained" ? [] : d.blocked).forEach(function (b) { w.appendChild(rawSpan(actTr(b), "usage-note risk")); });
         if (d.last_error) { w.appendChild(rawSpan(d.last_error, "usage-note bad")); }
@@ -2027,7 +2081,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var facts = [
         ["Blocks on this storage", p.blocks + " · " + fmtBytes(p.bytes)],
         ["Only deleted (enough copies elsewhere)", String(p.blocks_drop_only)],
-        ["Copied first, read back before deleting", p.blocks_to_copy + " · " + fmtBytes(p.bytes_to_copy) + (Object.keys(p.targets).length ? " \u2192 " + Object.keys(p.targets).map(function (t) { return t + " " + fmtBytes(p.targets[t]); }).join(", ") : "")],
+        ["Uploaded from the devices' own files first (no download)", p.blocks_upload_first + " · " + p.packs_upload_first + " \u00d7 pack"],
+        ["Downloaded and copied, read back before deleting", p.blocks_to_copy + " · " + fmtBytes(p.bytes_to_copy) + (Object.keys(p.targets).length ? " \u2192 " + Object.keys(p.targets).map(function (t) { return t + " " + fmtBytes(p.targets[t]); }).join(", ") : "")],
         ["Read from this storage", fmtBytes(p.bytes_read_here) + (money(p.egress_cost) ? " · \u2248 " + money(p.egress_cost) : "")]
       ];
       if (money(p.early_deletion_cost)) { facts.push(["Minimum storage duration still billed", "\u2248 " + money(p.early_deletion_cost)]); }
@@ -2489,6 +2544,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!d.gopro_ssid) { alertBox("Name the camera's Wi-Fi network (the GoPro name it shows)."); return; }
       body.ssid = d.gopro_ssid.trim(); importShared(body, d);
       body.include_lrv = !!d.include_lrv; body.delete_after = !!d.delete_after; body.mobile_data = !!d.mobile_data; body.base_url = (d.gopro_base_url || "").trim();
+      body.already_in = (d.already_in || "").trim();
       delete body.download_dir; if (d.download_dir) { body.download_dir = d.download_dir; }
       busy(true);
       var prep;
@@ -2526,7 +2582,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   var ijKinds = { dir: "Local folder", "git-annex": "git-annex", rclone: "Cloud drive", dropbox: "Dropbox", onedrive: "OneDrive", torrent: "Torrent", youtube: "YouTube", gopro: "GoPro", "import": "Command line" };
   var ijIcons = { dir: "folders", "git-annex": "annex", rclone: "cloud", dropbox: "cloud", onedrive: "cloud", torrent: "torrent", youtube: "video", gopro: "camera", "import": "download" };
   var ijStates = {
-    waiting: ["Waiting for the service", "grey"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
+    waiting: ["Waiting for the service", "grey"], waiting_unlock: ["Waiting for unlock", "risk"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
     adding: ["Adding", "accent"], metadata: ["Fetching the file list", "accent"], downloading: ["Downloading", "accent"], checking: ["Checking", "accent"],
     waiting_space: ["Waiting for space", "risk"], waiting_policy: ["Waiting for the policy", "risk"], waiting_retry: ["Waiting to try again", "risk"],
     paused: ["Paused", "grey"], complete: ["Complete", "ok"], listing: ["Listing the videos", "accent"], probing: ["Checking a video's size", "accent"], up_to_date: ["Up to date", "ok"],
@@ -2562,7 +2618,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (j.total > 0) { c.push(j.done + " of " + j.total + (j.unit === "videos" ? " videos" : " files")); }
     if (j.bytes_total > 0) { c.push(fmtBytes(j.bytes_done) + " of " + fmtBytes(j.bytes_total)); } else if (j.bytes_done > 0) { c.push(fmtBytes(j.bytes_done) + " stored"); }
     if (j.speed) { c.push(fmtBytes(j.speed) + "/s"); }
-    if (j.already_stored) { c.push(j.already_stored + (j.unit === "videos" ? " already in the vault" : " already in the folder")); }
+    if (j.gopro) { c.push(j.already_stored + " already in Varsto"); c.push(j.gopro.from_earlier + " taken from earlier downloads"); c.push(j.gopro.fetched + " downloaded"); }
+    else if (j.already_stored) { c.push(j.already_stored + (j.unit === "videos" ? " already in the vault" : " already in the folder")); }
     if (j.conflicts) { c.push(j.conflicts + " in conflict"); }
     if (c.length) { body.appendChild(el("div", "ij-counts", c.join(" · "))); }
     if (j.current && !j.finished) {
@@ -3451,7 +3508,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   // Work that waits for Wi-Fi, the charger or the battery (the device's
   // conditions): one line, each part translated on its own, and "Do it now".
-  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for one of the folder's Wi-Fi networks", camera: "Paused while connected to the camera" };
+  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for a Wi-Fi network the folder allows", camera: "Paused while connected to the camera" };
   function renderConditions(w) {
     var b = $("condbanner"), t = $("condbanner-text"); if (!b || !t) { return; }
     t.innerHTML = "";
@@ -4839,6 +4896,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (pull.stall) { meta.push(pull.stall); }
     else if (t.eta_utc) { meta.push(pull.files ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc))); }
     $("tb-meta").textContent = meta.join(" · ");
+    $("taskbar").title = text.textContent + (meta.length ? " · " + meta.join(" · ") : "");
     var b = $("tb-bar"); b.classList.toggle("indeterminate", !known); b.classList.toggle("stalled", !!pull.stall); b.firstChild.style.width = known ? t.percent + "%" : "";
     bar.classList.toggle("unknown", !known); bar.classList.remove("done", "hidden");
     if (known) { bar.setAttribute("aria-valuenow", String(t.percent)); } else { bar.removeAttribute("aria-valuenow"); }
@@ -5123,17 +5181,17 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   };
   // The offering side of pairing asks its person before anything is sent.
   function f3PairAsk(s) {
-    if (!s.ask || f3Asked === s.ask.fingerprint) { return; }
-    f3Asked = s.ask.fingerprint;
+    if (!s.ask || f3Asked === s.ask.name) { return; }
+    f3Asked = s.ask.name;
     var folders = s.ask.folders || [];
     dialog({
       title: "Let this device join?",
-      text: "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.",
-      facts: [["Device", s.ask.name], ["Six words", s.ask.fingerprint]],
-      fields: [{ name: "folders", label: "Folders to give", checks: folders.map(function (f) { return [f.id, f.name, false, true]; }), empty: "This device owns no folder with keys to give." }],
+      text: "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.",
+      facts: [["Device", s.ask.name]],
+      fields: [{ name: "words", label: "Six words on the joining device", required: true }, { name: "folders", label: "Folders to give", checks: folders.map(function (f) { return [f.id, f.name, false, true]; }), empty: "This device owns no folder with keys to give." }],
       ok: "Let it join", cancel: "Decline", danger: false
     }).then(function (r) {
-      var body = r ? { allow: true, fingerprint: s.ask.fingerprint, folders: r.values.folders ? r.values.folders.split(",") : [] } : { allow: false };
+      var body = r ? { allow: true, words: r.values.words, folders: r.values.folders ? r.values.folders.split(",") : [] } : { allow: false };
       return api("POST", "/api/pair/answer", body);
     }).catch(function (e) { f3Asked = ""; alertBox(e.message); }).then(function () { loadF3(); });
   }

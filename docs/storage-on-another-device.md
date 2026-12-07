@@ -18,7 +18,7 @@ home-server$ varsto storage requests
 home-server$ varsto storage approve <id>
 ```
 
-`approve` shows the six words and asks whether they match. `--yes` skips the question for a person who has already compared them. `varsto storage request box --wait` blocks until the storage was added (exit code 1 when the request ended without it).
+`approve` asks you to type the six words the other device shows; they must match (`--words "..."` passes them). Nothing is sent otherwise. `varsto storage request box --wait` blocks until the storage was added (exit code 1 when the request ended without it).
 
 ## From the device that has the storage
 
