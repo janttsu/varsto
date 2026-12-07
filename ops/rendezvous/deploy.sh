@@ -61,6 +61,28 @@ EOF
 # The unit of this directory, with the binary where this script puts it.
 sed 's|^ExecStart=.*|ExecStart=%h/rendezvous/varsto-rendezvous|' "$here/varsto-rendezvous.service" > "$tmp/varsto-rendezvous.service"
 
+# The server refuses to start on loopback when told not to believe its
+# reverse proxy (every client would be one address). Look at the
+# environment file that is in force before anything is copied, so a stop
+# here really changes nothing on the host.
+echo "== check the environment file on $host"
+ssh "$host" bash -s <<'EOS'
+set -euo pipefail
+f=~/.config/varsto-rendezvous.env
+[ -f "$f" ] || exit 0
+last() { sed -n "s/^[[:space:]]*$1=//p" "$f" | tail -n 1 | tr -d "\"' \t" | tr '[:upper:]' '[:lower:]'; }
+case "$(last VARSTO_RV_NO_TRUST_PROXY)" in
+  ""|0|n|no|f|false|off) exit 0 ;;   # not set, or set to a value that means no
+esac
+# Without VARSTO_RV_LISTEN the server listens on loopback.
+case "$(last VARSTO_RV_LISTEN)" in
+  ""|127.*|"[::1]"*|::1*)
+    echo "ERROR: $f sets VARSTO_RV_NO_TRUST_PROXY while the server listens on loopback." >&2
+    echo "       The new server refuses to start like that. Nothing was changed: remove the line and run this again." >&2
+    exit 1 ;;
+esac
+EOS
+
 echo "== copy to $host"
 ssh "$host" 'mkdir -p ~/rendezvous ~/.config/systemd/user'
 scp -q "$bin" "$host:rendezvous/varsto-rendezvous.new"
@@ -70,16 +92,6 @@ ssh "$host" bash -s <<'EOS'
 set -euo pipefail
 cd ~/rendezvous
 chmod 755 varsto-rendezvous.new
-# The server refuses to start on loopback when told not to believe its
-# reverse proxy (every client would be one address): say so before the
-# restart instead of leaving a dead service.
-if [ -f ~/.config/varsto-rendezvous.env ] \
-   && grep -Eq '^[[:space:]]*VARSTO_RV_NO_TRUST_PROXY=' ~/.config/varsto-rendezvous.env \
-   && grep -Eq '^[[:space:]]*VARSTO_RV_LISTEN=(127\.|\[?::1)' ~/.config/varsto-rendezvous.env; then
-  echo "ERROR: ~/.config/varsto-rendezvous.env sets VARSTO_RV_NO_TRUST_PROXY while the server listens on loopback." >&2
-  echo "       The new server refuses to start like that: nothing was changed; remove the line and run this again." >&2
-  exit 1
-fi
 ./varsto-rendezvous.new --self-test
 [ -f varsto-rendezvous ] && cp -p varsto-rendezvous "varsto-rendezvous.prev.$(date -u +%Y%m%dT%H%M%SZ)"
 mv varsto-rendezvous.new varsto-rendezvous

@@ -215,7 +215,7 @@ fn call(home: &Path, method: &str, path: &str, query: &str, body: Value) -> Resu
         if let Ok(id) = hooks.identity() {
             let rep = lb.cycle(&id, varsto_core::util::now_utc(), false);
             for e in rep.errors.iter().take(3) {
-                eprintln!("note: {e}");
+                eprintln!("note: {}", clean(e));
             }
         }
     }
