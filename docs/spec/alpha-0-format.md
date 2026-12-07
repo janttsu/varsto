@@ -165,7 +165,7 @@ keyring.enc     folder records known to this device (encrypted)
 config.json     storages and folder mounts (no secrets)
 devices.json    device registry cache (public keys)
 org-state.json  the organization as last verified: manifests, roster, log (section 27; absent without one)
-org-request.enc   a device waiting for an organization's approval: its request keys, sealed under the device passphrase (removed on join; alpha.16 wrote them in clear as org-request.json, which the next read seals and removes)
+org-request.enc   a device waiting for an organization's approval: its request keys, sealed under the device passphrase (removed on join)
 clock.json      Lamport clock
 ledger/         local copy of every device's batches, the heads file, pushed.json (own batches confirmed per storage), pending.json (events waiting for the next batch) and view.enc (the cached location view, encrypted); since section 38 also fork.json (a fork a rebuild found), discarded/ (own batches never published, set aside) and <file>.damaged-<utc> (local files that did not read)
 state/<folder>.json  merged file states, local index, last seen manifests
@@ -248,7 +248,7 @@ Every place a public key is used now combines a classical and a post-quantum alg
 
 ### Key encapsulation: X25519 + ML-KEM-1024
 
-- Used wherever a secret must reach another party's public key. Today that is the share token: the recipient runs `varsto share request`, which keeps a private key in its device directory (`share-request.enc`, sealed under the passphrase the device will have, Argon2id as `keys.enc`; alpha.16 wrote it in clear as `share-request.json`, which the next read seals and removes) and prints a request code `vsr1.<X25519 key || ML-KEM-1024 key>` (1600 bytes, hex). The owner runs `share create <folder> --to <code>`.
+- Used wherever a secret must reach another party's public key. Today that is the share token: the recipient runs `varsto share request`, which keeps a private key in its device directory (`share-request.enc`, sealed under the passphrase the device will have, Argon2id as `keys.enc`) and prints a request code `vsr1.<X25519 key || ML-KEM-1024 key>` (1600 bytes, hex). The owner runs `share create <folder> --to <code>`.
 - The owner encapsulates to both halves, derives one key with `derive_key("e2ee-sync-format/0/hybrid-kem/x25519+ml-kem-1024", len-prefixed(x25519_ss, mlkem_ss, ciphertext, encapsulation_key))`, and encrypts the folder key with XChaCha20-Poly1305 under associated data (`share-token`, vault id, folder id, name). The sealed token `vst1.<vault>.<folder>.<kem-alg>.<kem-ct>.<sealed-key>.<name>` carries only ciphertext and can travel over any channel; only the requesting device can open it. The plain token format of alpha.2 still exists and is marked as carrying the key.
 - Confirming that a request code came from the intended person (a six-word fingerprint both sides compare), version-2 tokens, removing members and revoking tokens are in section 24. QR codes: section 51 (new in 0.0.1-alpha.14).
 
