@@ -11,7 +11,7 @@ Le dépôt est sur [github.com/janttsu/varsto](https://github.com/janttsu/varsto
 
 ## Chaque plateforme est construite par une machine qui n’existait pas une heure plus tôt
 
-- **macOS et iOS** se construisent sur GitHub Actions, sur des runners Apple Silicon : la suite de tests, le Varsto.app natif avec sa propre fenêtre, son élément dans la barre de menus et sa ligne de commande incluse, et l’enveloppe iOS pour le simulateur, qui y est lancée et photographiée. Une version étiquetée reçoit le zip macOS joint automatiquement.
+- **macOS et iOS** se construisent sur GitHub Actions, sur des runners Apple Silicon : la suite de tests, le Varsto.app natif avec sa propre fenêtre, son élément dans la barre de menus et sa ligne de commande incluse, et l’interface native iOS pour le simulateur, qui y est lancée et photographiée. Une version étiquetée reçoit le zip macOS joint automatiquement.
 - **Linux, Windows et Android** se construisent et se testent sur des machines cloud de courte durée, créées par un script, utilisées une fois et supprimées : la suite de tests complète sur un vrai Ubuntu, le zip Windows installé et mis à l’épreuve sur un vrai Windows Server, l’APK Android construit avec le SDK et le NDK puis lancé dans un émulateur.
 
 Aucun build ne dépend plus de l’ordinateur d’un développeur, ce qui veut aussi dire que chaque paquet de la page de téléchargement vient d’un chemin documenté et reproductible.

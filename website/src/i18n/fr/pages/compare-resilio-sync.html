@@ -38,7 +38,7 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
     </table>
 
     <h2 id="measured">Mesuré face à Resilio Sync (novembre 2026)</h2>
-    <p>Le 10 novembre 2026, les deux outils ont déplacé les mêmes données entre les trois mêmes machines louées (un rédacteur à Paris, des lecteurs à Amsterdam et à Varsovie, 2 vCPU chacune), un outil à la fois, relais et traqueurs désactivés, et chaque fichier a été vérifié ensuite par SHA-256. Varsto était la version quotidienne 20261109-c1cf5c2 ; Resilio Sync était en 2.8.1, car la 3.1.2 ne synchronisait pas du tout depuis un fichier de configuration. Médianes de deux exécutions. « Octets » désigne ce que le lecteur a échangé avec les autres machines. La méthode, ses limites, les données brutes et les scripts pour la reproduire sont dans <a href="{{P}}docs/resilio-vs-varsto.html">le rapport de mesure</a> (en anglais).</p>
+    <p>Le 10 novembre 2026, les deux outils ont déplacé les mêmes données entre les trois mêmes machines louées (un rédacteur à Paris, des lecteurs à Amsterdam et à Varsovie, 2 vCPU chacune), un outil à la fois, relais et traqueurs désactivés, et chaque fichier a été vérifié ensuite par SHA-256. Varsto était la version quotidienne 20261109-c1cf5c2 ; Resilio Sync était en 2.8.1, car la 3.1.2 ne synchronisait pas du tout depuis un fichier de configuration. Médianes de deux essais. « Octets » désigne ce que le lecteur a échangé avec les autres machines. La méthode, ses limites, les données brutes et les scripts pour la reproduire sont dans <a href="{{P}}docs/resilio-vs-varsto.html">le rapport de mesure</a> (en anglais).</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Scénario</th><th>Varsto</th><th>Resilio Sync 2.8.1</th></tr></thead>
       <tbody>
@@ -55,11 +55,11 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
     <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Le vert marque le temps le plus court. Si le temps le plus long dépasse d’au plus 10 %, les deux colonnes sont vertes.</p>
     <ul>
       <li><strong>Varsto a été plus rapide</strong> sur les deux gros fichiers, sur le texte de journal, sur les copies et sur la liaison coupée exprès. Le texte coûte environ un tiers des octets, car les blocs sont compressés avant d’être chiffrés. Les copies déplacent moins de données, car les blocs déjà présents sur le disque du lecteur sont réutilisés.</li>
-      <li><strong>Les petits fichiers sont à égalité</strong> à 25 s, et aucune exécution de Resilio Sync ne s’est bloquée. Pour la petite modification et le renommage, les chiffres de Resilio Sync datent du 8 novembre pendant que le cas est relancé : 15 s et 12 Mo pour la modification, 67 s et 1 269 Mo pour le renommage. La modification de Varsto du 10 novembre, un essai compté, était de 12 s et 26 Mo.</li>
+      <li><strong>Les petits fichiers sont à égalité</strong> à 25 s, et aucun essai de Resilio Sync ne s’est bloquée. Pour la petite modification et le renommage, les chiffres de Resilio Sync datent du 8 novembre pendant que le cas est relancé : 15 s et 12 Mo pour la modification, 67 s et 1 269 Mo pour le renommage. La modification de Varsto du 10 novembre, un essai compté, était de 12 s et 26 Mo.</li>
       <li><strong>Deux lecteurs</strong> ont fini ensemble en environ deux minutes avec les deux outils. Varsovie était le plus lent. Les rédacteurs ont envoyé environ 3,6 Go chacun.</li>
-      <li><strong>Mémoire :</strong> le service rédacteur de Varsto a culminé à 360–800 Mio contre 70–250 Mio pour Resilio Sync.</li>
+      <li><strong>Mémoire :</strong> le service rédacteur de Varsto a culminé à 360–800 Mio contre 70–250 Mio pour Resilio Sync.</li>
     </ul>
-    <p class="note">Un jour, un fournisseur, deux exécutions par cas et une alpha : ce sont des indications, pas un verdict. Le rapport énumère tout ce qui les limite.</p>
+    <p class="note">Un jour, un fournisseur, deux essais par cas et une alpha : ce sont des indications, pas un verdict. Le rapport énumère tout ce qui les limite.</p>
 
     <div class="pace-set" data-play="Lecture">
       <div class="pace-top" role="tablist" aria-label="Scénarios">
@@ -81,7 +81,7 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Aucun des deux n’a été nettement plus rapide. La médiane est de 25 s pour les deux. Resilio Sync a déplacé 313 Mo et Varsto 292 Mo, et aucun essai ne s’est bloqué. Dix mille petits fichiers, c’est toujours une demande par fichier : Varsto demande chaque bloc chiffré séparément, donc la poignée de main peut coûter plus que les octets, tandis que Resilio Sync garde beaucoup de morceaux en mouvement avec moins de préparation. Ce jour-là, cette différence n’a pas fait varier le temps final.</p>
+      <p class="pace-why">Aucun des deux n’a été nettement plus rapide. La médiane est de 25 s pour les deux. Resilio Sync a déplacé 313 Mo et Varsto 292 Mo, et aucun essai ne s’est bloqué. Dix mille petits fichiers, c’est toujours une demande par fichier : Varsto demande chaque bloc chiffré séparément, donc la poignée de main peut coûter plus que les octets, tandis que Resilio Sync garde beaucoup de morceaux en mouvement avec moins de préparation. Ce jour-là, cette différence n’a pas fait varier le temps final.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="pair" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="pair" data-resilio="90 s · 2 226 Mo" data-varsto="44 s · 2 178 Mo">
@@ -125,7 +125,7 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Le lecteur le plus lent a fini en environ 118 s avec les deux outils. Amsterdam a été plus rapide que Varsovie pour les deux. Chaque rédacteur a envoyé environ 3,6 Go. Deux lecteurs ont récupéré les mêmes gros fichiers en même temps, et des octets ont aussi circulé entre les lecteurs, donc le total de le rédacteur dépasse une copie des fichiers.</p>
+      <p class="pace-why">Le lecteur le plus lent a fini en environ 118 s avec les deux outils. Amsterdam a été plus rapide que Varsovie pour les deux. Chaque rédacteur a envoyé environ 3,6 Go. Deux lecteurs ont récupéré les mêmes gros fichiers en même temps, et des octets ont aussi circulé entre les lecteurs, donc le total du rédacteur dépasse une copie des fichiers.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="edit" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="edit" data-resilio="15 s · 12 Mo" data-varsto="12 s · 26 Mo, un essai">
@@ -136,7 +136,7 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Le chiffre de Resilio Sync date du 8 novembre, pendant que ce cas est relancé. Alors il a fini en 15 s et a déplacé 12 Mo : il envoie le morceau modifié et s’arrête. Le seul essai compté de Varsto le 10 novembre a déplacé 26 Mo en 12 s. Varsto ne transfère lui aussi que les blocs modifiés, mais le rédacteur synchronise chaque dossier qu’il détient et le lecteur recalcule les empreintes des blocs qu’il a déjà. Cela peut coûter plus que le transfert. L’autre essai de Varsto n’a rien déplacé et n’a pas été compté.</p>
+      <p class="pace-why">Le chiffre de Resilio Sync date du 8 novembre, pendant que ce cas est relancé. Alors il a fini en 15 s et a déplacé 12 Mo : il envoie le morceau modifié et s’arrête. Le seul essai compté de Varsto le 10 novembre a déplacé 26 Mo en 12 s. Varsto ne transfère lui aussi que les blocs modifiés, mais le rédacteur synchronise chaque dossier qu’il détient et le lecteur recalcule les empreintes des blocs qu’il a déjà. Cela peut coûter plus que le transfert. L’autre essai de Varsto n’a rien déplacé et n’a pas été compté.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="rename" data-resilio="67 s · 1 269 Mo" data-varsto="10 s · 0 Mo de données">
@@ -147,7 +147,7 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Le chiffre de Resilio Sync date du 8 novembre, pendant que ce cas est relancé. Alors il a traité le nouveau répertoire comme des données nouvelles et l’a renvoyé, 67 s et 1 269 Mo. Le renommage de Varsto le 10 novembre s’est terminé en 10 s et le lecteur n’a récupéré aucune donnée de fichier : un renommage est un nouveau nom pour des blocs déjà stockés, et Varsto déplace les fichiers locaux.</p>
+      <p class="pace-why">Le chiffre de Resilio Sync date du 8 novembre, pendant que ce cas est relancé. Alors il a traité le nouveau répertoire comme des données nouvelles et l’a renvoyé, 67 s et 1 269 Mo. Le renommage de Varsto le 10 novembre s’est terminé en 10 s et le lecteur n’a récupéré aucune donnée de fichier : un renommage est un nouveau nom pour des blocs déjà stockés, et Varsto déplace les fichiers locaux.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="slow" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="slow" data-resilio="934 s · 328 Mo" data-varsto="432 s · 336 Mo">
@@ -158,7 +158,7 @@ description: Vous cherchez une alternative à Resilio Sync avec chiffrement de b
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">La liaison du lecteur a été tenue à 100 Mbit/s, avec 40 ms de délai et 1 % des paquets perdus au hasard, et elle a été coupée exprès pendant 0,3 seconde toutes les 4 secondes. Les paquets en transit pendant la coupure disparaissent, et TCP attend et les renvoie. Les petits fichiers se compressent à peine, donc les deux outils ont déplacé environ 330 Mo. Varsto a fini en 432 s et Resilio Sync en 934 s. Dans l’image, les cubes qui atteignent la coupure alors que la liaison est coupée rétrécissent et disparaissent, puis repartent.</p>
+      <p class="pace-why">La liaison du lecteur a été tenue à 100 Mbit/s, avec 40 ms de délai et 1 % des paquets perdus au hasard, et elle a été coupée exprès pendant 0,3 seconde toutes les 4 secondes. Les paquets en transit pendant la coupure disparaissent, et TCP attend et les renvoie. Les petits fichiers se compressent à peine, donc les deux outils ont déplacé environ 330 Mo. Varsto a fini en 432 s et Resilio Sync en 934 s. Dans l’image, les cubes qui atteignent le vide pendant que la liaison est coupée rétrécissent et disparaissent, puis repartent.</p>
     </div>
     </div>
     <h2>Lequel choisir</h2>

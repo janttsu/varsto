@@ -13,7 +13,7 @@ Chaque appareil tient un journal signé et chiffré de faits : quel bloc il a s
 
 Un téléphone perdu ou un portable que vous n’utilisez plus peut être retiré depuis n’importe quel autre appareil (Réglages ou Pairs, « Retirer… », ou `varsto device revoke`). Ses entrées ultérieures sont ignorées, vos appareils refusent ses connexions, et le coffre passe à de nouvelles clés que seuls vos appareils restants reçoivent, de sorte que rien de ce qui est écrit ensuite ne s’ouvre avec ce que détient l’appareil retiré. Vous pouvez aussi lui ordonner de s’effacer la prochaine fois qu’il atteint un stockage. La liste des appareils montre le système, le modèle, la version de Varsto et la dernière synchronisation de chacun.
 
-## Les téléphones gardent les dossiers chiffrés chiffrés
+## Les téléphones gardent chiffrés les dossiers chiffrés
 
 Un dossier gardé « chiffré sur ce téléphone » ne contient plus que des blocs chiffrés, les mêmes octets que ceux de vos stockages. La synchronisation sélective marche comme partout ailleurs ; les fichiers s’affichent dans la propre visionneuse de l’application, déchiffrés en mémoire, et ne sont remis à une autre application que lorsque vous le demandez, comme une copie temporaire qui est retirée quand le coffre se verrouille. Android peut envoyer les nouvelles photos et vidéos vers un dossier de votre choix.
 
