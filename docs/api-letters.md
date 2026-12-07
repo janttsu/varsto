@@ -60,7 +60,7 @@ The service listens on `127.0.0.1` on the port in `service.json` in the Varsto h
 | `POST /api/letters/quarantine/keep` | `{"id", "keep"?}` | `{"ok": true}`; a kept intro is never pushed out by newer ones |
 | `GET /api/letters/settings` | | `{"accept", "name", "events"}` |
 | `POST /api/letters/settings` | `{"accept"?, "name"?}` | the settings |
-| `POST /api/letters/sync` | `{"force"?}` | what the cycle did: `put`, `intros`, `letters`, `quarantined`, `delivered`, `refused`, `errors` |
+| `POST /api/letters/sync` | `{"force"?}` | what the cycle did: `put`, `intros`, `letters`, `quarantined`, `delivered`, `refused`, `errors`, `late` (the cycle stopped after 60 seconds on the network and left the rest for the next one) |
 | `GET /api/letters/wait` | `?since=N&timeout=S` | long poll: `{"events", "changed", "unread", "quarantined"}` |
 
 A letter has `id`, `place` (`inbox`, `sent`, `held`), `contact`, `contact_name`, `sent_utc`, `received_utc`, `unread`, `format` (`text/plain` or `text/x-varsto-html`), `body` (as sanitised), `text` (without markup) and, for sent letters, `status` (`queued`, `delivered`, `expired`). A queued letter whose last put failed also has `last_error` (as on the card: `full`, `rate_limited`, `unreachable` or another refusal code of the server) and `next_try_utc`.

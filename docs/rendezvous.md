@@ -370,6 +370,10 @@ Three guards:
   `VARSTO_RV_NO_TRUST_PROXY` in `~/.config/varsto-rendezvous.env` (and for
   `--no-trust-proxy` in the unit's `ExecStart`) and remove it:
   `journalctl --user -u varsto-rendezvous -n 20` shows the message.
+  In the environment file the variable (like `VARSTO_RV_NO_RELAY`) is off
+  when it is empty or one of `0`, `n`, `no`, `f`, `false`, `off` (in any
+  case) and on for any other value; `deploy.sh` checks the file by the same
+  list before it copies anything.
 - It logs an error, once, when a request with `X-Forwarded-For` arrives
   from a private address that is not a trusted proxy (a proxy you forgot to
   name).
@@ -459,7 +463,7 @@ Everything is in memory with a hard bound:
   while its service runs;
 - a relay session buffers up to 128 kB per direction;
 - rate-limit buckets are capped at 200 000 per class of request and pruned every minute. A flood of UDP observe sources fills only the observe map; it cannot crowd out new TCP clients. An address's lookup bucket holds a few tokens at a time (it still refills to the per-minute rate), so one address cannot open a whole minute of lookups at once;
-- a lookup answer is written out in small pieces. One lookup does not hold the JSON of a full tag (about 11 MiB) in memory.
+- a lookup answer is written out in small pieces. One lookup does not hold the JSON of a full tag (about 11 MiB) in memory. While it is on its way it holds a snapshot of the tag's blobs, so it is limited in time and number: a reader that takes nothing for 30 seconds loses the answer, a whole answer has 120 seconds, and at most 8 answers are on their way to one client address (IPv6: one /64) at a time; a further lookup is answered `rate_limited` (HTTP 429).
 
 Measured by the load test (`cargo test -p varsto-rendezvous --test load --
 --ignored`): 10 000 slots of 1 kB, 1 000 held control connections and 50
