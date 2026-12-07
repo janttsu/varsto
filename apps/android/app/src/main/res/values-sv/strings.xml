@@ -8,6 +8,13 @@
     <string name="file_not_shareable">Den här filen kan inte lämnas över till andra appar: %1$s</string>
     <string name="camera_uploading">Laddar upp %1$d av %2$d till %3$s</string>
     <string name="service_did_not_start">Varsto-tjänsten startade inte</string>
+    <string name="update_channel_name">Uppdateringar</string>
+    <string name="update_ready_title">Varsto-uppdatering klar</string>
+    <string name="update_ready_text">Version %1$s är nedladdad och verifierad.</string>
+    <string name="update_install_action">Installera</string>
+    <string name="update_available_title">Varsto-uppdatering tillgänglig</string>
+    <string name="update_available_text">Version %1$s finns. Öppna Varsto för att ladda ner den.</string>
+    <string name="update_confirm_text">Android behöver ditt godkännande för att installera uppdateringen. Tryck för att fortsätta.</string>
     <string name="share_logs_action">Dela loggar</string>
     <string name="shortcut_share_logs_short">Dela loggar</string>
     <string name="shortcut_share_logs_long">Dela Varstos loggar</string>
