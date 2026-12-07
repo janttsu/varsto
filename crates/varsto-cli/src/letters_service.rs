@@ -168,7 +168,7 @@ pub fn spawn_worker(state: Shared, home: std::path::PathBuf, stop: Arc<AtomicBoo
                     rep.delivered, rep.refused.len()
                 );
                 for e in rep.errors.iter().take(3) {
-                    log::debug!("letters: {e}");
+                    log::debug!("letters: {}", log_line(e));
                 }
                 if rep.letters + rep.quarantined + rep.delivered + rep.intros > 0 {
                     varsto_core::events::publish(
@@ -185,4 +185,12 @@ pub fn spawn_worker(state: Shared, home: std::path::PathBuf, stop: Arc<AtomicBoo
     if spawned.is_err() {
         log::warn!("cannot start the letters thread");
     }
+}
+
+/// A note of the cycle for the log: on one line and without control
+/// characters (part of it may be text a server sent).
+fn log_line(s: &str) -> String {
+    s.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }

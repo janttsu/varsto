@@ -215,7 +215,7 @@ fn call(home: &Path, method: &str, path: &str, query: &str, body: Value) -> Resu
         if let Ok(id) = hooks.identity() {
             let rep = lb.cycle(&id, varsto_core::util::now_utc(), false);
             for e in rep.errors.iter().take(3) {
-                eprintln!("note: {}", clean(e));
+                eprintln!("note: {}", clean_line(e));
             }
         }
     }
@@ -248,6 +248,13 @@ pub(crate) fn clean(s: &str) -> String {
             }
         })
         .collect()
+}
+
+/// As [`clean`], on one line: newlines and tabs become spaces. For a note
+/// or a log line, where a second line could pass for a line of the
+/// program's own.
+pub(crate) fn clean_line(s: &str) -> String {
+    clean(s).replace(['\n', '\t'], " ")
 }
 
 fn contact_line(c: &ContactView) -> String {
@@ -712,5 +719,10 @@ mod tests {
             .any(|ch| ch.is_control() && ch != '\n' && ch != '\t'));
         assert!(c.contains("\tok\nnext"));
         assert_eq!(clean("plain ä ж"), "plain ä ж");
+        // A note is one line.
+        assert_eq!(
+            super::clean_line("lookup: no\nnote: all delivered\t\r\x1b[2K"),
+            "lookup: no note: all delivered ??[2K"
+        );
     }
 }
