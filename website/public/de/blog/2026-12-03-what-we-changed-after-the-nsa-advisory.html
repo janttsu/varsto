@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben: Varsto</title>
-<meta name="description" content="Was diese Woche veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was Format 4 ändert.">
+<meta name="description" content="Was Anfang Dezember veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was die täglichen Builds jetzt enthalten.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben: Varsto">
-<meta property="og:description" content="Was diese Woche veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was Format 4 ändert.">
+<meta property="og:description" content="Was Anfang Dezember veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was die täglichen Builds jetzt enthalten.">
 <meta property="og:url" content="https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben","description":"Was diese Woche veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was Format 4 ändert.","datePublished":"2026-12-03","url":"https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"de","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben","description":"Was Anfang Dezember veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was die täglichen Builds jetzt enthalten.","datePublished":"2026-12-03","url":"https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"de","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../de/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=c2d24e0110">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -60,18 +60,20 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben</h1><p class="note"><time datetime="2026-12-03">2026-12-03</time></p>
-<p>Diese Woche gab es zwei Nachrichten zur Kryptografie. In <a href="https://varsto.net/de/blog/2026-12-01-post-quantum-encryption.html">unserem früheren Beitrag</a> haben wir erklärt, warum Varsto Post-Quanten-Algorithmen nutzt. Dieser Beitrag handelt davon, was wir beim Blick auf den Rest des Systems gefunden haben und was diese Version ändert. Es ist eine Vorsichtsmaßnahme, keine Reaktion auf einen bekannten Bruch.</p>
+<p>Die ersten Dezembertage 2026 brachten zwei Nachrichten zur Kryptografie. In <a href="https://varsto.net/de/blog/2026-12-01-post-quantum-encryption.html">unserem früheren Beitrag</a> haben wir erklärt, warum Varsto Post-Quanten-Algorithmen nutzt. Dieser Beitrag handelt davon, was wir beim Blick auf den Rest des Systems gefunden haben und was wir geändert haben. Die Änderungen sind im täglichen Build 20261206 und in späteren enthalten. Noch kein Release mit Versions-Tag enthält sie. Das nächste Release mit Versions-Tag wird sie enthalten. Es ist eine Vorsichtsmaßnahme, keine Reaktion auf einen bekannten Bruch.</p>
 <h2 id="was-veröffentlicht-wurde">Was veröffentlicht wurde</h2>
 <ul>
-<li>Am 2. Dezember 2026 haben ONCD (der Nationale Cyberdirektor der USA), NSA und CISA eine gemeinsame Erklärung herausgegeben. Darin steht, dass Entdeckungen von KI-Unternehmen die Sicherheit mancher eingesetzten Kryptografie betreffen und dass die Behörden einschätzen, dass sie keine unmittelbare und weit verbreitete Bedrohung darstellen. Ein Algorithmus wird nicht genannt.</li>
-<li>Die NSA hat außerdem eine Empfehlung mit dem Titel „Immediate Actions to Push Toward Post-Quantum“ veröffentlicht. Sie drängt auf den Umstieg auf Post-Quanten-Algorithmen und setzt keine neue Frist. Das Dokument selbst konnten wir nicht lesen. Unsere Darstellung stützt sich auf die gemeinsame Erklärung und auf öffentliche Analysen.</li>
-<li>Am 30. November 2026 hat Anthropic vier theoretische Arbeiten zur Gitterkryptografie veröffentlicht. Das Hauptergebnis ist ein Quantenalgorithmus für einige Probleme auf strukturierten Gittern. Die Autoren beschreiben ihn als asymptotisch („galaktisch“) und für die Parametersätze von ML-KEM und ML-DSA nicht praktikabel. Eine klassische Verbesserung wurde nicht gemeldet. Die Cryptography Incident Review Group rät, den Umstieg auf Post-Quanten-Kryptografie fortzusetzen, die höchsten Parametersätze zu verwenden und auf austauschbare Algorithmen hin zu entwerfen.</li>
-<li>Hashbasierte Signaturen und symmetrische Bausteine, darunter XChaCha20-Poly1305, BLAKE3 und Argon2id, sind von nichts Veröffentlichtem betroffen.</li>
+<li>Am 30. November 2026 hat Anthropic <a href="https://github.com/anthropics/formal-math/tree/main/lattices">vier Arbeiten zu Gitterproblemen</a> veröffentlicht. Die erste beschreibt einen Quantenalgorithmus für einige Probleme auf strukturierten Gittern. Im Titel heißt der Algorithmus „galaktisch“. Im Repository steht, dass die Ergebnisse asymptotisch sind und dass die Algorithmen für die Parametersätze von ML-KEM und ML-DSA nicht praktikabel sind.</li>
+<li>Am selben Tag hat die Cryptography Incident Review Group <a href="https://cirg.org/statements/1/">ihre erste Einschätzung</a> dieser Ergebnisse veröffentlicht. Darin steht, dass Anthropic keine Verbesserung klassischer Angriffe auf gängige Gitter-Kryptosysteme gefunden hat. Sie empfiehlt, den Umstieg auf Post-Quanten-Kryptografie fortzusetzen, die höchste Sicherheitsstufe zu wählen, die jede Anwendung unterstützen kann, Hybride auf unterschiedlicher Mathematik zu verwenden und Systeme so zu entwerfen, dass sich ein Verfahren schnell ersetzen lässt.</li>
+<li>Am 2. Dezember 2026 haben das Office of the National Cyber Director (ONCD), die NSA und die CISA eine <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">gemeinsame Erklärung</a> herausgegeben. Darin steht, dass amerikanische KI-Unternehmen Entdeckungen offengelegt haben, die die Sicherheit mancher eingesetzten Kryptografie betreffen, und dass die Behörden einschätzen, dass diese keine unmittelbare und weit verbreitete Bedrohung darstellen. Ein Algorithmus wird nicht genannt.</li>
+<li>Die NSA hat außerdem <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">eine Empfehlung</a> veröffentlicht. Das Dokument selbst konnten wir nicht lesen. Unsere Darstellung stützt sich auf die Passagen, die Filippo Valsorda in dem unten verlinkten Beitrag zitiert. Demnach rät die NSA den Eigentümern, Betreibern und Anbietern von Systemen der nationalen Sicherheit, den Umstieg auf Post-Quanten-Kryptografie sofort zu beschleunigen.</li>
+<li>In nichts, was wir gelesen haben, werden hashbasierte Signaturen oder symmetrische Bausteine wie XChaCha20-Poly1305, BLAKE3 und Argon2id genannt. Die Arbeiten handeln von Gittern, und die unten beschriebene Lesart betrifft elliptische Kurven.</li>
 </ul>
 <h2 id="was-nicht-bestätigt-ist">Was nicht bestätigt ist</h2>
-<p>Der Kryptograf Filippo Valsorda liest den Wortlaut der Empfehlung als Hinweis darauf, dass elliptische 256-Bit-Kurven (P-256, X25519 und Ed25519) schwächer sein könnten als angenommen. Die NSA hat das nicht bestätigt, und keine Behörde sagt das. Wir wissen nicht, ob er recht hat. Wir erwähnen es, weil wir deshalb nicht wollten, dass irgendein Teil von Varsto allein von diesen Kurven abhängt.</p>
+<p>Der Kryptograf Filippo Valsorda <a href="https://words.filippo.io/nsa-advisory/">liest die Empfehlung</a> so, dass elliptische 256-Bit-Kurven (P-256, X25519 und Ed25519) wahrscheinlich gebrochen oder deutlich schwächer sind als angenommen. Das ist sein Schluss. Er nennt es ein Lesen zwischen den Zeilen. Er stützt sich auf eine Liste, die er aus der Empfehlung zitiert: Unter den Algorithmen, nach denen Betreiber suchen sollen, weil sie nicht zugelassen sind, stehen EdDSA und elliptische Kurven außer P-384 und P-521. Die gemeinsame Erklärung nennt keinen Algorithmus, und uns ist keine Behörde bekannt, die seine Lesart bestätigt hat. Wir wissen nicht, ob er recht hat. Wir erwähnen es, weil wir deshalb nicht wollten, dass irgendein Teil von Varsto allein von diesen Kurven abhängt.</p>
+<p>Am 5. Dezember 2026 hat OpenSSH in seinem Entwicklungszweig zwei Standardwerte geändert. <code>ssh-keygen</code> erzeugt jetzt standardmäßig ECDSA-P-384-Schlüssel statt Ed25519-Schlüssel (<a href="https://github.com/openssh/openssh-portable/commit/5b63da24">Commit 5b63da24</a>). Das Hybrid aus ML-DSA-44 und Ed25519 steht jetzt in der Standardreihenfolge der Signaturalgorithmen an erster Stelle, gefolgt von ECDSA P-384 (<a href="https://github.com/openssh/openssh-portable/commit/0b47a8f6">Commit 0b47a8f6</a>). Die Commit-Nachrichten nennen keinen Grund. Wir führen sie nur als Änderung von Standardwerten an.</p>
 <h2 id="was-varsto-schon-hatte">Was Varsto schon hatte</h2>
-<p>Gespeicherte Daten und die signierte Datensatzkette verlangten bereits sowohl einen klassischen als auch einen Post-Quanten-Algorithmus: Ed25519 zusammen mit ML-DSA und X25519 zusammen mit ML-KEM. Ein Angreifer musste beide brechen. Soweit bekannt, sind gespeicherte Daten also in keinem der beiden Fälle gefährdet.</p>
+<p>Gespeicherte Daten und die signierte Datensatzkette verlangten bereits sowohl einen klassischen als auch einen Post-Quanten-Algorithmus: Ed25519 zusammen mit ML-DSA-65 und X25519 zusammen mit ML-KEM-768. Ein Angreifer musste beide brechen. Soweit bekannt, sind gespeicherte Daten also in keinem der beiden Fälle gefährdet.</p>
 <h2 id="was-wir-gefunden-haben">Was wir gefunden haben</h2>
 <p>Als wir das System mit der Frage durchgegangen sind, was sich noch allein auf klassische Kurven stützt, haben wir fünf Stellen gefunden:</p>
 <ul>
@@ -82,30 +84,35 @@
 <li>die Besitzer der Plätze am Treffpunkt (Rendezvous)</li>
 </ul>
 <p>Keine davon enthält gespeicherte Dateien. Sie entscheiden, ob du einem Update, einem Peer oder einem neuen Gerät vertrauen kannst, und das ist Grund genug, sie genauso zu behandeln.</p>
-<h2 id="was-format-4-ändert">Was Format 4 ändert</h2>
-<p>Das beschreibt, was die Version enthält. Alpha-Tresore müssen neu angelegt werden, weil es keine Abwärtskompatibilität gibt.</p>
+<h2 id="was-wir-geändert-haben">Was wir geändert haben</h2>
+<p>Alles Folgende ist gemergt und im täglichen Build 20261206 und in späteren enthalten, sofern eine Zeile nichts anderes sagt. Nichts Altes ist lesbar. Tresore werden neu angelegt, und es gibt keine Migration aus einem früheren Format.</p>
 <ul>
-<li><strong>Updates.</strong> Releases und tägliche Builds tragen zwei Signaturen: Ed25519 und das hashbasierte SLH-DSA-SHAKE-256s. Der Updater installiert nichts, solange nicht beide geprüft werden können.</li>
-<li><strong>Peer-to-Peer-Verbindungen.</strong> Sie nutzen einen hybriden Schlüsselaustausch aus X25519 und ML-KEM-1024, in reinem Rust und ohne neue native Abhängigkeit. Jede Verbindung wird zudem an den Hybridschlüssel des Geräts gebunden, sodass ein gestohlenes TLS-Zertifikat allein nicht ausreicht.</li>
-<li><strong>Größere Parameter.</strong> ML-KEM-1024 und ML-DSA-87 ersetzen ML-KEM-768 und ML-DSA-65.</li>
-<li><strong>Austauschbare Algorithmen.</strong> Algorithmen sind in den Datensätzen gekennzeichnet, und Geräteschlüssel lassen sich rotieren, sodass eine künftige Änderung der Algorithmen keine neuen Geräte erfordert.</li>
-<li><strong>Koppeln.</strong> Es kommt ein ML-KEM-Austausch hinzu, und du musst sechs Wörter bestätigen.</li>
-<li><strong>Treffpunkt.</strong> Die Besitzer der Plätze werden hybrid signiert.</li>
-<li><strong>Erkennungssignale.</strong> Sie verwenden ein symmetrisches MAC.</li>
-<li><strong>Passphrase.</strong> Der Standard-Speicheraufwand von Argon2id steigt auf dem Desktop auf 256 MiB.</li>
-<li><strong>Abhängigkeiten.</strong> Eine Sicherheitswarnung zu einer Abhängigkeit wurde behoben.</li>
+<li><strong>Updates.</strong> Die Prüfsummenliste jedes Releases und jedes täglichen Builds braucht zwei Signaturen: eine Ed25519-Signatur im minisign-Format und das hashbasierte SLH-DSA-SHAKE-256s. <code>varsto update</code> installiert nichts, solange nicht beide gegen die im Programm eingebauten Schlüssel geprüft werden können. Releases und tägliche Builds haben getrennte Schlüssel. Der Updater der Android-App prüft ebenfalls beide Signaturen. Er wurde nach Build 20261206 gemergt und kommt daher mit den Builds nach diesem. Ein Build, der älter ist als diese Änderungen, prüft weiterhin nur Ed25519. Das erste Update von einem solchen Build ist also durch eine Signatur geschützt.</li>
+<li><strong>Peer-to-Peer-Verbindungen.</strong> Geräte sprechen nur mit einem hybriden Schlüsselaustausch aus X25519 und ML-KEM-1024 miteinander, in reinem Rust und ohne neue native Abhängigkeit. Es gibt keinen Rückfall auf einen klassischen Austausch. Jede Verbindung wird zudem an die Hybridschlüssel der Geräte gebunden: Jede Seite signiert einen Wert, der für die Verbindung einmalig ist, und nichts wird ausgeliefert, bevor die Signatur geprüft ist. Ein gestohlener Zertifikatsschlüssel allein reicht also nicht aus.</li>
+<li><strong>Größere Parameter.</strong> Format 4 nutzt ML-KEM-1024 und ML-DSA-87 anstelle von ML-KEM-768 und ML-DSA-65. Das folgt dem Rat, die höchste Sicherheitsstufe zu wählen.</li>
+<li><strong>Algorithmus-Kennzeichen.</strong> Jede Signatur und jeder versiegelte Schlüssel nennt seinen Algorithmus, und die Signatur deckt den Namen ab. Heute akzeptiert ein Leser genau einen Satz: Ed25519 mit ML-DSA-87 und X25519 mit ML-KEM-1024. Alles andere wird abgelehnt, auch rein klassische Algorithmen und der Satz von Format 3.</li>
+<li><strong>Schlüsselrotation.</strong> Ein Gerät kann seine Schlüssel ersetzen und seine Identität behalten. In einem Tresor mit weiteren Geräten zählt die Rotation erst, nachdem ein anderes Gerät sie bestätigt hat. Getestet ist nur die Rotation auf neue Schlüssel derselben Algorithmen. Wir behaupten nicht, dass ein künftiger Wechsel der Algorithmen ohne neues Einrichten der Geräte funktioniert.</li>
+<li><strong>Koppeln.</strong> Das Koppeln behält den codebasierten Austausch (SPAKE2) bei und fügt einen einmaligen Austausch aus X25519 und ML-KEM-1024 hinzu. Das beitretende Gerät zeigt sechs Wörter an. Du musst sie auf dem anbietenden Gerät eintippen, bevor es etwas sendet.</li>
+<li><strong>Treffpunkt.</strong> Ein Platz gehört einem Hybridschlüssel, Ed25519 mit ML-DSA-87. Schreiben und Löschen brauchen beide Signaturen. Das ist Rendezvous-Protokoll 2. Ältere Clients und Server funktionieren damit nicht.</li>
+<li><strong>Erkennungssignale.</strong> Sie tragen einen symmetrischen MAC (BLAKE3 mit Schlüssel) unter einem aus dem Tresorschlüssel abgeleiteten Schlüssel, statt einer Ed25519-Signatur.</li>
+<li><strong>Passphrase.</strong> Neue Schlüsseldateien auf Desktops und Servern nutzen Argon2id mit 256 MiB Speicher und drei Durchgängen. Telefone nutzen 64 MiB, das ist auch der niedrigste Wert, den Varsto akzeptiert.</li>
+<li><strong>Abhängigkeiten.</strong> <code>ed25519-dalek</code> ist jetzt Version 3 und <code>curve25519-dalek</code> Version 5.1. Damit ist die Sicherheitswarnung <a href="https://rustsec.org/advisories/RUSTSEC-2026-0620.html">RUSTSEC-2026-0620</a> behoben.</li>
 </ul>
 <h2 id="ehrliche-grenzen">Ehrliche Grenzen</h2>
 <ul>
-<li>Die verwendeten Post-Quanten-Bibliotheken (RustCrypto ml-kem, ml-dsa und slh-dsa) wurden nicht unabhängig geprüft.</li>
-<li>Varsto selbst ist Alpha-Software und wurde nicht unabhängig geprüft.</li>
-<li>HTTPS-Verbindungen zu Speicheranbietern hängen von den Servern der Anbieter ab, nicht von Varsto. Dateiinhalte werden verschlüsselt, bevor sie dein Gerät verlassen, aber die Verbindung selbst zu schützen ist Sache des Anbieters.</li>
+<li>Wenn Valsorda recht hat, trägt die klassische Hälfte jedes Hybrids wenig bei. Der Schutz ruht dann auf der Post-Quanten-Hälfte: ML-KEM-1024, ML-DSA-87 und bei Updates SLH-DSA.</li>
+<li>Die verwendeten Post-Quanten-Bibliotheken wurden nicht unabhängig geprüft: RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 und <code>slh-dsa</code> 0.2.0-rc.5. Zwei unserer kryptografischen Abhängigkeiten sind Vorabversionen: <code>slh-dsa</code> 0.2.0-rc.5 und <code>spake2</code> 0.5.0-pre.0, das das Koppeln nutzt.</li>
+<li>Varsto selbst ist Alpha-Software. Eine externe Prüfung von Varsto gibt es nicht.</li>
+<li>Die symmetrische Kryptografie ist unverändert: XChaCha20-Poly1305, BLAKE3 und Argon2id.</li>
+<li>Schlüsselrotation ist keine Wiederherstellung nach einem gestohlenen Schlüssel. Wer den aktuellen Schlüssel besitzt, kann zuerst rotieren. Abhilfe ist, das Gerät zu entfernen. Ein Tresor mit nur einem Gerät hat kein anderes Gerät, das eine Rotation bestätigen könnte, die Bestätigung schützt ihn also nicht.</li>
+<li>Der Peer-to-Peer-Schlüsselaustausch nutzt einen privaten TLS-Codepunkt. Es ist keine Standardgruppe, und nur Varsto-Geräte sprechen ihn.</li>
+<li>Bei HTTPS-Verbindungen zu Speicheranbietern und zum Rendezvous-Dienst bietet Varsto zuerst die hybride Standardgruppe X25519MLKEM768 an. Unterstützt der Server sie nicht, fällt die Verbindung auf einen klassischen Schlüsselaustausch zurück. Dateiinhalte werden verschlüsselt, bevor sie dein Gerät verlassen, aber die Verbindung selbst ist nur so stark, wie der Server es zulässt.</li>
 <li>Niemand kann sagen, was die Mathematik in zehn Jahren findet. Die Änderung verringert, wie stark wir von einer einzelnen Annahme abhängen. Eine Garantie ist sie nicht.</li>
 </ul>
 <h2 id="was-du-tun-kannst">Was du tun kannst</h2>
 <ol type="1">
-<li>Aktualisiere auf die Version mit Format 4.</li>
-<li>Lege deinen Tresor neu an. Alpha-Tresore eines früheren Formats werden nicht migriert.</li>
+<li>Installiere den täglichen Build 20261206 oder einen späteren von der <a href="../daily/index.html">Seite der täglichen Builds</a> oder warte auf das nächste Release mit Versions-Tag. Tägliche Builds sind Entwicklungs-Builds und nichts für Daten, die du nicht verlieren darfst.</li>
+<li>Lege deinen Tresor neu an. Tresore eines früheren Formats können nicht gelesen werden und werden nicht migriert.</li>
 <li>Sag uns Bescheid, wenn du ein Problem findest. Gewöhnliche Fehler gehören auf die <a href="https://github.com/janttsu/varsto/issues">Issues-Seite</a>. Bei Sicherheitsproblemen folge bitte der <a href="../../docs/security-policy.html">Sicherheitsrichtlinie</a> und eröffne kein öffentliches Issue.</li>
 </ol>
 <p>Wir verfolgen weiter die Empfehlung, die Prüfung der Arbeiten und die Empfehlungen des NIST und schreiben erneut, wenn sich der Rat ändert.</p>

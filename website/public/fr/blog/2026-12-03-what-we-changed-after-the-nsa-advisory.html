@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ce que nous avons changé après l’avis de la NSA et les articles sur les réseaux euclidiens: Varsto</title>
-<meta name="description" content="Ce qui a été publié cette semaine, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que change le format 4.">
+<meta name="description" content="Ce qui a été publié début décembre, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que contiennent désormais les builds quotidiens.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fr/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Ce que nous avons changé après l’avis de la NSA et les articles sur les réseaux euclidiens: Varsto">
-<meta property="og:description" content="Ce qui a été publié cette semaine, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que change le format 4.">
+<meta property="og:description" content="Ce qui a été publié début décembre, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que contiennent désormais les builds quotidiens.">
 <meta property="og:url" content="https://varsto.net/fr/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Ce que nous avons changé après l’avis de la NSA et les articles sur les réseaux euclidiens","description":"Ce qui a été publié cette semaine, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que change le format 4.","datePublished":"2026-12-03","url":"https://varsto.net/fr/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"fr","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Ce que nous avons changé après l’avis de la NSA et les articles sur les réseaux euclidiens","description":"Ce qui a été publié début décembre, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que contiennent désormais les builds quotidiens.","datePublished":"2026-12-03","url":"https://varsto.net/fr/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"fr","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fr/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=c2d24e0110">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -60,18 +60,20 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Ce que nous avons changé après l’avis de la NSA et les articles sur les réseaux euclidiens</h1><p class="note"><time datetime="2026-12-03">2026-12-03</time></p>
-<p>Cette semaine a apporté deux séries de nouvelles sur la cryptographie. Dans <a href="https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html">notre article précédent</a>, nous avons expliqué pourquoi Varsto utilise des algorithmes post-quantiques. Cet article raconte ce que nous avons trouvé en examinant le reste du système, et ce que change cette version. C’est une précaution, pas une réaction à une faille connue.</p>
+<p>Les premiers jours de décembre 2026 ont apporté deux séries de nouvelles sur la cryptographie. Dans <a href="https://varsto.net/fr/blog/2026-12-01-post-quantum-encryption.html">notre article précédent</a>, nous avons expliqué pourquoi Varsto utilise des algorithmes post-quantiques. Cet article raconte ce que nous avons trouvé en examinant le reste du système, et ce que nous avons changé. Les changements sont dans le build quotidien 20261206 et les suivants. Aucune version étiquetée ne les contient encore. La prochaine les contiendra. C’est une précaution, pas une réaction à une faille connue.</p>
 <h2 id="ce-qui-a-été-publié">Ce qui a été publié</h2>
 <ul>
-<li>Le 2 décembre 2026, l’ONCD (le directeur national de la cybersécurité des États-Unis), la NSA et la CISA ont publié une déclaration commune. Elle indique que des découvertes faites par des entreprises d’IA touchent la sécurité de certaines cryptographies en usage, et que les agences estiment qu’elles ne présentent pas de menace immédiate et généralisée. Elle ne nomme aucun algorithme.</li>
-<li>La NSA a aussi publié un avis intitulé « Immediate Actions to Push Toward Post-Quantum ». Il presse de passer à des algorithmes post-quantiques et ne fixe aucune nouvelle échéance. Nous n’avons pas pu lire le document lui-même. Notre compte rendu s’appuie sur la déclaration commune et sur des analyses publiques.</li>
-<li>Le 30 novembre 2026, Anthropic a publié quatre articles théoriques sur la cryptographie fondée sur les réseaux euclidiens. Le résultat principal est un algorithme quantique pour certains problèmes sur les réseaux structurés. Les auteurs le décrivent comme asymptotique (« galactique ») et non praticable pour les jeux de paramètres de ML-KEM et de ML-DSA. Aucune amélioration classique n’a été signalée. Le Cryptography Incident Review Group conseille de poursuivre la transition post-quantique, d’utiliser les jeux de paramètres les plus élevés et de concevoir les systèmes pour que les algorithmes soient remplaçables.</li>
-<li>Les signatures fondées sur les fonctions de hachage et les primitives symétriques, dont XChaCha20-Poly1305, BLAKE3 et Argon2id, ne sont touchées par rien de ce qui a été publié.</li>
+<li>Le 30 novembre 2026, Anthropic a publié <a href="https://github.com/anthropics/formal-math/tree/main/lattices">quatre articles sur les problèmes de réseaux euclidiens</a>. Le premier décrit un algorithme quantique pour certains problèmes sur les réseaux structurés. Son titre qualifie l’algorithme de « galactique ». Le dépôt indique que les résultats sont asymptotiques et que les algorithmes ne sont pas praticables pour les jeux de paramètres de ML-KEM et de ML-DSA.</li>
+<li>Le même jour, le Cryptography Incident Review Group a publié <a href="https://cirg.org/statements/1/">sa première évaluation</a> de ces résultats. Elle indique qu’Anthropic n’a trouvé aucune amélioration des attaques classiques contre les cryptosystèmes à réseaux courants. Elle recommande de poursuivre la transition post-quantique, de choisir le niveau de sécurité le plus élevé que chaque application peut supporter, d’utiliser des hybrides fondés sur des mathématiques différentes, et de concevoir les systèmes pour qu’un algorithme puisse être remplacé rapidement.</li>
+<li>Le 2 décembre 2026, l’Office of the National Cyber Director (ONCD), la NSA et la CISA ont publié une <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">déclaration commune</a>. Elle indique que des entreprises d’IA américaines ont divulgué des découvertes qui touchent la sécurité de certaines cryptographies en usage, et que les agences estiment qu’elles ne présentent pas de menace immédiate et généralisée. Elle ne nomme aucun algorithme.</li>
+<li>La NSA a aussi publié <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">un avis</a>. Nous n’avons pas pu lire le document lui-même. Ce que nous en disons s’appuie sur les passages que Filippo Valsorda cite dans l’article indiqué plus bas. Selon eux, la NSA conseille aux propriétaires, aux exploitants et aux fournisseurs de systèmes de sécurité nationale d’accélérer immédiatement le passage à la cryptographie post-quantique.</li>
+<li>Rien de ce que nous avons lu ne nomme les signatures fondées sur les fonctions de hachage ni les primitives symétriques comme XChaCha20-Poly1305, BLAKE3 et Argon2id. Les articles portent sur les réseaux euclidiens, et la lecture décrite plus bas porte sur les courbes elliptiques.</li>
 </ul>
 <h2 id="ce-qui-nest-pas-confirmé">Ce qui n’est pas confirmé</h2>
-<p>Le cryptographe Filippo Valsorda lit la formulation de l’avis comme un indice que les courbes elliptiques de 256 bits (P-256, X25519 et Ed25519) pourraient être plus faibles qu’on ne le croit. La NSA ne l’a pas confirmé et aucune agence ne le dit. Nous ne savons pas s’il a raison. Nous le mentionnons parce que c’est la raison pour laquelle nous ne voulions pas qu’une partie de Varsto dépende uniquement de ces courbes.</p>
+<p>Le cryptographe Filippo Valsorda <a href="https://words.filippo.io/nsa-advisory/">lit l’avis</a> comme disant que les courbes elliptiques de 256 bits (P-256, X25519 et Ed25519) sont probablement cassées ou nettement plus faibles qu’on ne le croyait. C’est son inférence. Il parle de lire entre les lignes. Il se fonde sur une liste qu’il cite dans l’avis : parmi les algorithmes que l’avis demande aux exploitants de repérer, comme non approuvés, figurent EdDSA et les courbes elliptiques autres que P-384 et P-521. La déclaration commune ne nomme aucun algorithme, et nous ne connaissons aucune agence qui ait confirmé sa lecture. Nous ne savons pas s’il a raison. Nous le mentionnons parce que c’est la raison pour laquelle nous ne voulions pas qu’une partie de Varsto dépende uniquement de ces courbes.</p>
+<p>Le 5 décembre 2026, OpenSSH a changé deux valeurs par défaut dans son arbre de développement. <code>ssh-keygen</code> crée désormais par défaut des clés ECDSA P-384 au lieu de clés Ed25519 (<a href="https://github.com/openssh/openssh-portable/commit/5b63da24">commit 5b63da24</a>). L’hybride de ML-DSA-44 et d’Ed25519 passe en tête de l’ordre par défaut des algorithmes de signature, suivi d’ECDSA P-384 (<a href="https://github.com/openssh/openssh-portable/commit/0b47a8f6">commit 0b47a8f6</a>). Les messages de commit n’en donnent aucune raison. Nous les citons seulement comme un changement de valeurs par défaut.</p>
 <h2 id="ce-que-varsto-avait-déjà">Ce que Varsto avait déjà</h2>
-<p>Les données stockées et la chaîne d’enregistrements signés exigeaient déjà à la fois un algorithme classique et un algorithme post-quantique : Ed25519 avec ML-DSA, et X25519 avec ML-KEM. Un attaquant devait casser les deux. À notre connaissance, aucune donnée stockée n’est donc menacée, dans un cas comme dans l’autre.</p>
+<p>Les données stockées et la chaîne d’enregistrements signés exigeaient déjà à la fois un algorithme classique et un algorithme post-quantique : Ed25519 avec ML-DSA-65, et X25519 avec ML-KEM-768. Un attaquant devait casser les deux. À notre connaissance, aucune donnée stockée n’est donc menacée, dans un cas comme dans l’autre.</p>
 <h2 id="ce-que-nous-avons-trouvé">Ce que nous avons trouvé</h2>
 <p>En passant le système en revue avec la question « qu’est-ce qui repose encore uniquement sur des courbes classiques », nous avons trouvé cinq endroits :</p>
 <ul>
@@ -81,31 +83,36 @@
 <li>les balises de découverte</li>
 <li>la propriété des emplacements de rendez-vous</li>
 </ul>
-<p>Aucun ne contient de fichiers stockés. Ils décident si vous pouvez faire confiance à une mise à jour, à un pair ou à un nouvel appareil, ce qui suffit pour les traiter de la même façon.</p>
-<h2 id="ce-que-change-le-format-4">Ce que change le format 4</h2>
-<p>Ceci décrit ce que contient la version. Les coffres alpha doivent être recréés, car il n’y a aucune rétrocompatibilité.</p>
+<p>Aucun ne contient de données de fichiers stockées. Ils décident si vous pouvez faire confiance à une mise à jour, à un pair ou à un nouvel appareil, ce qui suffit pour les traiter de la même façon.</p>
+<h2 id="ce-que-nous-avons-changé">Ce que nous avons changé</h2>
+<p>Tout ce qui suit est fusionné et se trouve dans le build quotidien 20261206 et les suivants, sauf si une ligne dit le contraire. Rien d’ancien n’est lisible. Les coffres sont recréés, et il n’y a aucune migration depuis un format antérieur.</p>
 <ul>
-<li><strong>Mises à jour.</strong> Les versions et les builds quotidiens portent deux signatures : Ed25519 et SLH-DSA-SHAKE-256s, fondée sur le hachage. Le programme de mise à jour n’installe rien si les deux ne sont pas vérifiées.</li>
-<li><strong>Connexions pair à pair.</strong> Elles utilisent un échange de clés hybride X25519 et ML-KEM-1024, en Rust pur et sans nouvelle dépendance native. Chaque connexion est en outre liée à la clé hybride de l’appareil, de sorte qu’un certificat TLS volé ne suffit pas à lui seul.</li>
-<li><strong>Paramètres plus grands.</strong> ML-KEM-1024 et ML-DSA-87 remplacent ML-KEM-768 et ML-DSA-65.</li>
-<li><strong>Algorithmes remplaçables.</strong> Les algorithmes sont indiqués dans les enregistrements et les clés d’appareil peuvent être renouvelées, de sorte qu’un futur changement d’algorithme n’exige pas de nouveaux appareils.</li>
-<li><strong>Appairage.</strong> Il ajoute un échange ML-KEM et demande de confirmer six mots.</li>
-<li><strong>Rendez-vous.</strong> Les propriétaires d’emplacement sont signés de façon hybride.</li>
-<li><strong>Balises de découverte.</strong> Elles utilisent un MAC symétrique.</li>
-<li><strong>Phrase secrète.</strong> Le coût mémoire par défaut d’Argon2id sur ordinateur passe à 256 MiB.</li>
-<li><strong>Dépendances.</strong> Un avis de sécurité sur une dépendance a été traité.</li>
+<li><strong>Mises à jour.</strong> La liste des sommes de contrôle de chaque version et de chaque build quotidien exige deux signatures : une signature Ed25519 au format minisign et SLH-DSA-SHAKE-256s, fondée sur le hachage. <code>varsto update</code> n’installe rien si les deux ne sont pas vérifiées avec des clés intégrées au programme. Les versions et les builds quotidiens ont des clés distinctes. Le programme de mise à jour de l’application Android vérifie lui aussi les deux signatures. Il a été fusionné après le build 20261206 et arrive donc avec les builds suivants. Un build antérieur à ces changements ne vérifie encore qu’Ed25519 ; la première mise à jour depuis un tel build n’est donc protégée que par une signature.</li>
+<li><strong>Connexions pair à pair.</strong> Les appareils ne communiquent entre eux qu’avec un échange de clés hybride X25519 et ML-KEM-1024, en Rust pur et sans nouvelle dépendance native. Il n’y a aucun repli vers un échange classique. Chaque connexion est en outre liée aux clés hybrides des appareils : chaque côté signe une valeur propre à la connexion, et rien n’est servi avant que la signature soit vérifiée. Une clé de certificat volée ne suffit donc pas à elle seule.</li>
+<li><strong>Paramètres plus grands.</strong> Le format 4 utilise ML-KEM-1024 et ML-DSA-87 à la place de ML-KEM-768 et ML-DSA-65. Cela suit le conseil de choisir le niveau de sécurité le plus élevé.</li>
+<li><strong>Étiquettes d’algorithme.</strong> Chaque signature et chaque clé scellée nomme son algorithme, et la signature couvre ce nom. Aujourd’hui, un lecteur n’accepte qu’un seul ensemble : Ed25519 avec ML-DSA-87, et X25519 avec ML-KEM-1024. Tout le reste est refusé, y compris les algorithmes uniquement classiques et l’ensemble du format 3.</li>
+<li><strong>Renouvellement des clés.</strong> Un appareil peut remplacer ses clés et garder son identité. Dans un coffre qui compte d’autres appareils, le renouvellement ne compte qu’après avoir été approuvé par un autre appareil. Seul le renouvellement vers de nouvelles clés des mêmes algorithmes est testé. Nous ne prétendons pas qu’un futur changement d’algorithme fonctionnera sans reconfigurer les appareils.</li>
+<li><strong>Appairage.</strong> L’appairage garde l’échange fondé sur le code (SPAKE2) et ajoute un échange unique X25519 et ML-KEM-1024. L’appareil qui se joint affiche six mots. Vous devez les saisir sur l’appareil qui propose l’appairage avant qu’il envoie quoi que ce soit.</li>
+<li><strong>Rendez-vous.</strong> Un emplacement appartient à une clé hybride, Ed25519 avec ML-DSA-87. L’écriture et la suppression exigent les deux signatures. C’est le protocole de rendez-vous 2. Les anciens clients et serveurs ne fonctionnent pas avec lui.</li>
+<li><strong>Balises de découverte.</strong> Elles portent un MAC symétrique (BLAKE3 à clé) sous une clé dérivée de la clé du coffre, au lieu d’une signature Ed25519.</li>
+<li><strong>Phrases secrètes.</strong> Les nouveaux fichiers de clés sur ordinateur et sur serveur utilisent Argon2id avec 256 MiB de mémoire et trois passes. Les téléphones utilisent 64 MiB, qui est aussi la valeur la plus basse que Varsto accepte.</li>
+<li><strong>Dépendances.</strong> <code>ed25519-dalek</code> est désormais en version 3 et <code>curve25519-dalek</code> en version 5.1. Cela résout l’avis <a href="https://rustsec.org/advisories/RUSTSEC-2026-0620.html">RUSTSEC-2026-0620</a>.</li>
 </ul>
 <h2 id="limites-honnêtes">Limites honnêtes</h2>
 <ul>
-<li>Les bibliothèques post-quantiques utilisées (RustCrypto ml-kem, ml-dsa et slh-dsa) n’ont pas fait l’objet d’un audit indépendant.</li>
-<li>Varsto lui-même est un logiciel alpha et n’a pas fait l’objet d’un audit indépendant.</li>
-<li>Les connexions HTTPS vers les fournisseurs de stockage dépendent de leurs serveurs, pas de Varsto. Le contenu des fichiers est chiffré avant de quitter votre appareil, mais protéger la connexion elle-même revient au fournisseur.</li>
+<li>Si Valsorda a raison, la moitié classique de chaque hybride apporte peu. La protection repose alors sur la moitié post-quantique : ML-KEM-1024, ML-DSA-87 et, pour les mises à jour, SLH-DSA.</li>
+<li>Les bibliothèques post-quantiques que nous utilisons n’ont pas fait l’objet d’un audit indépendant : RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 et <code>slh-dsa</code> 0.2.0-rc.5. Deux de nos dépendances cryptographiques sont des versions préliminaires : <code>slh-dsa</code> 0.2.0-rc.5 et <code>spake2</code> 0.5.0-pre.0, que l’appairage utilise.</li>
+<li>Varsto lui-même est un logiciel alpha. Il n’existe aucun audit externe de Varsto.</li>
+<li>La cryptographie symétrique est inchangée : XChaCha20-Poly1305, BLAKE3 et Argon2id.</li>
+<li>Le renouvellement des clés n’est pas une récupération après un vol de clé. Un voleur qui détient la clé actuelle peut la renouveler le premier. Le remède est de retirer l’appareil. Un coffre à un seul appareil n’a aucun autre appareil pour approuver un renouvellement ; l’approbation ne le protège donc pas.</li>
+<li>L’échange de clés pair à pair utilise un point de code TLS privé. Ce n’est pas un groupe standard, et seuls les appareils Varsto le parlent.</li>
+<li>Pour les connexions HTTPS vers les fournisseurs de stockage et vers le service de rendez-vous, Varsto propose en premier le groupe hybride standard X25519MLKEM768. Si le serveur ne le prend pas en charge, la connexion se replie sur un échange de clés classique. Le contenu des fichiers est chiffré avant de quitter votre appareil, mais la connexion elle-même n’est qu’aussi solide que le serveur le permet.</li>
 <li>Personne ne peut dire ce que les mathématiques trouveront dans dix ans. Ce changement réduit notre dépendance à une hypothèse unique. Ce n’est pas une garantie.</li>
 </ul>
 <h2 id="ce-que-vous-pouvez-faire">Ce que vous pouvez faire</h2>
 <ol type="1">
-<li>Mettez à jour vers la version qui contient le format 4.</li>
-<li>Recréez votre coffre. Les coffres alpha d’un format antérieur ne sont pas migrés.</li>
+<li>Installez le build quotidien 20261206 ou un build plus récent depuis la <a href="../daily/index.html">page des builds quotidiens</a>, ou attendez la prochaine version étiquetée. Les builds quotidiens sont des versions de développement et ne conviennent pas à des données que vous ne pouvez pas vous permettre de perdre.</li>
+<li>Recréez votre coffre. Les coffres d’un format antérieur sont illisibles et ne sont pas migrés.</li>
 <li>Dites-nous si vous trouvez un problème. Les bogues ordinaires vont sur la <a href="https://github.com/janttsu/varsto/issues">page des tickets</a>. Pour un problème de sécurité, suivez la <a href="../../docs/security-policy.html">politique de sécurité</a> et n’ouvrez pas de ticket public.</li>
 </ol>
 <p>Nous continuerons de suivre l’avis, la relecture des articles et les recommandations du NIST, et nous écrirons de nouveau si le conseil change.</p>

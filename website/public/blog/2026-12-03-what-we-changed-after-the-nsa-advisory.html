@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What we changed after the NSA advisory and the lattice papers: Varsto</title>
-<meta name="description" content="What was published this week, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what format 4 changes.">
+<meta name="description" content="What was published at the start of December, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what the daily builds now contain.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="What we changed after the NSA advisory and the lattice papers: Varsto">
-<meta property="og:description" content="What was published this week, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what format 4 changes.">
+<meta property="og:description" content="What was published at the start of December, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what the daily builds now contain.">
 <meta property="og:url" content="https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What we changed after the NSA advisory and the lattice papers","description":"What was published this week, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what format 4 changes.","datePublished":"2026-12-03","url":"https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"en","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What we changed after the NSA advisory and the lattice papers","description":"What was published at the start of December, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what the daily builds now contain.","datePublished":"2026-12-03","url":"https://varsto.net/blog/2026-12-03-what-we-changed-after-the-nsa-advisory.html","inLanguage":"en","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../blog/feed.xml">
 <link rel="stylesheet" href="../assets/css/site.css?v=c2d24e0110">
 <script src="../assets/js/theme.js?v=c66b8308e9"></script>
@@ -60,18 +60,20 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>What we changed after the NSA advisory and the lattice papers</h1><p class="note"><time datetime="2026-12-03">2026-12-03</time></p>
-<p>This week brought two sets of news about cryptography. In <a href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">our earlier post</a> we explained why Varsto uses post-quantum algorithms. This post is about what we found when we looked at the rest of the system, and what this release changes. It is a precaution, not a reaction to a known break.</p>
+<p>The first days of December 2026 brought two sets of news about cryptography. In <a href="https://varsto.net/blog/2026-12-01-post-quantum-encryption.html">our earlier post</a> we explained why Varsto uses post-quantum algorithms. This post is about what we found when we looked at the rest of the system, and what we changed. The changes are in the daily build 20261206 and later. No tagged release contains them yet. The next tagged release will. It is a precaution, not a reaction to a known break.</p>
 <h2 id="what-was-published">What was published</h2>
 <ul>
-<li>On 2 December 2026 the Office of the National Cyber Director (ONCD), the NSA and CISA issued a joint statement. It says that discoveries by AI companies affect the security of some cryptography in use, and that the agencies assess these do not present an immediate and widespread threat. It names no algorithm.</li>
-<li>The NSA also published an advisory called "Immediate Actions to Push Toward Post-Quantum". It urges a move to post-quantum algorithms and sets no new deadline. We could not read the document itself. Our account of it relies on the joint statement and on public analysis.</li>
-<li>On 30 November 2026 Anthropic published four theoretical papers on lattice cryptography. The main result is a quantum algorithm for some structured-lattice problems. The authors describe it as asymptotic ("galactic") and not practical for the parameter sets of ML-KEM and ML-DSA. No classical improvement was reported. The Cryptography Incident Review Group advises continuing the post-quantum transition, using the highest parameter sets and designing for replaceable algorithms.</li>
-<li>Hash-based signatures and symmetric primitives, which includes XChaCha20-Poly1305, BLAKE3 and Argon2id, are not affected by anything published.</li>
+<li>On 30 November 2026 Anthropic published <a href="https://github.com/anthropics/formal-math/tree/main/lattices">four papers on lattice problems</a>. The first one describes a quantum algorithm for some structured-lattice problems. Its title calls the algorithm "galactic". The repository says that the results are asymptotic and that the algorithms are not practical for the parameter sets of ML-KEM and ML-DSA.</li>
+<li>On the same day the Cryptography Incident Review Group published <a href="https://cirg.org/statements/1/">its first assessment</a> of these results. It says Anthropic found no improvement in classical attacks on mainstream lattice cryptosystems. It recommends continuing the post-quantum transition, choosing the highest security level each application can support, using hybrids built on different mathematics, and designing systems so that one scheme can be replaced quickly.</li>
+<li>On 2 December 2026 the Office of the National Cyber Director (ONCD), the NSA and CISA issued a <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">joint statement</a>. It says that American AI companies have disclosed discoveries that affect the security of some cryptography in use, and that the agencies assess these do not present an immediate and widespread threat. It names no algorithm.</li>
+<li>The NSA also published <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">an advisory</a>. We could not read the document itself. What we say about it relies on the passages that Filippo Valsorda quotes in the post linked below. According to them, the NSA advises the owners, operators and vendors of national security systems to speed up the move to post-quantum cryptography immediately.</li>
+<li>Nothing we read names hash-based signatures or symmetric primitives such as XChaCha20-Poly1305, BLAKE3 and Argon2id. The papers are about lattices, and the reading described below is about elliptic curves.</li>
 </ul>
 <h2 id="what-is-not-confirmed">What is not confirmed</h2>
-<p>The cryptographer Filippo Valsorda reads the wording of the advisory as a hint that 256-bit elliptic curves (P-256, X25519 and Ed25519) may be weaker than believed. The NSA has not confirmed this, and no agency says so. We do not know whether he is right. We mention it because it is the reason we did not want any part of Varsto to depend on those curves alone.</p>
+<p>The cryptographer Filippo Valsorda <a href="https://words.filippo.io/nsa-advisory/">reads the advisory</a> as saying that 256-bit elliptic curves (P-256, X25519 and Ed25519) are likely broken or significantly weaker than believed. This is his inference. He calls it reading between the lines. He bases it on a list he quotes from the advisory: the algorithms it tells operators to look for, as not approved, include EdDSA and elliptic curves other than P-384 and P-521. The joint statement names no algorithm, and we know of no agency that has confirmed his reading. We do not know whether he is right. We mention it because it is the reason we did not want any part of Varsto to depend on those curves alone.</p>
+<p>On 5 December 2026 OpenSSH changed two defaults in its development tree. <code>ssh-keygen</code> now creates ECDSA P-384 keys by default instead of Ed25519 keys (<a href="https://github.com/openssh/openssh-portable/commit/5b63da24">commit 5b63da24</a>). The hybrid of ML-DSA-44 and Ed25519 now comes first in the default order of signature algorithms, followed by ECDSA P-384 (<a href="https://github.com/openssh/openssh-portable/commit/0b47a8f6">commit 0b47a8f6</a>). The commit messages give no reason. We cite them only as a change of defaults.</p>
 <h2 id="what-varsto-already-had">What Varsto already had</h2>
-<p>Stored data and the signed record chain already needed both a classical and a post-quantum algorithm: Ed25519 together with ML-DSA, and X25519 together with ML-KEM. An attacker had to break both. So no stored data is known to be at risk either way.</p>
+<p>Stored data and the signed record chain already needed both a classical and a post-quantum algorithm: Ed25519 together with ML-DSA-65, and X25519 together with ML-KEM-768. An attacker had to break both. So no stored data is known to be at risk either way.</p>
 <h2 id="what-we-found">What we found</h2>
 <p>Going through the system with the question "what still relies on classical curves alone", we found five places:</p>
 <ul>
@@ -82,30 +84,35 @@
 <li>rendezvous slot ownership</li>
 </ul>
 <p>None of these holds stored file data. They decide whether you can trust an update, a peer or a new device, and that is reason enough to treat them the same way.</p>
-<h2 id="what-changes-in-format-4">What changes in format 4</h2>
-<p>This describes what the release contains. Alpha vaults must be re-created, because there is no backward compatibility.</p>
+<h2 id="what-we-changed">What we changed</h2>
+<p>Everything below is merged and is in the daily build 20261206 and later, unless a line says otherwise. Nothing old is readable. Vaults are created again, and there is no migration from an earlier format.</p>
 <ul>
-<li><strong>Updates.</strong> Releases and daily builds carry two signatures: Ed25519 and the hash-based SLH-DSA-SHAKE-256s. The updater installs nothing unless both verify.</li>
-<li><strong>Peer-to-peer connections.</strong> They use a hybrid key exchange of X25519 and ML-KEM-1024, in pure Rust with no new native dependency. Each connection is also bound to the device's hybrid key, so a stolen TLS certificate alone is not enough.</li>
-<li><strong>Larger parameters.</strong> ML-KEM-1024 and ML-DSA-87 replace ML-KEM-768 and ML-DSA-65.</li>
-<li><strong>Replaceable algorithms.</strong> Algorithms are tagged in records, and device keys can be rotated, so a future algorithm change does not need new devices.</li>
-<li><strong>Pairing.</strong> It adds an ML-KEM exchange and requires you to confirm six words.</li>
-<li><strong>Rendezvous.</strong> Slot owners are hybrid-signed.</li>
-<li><strong>Discovery beacons.</strong> They use a symmetric MAC.</li>
-<li><strong>Passphrases.</strong> The default memory cost of Argon2id on desktop rises to 256 MiB.</li>
-<li><strong>Dependencies.</strong> A dependency security advisory was resolved.</li>
+<li><strong>Updates.</strong> The checksum list of every release and daily build needs two signatures: an Ed25519 signature in minisign format and the hash-based SLH-DSA-SHAKE-256s. <code>varsto update</code> installs nothing unless both verify against keys built into the program. Releases and daily builds have separate keys. The updater of the Android app checks both signatures too. It was merged after build 20261206, so it comes with the builds after that one. A build older than these changes still checks Ed25519 alone, so the first update from such a build is protected by one signature.</li>
+<li><strong>Peer-to-peer connections.</strong> Devices talk to each other only with a hybrid key exchange of X25519 and ML-KEM-1024, in pure Rust with no new native dependency. There is no fallback to a classical exchange. Each connection is also bound to the devices' hybrid keys: each side signs a value that is unique to the connection, and nothing is served before the signature verifies. So a stolen certificate key alone is not enough.</li>
+<li><strong>Larger parameters.</strong> Format 4 uses ML-KEM-1024 and ML-DSA-87 in place of ML-KEM-768 and ML-DSA-65. This follows the advice to choose the highest security level.</li>
+<li><strong>Algorithm tags.</strong> Every signature and every sealed key names its algorithm, and the signature covers the name. Today a reader accepts exactly one set: Ed25519 with ML-DSA-87, and X25519 with ML-KEM-1024. Everything else is refused, including classical-only algorithms and the format 3 set.</li>
+<li><strong>Key rotation.</strong> A device can replace its keys and keep its identity. In a vault with other devices the rotation counts only after another device has endorsed it. Only rotation to new keys of the same algorithms is tested. We do not claim that a future change of algorithm will work without setting up devices again.</li>
+<li><strong>Pairing.</strong> Pairing keeps the exchange based on the code (SPAKE2) and adds a one-time exchange of X25519 and ML-KEM-1024. The joining device shows six words. You must type them on the offering device before it sends anything.</li>
+<li><strong>Rendezvous.</strong> A slot is owned by a hybrid key, Ed25519 with ML-DSA-87. Writing and deleting need both signatures. This is rendezvous protocol 2. Older clients and servers do not work with it.</li>
+<li><strong>Discovery beacons.</strong> They carry a symmetric MAC (keyed BLAKE3) under a key derived from the vault key, instead of an Ed25519 signature.</li>
+<li><strong>Passphrases.</strong> New key files on desktops and servers use Argon2id with 256 MiB of memory and three passes. Phones use 64 MiB, which is also the lowest value Varsto accepts.</li>
+<li><strong>Dependencies.</strong> <code>ed25519-dalek</code> is now version 3 and <code>curve25519-dalek</code> version 5.1. This resolves the advisory <a href="https://rustsec.org/advisories/RUSTSEC-2026-0620.html">RUSTSEC-2026-0620</a>.</li>
 </ul>
 <h2 id="honest-limits">Honest limits</h2>
 <ul>
-<li>The post-quantum libraries we use (RustCrypto ml-kem, ml-dsa and slh-dsa) have not been independently audited.</li>
-<li>Varsto itself is alpha software and has not been independently audited.</li>
-<li>HTTPS connections to storage providers depend on the providers' servers, not on Varsto. File contents are encrypted before they leave your device, but the connection itself is theirs to protect.</li>
+<li>If Valsorda is right, the classical half of each hybrid adds little. The protection then rests on the post-quantum half: ML-KEM-1024, ML-DSA-87 and, for updates, SLH-DSA.</li>
+<li>The post-quantum libraries we use have not been independently audited: RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 and <code>slh-dsa</code> 0.2.0-rc.5. Two of our cryptographic dependencies are pre-release versions: <code>slh-dsa</code> 0.2.0-rc.5 and <code>spake2</code> 0.5.0-pre.0, which pairing uses.</li>
+<li>Varsto itself is alpha software. No external audit of Varsto exists.</li>
+<li>Symmetric cryptography is unchanged: XChaCha20-Poly1305, BLAKE3 and Argon2id.</li>
+<li>Key rotation is not recovery from a stolen key. A thief who holds the current key can rotate first. The remedy is to remove the device. A vault with a single device has no other device to endorse a rotation, so endorsement does not protect it.</li>
+<li>The peer-to-peer key exchange uses a private TLS code point. It is not a standard group, and only Varsto devices speak it.</li>
+<li>For HTTPS connections to storage providers and to the rendezvous service, Varsto offers the standard hybrid group X25519MLKEM768 first. If the server does not support it, the connection falls back to a classical key exchange. File contents are encrypted before they leave your device, but the connection itself is only as strong as the server allows.</li>
 <li>Nobody can say what mathematics will find in ten years. This change reduces how much we depend on any one assumption. It is not a guarantee.</li>
 </ul>
 <h2 id="what-you-can-do">What you can do</h2>
 <ol type="1">
-<li>Update to the release that contains format 4.</li>
-<li>Re-create your vault. Alpha vaults of an earlier format are not migrated.</li>
+<li>Install the daily build 20261206 or a later one from the <a href="../daily/index.html">daily builds page</a>, or wait for the next tagged release. Daily builds are development builds and are not for data you cannot afford to lose.</li>
+<li>Create your vault again. Vaults of an earlier format cannot be read and are not migrated.</li>
 <li>Tell us if you find a problem. Ordinary bugs go to the <a href="https://github.com/janttsu/varsto/issues">issues page</a>. For a security problem, please follow the <a href="../docs/security-policy.html">security policy</a> and do not open a public issue.</li>
 </ol>
 <p>We will keep following the advisory, the review of the papers and what NIST recommends, and we will write again if the advice changes.</p>
