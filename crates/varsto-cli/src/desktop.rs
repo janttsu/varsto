@@ -4575,6 +4575,55 @@ fn api_unlocked(
         (Method::Get, "/api/storage/known") => {
             Ok(serde_json::to_value(engine.storage_directory()?)?)
         }
+        // Giving a storage to another device (`varsto storage share|request|approve`).
+        // Answers carry words and names, never a secret.
+        (Method::Get, "/api/storage/share") => Ok(serde_json::to_value(
+            engine.storage_share_overview(query_param(query, "all").is_some())?,
+        )?),
+        (Method::Post, "/api/storage/share/request") => Ok(serde_json::to_value(
+            engine.storage_request(
+                &s(input, "storage")?,
+                opt(input, "from").as_deref().filter(|f| !f.is_empty()),
+                input.get("valid_secs").and_then(|v| v.as_i64()),
+                input.get("refresh").and_then(|v| v.as_bool()).unwrap_or(false),
+            )?,
+        )?),
+        (Method::Post, "/api/storage/share/request/cancel") => {
+            Ok(serde_json::to_value(engine.storage_request_cancel(&s(input, "id")?)?)?)
+        }
+        // approve: true with the six words typed from the asking device; false declines.
+        (Method::Post, "/api/storage/share/answer") => {
+            let id = s(input, "id")?;
+            if input.get("approve").and_then(|v| v.as_bool()).unwrap_or(false) {
+                // The words the person typed from the asking device's screen; the
+                // engine compares them. The page is never given the expected words.
+                let words = opt(input, "words").unwrap_or_default();
+                if words.trim().is_empty() {
+                    bail!("type the six words the asking device shows");
+                }
+                Ok(serde_json::to_value(engine.storage_approve(&id, &words)?)?)
+            } else {
+                Ok(serde_json::to_value(engine.storage_deny(&id)?)?)
+            }
+        }
+        (Method::Post, "/api/storage/share/invite") => Ok(serde_json::to_value(
+            engine.storage_invite(
+                &s(input, "storage")?,
+                &s(input, "to")?,
+                input.get("valid_secs").and_then(|v| v.as_i64()),
+            )?,
+        )?),
+        (Method::Post, "/api/storage/share/invite/cancel") => {
+            engine.storage_invite_cancel(&s(input, "id")?)?;
+            Ok(json!({"ok": true}))
+        }
+        (Method::Post, "/api/storage/share/invite/accept") => {
+            Ok(serde_json::to_value(engine.storage_invite_accept(&s(input, "id")?)?)?)
+        }
+        (Method::Post, "/api/storage/share/invite/decline") => {
+            engine.storage_invite_decline(&s(input, "id")?)?;
+            Ok(json!({"ok": true}))
+        }
         // The user replaced the credentials of a storage at the provider after a
         // device was removed: clear its mark (`varsto storage mark-rotated`).
         (Method::Post, "/api/storage/mark-rotated") => {
@@ -7968,6 +8017,40 @@ mod tests {
 
     /// The pairing question on the offering side: the joining device's name
     /// and words wait for the person; nothing is sent before the answer;
+    /// The storage approval route takes the six words the person typed: missing,
+    /// blank and echoed values are refused before the engine is asked.
+    #[test]
+    fn storage_approval_needs_typed_words() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, _b, _) = f3_pair(tmp.path());
+        let mut st = State {
+            home: tmp.path().join("a"),
+            engine: Some(a),
+            token: String::new(),
+            bound: "127.0.0.1:0".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        for body in [
+            json!({"id": "00000000", "approve": true}),
+            json!({"id": "00000000", "approve": true, "words": "  "}),
+            json!({"id": "00000000", "approve": true, "words": ""}),
+        ] {
+            let e = api(
+                &mut st,
+                Method::Post,
+                "/api/storage/share/answer",
+                "",
+                &body,
+            )
+            .unwrap_err();
+            assert!(format!("{e:#}").contains("six words"), "{e:#}");
+        }
+    }
+
     /// ticked folders are granted before the vault key goes out.
     #[test]
     fn pairing_asks_the_person_and_grants_only_ticked_folders() {
