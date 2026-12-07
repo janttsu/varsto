@@ -70,11 +70,11 @@ PY
 (cd "$tmp/dl" && sha256sum -c SHA256SUMS)
 mkdir -p "$out"
 # The new set replaces the previous version's files.
-find "$out" -maxdepth 1 -type f \( -name 'varsto-*' -o -name 'Varsto-*' -o -name SHA256SUMS -o -name SHA256SUMS.sig -o -name manifest.json -o -name manifest.json.minisig \) -delete
+find "$out" -maxdepth 1 -type f \( -name 'varsto-*' -o -name 'Varsto-*' -o -name SHA256SUMS -o -name SHA256SUMS.sig -o -name SHA256SUMS.slh -o -name manifest.json -o -name manifest.json.minisig -o -name manifest.json.slh \) -delete
 cp "$tmp/dl"/* "$out/"
 "$root/scripts/sign-release.sh" "$out/SHA256SUMS"
 "$root/scripts/sign-release.sh" --verify "$out/SHA256SUMS"
-gh release upload "$tag" -R "$repo" "$out/SHA256SUMS" "$out/SHA256SUMS.sig" --clobber
+gh release upload "$tag" -R "$repo" "$out/SHA256SUMS" "$out/SHA256SUMS.sig" "$out/SHA256SUMS.slh" --clobber
 if [ "$publish" = "--publish" ]; then
   gh release edit "$tag" -R "$repo" --draft=false
   echo "GitHub release $tag published"

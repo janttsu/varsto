@@ -25,6 +25,14 @@
 //! 3. The next task starts: a listing, a batch of downloads that fits above
 //!    the free-space reserve, a check of the camera.
 //!
+//! Files the owner already has are not downloaded again ([`Reuse`]): before
+//! a camera file is fetched, the destination folder, the other folders of
+//! the vault and an optional directory of earlier downloads are searched for
+//! a file of the same name and size, and a candidate counts as the same file
+//! only when the camera's first and last MiB equal its own (ranged reads, as
+//! in the end-of-job check). A copy in the vault is not imported again; a
+//! copy in the directory is imported from there instead of fetched.
+//!
 //! A job is `confirmed` only when every listed file was copied whole, the
 //! camera was listed again and holds what was copied (its first and last
 //! MiB equal the copy's), [`Engine::import_verify`] says the folder holds
@@ -51,6 +59,9 @@ pub const DEFAULT_GOPRO_FREE_MIN: MinFree = MinFree::Basis(1500);
 /// be imported (and leave the spool) before the next batch.
 const BATCH_BYTES: u64 = 2 << 30;
 const ERRORS_KEPT: usize = 20;
+/// A window of a file that broke off is asked for again this many times in a
+/// row inside one step (2 s apart) before the step ends with an error.
+const WINDOW_RETRIES: u32 = 3;
 /// The camera is tried again after this long, doubling up to the maximum.
 const RETRY_BASE_SECS: i64 = 20;
 const RETRY_MAX_SECS: i64 = 300;
@@ -107,6 +118,30 @@ pub enum FileStatus {
     AlreadyStored,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ReuseKind {
+    /// A file the vault holds already (not imported again).
+    Vault,
+    /// A file in the job's "earlier downloads" directory (imported from
+    /// there instead of fetched).
+    Local,
+}
+
+/// An earlier copy of a camera file that was compared with the camera: same
+/// size, and the first and last MiB equal.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Reuse {
+    pub kind: ReuseKind,
+    /// Vault copies: the folder's name.
+    #[serde(default)]
+    pub folder: String,
+    /// Vault copies: the path in the folder; local copies: the file.
+    pub path: String,
+    pub head_sha256: String,
+    pub tail_sha256: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct GoproFile {
     pub dir: String,
@@ -127,6 +162,12 @@ pub struct GoproFile {
     pub tail_sha256: Option<String>,
     #[serde(default)]
     pub deleted_utc: Option<i64>,
+    /// An earlier copy found and compared with the camera.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reuse: Option<Reuse>,
+    /// Earlier copies were looked for (and compared) already.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reuse_checked: bool,
 }
 
 impl GoproFile {
@@ -159,6 +200,8 @@ pub enum TaskKind {
     List,
     Download,
     Check,
+    /// Earlier copies compared with the camera's files.
+    Match,
     Delete,
 }
 
@@ -202,6 +245,14 @@ pub struct GoproJob {
     /// rule (`conditions`) does not hold this job's blocks back.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mobile_data: bool,
+    /// A directory of files copied from this camera earlier (by hand): a
+    /// file in it that is the camera's file is imported from there instead
+    /// of downloaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub already_in: Option<PathBuf>,
+    /// Earlier copies that were found and did not match the camera.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reuse_notes: Vec<String>,
     pub created_utc: i64,
     pub updated_utc: i64,
     pub state: GoproState,
@@ -263,6 +314,13 @@ pub struct FileCounts {
     pub downloaded: u64,
     pub stored: u64,
     pub already_stored: u64,
+    /// Of `already_stored`: found in the vault by name and size and
+    /// compared with the camera.
+    pub reused_vault: u64,
+    /// Taken from the directory of earlier downloads instead of fetched.
+    pub reused_local: u64,
+    /// Fetched from the camera (copied, or copied and stored).
+    pub fetched: u64,
     pub deleted_from_camera: u64,
     pub stored_bytes: u64,
     /// Bytes of the files to copy and of what is copied (or on the way).
@@ -285,6 +343,15 @@ impl GoproJob {
         for f in &self.files {
             if f.deleted_utc.is_some() {
                 c.deleted_from_camera += 1;
+            }
+            match f.reuse.as_ref().map(|r| r.kind) {
+                Some(ReuseKind::Local) => c.reused_local += 1,
+                Some(ReuseKind::Vault) => c.reused_vault += 1,
+                None => {
+                    if matches!(f.status, FileStatus::Downloaded | FileStatus::Stored) {
+                        c.fetched += 1;
+                    }
+                }
             }
             match f.status {
                 FileStatus::Pending => {
@@ -341,11 +408,20 @@ impl GoproJob {
         self.last_error = Some(text);
     }
 
+    /// "N already in Varsto, M taken from earlier downloads, K downloaded".
+    pub fn reuse_summary(&self) -> String {
+        let c = self.counts();
+        format!(
+            "{} already in Varsto, {} taken from earlier downloads, {} downloaded",
+            c.already_stored, c.reused_local, c.fetched
+        )
+    }
+
     /// One line for `varsto import jobs status` and `varsto status`.
     pub fn line(&self) -> String {
         let c = self.counts();
         format!(
-            "gopro {} {}: {}, {} of {} files stored ({}), {} already in the vault into folder {}{}",
+            "gopro {} {}: {}, {} of {} files stored ({}), {} already in the vault, {} taken from earlier downloads, into folder {}{}",
             self.short(),
             self.ssid,
             self.state.as_str().replace('_', " "),
@@ -353,6 +429,7 @@ impl GoproJob {
             c.listed,
             util::human_bytes(c.stored_bytes),
             c.already_stored,
+            c.reused_local,
             self.folder,
             if self.text.is_empty() {
                 String::new()
@@ -426,6 +503,9 @@ pub struct GoproAddOptions {
     pub delete_after: bool,
     /// Upload over mobile data for this import (see `GoproJob::mobile_data`).
     pub mobile_data: bool,
+    /// A directory of files copied from this camera earlier (see
+    /// `GoproJob::already_in`).
+    pub already_in: Option<PathBuf>,
 }
 
 /// This device's GoPro settings (`state/gopro/settings.json`); the Wi-Fi
@@ -547,6 +627,9 @@ struct Completed {
     sha256: String,
     head: String,
     tail: String,
+    /// An earlier copy was meant to be used and could not be: the file was
+    /// fetched from the camera instead.
+    reuse_failed: Option<String>,
 }
 
 /// What a task reports while it works and when it ends.
@@ -572,6 +655,15 @@ enum TaskResult {
         listing: std::result::Result<gp::Listing, String>,
         /// Indices of files whose first or last MiB differ on the camera.
         mismatched: Vec<usize>,
+        error: Option<String>,
+    },
+    Match {
+        /// Files whose earlier copy is the camera's file.
+        matched: Vec<(usize, Reuse)>,
+        /// Files with earlier copies that are not (index, why).
+        rejected: Vec<(usize, String)>,
+        /// Every file that was compared with the camera.
+        checked: Vec<usize>,
         error: Option<String>,
     },
     Delete {
@@ -686,6 +778,9 @@ struct Item {
     index: usize,
     file: CameraFile,
     path: String,
+    /// A copy in the directory of earlier downloads, compared with the
+    /// camera already: it is copied instead of fetched.
+    local: Option<Reuse>,
 }
 
 struct DownloadPlan {
@@ -772,8 +867,33 @@ fn download_one(
                 sha256: hex::encode(h.finalize()),
                 head,
                 tail,
+                reuse_failed: None,
             });
         return Ok(Step::Done);
+    }
+    // A copy from an earlier download: copied here, not fetched.
+    let mut reuse_failed = None;
+    if let Some(r) = &item.local {
+        match copy_local(r, item, &dest, &part, plan, shared, written) {
+            Ok(LocalCopy::Done(c)) => {
+                shared
+                    .completed
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(c);
+                return Ok(Step::Done);
+            }
+            Ok(LocalCopy::NoRoom(need)) => return Ok(Step::NoRoom(need)),
+            Ok(LocalCopy::Stopped) => return Ok(Step::Done),
+            Err(e) => {
+                let _ = fs::remove_file(&part);
+                reuse_failed = Some(format!(
+                    "{}: the earlier copy {} could not be used ({e:#}); it is downloaded",
+                    item.file.key(),
+                    r.path
+                ));
+            }
+        }
     }
     // Where an earlier try stopped: the part, hashed again.
     let mut hasher = Sha256::new();
@@ -801,6 +921,7 @@ fn download_one(
         .open(&part)
         .with_context(|| format!("write {}", part.display()))?;
     let mut buf = vec![0u8; 256 << 10];
+    let mut retries = 0u32;
     while got < size {
         if shared.cancel.load(Ordering::SeqCst) {
             return Ok(Step::Done);
@@ -820,7 +941,21 @@ fn download_one(
             cam.keep_alive();
             *last_keep = std::time::Instant::now();
         }
-        let (status, mut r) = cam.open_range(&item.file, got, window)?;
+        let (status, mut r) = match cam.open_range(&item.file, got, window) {
+            Ok(x) => x,
+            Err(e) => {
+                // A camera that dropped the connection (an older one does,
+                // when it has been idle) is asked again before the step gives
+                // up; the part file is where it was.
+                retries += 1;
+                if retries > WINDOW_RETRIES {
+                    return Err(e);
+                }
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                cam.keep_alive();
+                continue;
+            }
+        };
         if status != 206 && got > 0 {
             // The camera ignores ranges: start the file again.
             drop(out);
@@ -836,11 +971,16 @@ fn download_one(
         // A camera that sent the whole file for a range is read to the end.
         let take = if status == 206 { window } else { size - got };
         let mut taken = 0u64;
+        let mut cut = None;
         while taken < take {
             let want = (take - taken).min(buf.len() as u64) as usize;
-            let n = r.read(&mut buf[..want]).with_context(|| {
-                format!("read {} from the camera at {got} bytes", item.file.key())
-            })?;
+            let n = match r.read(&mut buf[..want]) {
+                Ok(n) => n,
+                Err(e) => {
+                    cut = Some(e);
+                    break;
+                }
+            };
             if n == 0 {
                 break;
             }
@@ -859,9 +999,27 @@ fn download_one(
                 return Ok(Step::Done);
             }
         }
+        if let Some(e) = cut {
+            // The window broke off: what arrived is kept, the rest is asked for
+            // again (a few times) before the step gives up.
+            if taken > 0 {
+                retries = 0;
+            }
+            retries += 1;
+            if retries > WINDOW_RETRIES {
+                return Err(anyhow::Error::new(e).context(format!(
+                    "read {} from the camera at {got} bytes",
+                    item.file.key()
+                )));
+            }
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            cam.keep_alive();
+            continue;
+        }
         if taken == 0 {
             bail!("the camera sent nothing at {got} of {size} bytes");
         }
+        retries = 0;
     }
     out.flush()?;
     out.sync_all()?;
@@ -884,8 +1042,153 @@ fn download_one(
             sha256: hex::encode(hasher.finalize()),
             head,
             tail,
+            reuse_failed,
         });
     Ok(Step::Done)
+}
+
+enum LocalCopy {
+    Done(Completed),
+    NoRoom(u64),
+    Stopped,
+}
+
+/// Copy a file of the earlier-downloads directory into the spool, after
+/// checking that it is still the file that was compared with the camera.
+fn copy_local(
+    r: &Reuse,
+    item: &Item,
+    dest: &Path,
+    part: &Path,
+    plan: &DownloadPlan,
+    shared: &TaskShared,
+    written: &mut u64,
+) -> Result<LocalCopy> {
+    let size = item.file.size;
+    let src = Path::new(&r.path);
+    let md = fs::metadata(src)?;
+    if !md.is_file() || md.len() != size {
+        bail!("it changed since it was compared with the camera");
+    }
+    let (head, tail) = head_tail(src, size)?;
+    if head != r.head_sha256 || tail != r.tail_sha256 {
+        bail!("it changed since it was compared with the camera");
+    }
+    let real = crate::freespace::space_at(&plan.spool).map_or(u64::MAX, |s| s.free);
+    let avail = plan
+        .room
+        .saturating_sub(*written)
+        .min(real.saturating_sub(plan.reserve));
+    if avail < size {
+        return Ok(LocalCopy::NoRoom(size - avail));
+    }
+    let _ = fs::remove_file(part);
+    let mut input = fs::File::open(src)?;
+    let mut out = fs::File::create(part).with_context(|| format!("write {}", part.display()))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut got = 0u64;
+    shared.got.store(0, Ordering::SeqCst);
+    loop {
+        if shared.cancel.load(Ordering::SeqCst) {
+            out.flush()?;
+            return Ok(LocalCopy::Stopped);
+        }
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        out.write_all(&buf[..n])?;
+        hasher.update(&buf[..n]);
+        got += n as u64;
+        shared.got.store(got, Ordering::SeqCst);
+    }
+    if got != size {
+        bail!("it changed while it was copied");
+    }
+    out.flush()?;
+    out.sync_all()?;
+    drop(out);
+    fs::rename(part, dest)?;
+    *written += size;
+    if item.file.mtime > 0 {
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(item.file.mtime as u64);
+        if let Ok(f) = fs::OpenOptions::new().write(true).open(dest) {
+            let _ = f.set_modified(t);
+        }
+    }
+    let (head, tail) = head_tail(dest, size)?;
+    Ok(LocalCopy::Done(Completed {
+        index: item.index,
+        sha256: hex::encode(hasher.finalize()),
+        head,
+        tail,
+        reuse_failed: None,
+    }))
+}
+
+/// One file to compare with its earlier copies.
+struct MatchReq {
+    index: usize,
+    file: CameraFile,
+    cands: Vec<Reuse>,
+}
+
+/// The first and last MiB of each file are read from the camera and
+/// compared with those of its earlier copies.
+fn match_task(base_url: String, reqs: Vec<MatchReq>, shared: &TaskShared) -> TaskResult {
+    let cam = Camera::new(&base_url);
+    let mut matched = Vec::new();
+    let mut rejected = Vec::new();
+    let mut checked = Vec::new();
+    let mut error = None;
+    for r in reqs {
+        if shared.cancel.load(Ordering::SeqCst) {
+            break;
+        }
+        let n = r.file.size.min(gp::CHECK_BYTES);
+        let head = cam.read_range(&r.file, 0, n);
+        let tail = cam.read_range(&r.file, r.file.size - n, n);
+        let (head, tail) = match (head, tail) {
+            (Ok(h), Ok(t)) => (h, t),
+            (Err(e), _) | (_, Err(e)) => {
+                error = Some(format!("{}: {e:#}", r.file.key()));
+                break;
+            }
+        };
+        checked.push(r.index);
+        let (cam_head, cam_tail) = if head.len() as u64 == n && tail.len() as u64 == n {
+            (sha_hex(&head), sha_hex(&tail))
+        } else {
+            (String::new(), String::new())
+        };
+        match r
+            .cands
+            .iter()
+            .find(|c| !cam_head.is_empty() && c.head_sha256 == cam_head && c.tail_sha256 == cam_tail)
+        {
+            Some(c) => matched.push((r.index, c.clone())),
+            None => rejected.push((
+                r.index,
+                format!(
+                    "{}: {} earlier copy/copies with the same name and size differ from the camera's file in the first or last MiB ({}); it is downloaded",
+                    r.file.key(),
+                    r.cands.len(),
+                    r.cands
+                        .iter()
+                        .map(|c| c.path.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+        }
+    }
+    TaskResult::Match {
+        matched,
+        rejected,
+        checked,
+        error,
+    }
 }
 
 /// What the check needs to know of a file.
@@ -975,6 +1278,54 @@ fn list_with_connect(cam: &Camera, connect: Option<&ConnectCmd>) -> Result<gp::L
             }
         }
     }
+}
+
+const NOTES_KEPT: usize = 50;
+
+fn push_note(notes: &mut Vec<String>, text: String) {
+    if notes.contains(&text) {
+        return;
+    }
+    notes.push(text);
+    if notes.len() > NOTES_KEPT {
+        let n = notes.len() - NOTES_KEPT;
+        notes.drain(..n);
+    }
+}
+
+/// The files below `dir` (not below `skip`) whose lower-case name is wanted:
+/// name -> (path, size, modification time in seconds).
+fn local_files(
+    dir: &Path,
+    skip: &Path,
+    want: &std::collections::BTreeSet<String>,
+) -> BTreeMap<String, Vec<(PathBuf, u64, i64)>> {
+    let mut out: BTreeMap<String, Vec<(PathBuf, u64, i64)>> = BTreeMap::new();
+    let walk = walkdir::WalkDir::new(dir)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !e.path().starts_with(skip));
+    for e in walk.flatten() {
+        if !e.file_type().is_file() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if !want.contains(&name) {
+            continue;
+        }
+        let Ok(md) = e.metadata() else {
+            continue;
+        };
+        let mtime = md
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs() as i64);
+        out.entry(name)
+            .or_default()
+            .push((e.path().to_path_buf(), md.len(), mtime));
+    }
+    out
 }
 
 fn camera_backoff(failures: u32) -> i64 {
@@ -1116,6 +1467,19 @@ impl Engine {
                 );
             }
         }
+        let already_in = match opts.already_in.as_deref() {
+            Some(d) if !d.as_os_str().is_empty() => {
+                let d = std::path::absolute(d)?;
+                if !d.is_dir() {
+                    bail!(
+                        "the directory of earlier downloads {} does not exist",
+                        d.display()
+                    );
+                }
+                Some(d)
+            }
+            _ => None,
+        };
         let storages = self.youtube_storages(&opts.storages, opts.min_copies.unwrap_or(1))?;
         let id = util::random_suffix();
         let base = std::path::absolute(&opts.spool_parent)?;
@@ -1179,6 +1543,8 @@ impl Engine {
             include_lrv: opts.include_lrv,
             delete_after: opts.delete_after,
             mobile_data: opts.mobile_data,
+            already_in: already_in.clone(),
+            reuse_notes: Vec::new(),
             created_utc: now,
             updated_utc: now,
             state: GoproState::Connecting,
@@ -1255,7 +1621,9 @@ impl Engine {
                     self.gopro_merge_progress(job, &shared);
                     if let Some(r) = &job.running {
                         job.state = match r.kind {
-                            TaskKind::List | TaskKind::Check => GoproState::Listing,
+                            TaskKind::List | TaskKind::Check | TaskKind::Match => {
+                                GoproState::Listing
+                            }
                             TaskKind::Download => GoproState::Downloading,
                             TaskKind::Delete => job.state,
                         };
@@ -1329,6 +1697,10 @@ impl Engine {
             .map(|(i, _)| i)
             .collect();
         if !pending.is_empty() {
+            // Earlier copies of these files are looked for first.
+            if self.gopro_reuse_step(job, env, now, camera_wait, &wait_for)? {
+                return Ok(());
+            }
             if camera_wait {
                 self.gopro_settle(job, &wait_for, now);
                 return Ok(());
@@ -1362,6 +1734,7 @@ impl Engine {
                     index: i,
                     file: f.camera(),
                     path: f.path.clone(),
+                    local: f.reuse.clone().filter(|r| r.kind == ReuseKind::Local),
                 });
                 if batch >= BATCH_BYTES {
                     break;
@@ -1418,6 +1791,218 @@ impl Engine {
         self.gopro_confirm(job, &wait_for, now)
     }
 
+    /// Earlier copies of the files about to be fetched: found, read, and
+    /// compared with the camera by a task. Returns true when a task was
+    /// started (or the job waits for the camera to compare); the step then
+    /// ends.
+    fn gopro_reuse_step(
+        &mut self,
+        job: &mut GoproJob,
+        env: &mut dyn GoproEnv,
+        now: i64,
+        camera_wait: bool,
+        wait_for: &ImportWait,
+    ) -> Result<bool> {
+        let todo: Vec<usize> = job
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                f.status == FileStatus::Pending
+                    && !f.reuse_checked
+                    && f.got_bytes == 0
+                    && self.gopro_partial(job, f) == 0
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if todo.is_empty() {
+            return Ok(false);
+        }
+        let found = self.gopro_find_candidates(job, &todo);
+        for &i in &todo {
+            if !found.iter().any(|(j, _)| *j == i) {
+                job.files[i].reuse_checked = true;
+            }
+        }
+        if found.is_empty() {
+            return Ok(false);
+        }
+        if camera_wait {
+            self.gopro_settle(job, wait_for, now);
+            return Ok(true);
+        }
+        // Read the candidates' first and last MiB (in the vault or on disk).
+        let mut reqs = Vec::new();
+        for (i, cands) in found {
+            let f = &job.files[i];
+            let mut got = Vec::new();
+            for c in cands {
+                match self.gopro_read_candidate(&c, f.size) {
+                    Ok(r) => got.push(r),
+                    Err(e) => push_note(
+                        &mut job.reuse_notes,
+                        format!(
+                            "{}: the earlier copy {} could not be read ({e:#}); it is not used",
+                            f.camera().key(),
+                            c.path
+                        ),
+                    ),
+                }
+            }
+            if got.is_empty() {
+                job.files[i].reuse_checked = true;
+            } else {
+                reqs.push(MatchReq {
+                    index: i,
+                    file: f.camera(),
+                    cands: got,
+                });
+            }
+        }
+        if reqs.is_empty() {
+            return Ok(false);
+        }
+        job.state = GoproState::Listing;
+        job.text = format!(
+            "comparing {} earlier copies with the camera on {}",
+            reqs.len(),
+            job.ssid
+        );
+        let base_url = self.gopro_base(job);
+        self.gopro_start(job, TaskKind::Match, now, move |sh| {
+            match_task(base_url, reqs, sh)
+        })?;
+        self.gopro_await(job, env, now)?;
+        Ok(true)
+    }
+
+    /// Where a file the camera has may be already: the destination folder at
+    /// its path or under any path with the file's name, then any other
+    /// folder of the vault, then the directory of earlier downloads; always
+    /// the same name and the same size.
+    fn gopro_find_candidates(
+        &mut self,
+        job: &GoproJob,
+        todo: &[usize],
+    ) -> Vec<(usize, Vec<Reuse>)> {
+        use std::collections::BTreeSet;
+        let want: BTreeSet<String> = todo
+            .iter()
+            .map(|&i| job.files[i].name.to_lowercase())
+            .collect();
+        let base = |p: &str| p.rsplit('/').next().unwrap_or(p).to_lowercase();
+        // name -> (folder, path, size), destination folder first.
+        let mut vault: BTreeMap<String, Vec<(String, String, u64)>> = BTreeMap::new();
+        let mut folders: Vec<FolderRecord> = self
+            .keyring
+            .folders
+            .values()
+            .filter(|r| !r.is_removed())
+            .cloned()
+            .collect();
+        folders.sort_by_key(|r| r.name.to_lowercase() != job.folder.to_lowercase());
+        for rec in folders {
+            let Ok(state) = self.load_state(&rec.folder_id) else {
+                continue;
+            };
+            for (path, f) in &state.files {
+                if f.deleted {
+                    continue;
+                }
+                let n = base(path);
+                if want.contains(&n) {
+                    vault
+                        .entry(n)
+                        .or_default()
+                        .push((rec.name.clone(), path.clone(), f.size));
+                }
+            }
+        }
+        let local = job
+            .already_in
+            .as_deref()
+            .map(|d| local_files(d, &job.spool_dir, &want));
+        let mut out = Vec::new();
+        for &i in todo {
+            let f = &job.files[i];
+            let name = f.name.to_lowercase();
+            let mut cands: Vec<Reuse> = Vec::new();
+            let mut v: Vec<&(String, String, u64)> = vault
+                .get(&name)
+                .into_iter()
+                .flatten()
+                .filter(|(_, _, size)| *size == f.size)
+                .collect();
+            // The job's own path in the destination folder first, then the
+            // destination folder, then the rest.
+            v.sort_by_key(|(folder, path, _)| {
+                (
+                    folder.to_lowercase() != job.folder.to_lowercase(),
+                    *path != f.path,
+                )
+            });
+            for (folder, path, _) in v.into_iter().take(6) {
+                cands.push(Reuse {
+                    kind: ReuseKind::Vault,
+                    folder: folder.clone(),
+                    path: path.clone(),
+                    head_sha256: String::new(),
+                    tail_sha256: String::new(),
+                });
+            }
+            if let Some(l) = &local {
+                let mut v: Vec<&(PathBuf, u64, i64)> = l
+                    .get(&name)
+                    .into_iter()
+                    .flatten()
+                    .filter(|(_, size, _)| *size == f.size)
+                    .collect();
+                // The closest time first (an exact time is not required).
+                v.sort_by_key(|(_, _, t)| (*t - f.mtime).abs());
+                for (path, _, _) in v.into_iter().take(4) {
+                    cands.push(Reuse {
+                        kind: ReuseKind::Local,
+                        folder: String::new(),
+                        path: path.display().to_string(),
+                        head_sha256: String::new(),
+                        tail_sha256: String::new(),
+                    });
+                }
+            }
+            if !cands.is_empty() {
+                out.push((i, cands));
+            }
+        }
+        out
+    }
+
+    /// The candidate with the hashes of its first and last MiB.
+    fn gopro_read_candidate(&self, c: &Reuse, size: u64) -> Result<Reuse> {
+        let (head, tail) = match c.kind {
+            ReuseKind::Local => {
+                let md = fs::metadata(&c.path)?;
+                if !md.is_file() || md.len() != size {
+                    bail!("it is not a file of {size} bytes");
+                }
+                head_tail(Path::new(&c.path), size)?
+            }
+            ReuseKind::Vault => {
+                let n = size.min(gp::CHECK_BYTES);
+                let head = self.view_range(&c.folder, &c.path, 0, n)?;
+                let tail = self.view_range(&c.folder, &c.path, size - n, size)?;
+                if head.len() as u64 != n || tail.len() as u64 != n {
+                    bail!("it is shorter than {size} bytes");
+                }
+                (sha_hex(&head), sha_hex(&tail))
+            }
+        };
+        Ok(Reuse {
+            head_sha256: head,
+            tail_sha256: tail,
+            ..c.clone()
+        })
+    }
+
     fn gopro_partial(&self, job: &GoproJob, f: &GoproFile) -> u64 {
         let Ok(p) = util::safe_join(&job.spool_dir, &f.path) else {
             return 0;
@@ -1453,6 +2038,10 @@ impl Engine {
             std::mem::take(&mut *shared.completed.lock().unwrap_or_else(|e| e.into_inner()));
         for c in done {
             if let Some(f) = job.files.get_mut(c.index) {
+                if let Some(why) = c.reuse_failed {
+                    f.reuse = None;
+                    push_note(&mut job.reuse_notes, why);
+                }
                 f.status = FileStatus::Downloaded;
                 f.got_bytes = f.size;
                 f.sha256 = Some(c.sha256);
@@ -1576,6 +2165,49 @@ impl Engine {
                     }
                 }
             },
+            TaskResult::Match {
+                matched,
+                rejected,
+                checked,
+                error,
+            } => {
+                for i in checked {
+                    if let Some(f) = job.files.get_mut(i) {
+                        f.reuse_checked = true;
+                    }
+                }
+                for (i, r) in matched {
+                    let Some(f) = job.files.get_mut(i) else {
+                        continue;
+                    };
+                    let note = match r.kind {
+                        ReuseKind::Vault => {
+                            f.status = FileStatus::AlreadyStored;
+                            format!(
+                                "{} is in Varsto already ({}/{}); it is not downloaded",
+                                f.camera().key(),
+                                r.folder,
+                                r.path
+                            )
+                        }
+                        ReuseKind::Local => format!(
+                            "{} is taken from the earlier download {}",
+                            f.camera().key(),
+                            r.path
+                        ),
+                    };
+                    f.reuse = Some(r);
+                    log::info!("gopro {}: {note}", job.short());
+                }
+                for (_, why) in rejected {
+                    log::info!("gopro {}: {why}", job.short());
+                    push_note(&mut job.reuse_notes, why);
+                }
+                match error {
+                    Some(e) => self.gopro_camera_failed(job, e, now),
+                    None => self.gopro_camera_ok(job),
+                }
+            }
             TaskResult::Delete {
                 deleted,
                 skipped,
@@ -1672,6 +2304,8 @@ impl Engine {
                 head_sha256: None,
                 tail_sha256: None,
                 deleted_utc: None,
+                reuse: None,
+                reuse_checked: false,
             });
         }
         job.files
@@ -1704,6 +2338,9 @@ impl Engine {
             let g = &mut job.files[i];
             if matches!(g.status, FileStatus::Downloaded | FileStatus::Pending) {
                 g.status = FileStatus::Pending;
+                // Not from an earlier copy again: the camera has the say.
+                g.reuse = None;
+                g.reuse_checked = true;
                 g.got_bytes = 0;
                 g.sha256 = None;
                 g.head_sha256 = None;
@@ -1875,6 +2512,81 @@ impl Engine {
         Ok(wait)
     }
 
+    /// Why a copy found in the vault is not safe yet: it is gone or changed,
+    /// has a block on no storage, or its folder's policy is not met.
+    fn gopro_vault_problem(
+        &mut self,
+        r: &Reuse,
+        size: u64,
+        policy: &mut BTreeMap<String, Option<String>>,
+    ) -> Result<Option<String>> {
+        let Some(rec) = self
+            .keyring
+            .folders
+            .values()
+            .find(|x| !x.is_removed() && x.name.to_lowercase() == r.folder.to_lowercase())
+            .cloned()
+        else {
+            return Ok(Some(format!("folder {} is gone", r.folder)));
+        };
+        let state = self.load_state(&rec.folder_id)?;
+        let Some(file) = state
+            .files
+            .get(&r.path)
+            .filter(|f| !f.deleted && f.size == size)
+        else {
+            return Ok(Some(format!(
+                "{} in folder {} is gone or changed",
+                r.path, r.folder
+            )));
+        };
+        let view = self.view3()?;
+        let table = self.folder_table(&rec)?;
+        let carriers: BTreeSet<String> = self
+            .config
+            .storages
+            .iter()
+            .filter(|s| s.is_carrier())
+            .map(|s| s.name().to_string())
+            .collect();
+        let missing = file
+            .chunks
+            .iter()
+            .filter(|c| {
+                let (Some(t), Ok(o)) = (&table, crate::storages3::object_bin(&c.object)) else {
+                    return true;
+                };
+                let t = t.read().unwrap_or_else(|e| e.into_inner());
+                crate::storages3::block_copies(&view, &*t, &o)
+                    .into_iter()
+                    .all(|n| carriers.contains(&n))
+            })
+            .count();
+        if missing > 0 {
+            return Ok(Some(format!(
+                "{} in folder {} has {missing} block(s) on no storage yet (run a sync)",
+                r.path, r.folder
+            )));
+        }
+        if !policy.contains_key(&rec.name) {
+            let why = self
+                .policy_check()?
+                .into_iter()
+                .find(|p| p.folder == rec.name)
+                .filter(|p| !p.fully_met())
+                .map(|p| {
+                    format!(
+                        "the durability policy of folder {} is not met yet ({}): {}",
+                        rec.name,
+                        p.policy.describe(),
+                        p.why_not_met()
+                    )
+                });
+            policy.insert(rec.name.clone(), why);
+        }
+        Ok(policy.get(&rec.name).cloned().flatten())
+    }
+
     /// The state when there is nothing to start: what the job waits for.
     fn gopro_settle(&self, job: &mut GoproJob, wait: &ImportWait, now: i64) {
         let kept = job.counts().kept_bytes;
@@ -1927,6 +2639,26 @@ impl Engine {
                 FileStatus::Pending => blockers.push(format!("{} is not copied yet", f.name)),
                 FileStatus::Downloaded => blockers.push(format!("{} is not stored yet", f.name)),
                 _ => {}
+            }
+        }
+        // A copy the vault had already counts only when it is itself stored
+        // and its folder's policy holds.
+        let mut policy: BTreeMap<String, Option<String>> = BTreeMap::new();
+        let vault: Vec<(String, Reuse, u64)> = job
+            .files
+            .iter()
+            .filter(|f| f.status == FileStatus::AlreadyStored)
+            .filter_map(|f| {
+                let r = f.reuse.clone().filter(|r| r.kind == ReuseKind::Vault)?;
+                Some((f.name.clone(), r, f.size))
+            })
+            .collect();
+        for (name, r, size) in vault {
+            if let Some(why) = self.gopro_vault_problem(&r, size, &mut policy)? {
+                let text = format!("{name}: {why}");
+                if !blockers.contains(&text) {
+                    blockers.push(text);
+                }
             }
         }
         blockers.extend(job.check_problems.iter().cloned());
@@ -2175,6 +2907,8 @@ mod tests {
             head_sha256: None,
             tail_sha256: None,
             deleted_utc: None,
+            reuse: None,
+            reuse_checked: false,
         };
         assert_eq!(f.id(), "gopro:100GOPRO/GX010001.MP4:10:5");
     }

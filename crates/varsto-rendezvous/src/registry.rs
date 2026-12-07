@@ -192,16 +192,32 @@ impl Registry {
         }
         while self.letter_bytes + add > self.max_letter_bytes {
             // The holder with the most bytes (by source when known, else
-            // by owner) loses its oldest slot.
+            // by owner) loses its oldest slot. Holders with equally many
+            // bytes: the one whose oldest slot is the newest pays, so the
+            // earliest holders keep theirs (the order of a hash map must
+            // not decide).
+            let mut src_oldest: HashMap<u64, u64> = HashMap::new();
+            let mut owner_oldest: HashMap<[u8; 32], u64> = HashMap::new();
+            for (k, t) in &self.tags {
+                if !k.0.is_letter() {
+                    continue;
+                }
+                for s in t.slots.values() {
+                    let e = src_oldest.entry(s.src).or_insert(s.ts);
+                    *e = (*e).min(s.ts);
+                    let e = owner_oldest.entry(s.owner).or_insert(s.ts);
+                    *e = (*e).min(s.ts);
+                }
+            }
             let big_src = self
                 .src_bytes
                 .iter()
-                .max_by_key(|(_, b)| **b)
+                .max_by_key(|(s, b)| (**b, src_oldest.get(*s).copied().unwrap_or(0), **s))
                 .map(|(s, b)| (*s, *b));
             let big_owner = self
                 .owner_bytes
                 .iter()
-                .max_by_key(|(_, b)| **b)
+                .max_by_key(|(o, b)| (**b, owner_oldest.get(*o).copied().unwrap_or(0), **o))
                 .map(|(o, b)| (*o, *b));
             let ok = match (big_src, big_owner) {
                 (Some((s, sb)), Some((o, ob))) => {

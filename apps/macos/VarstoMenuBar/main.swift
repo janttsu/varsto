@@ -210,7 +210,7 @@ let translationsDeEsRu: [String: [String: String]] = [
     "Varsto is up to date": ["de": "Varsto ist auf dem neuesten Stand", "es": "Varsto está al día", "ru": "Varsto актуален"],
     "Installed: {}. Latest: {}.": ["de": "Installiert: {}. Aktuell: {}.", "es": "Instalado: {}. Último: {}.", "ru": "Установлено: {}. Последняя: {}."],
     "Could not install the command-line tool": ["de": "Das Befehlszeilenwerkzeug konnte nicht installiert werden", "es": "No se pudo instalar la herramienta de línea de comandos", "ru": "Не удалось установить инструмент командной строки"],
-    "Run this in Terminal instead:": ["de": "Führe das stattdessen im Terminal aus:", "es": "Ejecuta esto en Terminal en su lugar:", "ru": "Выполни это в Терминале:"],
+    "Run this in Terminal instead:": ["de": "Führe das stattdessen im Terminal aus:", "es": "Ejecuta esto en Terminal en su lugar:", "ru": "Выполните это в Терминале:"],
     "Command-line tool installed": ["de": "Befehlszeilenwerkzeug installiert", "es": "Herramienta de línea de comandos instalada", "ru": "Инструмент командной строки установлен"],
     "Open Terminal and run: varsto --help\nIt uses the same vault as this app (~/Library/Application Support/Varsto).": [
         "de": "Öffne das Terminal und führe aus: varsto --help\nEs nutzt denselben Tresor wie diese App (~/Library/Application Support/Varsto).",

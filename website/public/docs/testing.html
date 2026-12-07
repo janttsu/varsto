@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Testing</h1>
-<p class="note">From <code>TESTING.md</code> in the repository, rendered 2026-12-02. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>TESTING.md</code> in the repository, rendered 2026-12-06. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <p>Varsto is tested in layers. The goal is that cheaper AI systems and scripts can run most tests from written instructions, while a human covers what cannot be automated (Windows, macOS, Android and iOS on real devices).</p>
 <blockquote>
 <p>Alpha (0.0.1-alpha.16): the Rust core, the CLI, the background service with tray and web interface, and the Android, macOS and iOS (Simulator) shells exist (<code>crates/</code>, <code>apps/</code>). CI builds and tests all of them on GitHub-hosted runners; the VM levels below are prepared for what CI does not cover.</p>
@@ -213,7 +213,8 @@
 <h3 id="other-test-tools">Other test tools</h3>
 <ul>
 <li>Interface tests in Chromium (Playwright; <code>pip install playwright</code> and <code>playwright install chromium</code>, or <code>CHROMIUM=/path/to/chromium</code>): <code>scripts/test/ui-help.py</code>, <code>ui-no-reload.py</code> (the page does not reload when the service restarts), <code>viz-first-paint.py</code> (the visualization page never draws invented content) and <code>qr-scan-browser.py</code> (QR scanner with a fake camera). Each takes a varsto binary and a work directory; read the header of the script for the exact arguments.</li>
-<li>Page rules in plain Node: <code>node scripts/test/import-ui.test.js</code> and <code>node scripts/test/viz-rules.test.js</code>.</li>
+<li><code>python3 scripts/test/import-cards.py</code> loads the Import form with <code>app.css</code> in Chromium (no service) at seven widths in both colour schemes and checks that the source cards hold their text and do not overlap.</li>
+<li>Page rules in plain Node: <code>node scripts/test/import-ui.test.js</code>, <code>node scripts/test/viz-rules.test.js</code> and <code>node scripts/test/network-rules-ui.test.js</code> (the folder settings' mobile data and Wi-Fi name lists).</li>
 <li><code>scripts/data/validate-providers.sh [--max-age-days N] [--fail-on-stale]</code> validates <code>data/providers/*.json</code> against its schema and warns about stale prices.</li>
 <li>Benchmarks and real-NAT tests on rented machines (<code>scripts/bench</code>, <code>scripts/nat-test</code>): <a href="benchmarks-howto.html">docs/testing/benchmarks.md</a>. They produce numbers, not pass or fail.</li>
 <li>CI runs the Rust gates, the site-tool tests and the screenshot jobs on every pull request and push to <code>main</code>; what each job does is in <a href="building.html">BUILDING.md</a>.</li>
