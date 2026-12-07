@@ -26,8 +26,9 @@ catches up.
    itself; on mobile data, a metered Wi-Fi or with the data saver on it waits
    until you tap **Download update**.
 2. The package is checked before you are told it is ready: the list that
-   names it must carry a valid signature (release key for releases, daily key
-   for daily and fast builds, each for its own channel), must not be older
+   names it must carry both valid signatures, Ed25519 and SLH-DSA (release keys
+   for releases, daily keys for daily and fast builds, each for its own
+   channel), must not be older
    than the last list seen, and the package's SHA-256 must be the signed one.
    A build older than the installed one is never offered.
 3. A notification says "Varsto update ready" with an **Install** button; the

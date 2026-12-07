@@ -3,11 +3,16 @@
 //!
 //! `varsto update` fetches `manifest.json` with its detached signature
 //! `manifest.json.minisig`, `SHA256SUMS` and its detached signature
-//! `SHA256SUMS.sig`, and refuses to go on unless both signatures verify
-//! against the release public key built into this binary (`release-key.pub`
-//! at the root of the repository). The signature is in minisign's format:
-//! Ed25519 over the BLAKE2b-512 hash of the file, plus a signed "trusted
-//! comment" that names the version and the time of signing.
+//! `SHA256SUMS.sig`, and refuses to go on unless every signature verifies
+//! against the release public keys built into this binary (`release-key.pub`
+//! and `release-key-slh.pub` at the root of the repository). Every file is
+//! signed twice and BOTH signatures are required: a minisign-format Ed25519
+//! signature (over the BLAKE2b-512 hash of the file, plus a signed "trusted
+//! comment" that names the version and the time of signing) and an
+//! SLH-DSA-SHAKE-256s signature (`<file>.slh`, FIPS 205, module `slh`) over
+//! that trusted comment and the file. Forging an update therefore needs both
+//! the curve and the hash-based scheme broken. The daily channel uses the
+//! separate `daily-key.pub` and `daily-key-slh.pub`.
 //!
 //! Against a download site that serves old or withheld releases (a freeze or
 //! rollback): only a version newer than this binary (and than the version
@@ -33,8 +38,8 @@
 //! cannot.
 //!
 //! `varsto update --daily` takes the newest daily (development) build instead:
-//! `daily/latest/SHA256SUMS` signed with a separate daily key
-//! (`daily-key.pub`) whose trusted comment names the channel, the build id and
+//! `daily/latest/SHA256SUMS` signed with a separate daily key pair
+//! (`daily-key.pub`, `daily-key-slh.pub`) whose trusted comment names the channel, the build id and
 //! the signing time. The two channels share nothing that could be confused: the
 //! key, the state file (`update-state-daily.json`) and the installed-build
 //! record (`update-channel.json`) are separate, and the background updater only
@@ -50,6 +55,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use varsto_slhdsa as slh;
 
 /// The download site; the one place to change it (or override with
 /// `VARSTO_UPDATE_URL`, e.g. for a mirror; the signature check stays). The old
@@ -66,6 +72,8 @@ pub const MIN_ACCEPTED_VERSION: &str = env!("CARGO_PKG_VERSION");
 const STALE_AFTER_SECS: i64 = 90 * 86_400;
 /// The release public key (minisign format), also on the download page.
 pub const RELEASE_KEY: &str = include_str!("../../../release-key.pub");
+/// The release SLH-DSA-SHAKE-256s public key, the second half of the release key.
+pub const RELEASE_KEY_SLH: &str = include_str!("../../../release-key-slh.pub");
 
 /// The download site without a trailing slash.
 pub fn site() -> String {
@@ -108,6 +116,8 @@ pub fn target_triple() -> &'static str {
 pub struct PublicKey {
     pub id: [u8; 8],
     key: VerifyingKey,
+    /// The SLH-DSA-SHAKE-256s key that must sign the same file as well.
+    slh: slh::SlhKey,
     /// Which channel this key is trusted for ("release" or "daily"), for messages.
     label: &'static str,
 }
@@ -121,7 +131,8 @@ impl PublicKey {
 
 /// The key built into this binary.
 pub fn release_key() -> PublicKey {
-    parse_public_key(RELEASE_KEY).expect("release-key.pub is a valid public key")
+    parse_public_keys(RELEASE_KEY, RELEASE_KEY_SLH, slh::Kind::Release)
+        .expect("release-key.pub and release-key-slh.pub are valid public keys")
 }
 
 fn b64(s: &str) -> Result<Vec<u8>> {
@@ -130,9 +141,10 @@ fn b64(s: &str) -> Result<Vec<u8>> {
         .map_err(|e| anyhow!("bad base64: {e}"))
 }
 
-/// Parse a public key file (an optional "untrusted comment:" line, then the key).
-pub fn parse_public_key(text: &str) -> Result<PublicKey> {
-    let line = text
+/// Parse the Ed25519 (minisign format) and the SLH-DSA public key files of one
+/// channel. A key file is an optional "untrusted comment:" line, then the key.
+pub fn parse_public_keys(ed_text: &str, slh_text: &str, kind: slh::Kind) -> Result<PublicKey> {
+    let line = ed_text
         .lines()
         .map(str::trim)
         .find(|l| !l.is_empty() && !l.starts_with("untrusted comment:"))
@@ -145,7 +157,8 @@ pub fn parse_public_key(text: &str) -> Result<PublicKey> {
     Ok(PublicKey {
         id: raw[2..10].try_into().unwrap(),
         key,
-        label: "release",
+        slh: slh::parse_public_key(slh_text, kind)?,
+        label: kind.label(),
     })
 }
 
@@ -191,9 +204,23 @@ fn parse_signature(text: &str) -> Result<SigFile> {
     })
 }
 
-/// Verify `data` against a detached minisign signature. Returns the signed
-/// trusted comment ("timestamp:… file:… version:…").
-pub fn verify_signature(key: &PublicKey, data: &[u8], sig_text: &str) -> Result<String> {
+/// Verify `data` against BOTH detached signatures: the minisign Ed25519 one
+/// (`sig_text`) and the SLH-DSA-SHAKE-256s one (`slh_text`, bound to the
+/// trusted comment of the first). Either failing, or either missing, refuses
+/// the file. Returns the signed trusted comment ("timestamp:… file:…
+/// version:…").
+pub fn verify_signature(
+    key: &PublicKey,
+    data: &[u8],
+    sig_text: &str,
+    slh_text: &str,
+) -> Result<String> {
+    let trusted = verify_ed25519(key, data, sig_text)?;
+    slh::verify(&key.slh, &trusted, data, slh_text)?;
+    Ok(trusted)
+}
+
+fn verify_ed25519(key: &PublicKey, data: &[u8], sig_text: &str) -> Result<String> {
     let s = parse_signature(sig_text)?;
     if s.id != key.id {
         bail!(
@@ -603,12 +630,16 @@ pub(crate) fn check_with_target(
     let manifest_sig = fetch.get(&format!("{base}manifest.json.minisig")).context(
         "the release manifest is not signed (no manifest.json.minisig); refusing to trust it",
     )?;
+    let manifest_slh = fetch.get(&format!("{base}manifest.json.slh")).context(
+        "the release manifest has no SLH-DSA signature (manifest.json.slh); refusing to trust it",
+    )?;
     let signed = verify_signature(
         key,
         &manifest_bytes,
         &String::from_utf8_lossy(&manifest_sig),
+        &String::from_utf8_lossy(&manifest_slh),
     )
-    .context("manifest.json does not carry a valid release signature; refusing to trust it")?;
+    .context("manifest.json does not carry valid release signatures; refusing to trust it")?;
     let manifest: serde_json::Value = serde_json::from_slice(&manifest_bytes)?;
     let latest = manifest
         .get("_version")
@@ -770,8 +801,16 @@ pub fn verify_release_list(
     let sig = fetch
         .get(&format!("{base}SHA256SUMS.sig"))
         .context("the release is not signed (no SHA256SUMS.sig); refusing to update")?;
-    let trusted = verify_signature(key, &sums, &String::from_utf8_lossy(&sig))
-        .context("SHA256SUMS does not carry a valid release signature; refusing to update")?;
+    let slh_sig = fetch
+        .get(&format!("{base}SHA256SUMS.slh"))
+        .context("the release has no SLH-DSA signature (no SHA256SUMS.slh); refusing to update")?;
+    let trusted = verify_signature(
+        key,
+        &sums,
+        &String::from_utf8_lossy(&sig),
+        &String::from_utf8_lossy(&slh_sig),
+    )
+    .context("SHA256SUMS does not carry valid release signatures; refusing to update")?;
     match trusted_field(&trusted, "version") {
         Some(v) if v == check.latest => {}
         other => bail!(
@@ -1163,6 +1202,8 @@ fn replace_binary(_new_bin: &Path, _exe: &Path) -> Result<()> {
 /// accepts a signature made with it, and `varsto update --daily` never
 /// accepts one made with the release key.
 pub const DAILY_KEY: &str = include_str!("../../../daily-key.pub");
+/// The daily SLH-DSA-SHAKE-256s public key; not interchangeable with the release one.
+pub const DAILY_KEY_SLH: &str = include_str!("../../../daily-key-slh.pub");
 /// Where the daily builds and their signed checksum list live, below the site.
 pub const DAILY_PATH: &str = "daily/latest/";
 /// The Windows setup program of a daily build (a stable name; the signed list
@@ -1181,9 +1222,8 @@ pub(crate) const DAILY_FUTURE_SECS: i64 = 86_400;
 
 /// The daily key built into this binary.
 pub fn daily_key() -> PublicKey {
-    let mut k = parse_public_key(DAILY_KEY).expect("daily-key.pub is a valid public key");
-    k.label = "daily";
-    k
+    parse_public_keys(DAILY_KEY, DAILY_KEY_SLH, slh::Kind::Daily)
+        .expect("daily-key.pub and daily-key-slh.pub are valid public keys")
 }
 
 /// `<site>/daily/latest/`, where the signed list and the current files live.
@@ -1385,9 +1425,16 @@ fn check_daily_with(
     let sig = fetch
         .get(&format!("{base}SHA256SUMS.sig"))
         .context("the daily list is not signed (no SHA256SUMS.sig); refusing to trust it")?;
-    let trusted = verify_signature(key, &sums, &String::from_utf8_lossy(&sig)).context(
-        "the daily SHA256SUMS does not carry a valid daily signature; refusing to trust it",
+    let slh_sig = fetch.get(&format!("{base}SHA256SUMS.slh")).context(
+        "the daily list has no SLH-DSA signature (no SHA256SUMS.slh); refusing to trust it",
     )?;
+    let trusted = verify_signature(
+        key,
+        &sums,
+        &String::from_utf8_lossy(&sig),
+        &String::from_utf8_lossy(&slh_sig),
+    )
+    .context("the daily SHA256SUMS does not carry valid daily signatures; refusing to trust it")?;
     if trusted_field(&trusted, "channel") != Some("daily") {
         bail!("the signature is not for the daily channel; refusing to trust it");
     }
@@ -1755,6 +1802,7 @@ pub struct Report {
     pub file: String,
     pub sha256: Option<String>,
     pub key_id: String,
+    pub slh_key_id: String,
     pub signed: String,
     pub github: Option<bool>,
 }
@@ -1766,6 +1814,7 @@ pub fn verify_release(
     file: &Path,
     sums: Option<&Path>,
     sig: Option<&Path>,
+    slh_sig: Option<&Path>,
     github: bool,
 ) -> Result<Report> {
     let key = release_key();
@@ -1788,17 +1837,21 @@ pub fn verify_release(
                     Some((
                         Curl.get(&format!("{base}SHA256SUMS"))?,
                         Curl.get(&format!("{base}SHA256SUMS.sig"))?,
+                        Curl.get(&format!("{base}SHA256SUMS.slh"))?,
                     )),
                 )
             }
         }
     };
-    let (sums_bytes, sig_bytes) = match sums_text {
+    let (sums_bytes, sig_bytes, slh_bytes) = match sums_text {
         Some(t) => t,
         None => {
             let sig_path = sig
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|| PathBuf::from(format!("{}.sig", sums_path.display())));
+            let slh_path = slh_sig
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from(format!("{}.slh", sums_path.display())));
             (
                 fs::read(&sums_path).with_context(|| format!("read {}", sums_path.display()))?,
                 fs::read(&sig_path).with_context(|| {
@@ -1807,15 +1860,27 @@ pub fn verify_release(
                         sig_path.display()
                     )
                 })?,
+                fs::read(&slh_path).with_context(|| {
+                    format!(
+                        "read {} (the SLH-DSA signature; download it next to SHA256SUMS)",
+                        slh_path.display()
+                    )
+                })?,
             )
         }
     };
-    let trusted = verify_signature(&key, &sums_bytes, &String::from_utf8_lossy(&sig_bytes))
-        .with_context(|| format!("{}", sums_path.display()))?;
+    let trusted = verify_signature(
+        &key,
+        &sums_bytes,
+        &String::from_utf8_lossy(&sig_bytes),
+        &String::from_utf8_lossy(&slh_bytes),
+    )
+    .with_context(|| format!("{}", sums_path.display()))?;
     let mut report = Report {
         file: file.display().to_string(),
         sha256: None,
         key_id: key.id_hex(),
+        slh_key_id: key.slh.id_hex(),
         signed: trusted.clone(),
         github: None,
     };
@@ -1862,20 +1927,100 @@ pub(crate) mod tests {
 
     const ID: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 
-    pub(crate) fn test_key(seed: u8) -> (SigningKey, PublicKey) {
-        let sk = SigningKey::from_bytes(&[seed; 32]);
+    /// TEST KEYS ONLY, derived from a seed byte: they have nothing to do with
+    /// the pinned release-key*.pub / daily-key*.pub. Seed 7 stands for the
+    /// release key pair and every other seed for a daily one (so `test_key(9)`
+    /// is "the daily key" and `test_key(8)` "some other daily-kind key").
+    pub(crate) struct TestKey {
+        seed: u8,
+        ed: SigningKey,
+        slh: std::sync::Arc<slh::SlhSecret>,
+        kind: slh::Kind,
+    }
+
+    /// The SLH-DSA test keys, generated once per seed (key generation and
+    /// signing of the `s` parameter sets are slow in an unoptimised build).
+    fn slh_test_secret(seed: u8) -> std::sync::Arc<slh::SlhSecret> {
+        use std::sync::{Arc, Mutex, OnceLock};
+        static KEYS: OnceLock<Mutex<HashMap<u8, Arc<slh::SlhSecret>>>> = OnceLock::new();
+        let mut keys = KEYS.get_or_init(Default::default).lock().unwrap();
+        keys.entry(seed)
+            .or_insert_with(|| Arc::new(slh::SlhSecret::from_seed(&[seed; 96])))
+            .clone()
+    }
+
+    pub(crate) fn test_key(seed: u8) -> (TestKey, PublicKey) {
+        let ed = SigningKey::from_bytes(&[seed; 32]);
+        let kind = if seed == 7 {
+            slh::Kind::Release
+        } else {
+            slh::Kind::Daily
+        };
+        let slh = slh_test_secret(seed);
         let mut raw = b"Ed".to_vec();
         raw.extend_from_slice(&ID);
-        raw.extend_from_slice(sk.verifying_key().as_bytes());
+        raw.extend_from_slice(ed.verifying_key().as_bytes());
         let text = format!(
             "untrusted comment: minisign public key\n{}\n",
             base64::engine::general_purpose::STANDARD.encode(raw)
         );
-        (sk, parse_public_key(&text).unwrap())
+        let pk = parse_public_keys(&text, &slh.public_text(kind), kind).unwrap();
+        (
+            TestKey {
+                seed,
+                ed,
+                slh,
+                kind,
+            },
+            pk,
+        )
     }
 
-    /// What scripts/sign-release.sh writes.
-    pub(crate) fn sign(sk: &SigningKey, data: &[u8], trusted: &str) -> String {
+    /// The SLH-DSA signature file for `data` under `trusted` (memoised: the
+    /// same message is signed many times by the tests).
+    pub(crate) fn sign_slh(tk: &TestKey, data: &[u8], trusted: &str) -> String {
+        use std::sync::{Mutex, OnceLock};
+        type Memo = Mutex<HashMap<(u8, Vec<u8>), String>>;
+        static DONE: OnceLock<Memo> = OnceLock::new();
+        let msg = slh::signing_input(trusted, data);
+        if let Some(t) = DONE
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap()
+            .get(&(tk.seed, msg.clone()))
+        {
+            return t.clone();
+        }
+        let text = tk.slh.sign(tk.kind, trusted, data).unwrap();
+        DONE.get_or_init(Default::default)
+            .lock()
+            .unwrap()
+            .insert((tk.seed, msg), text.clone());
+        text
+    }
+
+    /// Put `<name>` 's two signature files into a fake download site.
+    pub(crate) fn put_sigs(
+        files: &mut HashMap<String, Vec<u8>>,
+        url: &str,
+        ed_ext: &str,
+        tk: &TestKey,
+        data: &[u8],
+        trusted: &str,
+    ) {
+        files.insert(
+            format!("{url}.{ed_ext}"),
+            sign(tk, data, trusted).into_bytes(),
+        );
+        files.insert(
+            format!("{url}.slh"),
+            sign_slh(tk, data, trusted).into_bytes(),
+        );
+    }
+
+    /// What scripts/sign-release.sh writes (the Ed25519 half).
+    pub(crate) fn sign(tk: &TestKey, data: &[u8], trusted: &str) -> String {
+        let sk = &tk.ed;
         let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
         let sig = sk.sign(&Blake2b512::digest(data));
         let mut raw = b"ED".to_vec();
@@ -1900,35 +2045,48 @@ pub(crate) mod tests {
     fn signature_accepts_right_key_rejects_tampering_and_wrong_key() {
         let (sk, pk) = test_key(7);
         let data = b"abc  varsto-1-x.tar.gz\n";
-        let sig = sign(&sk, data, "timestamp:1\tfile:SHA256SUMS\tversion:9.9.9");
-        let t = verify_signature(&pk, data, &sig).unwrap();
+        let trusted = "timestamp:1\tfile:SHA256SUMS\tversion:9.9.9";
+        let sig = sign(&sk, data, trusted);
+        let slh_sig = sign_slh(&sk, data, trusted);
+        let t = verify_signature(&pk, data, &sig, &slh_sig).unwrap();
         assert_eq!(trusted_field(&t, "version"), Some("9.9.9"));
         // A changed file.
-        assert!(verify_signature(&pk, b"abd  varsto-1-x.tar.gz\n", &sig).is_err());
-        // Another key with the same id.
+        assert!(verify_signature(&pk, b"abd  varsto-1-x.tar.gz\n", &sig, &slh_sig).is_err());
+        // Another key pair with the same key id (Ed25519 and SLH-DSA both differ).
         let (_, other) = test_key(8);
-        assert!(verify_signature(&other, data, &sig).is_err());
-        // A changed trusted comment (e.g. another version).
+        assert!(verify_signature(&other, data, &sig, &slh_sig).is_err());
+        // A changed trusted comment (e.g. another version): both signatures fail.
         let forged = sig.replace("version:9.9.9", "version:9.9.10");
-        assert!(verify_signature(&pk, data, &forged).is_err());
+        assert!(verify_signature(&pk, data, &forged, &slh_sig).is_err());
         // Garbage.
-        assert!(verify_signature(&pk, data, "nonsense").is_err());
+        assert!(verify_signature(&pk, data, "nonsense", &slh_sig).is_err());
+        assert!(verify_signature(&pk, data, &sig, "nonsense").is_err());
+    }
+
+    /// The SLH-DSA key pair pretends nothing: a public key built from an
+    /// Ed25519 key text only, for the tests of the minisign format.
+    fn ed_only(text: &str, kind: slh::Kind) -> PublicKey {
+        parse_public_keys(text, &slh_test_secret(7).public_text(kind), kind).unwrap()
     }
 
     #[test]
     fn signature_from_the_signing_script_format() {
-        // Made by scripts/sign-release.sh (openssl) with a throw-away key and
-        // checked with minisign 0.11 (`minisign -Vm SHA256SUMS -x SHA256SUMS.sig`).
-        let pk = parse_public_key(
+        // The Ed25519 half. Made by scripts/sign-release.sh (openssl) with a
+        // throw-away key and checked with minisign 0.11
+        // (`minisign -Vm SHA256SUMS -x SHA256SUMS.sig`).
+        let pk = ed_only(
             "untrusted comment: minisign public key 7BF54BDB8A16C3B8\nRWS4wxaK20v1e4UAAT+T9EZPQSOqOZ6XGgdLMg5VZtUTJpqjRuVC7918\n",
-        )
-        .unwrap();
+            slh::Kind::Release,
+        );
         let sig = "untrusted comment: signature from the Varsto release key\nRUS4wxaK20v1e/Ac/gJhma6MnHvRHBT44fywiU9q3Y+rKQwWef8kVYYXOLfXAjRC5hm7KC7PcBB+f3vVoM5MkK1pla4givriQwg=\ntrusted comment: timestamp:1791558665\tfile:SHA256SUMS\tversion:0.0.1-alpha.8\nCdnQKLXWjn2uLmhat3Z0LRf6DS6npjmpXLURBoUHi7wCSeFABd2mmlekHIE7SNiS+KPUBzzLIi8HO6i2TQd2DA==\n";
         let data =
             b"5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03  varsto-x.tar.gz\n";
-        let t = verify_signature(&pk, data, sig).unwrap();
+        let t = verify_ed25519(&pk, data, sig).unwrap();
         assert_eq!(trusted_field(&t, "version"), Some("0.0.1-alpha.8"));
-        assert!(verify_signature(&pk, b"tampered", sig).is_err());
+        assert!(verify_ed25519(&pk, b"tampered", sig).is_err());
+        // The Ed25519 signature alone is not enough: verify_signature also
+        // needs the SLH-DSA one.
+        assert!(verify_signature(&pk, data, sig, "").is_err());
     }
 
     #[test]
@@ -1971,23 +2129,26 @@ pub(crate) mod tests {
         }
     }
 
-    fn release(sk: &SigningKey) -> (Fake, Check) {
+    fn release(sk: &TestKey) -> (Fake, Check) {
         release_at(sk, 1)
     }
 
     /// A release whose checksum list was signed at `ts`.
-    fn release_at(sk: &SigningKey, ts: i64) -> (Fake, Check) {
+    fn release_at(sk: &TestKey, ts: i64) -> (Fake, Check) {
         let body = b"new release".to_vec();
         let sums = format!("{}  {ARCHIVE}\n", hex::encode(Sha256::digest(&body)));
-        let sig = sign(
+        let trusted = format!("timestamp:{ts}\tfile:SHA256SUMS\tversion:9.9.9");
+        let mut files = HashMap::new();
+        put_sigs(
+            &mut files,
+            &format!("{BASE}SHA256SUMS"),
+            "sig",
             sk,
             sums.as_bytes(),
-            &format!("timestamp:{ts}\tfile:SHA256SUMS\tversion:9.9.9"),
+            &trusted,
         );
-        let mut files = HashMap::new();
         files.insert(format!("{BASE}{ARCHIVE}"), body);
         files.insert(format!("{BASE}SHA256SUMS"), sums.into_bytes());
-        files.insert(format!("{BASE}SHA256SUMS.sig"), sig.into_bytes());
         let check = Check {
             current: "0.0.1".into(),
             latest: "9.9.9".into(),
@@ -2208,15 +2369,17 @@ pub(crate) mod tests {
         let setup = "Varsto-9.9.9-setup.exe";
         let body = b"setup program".to_vec();
         let sums = format!("{}  {setup}\n", hex::encode(Sha256::digest(&body)));
-        let sig = sign(
+        let mut files = HashMap::new();
+        put_sigs(
+            &mut files,
+            &format!("{BASE}SHA256SUMS"),
+            "sig",
             &sk,
             sums.as_bytes(),
             "timestamp:1\tfile:SHA256SUMS\tversion:9.9.9",
         );
-        let mut files = HashMap::new();
         files.insert(format!("{BASE}{setup}"), body);
         files.insert(format!("{BASE}SHA256SUMS"), sums.into_bytes());
-        files.insert(format!("{BASE}SHA256SUMS.sig"), sig.into_bytes());
         let fake = Fake {
             files,
             downloaded: RefCell::new(false),
@@ -2386,16 +2549,18 @@ pub(crate) mod tests {
         assert!(!*fake.downloaded.borrow());
     }
 
-    fn manifest_fake(sk: &SigningKey, version: &str, signed_version: &str) -> Fake {
+    fn manifest_fake(sk: &TestKey, version: &str, signed_version: &str) -> Fake {
         let manifest = format!("{{\"_version\": \"{version}\", \"varsto-{version}-x86_64-unknown-linux-musl.tar.gz\": {{}}}}");
-        let sig = sign(
+        let mut files = HashMap::new();
+        put_sigs(
+            &mut files,
+            &format!("{BASE}manifest.json"),
+            "minisig",
             sk,
             manifest.as_bytes(),
             &format!("timestamp:1\tfile:manifest.json\tversion:{signed_version}"),
         );
-        let mut files = HashMap::new();
         files.insert(format!("{BASE}manifest.json"), manifest.into_bytes());
-        files.insert(format!("{BASE}manifest.json.minisig"), sig.into_bytes());
         Fake {
             files,
             downloaded: RefCell::new(false),
@@ -2441,17 +2606,23 @@ pub(crate) mod tests {
     const BUILD: &str = "20261016-316c579";
 
     /// The tests' daily list, signed with `sk`; `trusted` is the signed comment.
-    fn daily_files(sk: &SigningKey, body: &[u8], trusted: &str) -> Fake {
+    fn daily_files(sk: &TestKey, body: &[u8], trusted: &str) -> Fake {
         let sums = format!(
             "{}  {DFILE}\n{}  {DAILY_SETUP}\n",
             hex::encode(Sha256::digest(body)),
             hex::encode(Sha256::digest(b"setup"))
         );
-        let sig = sign(sk, sums.as_bytes(), trusted);
         let mut files = HashMap::new();
+        put_sigs(
+            &mut files,
+            &format!("{DBASE}SHA256SUMS"),
+            "sig",
+            sk,
+            sums.as_bytes(),
+            trusted,
+        );
         files.insert(format!("{DBASE}{DFILE}"), body.to_vec());
         files.insert(format!("{DBASE}SHA256SUMS"), sums.into_bytes());
-        files.insert(format!("{DBASE}SHA256SUMS.sig"), sig.into_bytes());
         Fake {
             files,
             downloaded: RefCell::new(false),
@@ -2492,7 +2663,9 @@ pub(crate) mod tests {
         // ... and the stable verifier (the release key) refuses the same bytes.
         let sums = &fake.files[&format!("{DBASE}SHA256SUMS")];
         let sig = String::from_utf8(fake.files[&format!("{DBASE}SHA256SUMS.sig")].clone()).unwrap();
-        assert!(verify_signature(&rel_pk, sums, &sig).is_err());
+        let slh_sig =
+            String::from_utf8(fake.files[&format!("{DBASE}SHA256SUMS.slh")].clone()).unwrap();
+        assert!(verify_signature(&rel_pk, sums, &sig, &slh_sig).is_err());
         // A stable-signed list handed to the daily check is refused too.
         let fake = daily_files(&rel_sk, b"build", &daily_comment(900_000, BUILD));
         assert!(check_daily_with(&fake, DBASE, &daily_pk, &dpol(home.path())).is_err());
@@ -2828,31 +3001,294 @@ pub(crate) mod tests {
         // data: the file served at daily/latest/).
         let sums = "e881f985e35d755f184c85e00a349ec9f99ea181a5963263b0dbd3bea605b355  varsto-daily-linux-x86_64.tar.gz\ncc3d46bb3f395f77a0ccfa946ce3a89bfd433e35381eda95a8257af0be0dcf20  varsto-daily-android-debug.apk\n21030bd4b1e8a1985e517cba30cba92f8f23f9f60a38ec9372658298bd82c24d  varsto-daily-windows-setup.exe\n33af812cf359115867bbd16ac66919e6162a41b3bc63aa5780cbf81664578487  varsto-daily-windows-x86_64.zip\nea6b57df15c5089c3392071b1e2d94896219052075e35b81c60b2477d48a1f4f  varsto-daily-macos-apple-silicon.dmg\ne6d57201ca60c8e813160b359c62cb0372b1e46b9a30570382dd98235712a64b  varsto-daily-ios-unsigned.ipa\n";
         let sig = "untrusted comment: signature from the Varsto daily key\nRURxphXBFtyFQxIc8Bbm9D4n5+5aoJsBpOvVUJf6ujO9Cg9XsJT/MGK+DZ+P4QRw7i1ccCCA2klnfilOcmhUy9Pw+zK1Tvb4Eg0=\ntrusted comment: timestamp:1792145768	file:SHA256SUMS	channel:daily	build:20261016-316c579\nBTXQZQZolP8XiWbBj8r+EtJQ7BQHvG4/cXekbHxdFxB4X0Ytofox8i2zOxX9J1zHw3fxotQFGwTBK8u0VikuBw==\n";
-        let key = daily_key();
-        let trusted = verify_signature(&key, sums.as_bytes(), sig).unwrap();
+        // The Ed25519 half only: the SLH-DSA half is covered with test keys
+        // (the real SLH-DSA daily key is made by the owner, RELEASING.md).
+        let key = ed_only(DAILY_KEY, slh::Kind::Daily);
+        let trusted = verify_ed25519(&key, sums.as_bytes(), sig).unwrap();
         assert_eq!(trusted_field(&trusted, "channel"), Some("daily"));
         assert_eq!(trusted_field(&trusted, "file"), Some("SHA256SUMS"));
         assert_eq!(trusted_field(&trusted, "build"), Some("20261016-316c579"));
         // The release key does not accept it, and a changed list is refused.
-        assert!(verify_signature(&release_key(), sums.as_bytes(), sig).is_err());
-        assert!(verify_signature(&key, sums.replace('e', "f").as_bytes(), sig).is_err());
-        // The same bytes pass the whole daily check (with a clock near the signing time).
-        let mut files = HashMap::new();
-        files.insert(format!("{DBASE}SHA256SUMS"), sums.as_bytes().to_vec());
-        files.insert(format!("{DBASE}SHA256SUMS.sig"), sig.as_bytes().to_vec());
-        let fake = Fake {
-            files,
-            downloaded: RefCell::new(false),
-        };
+        assert!(verify_ed25519(
+            &ed_only(RELEASE_KEY, slh::Kind::Release),
+            sums.as_bytes(),
+            sig
+        )
+        .is_err());
+        assert!(verify_ed25519(&key, sums.replace('e', "f").as_bytes(), sig).is_err());
+    }
+
+    // ----- the second signature (SLH-DSA-SHAKE-256s) ----------------------------
+
+    /// The text of a signature file with one payload byte changed.
+    fn damaged(text: &str) -> String {
+        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        let mut raw = b64(&lines[1]).unwrap();
+        let at = raw.len() - 5;
+        raw[at] ^= 1;
+        lines[1] = base64::engine::general_purpose::STANDARD.encode(raw);
+        lines.join("\n") + "\n"
+    }
+
+    const DATA: &[u8] = b"abc  varsto-1-x.tar.gz\n";
+    const COMMENT: &str = "timestamp:1\tfile:SHA256SUMS\tversion:9.9.9";
+
+    #[test]
+    fn ed25519_alone_is_not_enough_and_neither_is_slh_dsa_alone() {
+        let (sk, pk) = test_key(7);
+        let ed = sign(&sk, DATA, COMMENT);
+        let slh_ok = sign_slh(&sk, DATA, COMMENT);
+        verify_signature(&pk, DATA, &ed, &slh_ok).unwrap();
+
+        // A valid Ed25519 signature with the SLH-DSA one missing, damaged,
+        // made by another key of the same family, by the daily key, for
+        // another file, or made under another trusted comment.
+        assert!(verify_signature(&pk, DATA, &ed, "").is_err());
+        assert!(verify_signature(&pk, DATA, &ed, &damaged(&slh_ok)).is_err());
+        let (other, _) = test_key(8);
+        let e = verify_signature(&pk, DATA, &ed, &sign_slh(&other, DATA, COMMENT)).unwrap_err();
+        assert!(format!("{e:#}").contains("made with key"), "{e:#}");
+        let replay = sign_slh(&sk, DATA, "timestamp:1\tfile:SHA256SUMS\tversion:9.9.8");
+        let e = verify_signature(&pk, DATA, &ed, &replay).unwrap_err();
+        assert!(format!("{e:#}").contains("bad SLH-DSA"), "{e:#}");
+        let other_file = sign_slh(&sk, b"zzz  varsto-1-x.tar.gz\n", COMMENT);
+        assert!(verify_signature(&pk, DATA, &ed, &other_file).is_err());
+        // A truncated or foreign file.
+        assert!(verify_signature(&pk, DATA, &ed, &slh_ok[..slh_ok.len() / 2]).is_err());
+        assert!(verify_signature(&pk, DATA, &ed, &ed).is_err());
+
+        // The other way round: a valid SLH-DSA signature with the Ed25519 one
+        // missing, damaged, or made by another key.
+        assert!(verify_signature(&pk, DATA, "", &slh_ok).is_err());
+        let mut lines: Vec<String> = ed.lines().map(str::to_string).collect();
+        let mut raw = b64(&lines[1]).unwrap();
+        raw[20] ^= 1;
+        lines[1] = base64::engine::general_purpose::STANDARD.encode(raw);
+        assert!(verify_signature(&pk, DATA, &(lines.join("\n") + "\n"), &slh_ok).is_err());
+        let (daily, _) = test_key(9);
+        assert!(verify_signature(&pk, DATA, &sign(&daily, DATA, COMMENT), &slh_ok).is_err());
+        // The Ed25519 signature of ANOTHER comment (the SLH-DSA one signs this comment).
+        let ed_other = sign(&sk, DATA, "timestamp:2\tfile:SHA256SUMS\tversion:9.9.9");
+        assert!(verify_signature(&pk, DATA, &ed_other, &slh_ok).is_err());
+    }
+
+    #[test]
+    fn the_release_and_the_daily_slh_dsa_keys_are_not_interchangeable() {
+        // The embedded files: different keys, each of its own kind.
+        let (r, d) = (release_key(), daily_key());
+        assert_ne!(r.slh.id, d.slh.id);
+        assert_eq!(r.slh.kind, slh::Kind::Release);
+        assert_eq!(d.slh.kind, slh::Kind::Daily);
+        // A daily-key signature pair is refused by the release key and the
+        // other way round, even where the Ed25519 halves are the same key
+        // (test_key(7) and test_key(9) have different Ed25519 keys too, so
+        // build a release-key verifier from the daily SLH-DSA key).
+        let (rel_sk, rel_pk) = test_key(7);
+        let (day_sk, day_pk) = test_key(9);
+        let ed = sign(&rel_sk, DATA, COMMENT);
+        assert!(verify_signature(&day_pk, DATA, &ed, &sign_slh(&rel_sk, DATA, COMMENT)).is_err());
+        let ed_d = sign(&day_sk, DATA, COMMENT);
+        assert!(verify_signature(&rel_pk, DATA, &ed_d, &sign_slh(&day_sk, DATA, COMMENT)).is_err());
+        // A context-string mix-up: the release key's SLH-DSA key signing under
+        // the daily context (what a daily signer with the release SLH-DSA
+        // secret would make) is not valid under the release context.
+        let wrong_ctx = rel_sk.slh.sign(slh::Kind::Daily, COMMENT, DATA).unwrap();
+        assert!(verify_signature(&rel_pk, DATA, &ed, &wrong_ctx).is_err());
+    }
+
+    #[test]
+    fn the_checksum_list_manifest_and_daily_list_each_need_the_slh_dsa_signature() {
+        let (sk, pk) = test_key(7);
+        let dir = tempfile::tempdir().unwrap();
+        // Release list: missing, then damaged.
+        let (mut fake, check) = release(&sk);
+        fake.files.remove(&format!("{BASE}SHA256SUMS.slh"));
+        let e = download_verified(&fake, BASE, &pk, &check, dir.path(), &pol(true)).unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
+        assert!(!*fake.downloaded.borrow());
+        let (mut fake, check) = release(&sk);
+        let bad = damaged(
+            &String::from_utf8(fake.files[&format!("{BASE}SHA256SUMS.slh")].clone()).unwrap(),
+        );
+        fake.files
+            .insert(format!("{BASE}SHA256SUMS.slh"), bad.into_bytes());
+        assert!(download_verified(&fake, BASE, &pk, &check, dir.path(), &pol(true)).is_err());
+        assert!(!*fake.downloaded.borrow());
+        // Manifest: missing, then damaged.
+        let mut fake = manifest_fake(&sk, "9.9.9", "9.9.9");
+        fake.files.remove(&format!("{BASE}manifest.json.slh"));
+        let e = check_with(&fake, BASE, &pk).unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
+        let mut fake = manifest_fake(&sk, "9.9.9", "9.9.9");
+        let bad = damaged(
+            &String::from_utf8(fake.files[&format!("{BASE}manifest.json.slh")].clone()).unwrap(),
+        );
+        fake.files
+            .insert(format!("{BASE}manifest.json.slh"), bad.into_bytes());
+        assert!(check_with(&fake, BASE, &pk).is_err());
+        // Daily list: missing, damaged, and made by the release key pair.
+        let (dsk, dpk) = test_key(9);
         let home = tempfile::tempdir().unwrap();
-        let policy = Policy {
-            home: Some(home.path()),
-            allow_single_source: false,
-            now: 1_792_145_768 + 3600,
+        let comment = daily_comment(900_000, BUILD);
+        let mut fake = daily_files(&dsk, b"build", &comment);
+        fake.files.remove(&format!("{DBASE}SHA256SUMS.slh"));
+        let e = check_daily_with(&fake, DBASE, &dpk, &dpol(home.path())).unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
+        let mut fake = daily_files(&dsk, b"build", &comment);
+        let bad = damaged(
+            &String::from_utf8(fake.files[&format!("{DBASE}SHA256SUMS.slh")].clone()).unwrap(),
+        );
+        fake.files
+            .insert(format!("{DBASE}SHA256SUMS.slh"), bad.into_bytes());
+        assert!(check_daily_with(&fake, DBASE, &dpk, &dpol(home.path())).is_err());
+        // Ed25519 by the daily key, SLH-DSA by the release key pair.
+        let mut fake = daily_files(&dsk, b"build", &comment);
+        let sums = fake.files[&format!("{DBASE}SHA256SUMS")].clone();
+        let (rsk, _) = test_key(7);
+        fake.files.insert(
+            format!("{DBASE}SHA256SUMS.slh"),
+            rsk.slh
+                .sign(slh::Kind::Release, &comment, &sums)
+                .unwrap()
+                .into_bytes(),
+        );
+        assert!(check_daily_with(&fake, DBASE, &dpk, &dpol(home.path())).is_err());
+    }
+
+    #[test]
+    fn verify_release_by_hand_needs_both_signature_files() {
+        // verify_release uses the embedded keys, so a placeholder-free check
+        // here covers the file handling: with only the Ed25519 file next to
+        // the list the command fails before any key is consulted.
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("SHA256SUMS"), "x").unwrap();
+        fs::write(dir.path().join("SHA256SUMS.sig"), "x").unwrap();
+        let e =
+            verify_release(&dir.path().join("SHA256SUMS"), None, None, None, false).unwrap_err();
+        assert!(format!("{e:#}").contains("SHA256SUMS.slh"), "{e:#}");
+    }
+
+    /// Plain files over HTTP from a local site, fetched with the real
+    /// `Curl` (the production fetcher). No GitHub second channel.
+    struct LocalSite;
+
+    impl Fetch for LocalSite {
+        fn get(&self, url: &str) -> Result<Vec<u8>> {
+            Curl.get(url)
+        }
+        fn get_second(&self, _url: &str) -> Result<Vec<u8>> {
+            bail!("no second channel in this test")
+        }
+        fn download(&self, url: &str, dest: &Path) -> Result<()> {
+            Curl.download(url, dest)
+        }
+    }
+
+    /// Serve `files` (path -> bytes) on 127.0.0.1 until the returned guard drops.
+    fn serve(files: HashMap<String, Vec<u8>>) -> (String, std::sync::mpsc::Sender<()>) {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let port = server.server_addr().to_ip().unwrap().port();
+        let (stop, rx) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || loop {
+            if rx.try_recv().is_ok() {
+                return;
+            }
+            if let Ok(Some(req)) = server.recv_timeout(Duration::from_millis(50)) {
+                let name = req.url().trim_start_matches('/').to_string();
+                match files.get(&name) {
+                    Some(b) => {
+                        let _ = req.respond(tiny_http::Response::from_data(b.clone()));
+                    }
+                    None => {
+                        let _ = req
+                            .respond(tiny_http::Response::from_string("no").with_status_code(404));
+                    }
+                }
+            }
+        });
+        (format!("http://127.0.0.1:{port}/"), stop)
+    }
+
+    #[test]
+    fn a_forged_update_with_a_valid_ed25519_signature_is_not_installed() {
+        // The attacker holds the Ed25519 release key (stolen, or the curve is
+        // broken) and runs the download site: forged archive, a matching list,
+        // a manifest, all correctly Ed25519-signed. Without a valid SLH-DSA
+        // signature nothing is downloaded or installed.
+        let (sk, pk) = test_key(7);
+        let (attacker_slh, _) = test_key(8);
+        let forged = b"forged binary".to_vec();
+        let sums = format!("{}  {ARCHIVE}\n", hex::encode(Sha256::digest(&forged)));
+        let sums_comment = "timestamp:5\tfile:SHA256SUMS\tversion:9.9.9";
+        let manifest = format!("{{\"_version\": \"9.9.9\", \"{ARCHIVE}\": {{}}}}");
+        let man_comment = "timestamp:5\tfile:manifest.json\tversion:9.9.9";
+        let site = |slh_sums: Option<String>, slh_manifest: Option<String>| {
+            let mut f = HashMap::new();
+            f.insert("SHA256SUMS".to_string(), sums.clone().into_bytes());
+            f.insert(
+                "SHA256SUMS.sig".to_string(),
+                sign(&sk, sums.as_bytes(), sums_comment).into_bytes(),
+            );
+            f.insert("manifest.json".to_string(), manifest.clone().into_bytes());
+            f.insert(
+                "manifest.json.minisig".to_string(),
+                sign(&sk, manifest.as_bytes(), man_comment).into_bytes(),
+            );
+            f.insert(ARCHIVE.to_string(), forged.clone());
+            if let Some(t) = slh_sums {
+                f.insert("SHA256SUMS.slh".to_string(), t.into_bytes());
+            }
+            if let Some(t) = slh_manifest {
+                f.insert("manifest.json.slh".to_string(), t.into_bytes());
+            }
+            f
         };
-        let c = check_daily_with(&fake, DBASE, &key, &policy).unwrap();
-        assert_eq!(c.latest_build, "20261016-316c579");
-        assert!(c.newer);
+        let target = target_triple();
+        let run = |files: HashMap<String, Vec<u8>>| -> Result<()> {
+            let (base, stop) = serve(files);
+            let dir = tempfile::tempdir().unwrap();
+            let out = (|| {
+                let mut c = check_with(&LocalSite, &base, &pk)?;
+                // The test site names the Linux archive; pretend this platform takes it.
+                c.archive = Some(ARCHIVE.into());
+                c.target = target.into();
+                download_verified(&LocalSite, &base, &pk, &c, dir.path(), &pol(true))?;
+                Ok(())
+            })();
+            let _ = stop.send(());
+            if out.is_err() {
+                assert!(
+                    !dir.path().join(ARCHIVE).exists(),
+                    "the forged archive was downloaded"
+                );
+            }
+            out
+        };
+
+        // 1. No SLH-DSA signatures at all.
+        let e = run(site(None, None)).unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
+        // 2. SLH-DSA signatures made with the attacker's own key (the Ed25519 stolen only).
+        let e = run(site(
+            Some(sign_slh(&attacker_slh, sums.as_bytes(), sums_comment)),
+            Some(sign_slh(&attacker_slh, manifest.as_bytes(), man_comment)),
+        ))
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
+        // 3. A good manifest signature but none on the list: the manifest is
+        //    trusted, the archive still is not downloaded.
+        let e = run(site(
+            None,
+            Some(sign_slh(&sk, manifest.as_bytes(), man_comment)),
+        ))
+        .unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
+        // 4. Both genuinely signed (the control: the same site installs).
+        run(site(
+            Some(sign_slh(&sk, sums.as_bytes(), sums_comment)),
+            Some(sign_slh(&sk, manifest.as_bytes(), man_comment)),
+        ))
+        .unwrap();
     }
 
     #[test]

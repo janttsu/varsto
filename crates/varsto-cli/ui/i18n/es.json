@@ -1019,6 +1019,18 @@
       "$1 ya en la carpeta"
     ],
     [
+      "^(\\d+) already in Varsto$",
+      "$1 ya en Varsto"
+    ],
+    [
+      "^(\\d+) taken from earlier downloads$",
+      "$1 tomados de descargas anteriores"
+    ],
+    [
+      "^(\\d+) downloaded$",
+      "$1 descargados"
+    ],
+    [
       "^(\\d+) in conflict$",
       "$1 en conflicto"
     ],
@@ -1166,13 +1178,22 @@
   "Do it now": "Hacerlo ahora",
   "Waiting for more battery": "Esperando a tener más batería",
   "Waiting for the device to cool down": "Esperando a que el dispositivo se enfríe",
-  "Waiting for one of the folder's Wi-Fi networks": "Esperando a una de las redes Wi-Fi de la carpeta",
   "Verification and other upkeep": "Verificación y otro mantenimiento",
-  "Sync on": "Sincronizar con",
-  "Any network": "Cualquier red",
-  "Wi-Fi only": "Solo Wi-Fi",
-  "Only on chosen Wi-Fi networks": "Solo en las redes Wi-Fi elegidas",
-  "File names and changes still sync on mobile data.": "Los nombres de los archivos y los cambios se sincronizan igualmente con datos móviles.",
+  "Sync over mobile data": "Sincronizar con datos móviles",
+  "A metered Wi-Fi or a phone hotspot counts as mobile data. File names and changes still sync on mobile data.": "Una red Wi-Fi de uso medido o el punto de acceso de un teléfono cuenta como datos móviles. Los nombres de archivo y los cambios se sincronizan igualmente con datos móviles.",
+  "Wi-Fi networks": "Redes Wi-Fi",
+  "Any Wi-Fi network": "Cualquier red Wi-Fi",
+  "Only these Wi-Fi networks": "Solo estas redes Wi-Fi",
+  "Every Wi-Fi network except these": "Cualquier red Wi-Fi excepto estas",
+  "Wi-Fi network names (one per line)": "Nombres de las redes Wi-Fi (uno por línea)",
+  "Names must match exactly, capital letters included. While this device cannot read the name of its Wi-Fi, the folder waits.": "Los nombres deben coincidir exactamente, incluidas las mayúsculas. Mientras este dispositivo no pueda leer el nombre de su Wi-Fi, la carpeta espera.",
+  "Connected Wi-Fi:": "Wi-Fi conectada:",
+  "Add to the list": "Añadir a la lista",
+  "The name of the connected Wi-Fi cannot be read now.": "Ahora no se puede leer el nombre de la red Wi-Fi conectada.",
+  "Not connected to Wi-Fi now.": "Ahora no hay conexión a Wi-Fi.",
+  "Android lets an app read the name of a Wi-Fi network only with the location permission. Varsto uses it for the name alone, never for your location.": "Android solo deja que una app lea el nombre de una red Wi-Fi con el permiso de ubicación. Varsto lo usa solo para el nombre, nunca para tu ubicación.",
+  "Allow reading the Wi-Fi name": "Permitir leer el nombre de la Wi-Fi",
+  "Waiting for a Wi-Fi network the folder allows": "Esperando una red Wi-Fi que la carpeta permita",
   "The letter is longer than 60 KiB. Shorten it first.": "La carta supera los 60 KiB. Acórtala primero.",
   "Only the recipient can read a letter.": "Solo quien recibe la carta puede leerla.",
   "New letter": "Carta nueva",
@@ -1937,7 +1958,10 @@
     "Draining empties the storage onto your other storages in the background, without ever weakening a folder's policy: each block is copied and read back before its copy here is deleted, and blocks that cannot keep their policy elsewhere stay. Nothing new is written here meanwhile; it stays readable. Afterwards the storage holds nothing Varsto needs.": "Al vaciar, el almacenamiento se vuelca en tus otros almacenamientos en segundo plano, sin debilitar nunca la política de conservación de una carpeta: cada bloque se copia y se vuelve a leer antes de eliminar su copia de aquí, y los bloques que no pueden cumplir su política en otro sitio se quedan. Mientras, aquí no se escribe nada nuevo; sigue pudiéndose leer. Al terminar, el almacenamiento no contiene nada que Varsto necesite.",
     "Blocks on this storage": "Bloques en este almacenamiento",
     "Only deleted (enough copies elsewhere)": "Solo eliminados (copias suficientes en otro sitio)",
-    "Copied first, read back before deleting": "Copiados primero, releídos antes de eliminar",
+    "Uploaded from the devices' own files first (no download)": "Se suben primero desde los archivos propios de los dispositivos (sin descarga)",
+    "Downloaded and copied, read back before deleting": "Descargados y copiados, releídos antes de eliminar",
+    "Waiting for devices to upload their blocks": "Esperando a que los dispositivos suban sus bloques",
+    "Packs dropped / downloaded": "Paquetes eliminados / descargados",
     "Read from this storage": "Leídos de este almacenamiento",
     "Minimum storage duration still billed": "Duración mínima de almacenamiento todavía facturada",
     "Note": "Nota",
@@ -3021,7 +3045,8 @@
     "Recovery copies let the vault words and the recovery words together rebuild these folders if every device is lost. Type the 24 recovery words from your kit; they are used once and not stored.": "Las copias de recuperación permiten que las palabras de la bóveda y las palabras de recuperación, juntas, reconstruyan estas carpetas si se pierden todos los dispositivos. Escribe las 24 palabras de recuperación de tu kit; se usan una vez y no se guardan.",
     "Recovery words": "Palabras de recuperación",
     "Let this device join?": "¿Quieres dejar que este dispositivo se una?",
-    "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.": "Un dispositivo que conoce el código de emparejamiento pide unirse. Compara las seis palabras con las del dispositivo que se une. Marca solo las carpetas que quieras que abra; por defecto no recibe ninguna y las pide más tarde.",
+    "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.": "Un dispositivo que conoce el código de emparejamiento pide unirse. Escribe las seis palabras que muestra el dispositivo que se une; no se envía nada si no coinciden con las palabras que recibió este dispositivo. Marca solo las carpetas que quieras que abra; por defecto no recibe ninguna y las pide más tarde.",
+    "Six words on the joining device": "Seis palabras en el dispositivo que se une",
     "Folders to give": "Carpetas que conceder",
     "This device owns no folder with keys to give.": "Este dispositivo no es propietario de ninguna carpeta con claves que dar.",
     "Let it join": "Dejar que se una",
@@ -3139,6 +3164,7 @@
     "Command line": "Línea de comandos",
     "started on the command line": "iniciado en la línea de comandos",
     "Waiting for the service": "Esperando al servicio",
+    "Waiting for unlock": "Esperando el desbloqueo",
     "Failed": "Fallido",
     "Adding": "Añadiendo",
     "Fetching the file list": "Obteniendo la lista de archivos",
@@ -3283,6 +3309,8 @@
   "Camera address": "Dirección de la cámara",
   "only if the camera is not at its usual address": "solo si la cámara no está en su dirección habitual",
   "Also copy the low-resolution videos (.LRV)": "Copiar también los vídeos de baja resolución (.LRV)",
+  "Folder with files already copied from this camera": "Carpeta con archivos ya copiados de esta cámara",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "los archivos que son los de la cámara se usan en lugar de descargarse de nuevo; la carpeta solo se lee",
   "Delete the files from the camera once everything is stored and checked": "Borrar los archivos de la cámara cuando todo esté guardado y comprobado",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Desactivado salvo que lo elijas: la cámara nunca se vacía sola. También puedes borrar los archivos más tarde, con un botón, después de la comprobación.",
   "GoPro imports run on Linux computers and on Android phones for now.": "Las importaciones de GoPro funcionan por ahora solo en ordenadores Linux y teléfonos Android.",
@@ -3303,6 +3331,9 @@
   "Not safe to erase yet:": "Aún no es seguro borrar:",
   "pausing": "pausando",
   "deleting the copied files from the camera": "borrando de la cámara los archivos copiados",
-  "waiting for the first listing": "esperando el primer listado"
+  "waiting for the first listing": "esperando el primer listado",
+   "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Un dispositivo eliminado puede conservar las credenciales de los almacenamientos marcados abajo. Cámbialas en el proveedor de almacenamiento y confírmalo después aquí.",
+   "replace credentials": "cambiar credenciales",
+   "I have replaced them": "Ya las he cambiado"
   }
 }

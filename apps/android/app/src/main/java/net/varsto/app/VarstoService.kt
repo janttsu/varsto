@@ -69,6 +69,7 @@ class VarstoService : Service() {
         ensureRunning()
         // Network and battery for the service, which decides what may run now.
         val cond = conditions ?: Conditions(this).also { conditions = it }
+        current = cond
         cond.start()
         // The camera link (GoproLink) pauses sync: tell the service at once, joined or let go.
         GoproLink.listener = { cond.requestPost(0) }
@@ -189,6 +190,7 @@ class VarstoService : Service() {
         keepAlive.stop()
         camera?.stop()
         conditions?.stop()
+        current = null
         videoThumbs.stop()
         GoproLink.disconnect(this)
         process?.destroy()
@@ -204,6 +206,13 @@ class VarstoService : Service() {
 
         /** The service is created and not destroyed (this process). */
         @Volatile var running = false
+
+        private var current: Conditions? = null
+
+        /** Post the phone's conditions again soon (after a permission changed what they can say). */
+        fun conditionsChanged() {
+            current?.requestPost(500)
+        }
 
         /** Where plain-file folders go: Internal storage/Varsto. */
         @Suppress("DEPRECATION")

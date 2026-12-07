@@ -1,0 +1,19 @@
+[package]
+name = "varsto-slh"
+description = "Maker of the SLH-DSA-SHAKE-256s signatures on Varsto releases and daily builds"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+rust-version = "1.85"
+publish = false
+
+# Not part of the main workspace: CI and the maintainer build it alone, with
+# its own lock file, before any signing key is in the environment.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+varsto-slhdsa = { path = "../../crates/varsto-slhdsa" }
+
+[profile.release]
+opt-level = 3

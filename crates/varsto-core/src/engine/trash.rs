@@ -1491,7 +1491,14 @@ impl Engine {
             .into_iter()
             .filter(|(s, _)| !s.is_carrier())
             .collect();
-        self.trash_read_settings(&storages, true, util::now_utc())?;
+        // No storage answers: the change starts from the settings known
+        // here, and its record waits on this device (`put_record_parts3`).
+        match self.trash_read_settings(&storages, true, util::now_utc()) {
+            Err(e) if is_network_error(&e) => {
+                log::debug!("trash settings changed from this device's copy: {e:#}");
+            }
+            r => r?,
+        }
         Ok(self.trash_settings())
     }
 
@@ -1866,7 +1873,7 @@ impl Engine {
         }
         // A new version of each file; their blocks go back to the folder's
         // storages if they had left them.
-        self.push(rec.folder_id.as_str())?;
+        crate::yielding::holding(|| self.push(rec.folder_id.as_str()))?;
         Ok(report)
     }
 
@@ -2028,7 +2035,7 @@ impl Engine {
             let ok = !never_synced
                 && self.with_key(&rec).is_ok()
                 && !self.is_held(&fid)
-                && self.pull(fid.as_str()).is_ok();
+                && crate::yielding::holding(|| self.pull(fid.as_str())).is_ok();
             if !ok {
                 stale.insert(fid);
             }

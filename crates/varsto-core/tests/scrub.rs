@@ -582,3 +582,67 @@ fn a_corrupt_block_cache_object_is_dropped_and_fetched_again() {
     let files = a.list_files("docs").unwrap();
     assert!(files.iter().any(|f| f.state != "local"), "{files:?}");
 }
+
+/// A run the service started stops when the phone leaves the charger, and
+/// its pass is not marked done; a run a person asked for (no gate) goes on,
+/// and the next allowed run finishes the pass.
+#[test]
+fn a_service_run_stops_when_the_conditions_stop_allowing_it() {
+    use std::sync::Arc;
+    use varsto_core::conditions::{Conditions, DeviceConditions, Network};
+    let lab = Lab::new();
+    let mut a = device(&lab, &[dir("box", &lab.p("box"), false)]);
+    let total = pack_count(&lab.p("box"));
+    assert!(total >= 3);
+    let phone = Arc::new(Conditions::new(true));
+    let post = |charging: bool| {
+        phone.post(DeviceConditions {
+            network: Network::Wifi,
+            charging,
+            battery_pct: Some(80),
+            ..Default::default()
+        })
+    };
+    post(true);
+    a.set_conditions(phone.clone());
+    let only_box = ScrubOptions {
+        storages: vec!["box".into()],
+        full: true,
+        ..Default::default()
+    };
+    // Off the charger, the service's run (a gate up) stops before its first batch ...
+    post(false);
+    let r = {
+        let _gate = phone.gate_checks();
+        a.scrub(&only_box).unwrap()
+    };
+    assert_eq!(r.objects_checked, 0, "{r:?}");
+    assert!(
+        r.skipped.iter().any(|s| s.contains("stopped")),
+        "the report says why: {:?}",
+        r.skipped
+    );
+    assert!(
+        r.targets.iter().all(|t| !t.pass_done),
+        "an unfinished pass is not done: {r:?}"
+    );
+    let st = a.scrub_status();
+    assert!(
+        st.targets
+            .get("storage:box")
+            .is_none_or(|t| t.last_pass_done_utc.is_none()),
+        "{st:?}"
+    );
+    // ... a run a person asked for has no gate and checks everything ...
+    let r = a.scrub(&only_box).unwrap();
+    assert_eq!(r.objects_checked, total, "{r:?}");
+    assert!(r.skipped.is_empty(), "{:?}", r.skipped);
+    // ... and a service run on the charger goes on to the end.
+    post(true);
+    let r = {
+        let _gate = phone.gate_checks();
+        a.scrub(&only_box).unwrap()
+    };
+    assert_eq!(r.objects_checked, total, "{r:?}");
+    assert!(r.targets.iter().all(|t| t.pass_done), "{r:?}");
+}

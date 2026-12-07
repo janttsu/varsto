@@ -348,7 +348,12 @@ fn quota_and_drain_commands() {
     );
     let plan = ok(&a, &["storage", "drain", "old", "--plan"]);
     assert_eq!(plan["policy"], "ok");
-    assert!(plan["blocks_to_copy"].as_u64().unwrap() > 0);
+    // The device holds its files: the blocks are uploaded from them, and
+    // nothing is downloaded and copied from the storage.
+    assert!(plan["blocks_upload_first"].as_u64().unwrap() > 0, "{plan}");
+    assert_eq!(plan["packs_to_download"], 0, "{plan}");
+    assert_eq!(plan["blocks_to_copy"], 0, "{plan}");
+    assert!(plan["summary"].as_str().unwrap().contains("no download"));
     assert_eq!(
         ok(&a, &["storage", "drain", "status"]),
         serde_json::json!([])

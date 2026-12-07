@@ -536,6 +536,7 @@
       <div class="card">
         <h2 class="card-title">Storages</h2>
         <p class="muted small">Encrypted objects are written to every storage. Varsto never sends a key anywhere; a storage sees only sealed blocks.</p>
+        <div id="rotatebanner" class="notice warn hidden">A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.</div>
         <ul id="storages" class="list"></ul>
         <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
         <div id="storages-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">No storage yet</p><p class="muted">Add a folder, an S3 bucket, an rclone remote or a pool of removable disks below.</p></div>
@@ -737,6 +738,7 @@
           <details data-kinds="gopro" class="ij-advanced">
             <summary>Advanced</summary>
             <label>Camera address <input name="gopro_base_url" id="import-gopro-base" placeholder="http://10.5.5.9:8080" autocomplete="off"><span class="hint muted">only if the camera is not at its usual address</span></label>
+            <label class="ij-local-only">Folder with files already copied from this camera <input name="already_in" id="import-gopro-already" placeholder="/storage/emulated/0/Download/100GOPRO" autocomplete="off"><span class="hint muted">files in it that are the camera's files are used instead of downloaded again; the folder is only read</span></label>
             <label class="inline"><input type="checkbox" name="include_lrv"> Also copy the low-resolution videos (.LRV)</label>
             <label class="inline"><input type="checkbox" name="mobile_data"> Upload over mobile data for this import</label>
             <label class="inline"><input type="checkbox" name="delete_after"> Delete the files from the camera once everything is stored and checked</label>

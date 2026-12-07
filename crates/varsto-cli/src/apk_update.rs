@@ -371,8 +371,20 @@ fn source_offer(fetch: &dyn Fetch, ctx: &Ctx, source: Source) -> Result<Offer> {
         .with_context(|| {
             format!("the {name} list is not signed (no SHA256SUMS.sig); refusing to trust it")
         })?;
-    let trusted = verify_signature(&ctx.daily_key, &sums, &String::from_utf8_lossy(&sig))
-        .with_context(|| format!("the {name} SHA256SUMS does not carry a valid daily-key signature; refusing to trust it"))?;
+    let slh_sig = fetch
+        .get(&format!("{base}SHA256SUMS.slh"))
+        .with_context(|| {
+            format!("the {name} list has no SLH-DSA signature (no SHA256SUMS.slh); refusing to trust it")
+        })?;
+    let trusted = verify_signature(
+        &ctx.daily_key,
+        &sums,
+        &String::from_utf8_lossy(&sig),
+        &String::from_utf8_lossy(&slh_sig),
+    )
+    .with_context(|| {
+        format!("the {name} SHA256SUMS does not carry valid daily signatures; refusing to trust it")
+    })?;
     if trusted_field(&trusted, "channel") != Some(name) {
         bail!("the signature is not for the {name} channel; refusing to trust it");
     }
@@ -918,7 +930,7 @@ pub fn spawn_periodic(home: PathBuf) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::update::tests::{sign, test_key};
+    use crate::update::tests::{put_sigs, test_key};
     use sha2::{Digest, Sha256};
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -995,15 +1007,16 @@ mod tests {
         seed: u8,
     ) {
         let sums = format!("{}  {file}\n", hex_of(apk));
-        let sig = sign(
+        put_sigs(
+            &mut f.files,
+            &format!("{base}SHA256SUMS"),
+            "sig",
             &test_key(seed).0,
             sums.as_bytes(),
             &format!("timestamp:{ts}\tfile:SHA256SUMS\tchannel:{channel}\tbuild:{build}"),
         );
         f.files
             .insert(format!("{base}SHA256SUMS"), sums.into_bytes());
-        f.files
-            .insert(format!("{base}SHA256SUMS.sig"), sig.into_bytes());
         f.files.insert(format!("{base}{file}"), apk.to_vec());
     }
 
@@ -1206,15 +1219,18 @@ mod tests {
             7,
         );
         let e = source_offer(&f, &c, Source::Daily).unwrap_err();
-        assert!(
-            format!("{e:#}").contains("valid daily-key signature"),
-            "{e:#}"
-        );
+        assert!(format!("{e:#}").contains("valid daily signatures"), "{e:#}");
         // Unsigned.
         let mut f = Fake::new();
         publish(&mut f, Source::Daily, "20301001-aaaaaaa", NOW - 60, b"x");
         f.files.remove(&format!("{DAILY_BASE}SHA256SUMS.sig"));
         assert!(source_offer(&f, &c, Source::Daily).is_err());
+        // Only the Ed25519 half is there.
+        let mut f = Fake::new();
+        publish(&mut f, Source::Daily, "20301001-aaaaaaa", NOW - 60, b"x");
+        f.files.remove(&format!("{DAILY_BASE}SHA256SUMS.slh"));
+        let e = source_offer(&f, &c, Source::Daily).unwrap_err();
+        assert!(format!("{e:#}").contains("SLH-DSA"), "{e:#}");
         // A list changed after signing.
         let mut f = Fake::new();
         publish(&mut f, Source::Daily, "20301001-aaaaaaa", NOW - 60, b"x");
@@ -1366,26 +1382,26 @@ mod tests {
         }
         manifest["varsto-9.9.9-x86_64-unknown-linux-musl.tar.gz"] = serde_json::json!({});
         let mbytes = serde_json::to_vec(&manifest).unwrap();
-        let msig = sign(
+        put_sigs(
+            &mut f.files,
+            &format!("{REL_BASE}manifest.json"),
+            "minisig",
             &test_key(7).0,
             &mbytes,
             "timestamp:1790000000\tfile:manifest.json\tversion:9.9.9",
         );
         f.files.insert(format!("{REL_BASE}manifest.json"), mbytes);
-        f.files.insert(
-            format!("{REL_BASE}manifest.json.minisig"),
-            msig.into_bytes(),
-        );
         let sums = format!("{}  {apk_name}\n", hex_of(apk));
-        let sig = sign(
+        put_sigs(
+            &mut f.files,
+            &format!("{REL_BASE}SHA256SUMS"),
+            "sig",
             &test_key(7).0,
             sums.as_bytes(),
             "timestamp:1790000000\tfile:SHA256SUMS\tversion:9.9.9",
         );
         f.files
             .insert(format!("{REL_BASE}SHA256SUMS"), sums.clone().into_bytes());
-        f.files
-            .insert(format!("{REL_BASE}SHA256SUMS.sig"), sig.into_bytes());
         f.files
             .insert(format!("{REL_BASE}{apk_name}"), apk.to_vec());
         // GitHub's copy of the list.

@@ -119,6 +119,7 @@ fn options(lab: &Lab, min_copies: u32) -> GoproAddOptions {
         include_lrv: false,
         delete_after: false,
         mobile_data: false,
+        already_in: None,
     }
 }
 
@@ -210,7 +211,8 @@ fn a_download_that_stops_halfway_carries_on_from_its_part() {
     // The first window of the big video ends after 100 000 bytes, the next
     // request is refused: the job keeps the part and tries again later.
     lab.camera.cut_once("GX010001.MP4", 100_000);
-    lab.camera.fail_next("GX010001.MP4", 1);
+    // More refusals than the step retries inside itself.
+    lab.camera.fail_next("GX010001.MP4", 4);
     let j = run(&mut lab, &id, &mut env);
     assert_eq!(j.state, GoproState::Connecting, "{j:#?}");
     assert!(j.last_error.is_some() || !j.errors.is_empty(), "{j:#?}");
@@ -538,4 +540,216 @@ fn on_mobile_data_the_files_wait_unless_the_job_may_use_it() {
     assert!(job.mobile_data);
     let j = run(&mut lab, &job.id, &mut env());
     assert_eq!(j.state, GoproState::Confirmed, "{j:#?}");
+}
+
+// ----- earlier copies are reused, not fetched again ------------------------------------
+
+/// Three videos of about 2.6 MiB: larger than the check's first and last MiB,
+/// so a ranged check is told from a whole download by the request log.
+fn big_lab() -> Lab {
+    let lab = lab();
+    for f in lab.camera.files() {
+        lab.camera.remove(&f.dir, &f.name);
+    }
+    for (name, seed, n, t) in [
+        ("GX010101.MP4", 11, 2_700_000, 1_700_001_100),
+        ("GX010102.MP4", 12, 2_800_000, 1_700_001_200),
+        ("GX010103.MP4", 13, 2_600_000, 1_700_001_300),
+    ] {
+        lab.camera.add("100GOPRO", name, &bytes(seed, n), t);
+    }
+    lab
+}
+
+fn big(name: &str) -> Vec<u8> {
+    match name {
+        "GX010101.MP4" => bytes(11, 2_700_000),
+        "GX010102.MP4" => bytes(12, 2_800_000),
+        _ => bytes(13, 2_600_000),
+    }
+}
+
+/// The sizes of the ranges the camera served for a file; `None` for a
+/// request without a range (a whole download).
+fn ranges_of(lab: &Lab, name: &str) -> Vec<Option<u64>> {
+    lab.camera
+        .requests()
+        .iter()
+        .filter(|r| r.starts_with("GET /videos/DCIM/") && r.contains(name))
+        .map(|r| {
+            let spec = r.split("bytes=").nth(1)?;
+            let (a, b) = spec.trim().split_once('-')?;
+            Some(b.parse::<u64>().ok()? + 1 - a.parse::<u64>().ok()?)
+        })
+        .collect()
+}
+
+fn only_checked(lab: &Lab, name: &str) -> bool {
+    let r = ranges_of(lab, name);
+    !r.is_empty() && r.iter().all(|x| x.is_some_and(|n| n <= 1 << 20))
+}
+
+fn downloaded(lab: &Lab, name: &str) -> bool {
+    ranges_of(lab, name)
+        .iter()
+        .any(|x| x.is_none_or(|n| n > 1 << 20))
+}
+
+#[test]
+fn a_file_already_in_the_destination_folder_is_not_downloaded() {
+    let mut lab = big_lab();
+    let job = add(&mut lab);
+    // Put by hand, under another path than the job would use.
+    lab.a
+        .write_file("camera", "by-hand/GX010101.MP4", &big("GX010101.MP4"))
+        .unwrap();
+    let mut env = env();
+    let j = run(&mut lab, &job.id, &mut env);
+    assert_eq!(j.state, GoproState::Confirmed, "{j:#?}");
+    let c = j.counts();
+    assert_eq!(
+        (c.already_stored, c.reused_local, c.fetched),
+        (1, 0, 2),
+        "{j:#?}"
+    );
+    assert!(
+        only_checked(&lab, "GX010101.MP4"),
+        "{:#?}",
+        lab.camera.requests()
+    );
+    assert!(downloaded(&lab, "GX010102.MP4") && downloaded(&lab, "GX010103.MP4"));
+    assert_eq!(
+        j.reuse_summary(),
+        "1 already in Varsto, 0 taken from earlier downloads, 2 downloaded"
+    );
+    // Nothing was imported twice.
+    assert!(lab.a.read_file("camera", "100GOPRO/GX010101.MP4").is_err());
+    assert!(lab.a.import_verify("camera").unwrap().complete);
+}
+
+#[test]
+fn earlier_downloads_are_imported_from_disk_and_a_corrupted_one_is_fetched() {
+    let mut lab = big_lab();
+    let dir = lab.root.join("earlier");
+    fs::create_dir_all(dir.join("100GOPRO")).unwrap();
+    for n in ["GX010101.MP4", "GX010102.MP4"] {
+        fs::write(dir.join("100GOPRO").join(n), big(n)).unwrap();
+    }
+    // Same size, another tail.
+    let mut bad = big("GX010103.MP4");
+    let last = bad.len() - 1;
+    bad[last] ^= 0xff;
+    fs::write(dir.join("100GOPRO/GX010103.MP4"), &bad).unwrap();
+    let mut o = options(&lab, 1);
+    o.already_in = Some(dir.clone());
+    let job = lab.a.gopro_add(&o).unwrap();
+    let mut env = env();
+    let j = run(&mut lab, &job.id, &mut env);
+    assert_eq!(j.state, GoproState::Confirmed, "{j:#?}");
+    let c = j.counts();
+    assert_eq!(
+        (c.already_stored, c.reused_local, c.fetched),
+        (0, 2, 1),
+        "{j:#?}"
+    );
+    for n in ["GX010101.MP4", "GX010102.MP4"] {
+        assert!(only_checked(&lab, n), "{n}: {:#?}", lab.camera.requests());
+    }
+    assert!(downloaded(&lab, "GX010103.MP4"));
+    assert!(
+        j.reuse_notes.iter().any(|n| n.contains("GX010103.MP4")),
+        "{:#?}",
+        j.reuse_notes
+    );
+    for n in ["GX010101.MP4", "GX010102.MP4", "GX010103.MP4"] {
+        assert_eq!(
+            lab.a.read_file("camera", &format!("100GOPRO/{n}")).unwrap(),
+            big(n),
+            "{n}"
+        );
+    }
+    // The owner's files stay where they are, the corrupted one untouched.
+    assert_eq!(fs::read(dir.join("100GOPRO/GX010103.MP4")).unwrap(), bad);
+    assert!(dir.join("100GOPRO/GX010101.MP4").exists());
+    assert!(spool_files(&j).is_empty());
+    assert!(lab.a.import_verify("camera").unwrap().complete);
+}
+
+#[test]
+fn a_copy_in_another_folder_is_reused_and_must_itself_meet_its_policy() {
+    let mut lab = big_lab();
+    let other = lab.root.join("other-dir");
+    fs::create_dir_all(&other).unwrap();
+    lab.a.add_folder("other", &other).unwrap();
+    lab.a
+        .write_file("other", "clips/GX010102.MP4", &big("GX010102.MP4"))
+        .unwrap();
+    // Two copies wanted in "other", one storage: not safe to erase yet.
+    lab.a
+        .set_policy(
+            "other",
+            Some(varsto_core::policy::Policy {
+                min_copies: 2,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    let job = add(&mut lab);
+    let mut env = env();
+    let j = run(&mut lab, &job.id, &mut env);
+    assert_ne!(j.state, GoproState::Confirmed, "{j:#?}");
+    assert!(
+        j.blockers
+            .iter()
+            .any(|b| b.contains("GX010102.MP4") && b.contains("other")),
+        "{:#?}",
+        j.blockers
+    );
+    assert!(j.confirmed_utc.is_none());
+    assert!(lab.a.gopro_request_delete(&job.id).is_err());
+    assert!(
+        only_checked(&lab, "GX010102.MP4"),
+        "{:#?}",
+        lab.camera.requests()
+    );
+    let r = j.files.iter().find(|f| f.name == "GX010102.MP4").unwrap();
+    assert_eq!(r.reuse.as_ref().unwrap().folder, "other");
+    lab.a
+        .set_policy(
+            "other",
+            Some(varsto_core::policy::Policy {
+                min_copies: 1,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    let j = run(&mut lab, &job.id, &mut env);
+    assert_eq!(j.state, GoproState::Confirmed, "{j:#?}");
+    assert_eq!(j.counts().already_stored, 1);
+}
+
+#[test]
+fn a_missing_earlier_downloads_directory_is_refused() {
+    let mut lab = big_lab();
+    let mut o = options(&lab, 1);
+    o.already_in = Some(lab.root.join("nope"));
+    assert!(lab.a.gopro_add(&o).is_err());
+}
+
+#[test]
+fn an_older_camera_is_listed_by_its_own_interface_and_kept_awake_by_its_status() {
+    let lab = lab();
+    lab.camera.set_mode(ListMode::GpMediaList);
+    let cam = varsto_core::gopro::Camera::new(&lab.camera.url());
+    let l = cam.list().unwrap();
+    assert_eq!(l.via, "gp-media-list");
+    assert_eq!(l.files.len(), 5);
+    // No Open GoPro keep-alive on it: the first try is answered 404, the
+    // status request follows and is used from then on.
+    cam.keep_alive();
+    cam.keep_alive();
+    let reqs = lab.camera.requests();
+    let count = |p: &str| reqs.iter().filter(|r| r.contains(p)).count();
+    assert_eq!(count("/gopro/camera/keep_alive"), 1, "{reqs:#?}");
+    assert_eq!(count("/gp/gpControl/status"), 2, "{reqs:#?}");
 }

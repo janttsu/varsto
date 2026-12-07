@@ -223,6 +223,7 @@ fn snapshot(me: &Dev) -> Snapshot {
         heads: Vec::new(),
         ledger_dir: None,
         fresh: Default::default(),
+        records: None,
     }
 }
 
@@ -575,6 +576,94 @@ fn a_token_for_another_responder_connection_device_or_path_or_a_replay_is_refuse
         403,
         "a relay speaks only for devices of the directory"
     );
+}
+
+/// Records of the vault for full devices only.
+struct Records {
+    readers: Vec<crate::ids::DeviceId>,
+}
+
+impl records::RecordSource for Records {
+    fn list(&self, _prefix: &str) -> anyhow::Result<Vec<String>> {
+        Ok(vec![format!(
+            "vault/devices/{}/{:016}-0000.rec",
+            hex::encode([1u8; 16]),
+            1
+        )])
+    }
+    fn get(&self, _name: &str) -> anyhow::Result<Option<Vec<u8>>> {
+        Ok(Some(b"record".to_vec()))
+    }
+    fn may_read(&self, device: &crate::ids::DeviceId) -> bool {
+        self.readers.contains(device)
+    }
+}
+
+/// `/p2p/records/*` answers only an authenticated full device of the
+/// vault: not a stranger, a connection without a certificate, a removed
+/// device, or a device of the directory that is not a full device (a
+/// member device of a shared folder).
+#[test]
+fn records_are_refused_to_strangers_removed_and_member_devices() {
+    let (a, b, c) = (Dev::new(1), Dev::new(2), Dev::new(3));
+    let r = responder_for(&a, &[&b, &c]);
+    let mut snap = snapshot(&a);
+    snap.records = Some(Arc::new(Records {
+        readers: vec![b.device()],
+    }));
+    let exp = [7u8; 32];
+    let ci = |d: &Dev| {
+        ConnInfo {
+            cert: Some(d.cert()),
+            exporter: Some(exp),
+            ..ConnInfo::default()
+        }
+        .bound_as(d.id)
+    };
+    let get = records::get_path(&format!(
+        "vault/devices/{}/{:016}-0000.rec",
+        hex::encode([1u8; 16]),
+        1
+    ));
+    for path in [records::list_path("vault/devices/"), get] {
+        let ask = |snap: &Snapshot, ci: &ConnInfo, d: &Dev| {
+            r.handle(
+                Some(snap),
+                ci,
+                &path,
+                &token::make(&exp, &d.id, &a.id, &path, now()),
+                "",
+            )
+            .0
+        };
+        assert_eq!(ask(&snap, &ci(&b), &b), 200, "{path}: a full device");
+        assert_eq!(ask(&snap, &ci(&c), &c), 403, "{path}: a member device");
+        let stranger = Dev::new(9);
+        assert_eq!(
+            ask(&snap, &ci(&stranger), &stranger),
+            403,
+            "{path}: a stranger"
+        );
+        let none = ConnInfo {
+            cert: None,
+            ..ci(&b)
+        };
+        assert_eq!(ask(&snap, &none, &b), 403, "{path}: no certificate");
+        let unbound = ConnInfo {
+            bound: Default::default(),
+            ..ci(&b)
+        };
+        assert_eq!(ask(&snap, &unbound, &b), 403, "{path}: session not bound");
+        assert_eq!(
+            r.handle(Some(&snap), &ci(&b), &path, "garbage", "").0,
+            403,
+            "{path}: no token"
+        );
+        let mut removed = snapshot(&a);
+        removed.records = snap.records.clone();
+        removed.revoked = [b.device()].into_iter().collect();
+        assert_eq!(ask(&removed, &ci(&b), &b), 403, "{path}: a removed device");
+    }
 }
 
 #[test]

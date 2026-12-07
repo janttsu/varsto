@@ -1055,6 +1055,18 @@
       "$1 schon im Ordner"
     ],
     [
+      "^(\\d+) already in Varsto$",
+      "$1 schon in Varsto"
+    ],
+    [
+      "^(\\d+) taken from earlier downloads$",
+      "$1 aus früheren Downloads übernommen"
+    ],
+    [
+      "^(\\d+) downloaded$",
+      "$1 heruntergeladen"
+    ],
+    [
       "^(\\d+) in conflict$",
       "$1 im Konflikt"
     ],
@@ -1206,13 +1218,22 @@
   "Do it now": "Jetzt ausführen",
   "Waiting for more battery": "Warten auf mehr Akkuladung",
   "Waiting for the device to cool down": "Warten, bis das Gerät abgekühlt ist",
-  "Waiting for one of the folder's Wi-Fi networks": "Warten auf eines der WLANs des Ordners",
   "Verification and other upkeep": "Prüfungen und andere Wartung",
-  "Sync on": "Synchronisieren über",
-  "Any network": "Jedes Netzwerk",
-  "Wi-Fi only": "Nur WLAN",
-  "Only on chosen Wi-Fi networks": "Nur in ausgewählten WLANs",
-  "File names and changes still sync on mobile data.": "Dateinamen und Änderungen werden auch über mobile Daten synchronisiert.",
+  "Sync over mobile data": "Über mobile Daten synchronisieren",
+  "A metered Wi-Fi or a phone hotspot counts as mobile data. File names and changes still sync on mobile data.": "Ein getaktetes WLAN oder der Hotspot eines Telefons zählt als mobile Daten. Dateinamen und Änderungen werden trotzdem über mobile Daten synchronisiert.",
+  "Wi-Fi networks": "WLAN-Netzwerke",
+  "Any Wi-Fi network": "Jedes WLAN",
+  "Only these Wi-Fi networks": "Nur diese WLAN-Netzwerke",
+  "Every Wi-Fi network except these": "Jedes WLAN außer diesen",
+  "Wi-Fi network names (one per line)": "Namen der WLAN-Netzwerke (einer pro Zeile)",
+  "Names must match exactly, capital letters included. While this device cannot read the name of its Wi-Fi, the folder waits.": "Die Namen müssen genau übereinstimmen, auch in der Groß- und Kleinschreibung. Solange dieses Gerät den Namen seines WLANs nicht lesen kann, wartet der Ordner.",
+  "Connected Wi-Fi:": "Verbundenes WLAN:",
+  "Add to the list": "Zur Liste hinzufügen",
+  "The name of the connected Wi-Fi cannot be read now.": "Der Name des verbundenen WLANs kann gerade nicht gelesen werden.",
+  "Not connected to Wi-Fi now.": "Gerade nicht mit einem WLAN verbunden.",
+  "Android lets an app read the name of a Wi-Fi network only with the location permission. Varsto uses it for the name alone, never for your location.": "Android lässt eine App den Namen eines WLAN-Netzwerks nur mit der Standortberechtigung lesen. Varsto nutzt sie nur für den Namen, nie für Ihren Standort.",
+  "Allow reading the Wi-Fi name": "Lesen des WLAN-Namens erlauben",
+  "Waiting for a Wi-Fi network the folder allows": "Warten auf ein WLAN, das der Ordner erlaubt",
   "The letter is longer than 60 KiB. Shorten it first.": "Der Brief ist länger als 60 KiB. Kürze ihn zuerst.",
   "Only the recipient can read a letter.": "Nur der Empfänger kann einen Brief lesen.",
   "New letter": "Neuer Brief",
@@ -1977,7 +1998,10 @@
     "Draining empties the storage onto your other storages in the background, without ever weakening a folder's policy: each block is copied and read back before its copy here is deleted, and blocks that cannot keep their policy elsewhere stay. Nothing new is written here meanwhile; it stays readable. Afterwards the storage holds nothing Varsto needs.": "Das Leeren räumt den Speicher im Hintergrund auf deine anderen Speicher, ohne die Aufbewahrungsregel eines Ordners jemals zu schwächen: Jeder Block wird kopiert und zurückgelesen, bevor seine Kopie hier gelöscht wird, und Blöcke, die ihre Regel anderswo nicht halten können, bleiben. Derweil wird hier nichts Neues geschrieben; der Speicher bleibt lesbar. Danach enthält er nichts, was Varsto braucht.",
     "Blocks on this storage": "Blöcke auf diesem Speicher",
     "Only deleted (enough copies elsewhere)": "Nur gelöscht (genug Kopien anderswo)",
-    "Copied first, read back before deleting": "Zuerst kopiert, vor dem Löschen zurückgelesen",
+    "Uploaded from the devices' own files first (no download)": "Zuerst aus den eigenen Dateien der Geräte hochgeladen (kein Download)",
+    "Downloaded and copied, read back before deleting": "Heruntergeladen und kopiert, vor dem Löschen zurückgelesen",
+    "Waiting for devices to upload their blocks": "Wartet darauf, dass Geräte ihre Blöcke hochladen",
+    "Packs dropped / downloaded": "Pakete gelöscht / heruntergeladen",
     "Read from this storage": "Von diesem Speicher gelesen",
     "Minimum storage duration still billed": "Mindestspeicherdauer wird noch berechnet",
     "Note": "Hinweis",
@@ -3061,7 +3085,8 @@
     "Recovery copies let the vault words and the recovery words together rebuild these folders if every device is lost. Type the 24 recovery words from your kit; they are used once and not stored.": "Mit den Wiederherstellungskopien lassen sich diese Ordner aus den Tresorwörtern und den Wiederherstellungswörtern zusammen wiederherstellen, wenn jedes Gerät verloren ist. Gib die 24 Wiederherstellungswörter aus deinem Wiederherstellungssatz ein; sie werden einmal verwendet und nicht gespeichert.",
     "Recovery words": "Wiederherstellungswörter",
     "Let this device join?": "Dieses Gerät beitreten lassen?",
-    "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.": "Ein Gerät, das den Kopplungscode kennt, möchte beitreten. Vergleiche die sechs Wörter mit denen auf dem beitretenden Gerät. Hake nur Ordner an, die es öffnen soll; standardmäßig bekommt es keine und fragt später danach.",
+    "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.": "Ein Gerät, das den Kopplungscode kennt, möchte beitreten. Gib die sechs Wörter ein, die das beitretende Gerät anzeigt; es wird nichts gesendet, wenn sie nicht mit den Wörtern übereinstimmen, die dieses Gerät erhalten hat. Hake nur Ordner an, die es öffnen soll; standardmäßig bekommt es keine und fragt später danach.",
+    "Six words on the joining device": "Sechs Wörter auf dem beitretenden Gerät",
     "Folders to give": "Ordner zum Weitergeben",
     "This device owns no folder with keys to give.": "Dieses Gerät besitzt keinen Ordner mit Schlüsseln zum Weitergeben.",
     "Let it join": "Beitreten lassen",
@@ -3179,6 +3204,7 @@
     "Command line": "Kommandozeile",
     "started on the command line": "auf der Kommandozeile gestartet",
     "Waiting for the service": "Wartet auf den Dienst",
+    "Waiting for unlock": "Wartet auf das Entsperren",
     "Failed": "Fehlgeschlagen",
     "Adding": "Wird hinzugefügt",
     "Fetching the file list": "Dateiliste wird geholt",
@@ -3323,6 +3349,8 @@
   "Camera address": "Adresse der Kamera",
   "only if the camera is not at its usual address": "nur wenn die Kamera nicht unter ihrer üblichen Adresse erreichbar ist",
   "Also copy the low-resolution videos (.LRV)": "Auch die niedrig aufgelösten Videos (.LRV) kopieren",
+  "Folder with files already copied from this camera": "Ordner mit Dateien, die schon von dieser Kamera kopiert wurden",
+  "files in it that are the camera's files are used instead of downloaded again; the folder is only read": "Dateien darin, die Dateien der Kamera sind, werden verwendet, statt sie erneut herunterzuladen; der Ordner wird nur gelesen",
   "Delete the files from the camera once everything is stored and checked": "Dateien von der Kamera löschen, sobald alles gespeichert und geprüft ist",
   "Off unless you choose it: the camera is never emptied by itself. You can also delete the files later, with a button, after the check.": "Aus, solange du es nicht wählst: Die Kamera wird nie von selbst geleert. Du kannst die Dateien auch später nach der Prüfung per Schaltfläche löschen.",
   "GoPro imports run on Linux computers and on Android phones for now.": "GoPro-Importe laufen vorerst nur auf Linux-Computern und Android-Telefonen.",
@@ -3343,6 +3371,9 @@
   "Not safe to erase yet:": "Noch nicht sicher zu löschen:",
   "pausing": "wird pausiert",
   "deleting the copied files from the camera": "die kopierten Dateien werden von der Kamera gelöscht",
-  "waiting for the first listing": "wartet auf die erste Liste"
+  "waiting for the first listing": "wartet auf die erste Liste",
+   "A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.": "Ein entferntes Gerät kann die Zugangsdaten der unten markierten Speicher noch haben. Ersetze sie beim Speicheranbieter und bestätige das dann hier.",
+   "replace credentials": "Zugangsdaten ersetzen",
+   "I have replaced them": "Ich habe sie ersetzt"
   }
 }
