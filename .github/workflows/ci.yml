@@ -483,6 +483,8 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: rclone (the storage-sharing tests serve a local S3 bucket)
+        run: brew install rclone && rclone version | head -1
       - run: cargo test --workspace
       - name: Build Varsto.app
         run: apps/macos/build.sh --out dist 2>&1 | tee build.log
