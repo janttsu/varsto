@@ -1069,6 +1069,9 @@ fn a_cycle_stays_inside_the_lookup_budget_of_a_real_server() {
             "{rep:?}"
         );
     }
+    // The server did tell them to slow down: the cycles asked for more
+    // than an address may at once.
+    assert!(h.shared.health().rate_limited > 0);
     assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 3);
     assert!(ann
         .lb

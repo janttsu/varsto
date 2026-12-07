@@ -58,7 +58,7 @@ use crate::rendezvous::proto::{
 use crate::rendezvous::{RvClient, RvError};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
@@ -89,6 +89,58 @@ fn wait_after(fails: &mut u32, why: &str) -> i64 {
     }
     *fails = fails.saturating_add(1);
     retry_after(*fails)
+}
+
+/// Whether a put that failed still waits for its next try. A time further
+/// away than the longest wait is not a wait this code set (a clock that
+/// was wrong, a damaged state file): it counts as due.
+fn waits(next_try: i64, now: i64) -> bool {
+    now < next_try && next_try <= now + RETRY_MAX_SECS
+}
+
+/// The lookups of one pass: the ones that are always made, then of those
+/// that take turns at most [`LOOKUPS_PER_PASS`] requests. A server that
+/// still asks to slow down after a wait (`ask` answers `Ok(None)`) is not
+/// asked again in this cycle (`stopped`); its lookups are passed over
+/// without using up the pass, so the tags at other servers are still
+/// asked for. Returns what was found and how many of the turn-takers were
+/// looked at, asked or passed over: the next pass begins after them, so a
+/// server that keeps refusing cannot hold the turn.
+fn run_lookups(
+    plan: &Plan,
+    stopped: &mut BTreeSet<String>,
+    rep: &mut CycleReport,
+    mut ask: impl FnMut(&LookupJob) -> Result<Option<Vec<SlotEntry>>>,
+) -> (Vec<Found>, usize) {
+    let fixed = plan.lookups.len() - plan.turns;
+    let mut found = Vec::new();
+    let (mut asked, mut examined) = (0usize, 0usize);
+    for (i, l) in plan.lookups.iter().enumerate() {
+        let turn = i >= fixed;
+        if turn && asked >= LOOKUPS_PER_PASS {
+            break;
+        }
+        examined += usize::from(turn);
+        if stopped.contains(&l.url) {
+            continue;
+        }
+        asked += usize::from(turn);
+        match ask(l) {
+            Ok(Some(entries)) => found.push(Found {
+                what: l.what.clone(),
+                entries,
+            }),
+            Ok(None) => {
+                stopped.insert(l.url.clone());
+                rep.errors.push(format!(
+                    "lookup: slow down ({}): its other tags wait for the next cycle",
+                    l.url
+                ));
+            }
+            Err(e) => rep.errors.push(format!("lookup: {e}")),
+        }
+    }
+    (found, examined)
 }
 
 /// How long to wait after the `fails`-th failure in a row.
@@ -1709,12 +1761,22 @@ impl Letterbox {
     pub fn cycle(&self, me: &Identity, now: i64, force: bool) -> CycleReport {
         let mut rep = CycleReport::default();
         let mut net = Net::default();
+        // Servers that go on asking this device to slow down: nothing more
+        // is asked of them in this cycle.
+        let mut stopped = BTreeSet::new();
         // An intro that arrives tells the way to its letters, and what is
         // taken is acknowledged: go on while a pass brings something new
         // (three passes at most).
         for pass in 0..3 {
             let picked = rep.intros + rep.letters + rep.quarantined;
-            if let Err(e) = self.cycle_inner(me, now, force && pass == 0, &mut rep, &mut net) {
+            if let Err(e) = self.cycle_inner(
+                me,
+                now,
+                force && pass == 0,
+                &mut rep,
+                &mut net,
+                &mut stopped,
+            ) {
                 rep.errors.push(format!("{e:#}"));
                 break;
             }
@@ -1732,6 +1794,7 @@ impl Letterbox {
         force: bool,
         rep: &mut CycleReport,
         net: &mut Net,
+        stopped: &mut BTreeSet<String>,
     ) -> Result<()> {
         // ---- plan (locked)
         let plan = {
@@ -1774,37 +1837,9 @@ impl Letterbox {
                 Err(e) => rep.errors.push(format!("receipt: {e}")),
             }
         }
-        let mut found: Vec<Found> = Vec::new();
-        // How many of the lookups that take turns were answered: the next
-        // pass goes on after them.
-        let mut turns_done = 0usize;
-        for (i, l) in plan.lookups.iter().enumerate() {
-            let turn = i >= plan.lookups.len() - plan.turns;
-            match net.lookup(&l.url, l.what.kind(), &l.tag) {
-                Ok(Some(entries)) => {
-                    found.push(Found {
-                        what: l.what.clone(),
-                        entries,
-                    });
-                    turns_done += usize::from(turn);
-                }
-                // The server asked this address to slow down and the wait
-                // did not help: leave the rest of its lookups to the next
-                // cycle.
-                Ok(None) => {
-                    if !rep.errors.iter().any(|e| e.starts_with("lookup: slow")) {
-                        rep.errors.push(format!(
-                            "lookup: slow down ({}): the rest waits for the next cycle",
-                            l.url
-                        ));
-                    }
-                }
-                Err(e) => {
-                    rep.errors.push(format!("lookup: {e}"));
-                    turns_done += usize::from(turn);
-                }
-            }
-        }
+        let (found, examined) = run_lookups(&plan, stopped, rep, |l| {
+            net.lookup(&l.url, l.what.kind(), &l.tag)
+        });
         // ---- apply (locked)
         let deletes = {
             let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1821,8 +1856,8 @@ impl Letterbox {
                 found,
                 rep,
             );
-            if plan.turns_of > 0 {
-                book.lookup_cursor = (plan.cursor + turns_done) % plan.turns_of;
+            if plan.turns > 0 {
+                book.lookup_cursor = (plan.cursor + examined) % plan.turns;
             }
             self.save(&book)?;
             deletes
@@ -1843,7 +1878,7 @@ impl Letterbox {
         let seed = h32(&book.own.owner_seed)?;
         let (owner, tag) = card_owner(&seed);
         let card_due = book.own.last_put <= 0 || now - book.own.last_put >= REPUT_SECS;
-        if force || (card_due && now >= book.own.next_try) {
+        if force || (card_due && !waits(book.own.next_try, now)) {
             let ts = ts_now.max(book.own.last_ts + 1);
             book.own.last_ts = ts;
             let blob = card.seal(&tag)?;
@@ -1877,8 +1912,8 @@ impl Letterbox {
             }
             let pair = Pair::new(secret);
             let id = h16(&o.id)?;
-            let due =
-                force || ((o.last_put == 0 || now - o.last_put >= REPUT_SECS) && now >= o.next_try);
+            let due = force
+                || ((o.last_put == 0 || now - o.last_put >= REPUT_SECS) && !waits(o.next_try, now));
             if due {
                 for t in o.targets.iter_mut().filter(|t| !t.done) {
                     let Ok(blob) = std::fs::read(self.out_dir().join(&t.file)) else {
@@ -1997,22 +2032,13 @@ impl Letterbox {
                 }
             }
         }
-        // At most `LOOKUPS_PER_PASS` of them, starting where the last pass
-        // stopped.
-        plan.turns_of = turns.len();
+        // All of them, starting where the last pass stopped: the pass
+        // asks for at most `LOOKUPS_PER_PASS` (`run_lookups`).
         if !turns.is_empty() {
             plan.cursor = book.lookup_cursor % turns.len();
             turns.rotate_left(plan.cursor);
-            turns.truncate(LOOKUPS_PER_PASS);
         }
         plan.turns = turns.len();
-        for l in &turns {
-            if let What::Card { contact } = &l.what {
-                if let Some(c) = book.contacts.iter_mut().find(|c| c.id == *contact) {
-                    c.last_refresh = now;
-                }
-            }
-        }
         plan.lookups.extend(turns);
         Ok(plan)
     }
@@ -2095,7 +2121,14 @@ impl Letterbox {
                         self.take_letter(book, me, &contact, &secret, &e, now, rep);
                     }
                 }
-                What::Card { contact } => self.take_card(book, &contact, f.entries, now),
+                What::Card { contact } => {
+                    // Read: not due again for a day. A card whose lookup
+                    // was not answered keeps its turn.
+                    if let Some(c) = book.contacts.iter_mut().find(|c| c.id == contact) {
+                        c.last_refresh = now;
+                    }
+                    self.take_card(book, &contact, f.entries, now)
+                }
             }
         }
         // Forget what is past its time.
@@ -2610,10 +2643,9 @@ struct Plan {
     receipts: Vec<ReceiptPut>,
     /// The own intro tag first, then the lookups that take turns.
     lookups: Vec<LookupJob>,
-    /// How many at the end of `lookups` take turns, out of how many there
-    /// were in all, and where in those this pass began.
+    /// How many at the end of `lookups` take turns (all there are, in
+    /// the order of their turn), and where among them this pass began.
     turns: usize,
-    turns_of: usize,
     cursor: usize,
 }
 
@@ -2904,50 +2936,189 @@ mod tests {
                 last_refresh: now,
             });
         }
+        // The real loop of a pass, with a server that answers everything.
         let mut seen: BTreeMap<Tag, usize> = BTreeMap::new();
+        let mut stopped = BTreeSet::new();
+        let mut rep = CycleReport::default();
         for _ in 0..3 {
             let plan = lb.plan(&mut book, &me, now, false).unwrap();
-            // The own intro tag every time, and forty of the others.
-            assert_eq!(plan.lookups.len(), 1 + LOOKUPS_PER_PASS);
             assert!(matches!(plan.lookups[0].what, What::Intros));
-            assert_eq!((plan.turns, plan.turns_of), (LOOKUPS_PER_PASS, 120));
-            for l in &plan.lookups[1..] {
+            assert_eq!(plan.turns, 120);
+            let mut n = 0;
+            let (found, examined) = run_lookups(&plan, &mut stopped, &mut rep, |l| {
+                n += 1;
                 *seen.entry(l.tag).or_default() += 1;
-            }
-            book.lookup_cursor = (plan.cursor + plan.turns) % plan.turns_of;
+                Ok(Some(Vec::new()))
+            });
+            // The own intro tag every time, and forty of the others.
+            assert_eq!((n, found.len(), examined), (41, 41, LOOKUPS_PER_PASS));
+            book.lookup_cursor = (plan.cursor + examined) % plan.turns;
         }
-        // Three passes went round once: every tag exactly once.
-        assert_eq!(seen.len(), 120);
-        assert!(seen.values().all(|n| *n == 1));
-        // A pass that was cut short goes on from where it stopped.
-        let plan = lb.plan(&mut book, &me, now, false).unwrap();
-        let first = plan.lookups[1].tag;
-        book.lookup_cursor = (plan.cursor + 5) % plan.turns_of;
-        let plan = lb.plan(&mut book, &me, now, false).unwrap();
-        assert_ne!(plan.lookups[1].tag, first);
-        assert_eq!(plan.lookups[1].tag, {
-            let again = lb.plan(&mut book, &me, now, false).unwrap();
-            again.lookups[1].tag
-        });
-        // Cards that are due wait for their turn too, and are marked as
-        // read only when their turn came.
+        // Three passes went round once: every tag exactly once (the own
+        // intro tag three times).
+        assert_eq!(seen.len(), 121);
+        assert_eq!(seen.values().filter(|n| **n == 1).count(), 120);
+        assert!(rep.errors.is_empty());
+
+        // A card that is due is marked as read only when its lookup was
+        // answered, never by the plan.
         for c in book.contacts.iter_mut() {
             c.last_refresh = 0;
         }
+        // The cards' turn: they come after the 120 letter tags.
+        book.lookup_cursor = 120;
         let plan = lb.plan(&mut book, &me, now, false).unwrap();
-        assert_eq!(plan.turns_of, 150);
-        let cards = plan
-            .lookups
+        assert_eq!(plan.turns, 150);
+        assert!(book.contacts.iter().all(|c| c.last_refresh == 0));
+        let (found, examined) = run_lookups(&plan, &mut stopped, &mut rep, |l| {
+            // Cards are not answered this time; everything else is.
+            match l.what {
+                What::Card { .. } => Err(anyhow!("no answer")),
+                _ => Ok(Some(Vec::new())),
+            }
+        });
+        let cards_asked = rep.errors.len();
+        assert!(cards_asked > 0 && examined == LOOKUPS_PER_PASS);
+        lb.apply(
+            &mut book,
+            &me,
+            now,
+            &plan,
+            &[],
+            &[],
+            None,
+            &[],
+            found,
+            &mut rep,
+        );
+        assert!(book.contacts.iter().all(|c| c.last_refresh == 0));
+        let plan = lb.plan(&mut book, &me, now, true).unwrap();
+        let (found, _) = run_lookups(&plan, &mut stopped, &mut rep, |_| Ok(Some(Vec::new())));
+        let answered = found
             .iter()
-            .filter(|l| matches!(l.what, What::Card { .. }))
+            .filter(|f| matches!(f.what, What::Card { .. }))
             .count();
+        assert!(answered > 0);
+        lb.apply(
+            &mut book,
+            &me,
+            now,
+            &plan,
+            &[],
+            &[],
+            None,
+            &[],
+            found,
+            &mut rep,
+        );
         let marked = book
             .contacts
             .iter()
             .filter(|c| c.last_refresh == now)
             .count();
-        assert_eq!(cards, marked);
-        assert!(marked < 30);
+        assert_eq!(marked, answered);
+    }
+
+    #[test]
+    fn a_server_that_keeps_refusing_lookups_does_not_hold_the_turn() {
+        let dir = tempfile::tempdir().unwrap();
+        let lb = Letterbox::open(dir.path());
+        let me = Identity::generate("Me", "https://rv.example.org");
+        let now = 1_800_000_000;
+        // Sixty letters wait for receipts at a contact's server, which
+        // answers every lookup with "slow down"; ten contacts on the own
+        // server have a letter tag each.
+        let mut book = Book::default();
+        let contact = |c: u8, url: &str, send: bool| ContactRec {
+            id: hex::encode([c; 16]),
+            name: format!("contact {c}"),
+            url: url.into(),
+            tag: hex::encode([c; 16]),
+            hash: String::new(),
+            card: String::new(),
+            verified: false,
+            added: now,
+            send_secret: send.then(|| hex::encode([c; 32])),
+            recv: if send {
+                Vec::new()
+            } else {
+                vec![hex::encode([c; 32])]
+            },
+            pending: None,
+            last_refresh: now,
+        };
+        book.contacts
+            .push(contact(200, "https://busy.example.net", true));
+        for c in 0..10u8 {
+            book.contacts
+                .push(contact(c, "https://rv.example.org", false));
+        }
+        for n in 0..60u8 {
+            book.outbox.push(OutRec {
+                id: hex::encode([n; 16]),
+                kind: "letter".into(),
+                contact: hex::encode([200u8; 16]),
+                url: "https://busy.example.net".into(),
+                created: now,
+                expires: now + LETTER_TTL_SECS,
+                last_put: now,
+                fails: 0,
+                next_try: 0,
+                last_error: String::new(),
+                targets: Vec::new(),
+            });
+        }
+        let mut asked_own: BTreeMap<Tag, usize> = BTreeMap::new();
+        let mut asked_busy = 0usize;
+        // Three cycles, each of one pass (nothing new arrives).
+        for cycle in 0..3 {
+            let mut stopped = BTreeSet::new();
+            let mut rep = CycleReport::default();
+            let plan = lb.plan(&mut book, &me, now, false).unwrap();
+            assert_eq!(plan.turns, 70);
+            let (found, examined) = run_lookups(&plan, &mut stopped, &mut rep, |l| {
+                if l.url.contains("busy") {
+                    asked_busy += 1;
+                    return Ok(None);
+                }
+                if !matches!(l.what, What::Intros) {
+                    *asked_own.entry(l.tag).or_default() += 1;
+                }
+                Ok(Some(Vec::new()))
+            });
+            // The busy server was asked once and then left alone; its
+            // sixty lookups did not use up the pass, and the turn moved on
+            // past everything that was looked at.
+            assert_eq!(asked_busy, cycle + 1);
+            assert_eq!(rep.errors.len(), 1, "{:?}", rep.errors);
+            assert_eq!(examined, 70);
+            assert_eq!(found.len(), 11);
+            // What the cycle does with it.
+            book.lookup_cursor = (plan.cursor + examined) % plan.turns;
+        }
+        // Every tag on the own server was asked for in every cycle.
+        assert_eq!(asked_own.len(), 10);
+        assert!(asked_own.values().all(|n| *n == 3), "{asked_own:?}");
+    }
+
+    #[test]
+    fn a_next_try_too_far_away_counts_as_due() {
+        let now = 1_800_000_000;
+        assert!(waits(now + 1, now));
+        assert!(waits(now + RETRY_MAX_SECS, now));
+        assert!(!waits(now, now));
+        assert!(!waits(0, now));
+        assert!(!waits(now + RETRY_MAX_SECS + 1, now));
+        assert!(!waits(i64::MAX, now));
+        // In the plan: a card whose next try is a year away is put now.
+        let dir = tempfile::tempdir().unwrap();
+        let lb = Letterbox::open(dir.path());
+        let me = Identity::generate("Me", "https://rv.example.org");
+        let mut book = Book::default();
+        book.own.next_try = now + 365 * 86_400;
+        assert!(lb.plan(&mut book, &me, now, false).unwrap().card.is_some());
+        book.own.next_try = now + 600;
+        assert!(lb.plan(&mut book, &me, now, false).unwrap().card.is_none());
     }
 
     #[test]
