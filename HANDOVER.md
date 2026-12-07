@@ -25,6 +25,25 @@ organization rules, removed device) and
 a rotated secret has the engine path and `--refresh`, no UI polish); the
 Android app only gets the shared web UI and was not built or run here.
 
+## Branch `feat/android-updater` (2026-12-02)
+
+Android updates itself: `crates/varsto-cli/src/apk_update.rs` (service side:
+looks, downloads to `exports/updates`, verifies, reports; never installs),
+`apps/android/.../AppUpdater.kt` (installs through PackageInstaller after its own
+checks), UI in Settings, Updates. Channel is the user's choice (`update-channel-choice`):
+release (signed manifest + GitHub cross-check, `varsto-<v>-android.apk`) or daily (newer of the
+daily list `varsto-daily-android-debug.apk` and the fast list `varsto-fast-android-arm64.apk`,
+both daily key, trusted comment `channel:daily|fast`). The daily APK is the release-signed build
+(same cert), so it installs over releases. The fast pre-release comes from PR #172 and may not exist yet
+(a missing fast list is not an error). Android has no curl: `update.rs` `Curl` uses ureq there.
+Installed build identity: SHA-256 of the installed APK (`VARSTO_APK_PATH`, set by VarstoService).
+Not built or run here: all Kotlin (no SDK), so CI is the first compile; needs a real-device test of
+the install session, the confirmation dialog, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, the notification
+button and the service restart after `MY_PACKAGE_REPLACED` (a dataSync foreground service started from a
+receiver on Android 14/15). Rust: 16 unit tests in `apk_update.rs`. Lab run `VARSTO_ANDROID_UPDATER=1`
+exercises the routes on a desktop. Known gap: the installed build is unknown after a release/sideload
+install, so a stale daily list may be offered; the app then shows "older" and refuses.
+
 ## Branch `feat/credential-warning-all-devices` (2026-12-03)
 
 Phase 0 of `docs/plans/share-storage-to-devices.md`: the removal warning for
@@ -39,7 +58,6 @@ and the banner/row button on the Storages page; three new strings in all
 five dictionaries. Test: `tests/revocation.rs` (needs `rclone serve s3`, else
 skipped; `tests/common/s3server.rs`).
 
-=======
 ## Branch `feat/folder-network-rules` (2026-12-03)
 
 A folder's network rule is two choices, and the Android service is pinned to

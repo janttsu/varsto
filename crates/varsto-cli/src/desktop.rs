@@ -486,6 +486,18 @@ pub fn busy_with(state: &Shared) -> Option<String> {
         .and_then(|st| st.busy.as_ref().map(|b| b.why.clone()))
 }
 
+/// Why the app should not install an update now: a job (a sync, a scrub) has
+/// the engine out, or the state is not free to ask. `None`: nothing in progress.
+fn apk_busy(state: &Shared) -> Option<String> {
+    match state.try_lock() {
+        Ok(st) => st.busy.as_ref().map(|b| b.why.clone()),
+        Err(std::sync::TryLockError::Poisoned(p)) => {
+            p.into_inner().busy.as_ref().map(|b| b.why.clone())
+        }
+        Err(std::sync::TryLockError::WouldBlock) => Some("service".to_string()),
+    }
+}
+
 /// Who waits in [`wait_for`].
 #[derive(Clone, Copy)]
 enum Wait {
@@ -1940,10 +1952,42 @@ fn run_api(
     let state = &fixed.state;
     if engine_free(&method, path) {
         match (&method, path) {
+            (Method::Get, "/api/update/check") if crate::apk_update::enabled() => {
+                let mut s = crate::apk_update::status_now(&fixed.home);
+                s.busy = apk_busy(state);
+                return Ok(Ok(crate::apk_update::check_shaped(&s)));
+            }
             (Method::Get, "/api/update/check") => {
                 // Its own thread, without the state: offline it takes the
                 // connect timeout, and the answer is kept a while.
                 return Ok(crate::update::check_cached().and_then(|c| Ok(serde_json::to_value(c)?)));
+            }
+            (Method::Get, "/api/update/status") if crate::apk_update::enabled() => {
+                // The package is prepared, never installed here: the app
+                // installs it, and only while no sync has the engine out.
+                let mut s = crate::apk_update::status_now(&fixed.home);
+                s.busy = apk_busy(state);
+                return Ok(Ok(serde_json::to_value(s).unwrap_or(Value::Null)));
+            }
+            (Method::Post, "/api/update") if crate::apk_update::enabled() => {
+                let mode = match input.get("action").and_then(|a| a.as_str()) {
+                    Some("check") => crate::apk_update::Mode::Check,
+                    Some("resume") => crate::apk_update::Mode::Resume,
+                    None | Some("download") => crate::apk_update::Mode::Download,
+                    Some(other) => {
+                        return Ok(Err(anyhow!(
+                            "unknown update action {other:?} (check, download or resume)"
+                        )))
+                    }
+                };
+                return Ok(crate::apk_update::start(fixed.home.clone(), mode).map(|s| {
+                    json!({
+                        "ok": true,
+                        "started": true,
+                        "message": "looking for an update in the background; the package is only downloaded and verified here, the app installs it",
+                        "status": s,
+                    })
+                }));
             }
             (Method::Get, "/api/update/status") => {
                 return Ok(Ok(
@@ -2841,11 +2885,31 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
         (Method::Get, "/api/update/settings") => Ok(json!({
             "auto": crate::update::auto_update_enabled(&st.home),
             "installs": crate::update::can_install_by_itself(),
+            // Android: the user's channel, release or daily; the app installs.
+            "android": crate::apk_update::enabled(),
+            "channel": crate::apk_update::channel(&st.home).as_str(),
         })),
         (Method::Post, "/api/update/settings") => {
-            let on = input.get("auto").and_then(|b| b.as_bool()).unwrap_or(true);
-            crate::update::set_auto_update(&st.home, on)?;
-            Ok(json!({"ok": true, "auto": on}))
+            let mut out = json!({"ok": true});
+            if let Some(c) = input.get("channel").and_then(|c| c.as_str()) {
+                if !crate::apk_update::enabled() {
+                    bail!("the update channel is chosen on Android only");
+                }
+                let ch = crate::apk_update::Channel::parse(c)
+                    .ok_or_else(|| anyhow!("the update channel is release or daily"))?;
+                crate::apk_update::set_channel(&st.home, ch)?;
+                out["channel"] = json!(ch.as_str());
+                // The new channel is looked at now (a failure is shown in the status).
+                let _ = crate::apk_update::start(st.home.clone(), crate::apk_update::Mode::Check);
+            }
+            if let Some(on) = input.get("auto").and_then(|b| b.as_bool()) {
+                crate::update::set_auto_update(&st.home, on)?;
+                out["auto"] = json!(on);
+            } else if input.get("channel").is_none() {
+                crate::update::set_auto_update(&st.home, true)?;
+                out["auto"] = json!(true);
+            }
+            Ok(out)
         }
         // Phones make video frames with their own media framework.
         (Method::Get, "/api/thumbnails/wanted") => {

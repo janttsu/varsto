@@ -35,6 +35,8 @@ blake2 = "0.10"
 # The updater (shared by path with varsto-cli) verifies SLH-DSA signatures.
 varsto-slhdsa = { path = "../varsto-slhdsa" }
 base64 = "0.22"
+# The Android service downloads updates itself (apk_update.rs, shared with the CLI).
+ureq = "3"
 tempfile.workspace = true
 
 

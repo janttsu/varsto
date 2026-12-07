@@ -1116,7 +1116,21 @@
         <div class="card">
           <h2 class="card-title">Service</h2>
           <p class="muted small">The background service watches your folders and serves this interface on this computer only. Quitting stops syncing until Varsto is started again.</p>
-          <label class="inline"><input id="auto-update" type="checkbox"> Check for updates every day</label>
+          <div id="update-android" class="hidden">
+            <h3 class="card-title">Updates</h3>
+            <label class="inline">Update channel
+              <select id="update-channel"><option value="release">Release</option><option value="daily">Daily</option></select>
+            </label>
+            <p class="muted small">Release: the tested versions, checked every six hours.</p>
+            <p class="muted small">Daily: the newest test builds, checked every half hour. They may be unstable.</p>
+            <dl class="small" id="update-lines"></dl>
+            <p class="small" id="update-state"></p>
+            <div class="actions">
+              <button id="update-check" type="button" class="secondary">Check now</button>
+              <button id="update-go" type="button" class="hidden">Install update</button>
+            </div>
+          </div>
+          <label class="inline"><input id="auto-update" type="checkbox"> <span id="auto-update-label">Check for updates every day</span></label>
           <p class="muted small" id="auto-update-note">Where Varsto can install a new version by itself (Windows) it does, after checking the Varsto release signature; elsewhere it tells you.</p>
           <div class="actions"><button id="quit" type="button" class="secondary danger"><svg class="icon"><use href="#i-power"/></svg>Quit Varsto</button></div>
         </div>
