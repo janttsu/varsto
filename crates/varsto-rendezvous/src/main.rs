@@ -93,10 +93,10 @@ struct Args {
     #[arg(long, env = "VARSTO_RV_MAX_CARD_BYTES", default_value_t = Config::default().max_card_bytes)]
     max_card_bytes: usize,
     /// Do not offer the relay.
-    #[arg(long, env = "VARSTO_RV_NO_RELAY")]
+    #[arg(long, env = "VARSTO_RV_NO_RELAY", value_parser = clap::builder::FalseyValueParser::new())]
     no_relay: bool,
     /// Ignore X-Forwarded-For even from a proxy on loopback.
-    #[arg(long, env = "VARSTO_RV_NO_TRUST_PROXY")]
+    #[arg(long, env = "VARSTO_RV_NO_TRUST_PROXY", value_parser = clap::builder::FalseyValueParser::new())]
     no_trust_proxy: bool,
     /// The address of a reverse proxy that is not on loopback (another
     /// host, a container network): its last X-Forwarded-For entry is the
@@ -249,4 +249,35 @@ fn main() -> anyhow::Result<()> {
         log::info!("stopped");
         anyhow::Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn the_switches_are_plain_flags_and_falsey_values_mean_off() {
+        // On the command line they are flags as before.
+        let a = Args::try_parse_from(["varsto-rendezvous"]).unwrap();
+        assert!(!a.no_trust_proxy && !a.no_relay);
+        let a =
+            Args::try_parse_from(["varsto-rendezvous", "--no-trust-proxy", "--no-relay"]).unwrap();
+        assert!(a.no_trust_proxy && a.no_relay);
+        // From the environment file: the values `deploy.sh` takes for
+        // "no" are the ones the server takes for "no", and nothing is an
+        // error.
+        use clap::builder::TypedValueParser;
+        let p = clap::builder::FalseyValueParser::new();
+        let cmd = clap::Command::new("t");
+        let read = |v: &str| p.parse_ref(&cmd, None, std::ffi::OsStr::new(v)).unwrap();
+        for off in [
+            "", "0", "n", "no", "f", "false", "off", "FALSE", "Off", "No",
+        ] {
+            assert!(!read(off), "{off:?}");
+        }
+        for on in ["1", "true", "yes", "on", "y", "anything"] {
+            assert!(read(on), "{on:?}");
+        }
+    }
 }

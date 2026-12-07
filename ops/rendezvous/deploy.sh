@@ -70,7 +70,7 @@ ssh "$host" bash -s <<'EOS'
 set -euo pipefail
 f=~/.config/varsto-rendezvous.env
 [ -f "$f" ] || exit 0
-last() { sed -n "s/^[[:space:]]*$1=//p" "$f" | tail -n 1 | tr -d "\"' \t" | tr '[:upper:]' '[:lower:]'; }
+last() { sed -n "s/^[[:space:]]*$1=//p" "$f" | tail -n 1 | tr -d "\"' \t\r" | tr '[:upper:]' '[:lower:]'; }
 case "$(last VARSTO_RV_NO_TRUST_PROXY)" in
   ""|0|n|no|f|false|off) exit 0 ;;   # not set, or set to a value that means no
 esac
