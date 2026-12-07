@@ -25,7 +25,7 @@ Format 3 beskrivs i avsnitt 77 i specifikationen och i designdokumentet för for
 
 - Liggaren listar inte längre varje block. Den gör anspråk på paket av några fasta storlekar (256 KiB till 64 MiB, utfyllda), så en lagringsplats ser storleksklasser och inte hur många block eller filer det finns.
 - Varje publicerat objekt utom ett paket är en signerad post som namnger nyckeln den är förseglad med. Fillistor, papperskorgslistor och ögonblicksbilder är en bas plus små deltan, och varje mapp har en signerad blockkarta per skrivande enhet.
-- En mappnyckel når en enhet bara som en beviljad åtkomst som en ägare har godkänt. En enhet som ansluter med valvorden ser mappnamn och har inget innehåll; den ber med `varsto folder request`, en ägare jämför sex ord som visas på båda enheterna och godkänner med `varsto folder approve` (också `requests`, `deny`, `members`, `role`). Bakgrundstjänsten godkänner aldrig. Gränssnittet har kortet Åtkomst till mappar på sidan Filer.
+- En mappnyckel når en enhet bara som ett beviljande som en ägare har godkänt. En enhet som ansluter med valvorden ser mappnamn och har inget innehåll; den ber med `varsto folder request`, en ägare jämför sex ord som visas på båda enheterna och godkänner med `varsto folder approve` (också `requests`, `deny`, `members`, `role`). Bakgrundstjänsten godkänner aldrig. Gränssnittet har kortet Åtkomst till mappar på sidan Filer.
 - Varje epok av mappnyckeln har en återställningskopia under återställningsorden. `varsto folder add` gör den, `varsto recovery escrow` skriver en som saknas senare, och `varsto status` varnar tills dess. `varsto join --recovery-words` öppnar varje mapp som har en återställningskopia.
 - Peers talar bara TLS, med token bundna till anslutningen, och jämför liggarens huvuden, så en lagringsplats som undanhåller eller rullar tillbaka batcher upptäcks, och sidan Hjälp och en avisering säger det.
 - Att ta bort en enhet gäller nu på riktigt: en återkallad enhet får inte nästa mappnyckel, och dess poster slutar räknas vid borttagningen.
@@ -45,8 +45,8 @@ Enheter kan hitta varandra över nätverk via en valfri mötestjänst, som stand
 
 ## Importer
 
-- En sida Import för varje källa (en mapp eller disk, ett git-annex-arkiv, en molnlagring via rclone, en torrent, YouTube), med en lista över importer som pågår.
-- `varsto import torrent` importerar torrentfiler som är större än disken i omgångar som håller en reserv för ledigt utrymme; en fil lämnar nedladdningsdisken först när dess block finns på en lagringsplats och mappens lagringsregel uppfylls.
+- En sida Import för varje källa (en mapp eller disk, ett git-annex-repository, en molnlagring via rclone, en torrent, YouTube), med en lista över importer som pågår.
+- `varsto import torrent` importerar torrents som är större än disken i omgångar som håller en reserv för ledigt utrymme; en fil lämnar nedladdningsdisken först när dess block finns på en lagringsplats och mappens lagringsregel uppfylls.
 - `varsto import youtube` arkiverar kanaler, spellistor och videor till mappar med yt-dlp, med varsamma standardvärden och en reserv för ledigt utrymme.
 
 ## Diskar och servrar
@@ -57,13 +57,13 @@ Enheter kan hitta varandra över nätverk via en valfri mötestjänst, som stand
 
 ## Fixar och härdning
 
-- En hämtning skriver inte längre över en fil som redigerats efter avläsningen, och en trasig fil stoppar inte längre en mapps hämtning eller sändning. En oläsbar fil eller katalog räknas i stället för att få filerna under den att se raderade ut.
+- En hämtning skriver inte längre över en fil som redigerats efter genomsökningen, och en trasig fil stoppar inte längre en mapps hämtning eller sändning. En oläsbar fil eller katalog räknas i stället för att få filerna under den att se raderade ut.
 - Medlemskap: borttagning av en enhet gäller för den som ansluter senare och för mappar som inte nycklades om, och bara en administratörs epok, återkallelse eller raderingsorder antas.
 - Tömning, borttagning av en lagringsplats och uppstädningen efter att en disk satts i behåller varje paket som kan vara den enda kopian. Reparation, sändning efter en saknad batch och anslutning efter frånkoppling är rättade.
 - Intervalläsningar mot S3 får inte längre `fsck` att kalla varje paket för kort.
 - Visualiseringen visar en notis om laddning eller en notis om tomt valv i stället för exempelscenen, och miniatyrer syns på sidan.
-- TLS-handskakningar har en tidsgräns som håller, och en adress kan ha högst 64 oavslutade. En lokal klient som har fastnat kan inte längre frysa det lokala API:t. Mötestjänstens server har en gräns per förfrågningsklass och begränsat minne för uppslag. Sårbarhetsråd som `cargo audit` rapporterar är åtgärdade.
-- GitHub-arbetsflödena körs med enbart läsrättigheter utom där de publicerar.
+- TLS-handskakningar har en tidsgräns som håller, och en adress kan ha högst 64 oavslutade. En lokal klient som har fastnat kan inte längre frysa det lokala API:t. Mötestjänstens server har en gräns per förfrågningsklass och begränsat minne för uppslag. Säkerhetsvarningar för beroenden som `cargo audit` rapporterar är åtgärdade.
+- GitHub-arbetsflödena körs med enbart läsbehörighet utom där de publicerar.
 
 ## Kompatibilitet
 
