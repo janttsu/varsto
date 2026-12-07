@@ -103,8 +103,8 @@ The server also keeps three kinds of slot for letters ([api-letters.md](api-lett
 
 | Kind | What | Slots per tag, size | Lives | Who may write |
 | --- | --- | --- | --- | --- |
-| `peer` | a device of a vault | 64, 64 KiB | 48 h | anyone with a key (first writer owns the slot) |
-| `pair` | a pairing offer | 1 | 10 min | the same |
+| `peer` | a device of a vault | 64, 128 KiB | 48 h | anyone with a key (first writer owns the slot) |
+| `pair` | a pairing offer | 1, 128 KiB | 10 min | the same |
 | `card` | a person's contact card | 1, 64 KiB | 48 h (the owner renews it every 6 h) | only the key the tag is derived from |
 | `letter_intro` | a stranger's first contact, under a public tag | 32, 16 KiB | 48 h | anyone with a key |
 | `letter` | a letter or a receipt between two people | 16, 96 KiB | 7 days | only the key the tag is derived from |
@@ -117,7 +117,7 @@ The rule when something is over: **a put never costs another key a slot.** A key
 
 What that rule costs, so you know what you run:
 
-- **A full pool refuses new people.** Someone who writes from enough addresses to hold a whole pool inside the shares (eight IPv4 /24s with two addresses each, or four IPv6 /32s) can fill it and keep it full by writing its slots again before they run out. Nobody who already has a card or a letter there loses it, and they can renew it; newcomers get `full`. The `stats` line in the log shows the pools (`cards=`, `card_bytes=held/cap`, `letters=held/cap`, `letter_bytes=held/cap`): a pool that sits at its cap while `refused` grows is the sign. What you can do: raise `--max-card-bytes` or `--max-letter-bytes` (room for more honest slots; the shares are fractions, so the squatter gets more too), lower `--rate-put` (slower to fill and to renew), block the networks at your reverse proxy, or restart the service (it forgets everything; honest clients put their slots again within minutes to hours).
+- **A full pool refuses new people.** Someone who writes from enough addresses to hold a whole pool inside the shares (eight IPv4 /24s with two addresses each, or four IPv6 /32s) can fill it and keep it full by writing its slots again before they run out. Nobody who already has a card or a letter there loses it, and they can renew it; newcomers get `full`. The `stats` line in the log shows the pools (`cards=`, `card_bytes=held/cap`, `letters=held/cap`, `letter_bytes=held/cap`): a pool that sits at its cap while `refused` grows is the sign. What you can do: raise `--max-card-bytes` or `--max-letter-bytes` (room for more honest slots; the shares are fractions, so the squatter gets more too), block the networks at your reverse proxy, or restart the service (it forgets everything; honest clients put their slots again within minutes to hours).
 - **Neighbours share a quota.** People behind one address (a NAT, a VPN exit), in one IPv4 /24 or in one IPv6 /48 or /32 hold at most that group's share together. One of them who fills it gets the others refused `full` until its slots run out; it cannot make them lose what they have. Users of carrier-grade NAT and of popular VPNs are the ones this reaches.
 - **The card pool is a hard cap.** About 8000 cards at the default; then new cards are refused. Raise `--max-card-bytes` for a larger service (and `MemoryMax` with it, see [Memory and capacity](#memory-and-capacity)).
 
@@ -246,7 +246,7 @@ service and are far above what a household needs):
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--rate-put`, `--rate-lookup` | 60, 120 | writes and lookups per client address |
-| `--rate-tag-put` | 120 | writes per tag and kind of slot, so one vault cannot starve the rest and a letter slot under a vault's tag does not spend the vault's budget; counted only for writes whose signature verified, so a stranger cannot spend a tag's budget. Lookups have no budget per tag (they need no key), only per address |
+| `--rate-tag-put` | 120 | writes per tag and kind of slot, so one vault cannot starve the rest and a letter slot under a vault's tag does not spend the vault's budget; counted only for writes whose signature verified, so nobody without a key that may write there can spend the budget of a `card` or `letter` tag. A `peer`, `pair` or `letter_intro` tag takes writes from any key, so anyone who knows such a tag can spend its budget of that kind (for an intro tag: delay other people's first letters to that person, which their Varsto puts again later). Lookups have no budget per tag (they need no key), only per address |
 | `--rate-control` | 20 | control connections opened per address |
 | `--rate-coordinate` | 60 | punch and relay requests per address (and per tag) |
 | `--rate-udp` | 600 | observe datagrams per address |
@@ -438,7 +438,7 @@ to them; the paragraph above is a good start.
 
 Everything is in memory with a hard bound:
 
-- a slot costs its sealed record (usually 1 to 2 kB, at most 64 kB) plus
+- a slot costs its sealed record (usually 1 to 2 kB, at most 128 KiB) plus
   about 200 bytes; `--max-slots` and `--max-bytes` stop growth (refused
   `unavailable`). A vault with 5 devices is 5 slots; peer records expire
   after 48 h without a refresh;
@@ -448,8 +448,10 @@ Everything is in memory with a hard bound:
   see the letters section above;
 - so the blobs take at most `--max-bytes` + `--max-letter-bytes` +
   `--max-card-bytes`: 768 MiB at the defaults. Keep the unit's `MemoryMax`
-  at that sum plus a half (1536M in the example unit is twice the defaults' 768 MiB; control
-  connections and relay buffers come on top, see the next items). If you
+  at twice that sum (1536M in the example unit for the defaults' 768 MiB);
+  the other half is for the slots' bookkeeping, the control connections and
+  the relay buffers of the next items, which at their own caps
+  (`--max-controls 50000`) can need more than that. If you
   raise a pool, raise `MemoryMax` by the same amount: the kernel kills a
   service that passes it, and everything it held is gone;
 - an open control connection costs a few tens of kB (socket buffers and a
