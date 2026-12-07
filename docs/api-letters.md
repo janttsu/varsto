@@ -42,9 +42,9 @@ The service listens on `127.0.0.1` on the port in `service.json` in the Varsto h
 
 | Method and path | Body or query | Answer |
 |---|---|---|
-| `GET /api/contacts/card` | | your card: `name`, `code`, `link`, `words`, `devices`, `published` |
+| `GET /api/contacts/card` | | your card: `name`, `code`, `link`, `words`, `devices`, `published`, and when the last put of the card failed `last_error` (`full`: the server has no room; `rate_limited`; `unreachable`; or another refusal code of the server) with `next_try_utc` |
 | `POST /api/contacts/card` | `{"name"}` | the card |
-| `GET /api/contacts` | | contacts: `id`, `name`, `state` (`unverified`/`verified`), `words`, `intro`, `receiving`, `card_changed` |
+| `GET /api/contacts` | | contacts: `id`, `name`, `state` (`unverified`/`verified`), `words`, `intro`, `receiving`, `card_changed`, and while the first letter to the contact waits because its put failed `intro_error` with `intro_next_try_utc` |
 | `POST /api/contacts` | `{"code", "name"?}` | the new contact |
 | `POST /api/contacts/verify` | `{"contact", "confirmed": true}` or `{"contact", "words"}` | the contact |
 | `POST /api/contacts/rename` | `{"contact", "name"}` | the contact |
@@ -63,7 +63,9 @@ The service listens on `127.0.0.1` on the port in `service.json` in the Varsto h
 | `POST /api/letters/sync` | `{"force"?}` | what the cycle did: `put`, `intros`, `letters`, `quarantined`, `delivered`, `refused`, `errors` |
 | `GET /api/letters/wait` | `?since=N&timeout=S` | long poll: `{"events", "changed", "unread", "quarantined"}` |
 
-A letter has `id`, `place` (`inbox`, `sent`, `held`), `contact`, `contact_name`, `sent_utc`, `received_utc`, `unread`, `format` (`text/plain` or `text/x-varsto-html`), `body` (as sanitised), `text` (without markup) and, for sent letters, `status` (`queued`, `delivered`, `expired`).
+A letter has `id`, `place` (`inbox`, `sent`, `held`), `contact`, `contact_name`, `sent_utc`, `received_utc`, `unread`, `format` (`text/plain` or `text/x-varsto-html`), `body` (as sanitised), `text` (without markup) and, for sent letters, `status` (`queued`, `delivered`, `expired`). A queued letter whose last put failed also has `last_error` (as on the card: `full`, `rate_limited`, `unreachable` or another refusal code of the server) and `next_try_utc`.
+
+A put that fails is tried again after 3 minutes, then after twice as long each time, up to an hour; `POST /api/letters/sync` with `{"force": true}` (`varsto letter sync --force`) tries at once. `full` means the contact's server (for a letter) or your own (for the card) has no room for it now: nothing is lost on your side, and Varsto keeps trying for the seven days a letter lives.
 
 ### Waiting for a letter
 
