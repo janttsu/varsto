@@ -8778,21 +8778,82 @@ impl Engine {
         self.config.credential_rotation.iter().cloned().collect()
     }
 
-    /// Every storage of this device is marked: a removed device could have
-    /// copied its credentials and can still delete ciphertext until they
-    /// are replaced at the provider.
+    /// Whether Varsto holds credentials for the storage: an S3 secret
+    /// access key. A directory, a disk pool and an rclone remote (which
+    /// keeps its credentials in rclone's own configuration) have none.
+    pub(crate) fn storage_has_credentials(spec: &StorageSpec) -> bool {
+        matches!(spec, StorageSpec::S3 { .. })
+    }
+
+    /// Every storage of this device that has credentials is marked: a
+    /// removed device could have copied them (at pairing, or from a share)
+    /// and can still delete ciphertext until they are replaced at the
+    /// provider.
     pub(super) fn note_credential_rotation(&mut self) -> Result<()> {
         let mut changed = false;
         for spec in &self.config.storages {
-            changed |= self
-                .config
-                .credential_rotation
-                .insert(spec.name().to_string());
+            if Self::storage_has_credentials(spec) {
+                changed |= self
+                    .config
+                    .credential_rotation
+                    .insert(spec.name().to_string());
+            }
         }
         if changed {
             self.config.save(&self.home)?;
         }
         Ok(())
+    }
+
+    /// Remember that `removed` devices were seen as removed, so that the
+    /// next look at the registry does not mark again what the user has
+    /// already replaced.
+    pub(super) fn remember_revocations(&mut self, removed: &[crate::record::Id16]) -> Result<()> {
+        let seen = self
+            .config
+            .revocations_seen
+            .get_or_insert_with(Default::default);
+        let before = seen.len();
+        seen.extend(removed.iter().map(hex::encode));
+        seen.extend(self.f3.members.revoked.iter().map(hex::encode));
+        if seen.len() != before {
+            self.config.save(&self.home)?;
+        }
+        Ok(())
+    }
+
+    /// A device removed by another device: every device that still holds
+    /// the vault marks its credentialed storages, not only the one that
+    /// issued the removal (the removed device may hold credentials the
+    /// remover never had). The removals present at the first look are the
+    /// baseline and mark nothing.
+    pub(super) fn note_remote_revocations(&mut self) {
+        if self.vault.member {
+            return;
+        }
+        let me = self.me3();
+        if self.f3.members.revoked.contains(&me) {
+            return;
+        }
+        let now: BTreeSet<String> = self.f3.members.revoked.iter().map(hex::encode).collect();
+        let result = match &self.config.revocations_seen {
+            None => {
+                self.config.revocations_seen = Some(now);
+                self.config.save(&self.home)
+            }
+            Some(seen) if now.is_subset(seen) => return,
+            Some(_) => {
+                let r = self.note_credential_rotation();
+                self.config
+                    .revocations_seen
+                    .get_or_insert_with(Default::default)
+                    .extend(now);
+                r.and_then(|()| self.config.save(&self.home))
+            }
+        };
+        if let Err(e) = result {
+            log::warn!("a device was removed, but the credential reminder was not saved: {e:#}");
+        }
     }
 
     /// The user has replaced the credentials of `name` at the provider.
