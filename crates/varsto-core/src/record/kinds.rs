@@ -57,6 +57,11 @@ pub enum Kind {
     /// Another device's counter-signature over a rotation record: the
     /// anchor a thief holding only the retired key cannot forge.
     DeviceKeyEndorse = 32,
+    /// What a device asks of another to be given a storage, and what a
+    /// device offers (`storage_share`).
+    StorageRequest = 40,
+    /// The answer: a storage's credentials sealed to the asking device.
+    StorageGrant = 41,
 }
 
 /// One segment of a stream's storage path.
@@ -78,7 +83,7 @@ enum Seg {
 use Seg::*;
 
 impl Kind {
-    pub const ALL: [Kind; 32] = [
+    pub const ALL: [Kind; 34] = [
         Kind::Manifest,
         Kind::BlockMap,
         Kind::Trash,
@@ -111,6 +116,8 @@ impl Kind {
         Kind::ImportRemote,
         Kind::DeviceKey,
         Kind::DeviceKeyEndorse,
+        Kind::StorageRequest,
+        Kind::StorageGrant,
     ];
 
     pub fn code(self) -> u8 {
@@ -156,6 +163,8 @@ impl Kind {
             Kind::ImportRemote => "import-remote",
             Kind::DeviceKey => "device-key",
             Kind::DeviceKeyEndorse => "device-key-endorsement",
+            Kind::StorageRequest => "storage-request",
+            Kind::StorageGrant => "storage-grant",
         }
     }
 
@@ -222,6 +231,8 @@ impl Kind {
             Kind::ImportRemote => &[Lit("vault"), Lit("import-remote"), Device],
             Kind::DeviceKey => &[Lit("vault"), Lit("device-keys"), Device],
             Kind::DeviceKeyEndorse => &[Lit("vault"), Lit("device-key-endorsements"), Device],
+            Kind::StorageRequest => &[Lit("vault"), Lit("storage-requests"), Device],
+            Kind::StorageGrant => &[Lit("vault"), Lit("storage-grants"), Recipient, Device],
         }
     }
 
@@ -267,7 +278,8 @@ impl Kind {
                 | Kind::Mailbox
                 | Kind::ImportRemote
                 | Kind::DeviceKey
-                | Kind::DeviceKeyEndorse,
+                | Kind::DeviceKeyEndorse
+                | Kind::StorageRequest,
                 KeyId::Registry(_),
             ) => zero,
             (Kind::Strongroom, KeyId::Registry(_)) => !zero,
@@ -275,7 +287,7 @@ impl Kind {
             (Kind::Request, KeyId::None) => true,
             (Kind::Revocation, KeyId::Registry(0)) => true,
             (Kind::Epoch, KeyId::Epoch(_)) => zero,
-            (Kind::Grant | Kind::Letter, KeyId::Kem(_)) => true,
+            (Kind::Grant | Kind::Letter | Kind::StorageGrant, KeyId::Kem(_)) => true,
             (Kind::Checkpoint, KeyId::Ledger(_)) => zero,
             (Kind::Batch, KeyId::Ledger(_) | KeyId::Replica) => zero,
             (Kind::Batch, KeyId::ShareLedger { folder, .. }) => folder == scope,
