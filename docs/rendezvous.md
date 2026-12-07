@@ -101,7 +101,7 @@ keeps nothing on disk, logs no tags or addresses, and has no accounts.
 
 The server also keeps three kinds of slot for letters ([api-letters.md](api-letters.md), spec section 93): `card` (a person's contact card, one slot under a tag bound to the owner's key), `letter_intro` (a public intro tag with 32 slots of at most 16 KiB, the one that arrived first replaced by a new one, 48 hours) and `letter` (a pairwise letter or receipt tag, 16 slots of at most 96 KiB, seven days). A tag of the kinds `card` and `letter` accepts writes only from the key its name is derived from, so nobody can fill another person's tag. A tag is one tag per kind: every request names the kind it means, so a letter slot under some tag never hides or replaces a device's or a pairing's slot under the same tag.
 
-Letter slots have memory of their own, apart from the devices' slots and from each other: cards (`--max-card-bytes`, default 32 MiB) and intros, letters and receipts (`--max-letter-bytes`, default 128 MiB). A slot counts for at least 16 KiB (card) or 4 KiB (the others). Within a pool one key may hold 1/16, one client address (IPv6: one /64) 1/16, one IPv4 /24 or IPv6 /48 1/8 and one IPv6 /32 1/4. A key over its share loses its own oldest slots; an address or network over its share is refused (`full`) once the writer has no older slots of its own to give up, and never costs another key a slot. When a pool is full, the address group holding the most pays with the slot that arrived first, the writer's own group before any other, and a writer never pushes out a holder that is not bigger than itself: if there is none, the put is refused with `full` (HTTP 507) and the sender tries again later. Order is always the order of arrival at the server, never the time a client states. These shares only mean something when the server sees real client addresses: read [Behind a reverse proxy](#behind-a-reverse-proxy) below. Like everything here it is held in memory only: a restart empties it, and the senders put their slots again.
+Letter slots have memory of their own, apart from the devices' slots and from each other: cards (`--max-card-bytes`, default 128 MiB, which is room for about 8000 cards: a full card pool refuses new people rather than drop anyone's card, so raise it for a larger service) and intros, letters and receipts (`--max-letter-bytes`, default 128 MiB). A slot counts for at least 16 KiB (card) or 4 KiB (the others). Within a pool one key may hold 1/16, one client address (IPv6: one /64) 1/16, one IPv4 /24 or IPv6 /48 1/8 and one IPv6 /32 1/4. A key over its share loses its own oldest slots; an address or network over its share is refused (`full`) once the writer has no older slots of its own to give up, and never costs another key a slot. When a pool is full, the address group holding the most pays with the slot that arrived first, the writer's own group before any other, and a writer never pushes out a holder that is not bigger than itself: if there is none, the put is refused with `full` (HTTP 507) and the sender tries again later. Order is always the order of arrival at the server, never the time a client states. These shares only mean something when the server sees real client addresses: read [Behind a reverse proxy](#behind-a-reverse-proxy) below. Like everything here it is held in memory only: a restart empties it, and the senders put their slots again.
 
 ## Pairing across networks
 
@@ -215,7 +215,7 @@ varsto-rendezvous --listen 127.0.0.1:8790 --udp 0.0.0.0:3334 \
     [--rate-control 20] [--rate-tag-put 120] \
     [--max-controls 50000] [--max-controls-per-ip 32] \
     [--max-slots 200000] [--max-bytes 1073741824] \
-    [--max-letter-bytes 134217728] [--max-card-bytes 33554432] \
+    [--max-letter-bytes 134217728] [--max-card-bytes 134217728] \
     [--no-trust-proxy] [--trusted-proxy 192.0.2.10,2001:db8::10] [--grace 5] [--log info] [--stats-every 600]
 varsto-rendezvous --self-test
 ```
@@ -237,7 +237,7 @@ service and are far above what a household needs):
 | `--relay-per-tag`, `--max-relays` | 4, 1000 | sessions at once per vault and in all |
 | `--max-controls`, `--max-controls-per-ip` | 50000, 32 | open control connections |
 | `--max-slots`, `--max-bytes` | 200000, 1 GiB | memory bounds of the registry; past them new slots are refused `unavailable` |
-| `--max-letter-bytes`, `--max-card-bytes` | 128 MiB, 32 MiB | memory for intros, letters and receipts, and for contact cards; each apart from the slots above |
+| `--max-letter-bytes`, `--max-card-bytes` | 128 MiB, 128 MiB | memory for intros, letters and receipts, and for contact cards; each apart from the slots above |
 | `--trusted-proxy` | none | addresses of reverse proxies on other hosts whose `X-Forwarded-For` is believed |
 
 IPv6 clients are counted by their /64. A refused request is answered `429`
@@ -407,8 +407,7 @@ Everything is in memory with a hard bound:
   about 200 bytes; `--max-slots` and `--max-bytes` stop growth (refused
   `unavailable`). A vault with 5 devices is 5 slots; peer records expire
   after 48 h without a refresh;
-- letter slots live in two pools beside that, `--max-card-bytes` (32 MiB)
-  and `--max-letter-bytes` (128 MiB), which also bound their number (a slot
+- letter slots live in two pools beside that, `--max-card-bytes` and `--max-letter-bytes` (128 MiB each), which also bound their number (a slot
   counts for at least 16 KiB or 4 KiB); a full pool refuses with `full` or
   drops the biggest holder's oldest slot, see the letters section above;
 - an open control connection costs a few tens of kB (socket buffers and a
@@ -445,9 +444,11 @@ curl -s https://rv.example.org/info
 Connected devices reconnect within seconds (5 s, then up to 5 min if the
 service stays away) and republish their records; relayed sessions in
 flight are cut and the apps retry through the route list. The wire format is
-versioned (`v` in every message); a server answers an unknown version with
-`version`, and old and new apps keep working against a newer server because
-fields are only ever added. If you roll back, no data has to be migrated.
+versioned (`v` in every message) and a server answers another version with
+`version`. Version 3 (every request names its kind of slot) is not compatible
+with version 2 either way: update the server and the apps together; an app
+of the other version finds no devices through the service until then, and
+syncs through the local network and the storages meanwhile. If you roll back, no data has to be migrated.
 
 ## Troubleshooting
 

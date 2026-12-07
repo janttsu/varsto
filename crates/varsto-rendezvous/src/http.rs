@@ -340,14 +340,20 @@ fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.rsplit(',').next())
         .and_then(|v| v.trim().parse::<IpAddr>().ok());
-    let trusted = (shared.cfg.trust_proxy && peer.ip().is_loopback())
-        || shared.cfg.trusted_proxies.contains(&peer.ip());
+    // A dual-stack listener reports an IPv4 peer as `::ffff:a.b.c.d`.
+    let peer_ip = peer.ip().to_canonical();
+    let trusted = (shared.cfg.trust_proxy && peer_ip.is_loopback())
+        || shared
+            .cfg
+            .trusted_proxies
+            .iter()
+            .any(|p| p.to_canonical() == peer_ip);
     if trusted {
         if let Some(ip) = forwarded {
-            return ip;
+            return ip.to_canonical();
         }
     } else if forwarded.is_some()
-        && (is_private(peer.ip()) || peer.ip().is_loopback())
+        && (is_private(peer_ip) || peer_ip.is_loopback())
         && !shared.proxy_warned.swap(true, Ordering::Relaxed)
     {
         log::error!(
@@ -355,11 +361,11 @@ fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
              every client counts as ONE address, so one client can use up the quotas and \
              rate limits of all. Start the server with --trusted-proxy {} (or run the proxy \
              on the same host and connect over loopback)",
-            peer.ip(),
-            peer.ip()
+            peer_ip,
+            peer_ip
         );
     }
-    peer.ip()
+    peer_ip
 }
 
 fn limited(shared: &Shared, class: Class, ip: IpAddr) -> bool {

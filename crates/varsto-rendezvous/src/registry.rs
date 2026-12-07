@@ -141,7 +141,7 @@ impl Pool {
 /// Default memory of the letter pool (intros, letters, receipts).
 pub const DEFAULT_MAX_LETTER_BYTES: usize = 128 * 1024 * 1024;
 /// Default memory of the card pool.
-pub const DEFAULT_MAX_CARD_BYTES: usize = 32 * 1024 * 1024;
+pub const DEFAULT_MAX_CARD_BYTES: usize = 128 * 1024 * 1024;
 /// A card counts for at least this much: a one-device card is about
 /// 10 KiB, so every such card weighs the same and a smaller blob written
 /// by a flood of addresses never makes an honest card "the biggest".
