@@ -198,7 +198,7 @@ fn message_send_takes_a_full_size_letter_from_a_file_or_standard_input() {
     // The inbox is listed by the second a letter was sent in, so letters sent
     // within the same second may come in either order: look for the letter.
     assert!(
-        got.iter().any(|t| *t == exact),
+        got.contains(&exact),
         "the full-size letter is not in the inbox"
     );
 }
