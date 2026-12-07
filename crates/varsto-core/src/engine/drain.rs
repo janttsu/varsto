@@ -4,26 +4,50 @@
 //! and 77.9).
 //!
 //! Starting a drain publishes it with the storage's shared settings
-//! (`quotas`), so no device writes new blocks there any more; the storage
-//! stays readable. The device that started it (the driver) then works
-//! through the packs the ledger shows held on the storage
+//! (`quotas`), so no device writes new blocks there any more and the
+//! folders' placement leaves it out (`data_moves::WriteTargets`); the
+//! storage stays readable. The device that started it (the driver) then
+//! works through the packs the ledger shows held on the storage
 //! (`storages3::drain`), in runs (the service runs one after every sync),
-//! within a daily budget of bytes copied:
+//! within a daily budget of bytes downloaded. A drain downloads as little
+//! as it can; per pack the order of preference is:
 //!
-//! 1. Packs whose blocks already have the copies they need elsewhere come
-//!    first: they only have to be dropped. Then the others.
-//! 2. For each pack, the copies its blocks keep without this storage: the
-//!    folder's placement says which storages take the folder's blocks
-//!    (storages being drained and storages at their quota excepted), and
-//!    the copies dropping this one leaves must still meet the folder's
-//!    policy as far as the copies met it before (its minimum count and
-//!    per-place minimums, capped at what was there). A block is never left
-//!    without a copy. Missing copies are whole copies of the pack onto the
-//!    folder's other storages, read back and checked against the pack id
-//!    (a cold target is checked by name only).
-//! 3. Only then is the pack recorded as dropped (`pack_dropped`, sealed and
-//!    pushed) and deleted from the storage. A pack whose blocks' policy
-//!    cannot be met elsewhere stays, and the drain reports what is missing.
+//! 1. Drop only. The pack's blocks already have the copies they need
+//!    elsewhere: no bytes move. These packs go first and in every run, as
+//!    copies appear.
+//! 2. Upload first. The blocks the other storages lack are produced from
+//!    local files: a run first pushes this device's folders (the ordinary
+//!    upload of a sync, which writes every block of a current file that a
+//!    wanted storage lacks, the replacement storage included), and every
+//!    other device's sync round does the same for what it holds (the
+//!    manifests' `held` flags say who can). Nothing is downloaded. A pack
+//!    whose missing blocks another device holds waits for that device
+//!    ("waiting for uploads") and becomes a drop when the copies appear. The
+//!    driver does not read such a pack from the storage while the wait lasts;
+//!    it ends when no copy has appeared and no pack has left the storage
+//!    for `UPLOAD_GRACE_SECS` (a device that is away), and the pack then
+//!    takes the next way.
+//! 3. Download. Only a pack with a block no device can produce (selective
+//!    sync, the files gone, a version only the history or the trash keeps,
+//!    a pack the block map does not explain) is copied whole: read from
+//!    the cheapest holder (known egress prices, free first; without prices
+//!    the old order: another storage that holds it, then this one), checked
+//!    against the pack id, written to the folder's other storages and read
+//!    back (a cold target is checked by name only). Bytes read are counted
+//!    and bounded by the daily budget.
+//!
+//! For every pack the copies its blocks keep without this storage are
+//! worked out the same way: the folder's placement says which storages take
+//! the folder's blocks (storages being drained and storages at their quota
+//! excepted), and the copies dropping this one leaves must still meet the
+//! folder's policy as far as the copies met it before (its minimum count
+//! and per-place minimums, capped at what was there). A block is never left
+//! without a copy.
+//!
+//! A pack is recorded as dropped (`pack_dropped`, sealed and pushed) and
+//! deleted from the storage only when those copies are there. A pack whose
+//! blocks' policy cannot be met elsewhere stays, and the drain reports what
+//! is missing.
 //! 4. When the storage holds no pack, every record, ledger batch, manifest
 //!    and thumbnail there is copied to the other storages that hold
 //!    records, and the drain is published as finished ("drained"): no device
@@ -46,6 +70,9 @@ const DRAIN_GROUP: usize = 16;
 const REASONS: usize = 10;
 /// Local progress of the drains this device drives.
 const STATE_FILE: &str = "drains.json";
+/// How long packs wait for other devices' uploads when nothing moves (no
+/// pack leaves the storage) before they are downloaded instead.
+pub const UPLOAD_GRACE_SECS: i64 = 3 * 86_400;
 /// The service's share per run (the daily budget applies as well).
 pub const SERVICE_RUN_BYTES: u64 = 2 << 30;
 pub const SERVICE_RUN_ITEMS: usize = 4096;
@@ -63,6 +90,9 @@ pub struct DrainOptions {
 pub struct DrainRunLimits {
     pub max_items: Option<usize>,
     pub max_bytes: Option<u64>,
+    /// Do not push this device's folders first (the service has just
+    /// synced them).
+    pub skip_push: bool,
 }
 
 impl DrainRunLimits {
@@ -71,6 +101,7 @@ impl DrainRunLimits {
         DrainRunLimits {
             max_items: Some(SERVICE_RUN_ITEMS),
             max_bytes: Some(SERVICE_RUN_BYTES),
+            skip_push: true,
         }
     }
 }
@@ -85,14 +116,22 @@ pub struct DrainPlan {
     pub bytes: u64,
     /// Of those, blocks whose copies elsewhere already suffice.
     pub blocks_drop_only: u64,
-    /// Blocks copied elsewhere first, and the bytes written for them (a
-    /// block written to two storages counts twice).
+    /// Blocks (and their packs) that devices can upload from local files:
+    /// nothing is downloaded for them.
+    pub blocks_upload_first: u64,
+    pub packs_upload_first: u64,
+    /// Packs that have to be downloaded: some block cannot be produced
+    /// from any device's files.
+    pub packs_to_download: u64,
+    /// Blocks copied from the storages (downloaded) first, and the bytes
+    /// written for them (a block written to two storages counts twice).
     pub blocks_to_copy: u64,
     pub bytes_to_copy: u64,
     /// Bytes written per receiving storage.
     pub targets: BTreeMap<String, u64>,
-    /// Bytes read from the storage itself (the rest comes from this
-    /// device, its block cache or another storage).
+    /// Bytes of the packs to download that are read from the storage
+    /// itself (the rest comes from this device, its block cache or another
+    /// storage).
     pub bytes_read_here: u64,
     /// Egress and retrieval of those reads, from the price data.
     pub egress_cost: Costs,
@@ -124,6 +163,15 @@ pub struct DrainRunReport {
     pub copies_verified: u64,
     pub blocks_dropped: u64,
     pub bytes_dropped: u64,
+    pub packs_dropped: u64,
+    /// Packs left for other devices' uploads (not read from the storage),
+    /// and their blocks.
+    pub packs_waiting_upload: u64,
+    pub blocks_waiting_upload: u64,
+    /// Packs this run downloaded (copied whole to other storages) and the
+    /// bytes read for them from any storage.
+    pub packs_downloaded: u64,
+    pub bytes_downloaded: u64,
     /// Objects deleted from the storage (blocks, and leftovers at the end).
     pub objects_deleted: u64,
     /// Blocks that stay for now, with a few reasons.
@@ -153,6 +201,15 @@ pub struct DrainStatus {
     pub confirm_cold_read: bool,
     pub blocks_left: u64,
     pub bytes_left: u64,
+    /// Packs waiting for devices to upload their blocks (as of the last
+    /// run on the driver), and those blocks.
+    pub packs_waiting_upload: u64,
+    pub blocks_waiting_upload: u64,
+    /// Packs dropped since the drain started (the driver's count).
+    pub packs_dropped: u64,
+    /// Packs that needed a download and the bytes downloaded for them.
+    pub packs_downloaded: u64,
+    pub bytes_downloaded: u64,
     /// Bytes on the storage when the drain started (known to the driver).
     pub bytes_at_start: Option<u64>,
     /// By bytes; 100 once nothing is left.
@@ -184,6 +241,23 @@ struct DrainState {
     #[serde(default)]
     stalled: bool,
     last_error: Option<String>,
+    /// When a pack last left the storage (or the drain started): the wait
+    /// for other devices' uploads ends `UPLOAD_GRACE_SECS` after it.
+    #[serde(default)]
+    progress_utc: i64,
+    /// Packs the ledger placed on the storage at the end of the last run.
+    #[serde(default)]
+    last_left: Option<u64>,
+    #[serde(default)]
+    packs_waiting_upload: u64,
+    #[serde(default)]
+    blocks_waiting_upload: u64,
+    #[serde(default)]
+    packs_dropped: u64,
+    #[serde(default)]
+    packs_downloaded: u64,
+    #[serde(default)]
+    bytes_downloaded: u64,
 }
 
 /// A drain worked out from the ledger and the folders' block maps: the
@@ -192,6 +266,36 @@ struct DrainState {
 struct DrainWork {
     packs: crate::storages3::DrainPlan,
     plan: DrainPlan,
+    /// Packs a run leaves for other devices' uploads.
+    waiting: HashSet<crate::ledger3::PackId>,
+}
+
+/// How `drain_work` treats packs whose missing blocks devices may upload.
+enum UploadMode {
+    /// A removal: every missing copy is a copy of the pack.
+    Off,
+    /// The plan: any pack whose blocks some device holds counts as an
+    /// upload (nothing has been pushed yet).
+    Estimate,
+    /// A run, after this device pushed. Blocks only this device holds and
+    /// did not upload are downloaded (unless its conditions held the push
+    /// back, `held`); blocks other devices hold wait for them until
+    /// `grace_over`.
+    Run {
+        grace_over: bool,
+        held: HashSet<crate::ledger3::FolderBin>,
+    },
+}
+
+/// Who can produce the missing blocks of a pack from local files.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Supply {
+    /// A block no device holds (or the map does not name the blocks).
+    Nobody,
+    /// Some block is held by this device alone.
+    Mine,
+    /// Every block is held by some other device.
+    Others,
 }
 
 /// The pack-level drain needs of every folder: (needs, tables).
@@ -423,6 +527,7 @@ impl Engine {
         confirm_cold_read: bool,
         replace: bool,
         gate: &QuotaGate,
+        mode: &UploadMode,
     ) -> Result<DrainWork> {
         let spec = self
             .config
@@ -480,6 +585,9 @@ impl Engine {
         };
         let mut early = Costs::new();
         let mut quota_refused: BTreeSet<String> = BTreeSet::new();
+        let mut waiting: HashSet<crate::ledger3::PackId> = HashSet::new();
+        let mut held_cache: HashMap<crate::ledger3::FolderBin, crate::manifest3::HeldIndex> =
+            HashMap::new();
         for item in packs.items.iter_mut() {
             let size = crate::ledger3::events::class_bytes(item.class).unwrap_or(0);
             let blocks = item.needed_blocks;
@@ -489,8 +597,32 @@ impl Engine {
                 .holders(&item.pack)
                 .iter()
                 .any(|h| *h != name && hot.contains(h));
+            // Upload first: devices that hold the missing blocks upload
+            // them from their files, nothing is read from here.
+            let mut upload = false;
+            let mut wait = false;
+            if item.shortfall.is_none() && !item.copy_to.is_empty() {
+                let supply = if matches!(mode, UploadMode::Off) {
+                    Supply::Nobody
+                } else {
+                    self.pack_supply(item, &me, &mut held_cache)
+                };
+                match mode {
+                    UploadMode::Off => {}
+                    UploadMode::Estimate => upload = supply != Supply::Nobody,
+                    UploadMode::Run { grace_over, held } => {
+                        wait = match supply {
+                            Supply::Nobody => false,
+                            Supply::Mine => item.folder.is_some_and(|f| held.contains(&f)),
+                            Supply::Others => !*grace_over,
+                        };
+                        upload = wait;
+                    }
+                }
+            }
             if item.shortfall.is_none()
                 && !item.copy_to.is_empty()
+                && !upload
                 && spec.is_cold()
                 && !confirm_cold_read
                 && !other_hot
@@ -530,9 +662,16 @@ impl Engine {
                 push_reason(&mut plan.blocked, why.clone());
                 continue;
             }
+            if wait {
+                waiting.insert(item.pack);
+            }
             if item.copy_to.is_empty() {
                 plan.blocks_drop_only += blocks;
+            } else if upload {
+                plan.packs_upload_first += 1;
+                plan.blocks_upload_first += blocks;
             } else {
+                plan.packs_to_download += 1;
                 plan.blocks_to_copy += blocks;
                 for t in &item.copy_to {
                     plan.bytes_to_copy += size;
@@ -597,7 +736,46 @@ impl Engine {
                 ));
             }
         }
-        Ok(DrainWork { packs, plan })
+        Ok(DrainWork {
+            packs,
+            plan,
+            waiting,
+        })
+    }
+
+    /// Who can produce the blocks of `item` from local files, by the
+    /// manifests' `held` flags (a device that holds a file whole holds its
+    /// blocks).
+    fn pack_supply(
+        &self,
+        item: &crate::storages3::DrainItem,
+        me: &crate::ledger3::DeviceBin,
+        cache: &mut HashMap<crate::ledger3::FolderBin, crate::manifest3::HeldIndex>,
+    ) -> Supply {
+        let Some(folder) = item.folder else {
+            return Supply::Nobody;
+        };
+        if item.objects.is_empty() {
+            return Supply::Nobody;
+        }
+        let held = cache
+            .entry(folder)
+            .or_insert_with(|| self.load_manifests(&folder).held_index());
+        let mut mine = false;
+        for o in &item.objects {
+            let holders = held.holders(o);
+            if holders.is_empty() {
+                return Supply::Nobody;
+            }
+            if holders.iter().all(|d| d == me) {
+                mine = true;
+            }
+        }
+        if mine {
+            Supply::Mine
+        } else {
+            Supply::Others
+        }
     }
     /// Why the records on `name` cannot be moved now, if they cannot.
     fn records_blocker(&self, name: &str) -> Option<String> {
@@ -628,9 +806,18 @@ impl Engine {
                 plan.blocks_drop_only
             );
         }
+        if plan.blocks_upload_first > 0 {
+            s +=
+                &format!(
+                " {} ({} pack{}) are uploaded from the devices' own files first, with no download.",
+                plan.blocks_upload_first,
+                plan.packs_upload_first,
+                if plan.packs_upload_first == 1 { "" } else { "s" }
+            );
+        }
         if plan.blocks_to_copy > 0 {
             s += &format!(
-                " {} are copied first ({} to {}), each read back before the old copy goes.",
+                " {} cannot be produced from any device's files and are downloaded and copied ({} to {}), each read back before the old copy goes.",
                 plan.blocks_to_copy,
                 fmt_size(plan.bytes_to_copy),
                 plan.targets
@@ -683,7 +870,9 @@ impl Engine {
         let current = self.storage_settings(name).drain;
         let confirm =
             opts.confirm_cold_read || current.as_ref().is_some_and(|d| d.confirm_cold_read);
-        let mut plan = self.drain_work(name, confirm, true, &gate)?.plan;
+        let mut plan = self
+            .drain_work(name, confirm, true, &gate, &UploadMode::Estimate)?
+            .plan;
         plan.budget_bytes_per_day = opts
             .budget_bytes_per_day
             .or(current.and_then(|d| d.budget_bytes_per_day));
@@ -891,6 +1080,13 @@ impl Engine {
             bail!("{name} is not being drained (start with: varsto storage drain {name})");
         };
         self.pull_ledger_once()?;
+        // Upload first: this device's own files supply the blocks the other
+        // storages lack (the replacement storage included), as in a sync.
+        let held = if limits.skip_push {
+            HashSet::new()
+        } else {
+            self.drain_push_folders()
+        };
         let mut st = self.drain_states().remove(name).unwrap_or_default();
         let today = util::now_utc().div_euclid(86_400);
         if st.day != today {
@@ -903,8 +1099,20 @@ impl Engine {
         };
         let view = self.view3()?;
         let gate = self.quota_gate(&view);
-        let work = self.drain_work(name, setting.confirm_cold_read, true, &gate)?;
+        let now = util::now_utc();
+        let since = if st.progress_utc > 0 {
+            st.progress_utc
+        } else {
+            st.started_utc
+        };
+        let mode = UploadMode::Run {
+            grace_over: since > 0 && now - since > UPLOAD_GRACE_SECS,
+            held,
+        };
+        let work = self.drain_work(name, setting.confirm_cold_read, true, &gate, &mode)?;
         st.blocked = work.plan.blocked.clone();
+        report.packs_waiting_upload = work.waiting.len() as u64;
+        report.blocks_waiting_upload = work.plan.blocks_upload_first;
         report.blocks_kept += work.plan.blocks_blocked;
         report.kept = work.plan.blocked.clone();
         // What this run takes: drops always, copies within the budget.
@@ -917,7 +1125,7 @@ impl Engine {
             .packs
             .items
             .iter()
-            .filter(|i| i.shortfall.is_none())
+            .filter(|i| i.shortfall.is_none() && !work.waiting.contains(&i.pack))
             .cloned()
             .collect();
         let total: u64 = ready.iter().map(|i| i.needed_blocks.max(1)).sum();
@@ -952,8 +1160,17 @@ impl Engine {
         }
         st.bytes_today += report.bytes_copied;
         st.bytes_moved += report.bytes_dropped;
+        st.packs_dropped += report.packs_dropped;
+        st.packs_downloaded += report.packs_downloaded;
+        st.bytes_downloaded += report.bytes_downloaded;
+        st.packs_waiting_upload = report.packs_waiting_upload;
+        st.blocks_waiting_upload = report.blocks_waiting_upload;
         // Finished with the blocks: the records follow, then the drain ends.
         let left = self.claims_left_on(name)?;
+        if st.last_left.is_none_or(|l| left < l) || report.packs_dropped > 0 {
+            st.progress_utc = util::now_utc();
+        }
+        st.last_left = Some(left);
         if left == 0 {
             if let Some(why) = self.records_blocker(name) {
                 push_reason(&mut report.kept, why.clone());
@@ -982,6 +1199,35 @@ impl Engine {
         }
         report.summary = Self::run_summary(&report);
         Ok(report)
+    }
+
+    /// Push this device's folders: the ordinary upload of a sync writes the
+    /// blocks of every current file that a wanted storage lacks, from the
+    /// files here, so the replacement storage receives what the drained
+    /// one holds without a download. Returns the folders whose upload the
+    /// device's conditions held back (a phone off Wi-Fi: the blocks will
+    /// go later, the packs wait for them).
+    fn drain_push_folders(&mut self) -> HashSet<crate::ledger3::FolderBin> {
+        let ids: Vec<crate::ids::FolderId> = self
+            .config
+            .folders
+            .iter()
+            .map(|m| m.folder_id.clone())
+            .collect();
+        let mut held = HashSet::new();
+        for id in ids {
+            match self.push(id.as_str()) {
+                Ok(r) => {
+                    if r.held_for.is_some() || r.upload_pending.is_some() {
+                        if let Ok(f) = members3::bin(&id) {
+                            held.insert(f);
+                        }
+                    }
+                }
+                Err(e) => log::debug!("drain: folder {id} not pushed first: {e:#}"),
+            }
+        }
+        held
     }
 
     /// Copy whole, check, drop and delete the chosen packs, one batch per
@@ -1028,13 +1274,29 @@ impl Engine {
                 }
             }
         }
-        let readers: Vec<(String, Box<dyn Storage>)> = self
+        // What reading a gigabyte from a storage costs (egress and
+        // retrieval, from the price data); unknown counts as free.
+        let read_price = |n: &str| -> f64 {
+            self.storage_price(n)
+                .and_then(|p| p.read_cost(1 << 30))
+                .unwrap_or(0.0)
+        };
+        let mut readers: Vec<(String, Box<dyn Storage>, f64)> = self
             .config
             .storages
             .iter()
             .filter(|s| s.name() != name && !s.is_carrier() && !s.is_cold())
-            .filter_map(|s| self.open_spec(s).ok().map(|b| (s.name().to_string(), b)))
+            .filter_map(|s| {
+                self.open_spec(s)
+                    .ok()
+                    .map(|b| (s.name().to_string(), b, read_price(s.name())))
+            })
             .collect();
+        // The cheapest egress first; without prices the configured order.
+        readers.sort_by(|a, b| a.2.total_cmp(&b.2));
+        let source_price = read_price(&name);
+        // Bytes read from other storages for the packs of this run.
+        let other_read = std::cell::Cell::new(0u64);
         let task = activity::start(
             activity::DRAIN,
             &name,
@@ -1064,10 +1326,16 @@ impl Engine {
                         return Some(b);
                     }
                     let holders = view.holders(p);
-                    for (n, b) in &readers {
+                    for (n, b, price) in &readers {
+                        // The drained storage itself is cheaper than the
+                        // rest: read it.
+                        if read_source && *price > source_price {
+                            break;
+                        }
                         if holders.contains(&n.as_str()) {
                             if let Ok(Some(bytes)) = b.get_bounded(&key, crate::storage::MAX_PACK) {
                                 if crypto::hash(&bytes) == *p {
+                                    other_read.set(other_read.get() + bytes.len() as u64);
                                     return Some(bytes);
                                 }
                             }
@@ -1124,6 +1392,9 @@ impl Engine {
                 report.copies_verified += 1;
             }
             report.bytes_copied += r.bytes_written;
+            report.packs_downloaded += r.copied_packs.len() as u64;
+            report.bytes_downloaded += r.bytes_read_source;
+            report.packs_dropped += r.dropped_packs.len() as u64;
             for p in &r.dropped_packs {
                 let (n, bytes) = blocks_of(p);
                 report.blocks_dropped += n;
@@ -1172,6 +1443,7 @@ impl Engine {
                 );
             }
         }
+        report.bytes_downloaded += other_read.get();
         drop(boxes);
         for (t, p) in pools {
             let disks = p.disks();
@@ -1188,7 +1460,9 @@ impl Engine {
         name: &str,
         gate: &QuotaGate,
     ) -> Result<crate::storages3::DrainPlan> {
-        Ok(self.drain_work(name, true, false, gate)?.packs)
+        Ok(self
+            .drain_work(name, true, false, gate, &UploadMode::Off)?
+            .packs)
     }
 
     /// Copy the packs whose blocks need a copy elsewhere off a storage that
@@ -1328,7 +1602,7 @@ impl Engine {
 
     fn run_summary(r: &DrainRunReport) -> String {
         let mut s = format!(
-            "{}: {} block{} moved off ({}), {} copied first ({})",
+            "{}: {} block{} moved off ({}), {} downloaded and copied ({})",
             r.storage,
             r.blocks_dropped,
             if r.blocks_dropped == 1 { "" } else { "s" },
@@ -1336,6 +1610,22 @@ impl Engine {
             r.blocks_copied,
             fmt_size(r.bytes_copied)
         );
+        if r.packs_waiting_upload > 0 {
+            s += &format!(
+                ", {} pack{} ({} blocks) wait for devices to upload them",
+                r.packs_waiting_upload,
+                if r.packs_waiting_upload == 1 { "" } else { "s" },
+                r.blocks_waiting_upload
+            );
+        }
+        if r.packs_downloaded > 0 {
+            s += &format!(
+                ", {} pack{} downloaded ({} read)",
+                r.packs_downloaded,
+                if r.packs_downloaded == 1 { "" } else { "s" },
+                fmt_size(r.bytes_downloaded)
+            );
+        }
         if r.blocks_left_for_later > 0 {
             s += &format!(", {} left for later runs", r.blocks_left_for_later);
         }
@@ -1424,6 +1714,24 @@ impl Engine {
                     fmt_size(bytes_left)
                 ),
             };
+            if phase != "drained" {
+                if let Some(s) = st {
+                    summary += &format!(
+                        "; {} pack{} dropped, {} downloaded ({})",
+                        s.packs_dropped,
+                        if s.packs_dropped == 1 { "" } else { "s" },
+                        s.packs_downloaded,
+                        fmt_size(s.bytes_downloaded)
+                    );
+                    if s.packs_waiting_upload > 0 {
+                        summary += &format!(
+                            "; {} pack{} wait for devices to upload their blocks",
+                            s.packs_waiting_upload,
+                            if s.packs_waiting_upload == 1 { "" } else { "s" }
+                        );
+                    }
+                }
+            }
             if !blocked.is_empty() && phase != "drained" {
                 summary += &format!("; waiting: {}", blocked.join("; "));
             }
@@ -1438,6 +1746,11 @@ impl Engine {
                 confirm_cold_read: d.confirm_cold_read,
                 blocks_left,
                 bytes_left,
+                packs_waiting_upload: st.map(|s| s.packs_waiting_upload).unwrap_or(0),
+                blocks_waiting_upload: st.map(|s| s.blocks_waiting_upload).unwrap_or(0),
+                packs_dropped: st.map(|s| s.packs_dropped).unwrap_or(0),
+                packs_downloaded: st.map(|s| s.packs_downloaded).unwrap_or(0),
+                bytes_downloaded: st.map(|s| s.bytes_downloaded).unwrap_or(0),
                 bytes_at_start: start,
                 percent,
                 eta_utc: eta,

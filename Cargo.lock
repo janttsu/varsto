@@ -3691,6 +3691,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "slh-dsa"
+version = "0.2.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371c02fe34044d8866ddf7cb0e8204a87ef31a39f0408bed41c4253ea9dd61ed"
+dependencies = [
+ "const-oid",
+ "digest 0.11.3",
+ "hmac 0.13.0",
+ "hybrid-array",
+ "pkcs8",
+ "rand_core 0.10.1",
+ "sha2 0.11.3",
+ "sha3",
+ "signature",
+ "typenum",
+ "zerocopy",
+]
+
+[[package]]
 name = "smallvec"
 version = "1.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4447,7 +4466,9 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "tray-icon",
+ "ureq",
  "varsto-core",
+ "varsto-slhdsa",
  "walkdir",
  "windows-sys 0.59.0",
  "zeroize",
@@ -4527,7 +4548,9 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tiny_http",
+ "ureq",
  "varsto-core",
+ "varsto-slhdsa",
  "walkdir",
  "zeroize",
 ]
@@ -4553,6 +4576,18 @@ dependencies = [
  "tokio-tungstenite",
  "ureq",
  "varsto-core",
+]
+
+[[package]]
+name = "varsto-slhdsa"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "hex",
+ "rand 0.8.8",
+ "sha2 0.10.9",
+ "slh-dsa",
 ]
 
 [[package]]

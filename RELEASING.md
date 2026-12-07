@@ -9,9 +9,12 @@ Every release publishes, next to the archives on the download page:
 - `SHA256SUMS`: the SHA-256 of every file of the release;
 - `SHA256SUMS.sig`: a detached signature of `SHA256SUMS` made with the Varsto
   release key;
-- `manifest.json` and `manifest.json.minisig`: version and per-file notes for
-  the download table, and its detached signature (same key and format; the
-  trusted comment is `timestamp:<unix time> file:manifest.json version:<version>`).
+- `SHA256SUMS.slh`: the second, hash-based signature of `SHA256SUMS`
+  (SLH-DSA-SHAKE-256s, FIPS 205; see "Two signatures" below);
+- `manifest.json`, `manifest.json.minisig` and `manifest.json.slh`: version
+  and per-file notes for the download table, and its two detached signatures
+  (same keys and formats; the trusted comment is
+  `timestamp:<unix time> file:manifest.json version:<version>`).
   `scripts/sign-release.sh` signs both, so sign after the manifest is final.
 
 The signature is in [minisign](https://jedisct1.github.io/minisign/) format:
@@ -35,6 +38,67 @@ signing script with `VARSTO_RELEASE_KEY=/path/to/release-key.pem`. Signing
 needs OpenSSL 3 (on macOS: `brew install openssl@3`; LibreSSL cannot do raw
 Ed25519).
 
+### Two signatures: Ed25519 and SLH-DSA-SHAKE-256s
+
+Every signed file carries **two** signatures and the updater installs nothing
+unless **both** verify against public keys pinned in the binary:
+
+1. the minisign Ed25519 signature above (`.sig` / `.minisig`);
+2. an SLH-DSA-SHAKE-256s signature (`.slh`, FIPS 205, a hash-based scheme that
+   does not depend on elliptic curves or lattices). It signs the trusted
+   comment of the Ed25519 signature, a newline, and the file bytes, with the
+   FIPS 205 context string `varsto-release-v1` (`varsto-daily-v1` for the
+   daily and fast channels), so an old genuine signature cannot be paired
+   with a fresh comment and a release signature is never valid for the daily
+   channel. The signature is about 30 KB (text file, base64); verifying it
+   takes well under a second.
+
+The SLH-DSA public keys are [`release-key-slh.pub`](release-key-slh.pub) and
+[`daily-key-slh.pub`](daily-key-slh.pub), built into the binary like the
+Ed25519 ones and published beside them on the site. They are different keys:
+the release one never verifies a daily list and the other way round.
+
+The implementation is the RustCrypto `slh-dsa` crate (pure Rust, no native
+code, so it builds for Android, iOS and Windows like the rest). It has **not
+been independently audited**; that is the reason Ed25519 stays (both must be
+forged) and it is said here rather than hidden.
+
+The files hold the real public keys: release key id `89e67bc070620913`,
+daily key id `83b1f2c227b0fe8f` (the id is in each file's untrusted comment).
+The private keys exist only on the owner's machines.
+
+#### Making the SLH-DSA keys (once per kind, owner; again only to replace a key)
+
+On the machine that holds the Ed25519 keys (offline for the release key):
+
+```
+cargo build --release --locked --manifest-path tools/varsto-slh/Cargo.toml
+S=tools/varsto-slh/target/release/varsto-slh
+$S keygen --kind release --secret-out ~/.config/varsto-release/release-slh.key --public-out release-key-slh.pub.new
+$S keygen --kind daily   --secret-out ~/.config/varsto-release/daily-slh.key   --public-out daily-key-slh.pub.new
+mv release-key-slh.pub.new release-key-slh.pub; mv daily-key-slh.pub.new daily-key-slh.pub
+```
+
+`keygen` writes the secret key with mode 600, refuses to put it inside a git
+work tree and never overwrites a file. Back the secret files up like the
+Ed25519 keys; they never go into the repository, CI logs or the web server.
+Commit only the two `*-key-slh.pub` files, and also copy `daily-key-slh.pub`
+into `DAILY_SLH_PUBLIC_KEY` in `ops/site/daily-sync.py` (a test checks they
+agree). `varsto-slh public --kind release --secret <file>` re-prints the
+public key file for a secret.
+
+Then, for CI (daily and fast channels): add the content of `daily-slh.key` as
+the secret `VARSTO_DAILY_SLH_KEY` of the `daily` environment (next to
+`VARSTO_DAILY_KEY`). Without it the publish step fails with a clear message
+and nothing unsigned is published; builds and tests that do not sign
+(`ci.yml`, pull requests) are unaffected.
+
+Signing by hand: `VARSTO_RELEASE_KEY=<ed25519 pem> VARSTO_RELEASE_SLH_KEY=<release-slh.key> scripts/sign-release.sh`
+(or `website/publish-ci-release.sh`, which calls it); the script builds
+`tools/varsto-slh` itself unless `VARSTO_SLH` points at a built binary, and
+refuses a key that does not match the pinned `*.pub` file. `--verify` checks
+both signatures.
+
 ### What `varsto update` checks
 
 1. `manifest.json` names the latest version and the archive for this platform
@@ -42,14 +106,15 @@ Ed25519).
    `Varsto-<version>-setup.exe`, which is run silently after step 5 and
    restarts Varsto itself, and a Windows copy that the setup program did not
    install is told to run the installer once; the macOS app takes the disk
-   image). `manifest.json.minisig`
-   must verify against the built-in public key and name that same version;
-   an unsigned or differently signed manifest is refused, so the download
-   site cannot name an older release.
-2. `SHA256SUMS.sig` must verify against the built-in public key, and its
-   trusted comment must name that same version (an old signed list cannot be
-   replayed for a newer version). No signature, a bad one or another key:
-   the update is refused. Its signing time must not be older than that of the
+   image). `manifest.json.minisig` AND `manifest.json.slh`
+   must verify against the built-in public keys (the SLH-DSA one over the
+   Ed25519 trusted comment and the file) and name that same version;
+   an unsigned, half-signed or differently signed manifest is refused, so the
+   download site cannot name an older release.
+2. `SHA256SUMS.sig` AND `SHA256SUMS.slh` must verify against the built-in
+   public keys, and the trusted comment must name that same version (an old
+   signed list cannot be replayed for a newer version). No signature, either
+   one missing or bad, or another key: the update is refused. Its signing time must not be older than that of the
    last list accepted (`update-state.json` in the device directory), and
    the version must be newer than the running binary (the version compiled in
    as `MIN_ACCEPTED_VERSION`). A list more than 90 days old is accepted with a
@@ -64,8 +129,11 @@ Ed25519).
    binary replaced.
 
 Users check a download by hand with `varsto verify-release <file>` (it uses
-`SHA256SUMS` and `SHA256SUMS.sig` next to the file, or fetches them; add
-`--github` to compare with the GitHub release too), or with minisign:
+`SHA256SUMS`, `SHA256SUMS.sig` and `SHA256SUMS.slh` next to the file, or
+fetches them; add `--github` to compare with the GitHub release too; `--sig`
+and `--slh-sig` name the signature files), which checks both signatures, or
+with minisign (Ed25519 half only; the SLH-DSA half needs `varsto` or
+`tools/varsto-slh verify`):
 
 ```
 minisign -Vm SHA256SUMS -x SHA256SUMS.sig -P RWTzBwsiHc5hKJfkPOF6AQQWdIOHE1jf/UMs/GUCoOqocAJftz915FBF
@@ -103,11 +171,11 @@ Silicon. CI never holds the release key.
    CI builds every platform, assembles the download set
    (`website/assemble-release.sh`: manifest, source archive, an unsigned
    `SHA256SUMS`) and attaches it to a draft GitHub release.
-3. When the run is green, where the release key is:
-   `VARSTO_RELEASE_KEY=/path/to/release-key.pem website/publish-ci-release.sh v<version> --publish`
+3. When the run is green, where the release keys are:
+   `VARSTO_RELEASE_KEY=/path/to/release-key.pem VARSTO_RELEASE_SLH_KEY=/path/to/release-slh.key website/publish-ci-release.sh v<version> --publish`
    It downloads the run's download set, checks every file against
-   `SHA256SUMS`, signs it, uploads `SHA256SUMS` and `SHA256SUMS.sig` to the
-   GitHub release (the second channel) and publishes it, puts the run's
+   `SHA256SUMS`, signs it (both signatures), uploads `SHA256SUMS`,
+   `SHA256SUMS.sig` and `SHA256SUMS.slh` to the GitHub release (the second channel) and publishes it, puts the run's
    screenshots on the website and deploys the site.
    The unsigned iOS `.ipa` is built by its own workflow (`ios-ipa.yml`, a
    macOS runner) and is not in the CI download set: the script uses the
@@ -158,9 +226,13 @@ daily key is never accepted for a release, and a release signature is never
 accepted for the daily channel (different key and key id; the daily
 verifier also requires `channel:daily` in the signed comment).
 
-The **public key** is [`daily-key.pub`](daily-key.pub) (built into every
-`varsto` binary next to the release key, published at
-`https://varsto.net/daily-key.pub`). The **private key** is an OpenSSL Ed25519
+The **public keys** are [`daily-key.pub`](daily-key.pub) (Ed25519) and
+[`daily-key-slh.pub`](daily-key-slh.pub) (SLH-DSA-SHAKE-256s, see "Two
+signatures"); both are built into every `varsto` binary next to the release
+keys and published at `https://varsto.net/daily-key.pub` and
+`https://varsto.net/daily-key-slh.pub`. The daily list needs both signatures.
+The **private SLH-DSA key** (`VARSTO_DAILY_SLH_KEY`, a file made by
+`varsto-slh keygen --kind daily`) is kept like the other. The **private key** is an OpenSSL Ed25519
 PEM with its 8-byte key id in hex (`daily-key.pem`, `daily-key.id`), by default
 in `~/.config/varsto-release/` (`VARSTO_DAILY_KEY` overrides), mode 600, never
 in this repository, in CI or on the web server. Create one with
@@ -171,7 +243,8 @@ daily installs then need a new build installed by hand once.
 
 What is signed: `daily/latest/SHA256SUMS`, the list with the stable names, in
 the same minisign-compatible format as releases, signature file
-`daily/latest/SHA256SUMS.sig`. The trusted comment is
+`daily/latest/SHA256SUMS.sig`, plus the SLH-DSA signature
+`daily/latest/SHA256SUMS.slh` over that comment and the list. The trusted comment is
 `timestamp:<unix time> file:SHA256SUMS channel:daily build:<build id>`
 (tab separated; the build id is `YYYYMMDD-<commit>` as in `daily/latest.json`).
 `daily/latest.json` and the page are not signed and the updater does not read
@@ -188,8 +261,8 @@ Publishing a build (where the daily key is):
 
    ```
    curl -fsS https://varsto.net/daily/latest/SHA256SUMS -o SHA256SUMS
-   scripts/sign-daily.sh --build-id 20261016-316c579 SHA256SUMS
-   rsync SHA256SUMS.sig <host>:<web root>/daily/latest/
+   VARSTO_DAILY_SLH_KEY=<daily-slh.key> scripts/sign-daily.sh --build-id 20261016-316c579 SHA256SUMS
+   rsync SHA256SUMS.sig SHA256SUMS.slh <host>:<web root>/daily/latest/
    ```
 
    The script refuses a list that names anything but `varsto-daily-*` files
@@ -197,8 +270,8 @@ Publishing a build (where the daily key is):
    its own signature. `--verify` re-checks a signature file.
 3. `varsto update --check --daily` on any machine shows the new build.
 
-What `varsto update --daily` checks: the list's signature against the daily
-key; `channel:daily`, `file:SHA256SUMS` and a valid build id in the signed
+What `varsto update --daily` checks: both signatures of the list against the
+daily keys; `channel:daily`, `file:SHA256SUMS` and a valid build id in the signed
 comment; a signing time not older than the last daily list accepted
 (`update-state-daily.json`, separate from `update-state.json`), not more than
 a day ahead of the clock and not more than 30 days old; a build not older
@@ -210,6 +283,40 @@ and iOS packages are not installed by the command line. A build installed this
 way shows as `daily build <id>` in `varsto --version` and `varsto status`; the
 background updater stays on releases and never installs a daily build.
 
+## Android in-app updates
+
+The Android app updates itself (`crates/varsto-cli/src/apk_update.rs`,
+`apps/android/.../AppUpdater.kt`; user text: [docs/android-updates.md](docs/android-updates.md)).
+The user picks the channel in Settings, Updates: **Release** or **Daily**.
+
+- **Release** reads the signed manifest and `SHA256SUMS` of the newest release
+  exactly as the desktop does (release key, signing time never backwards, the
+  GitHub copy must agree; no single-source fallback) and takes
+  `varsto-<version>-android.apk` (or the legacy `varsto-<version>-android-debug.apk`
+  of the same bytes). Only a version newer than the installed one is offered.
+- **Daily** takes the newer (build date, then signing time) of two lists signed
+  with the **daily key**: the daily list (`daily/latest/`, `varsto-daily-android-debug.apk`,
+  trusted comment `channel:daily`) and the fast list (the rolling `fast` pre-release,
+  `varsto-fast-android-arm64.apk`, `channel:fast`, arm64 phones only; it may not
+  exist yet). The daily APK keeps its old name but is the release build, signed
+  with the same Android keystore as releases, so it installs over a release and the
+  other way round (the version code is the limit: Android refuses a lower one). Each list has
+  its own freeze state (`update-state-android-daily.json`, `update-state-android-fast.json`);
+  a list signed before the last one seen of its kind, in the future or over 30 days old is refused,
+  and so is a list for the other channel.
+- The service downloads to `exports/updates/`, compares the SHA-256 with the signed
+  list and reports it at `GET /api/update/status` (`channel`, `available`, `downloaded`,
+  `verified`, `path`, `sha256`, `busy`). It never installs. The app re-checks package name,
+  version code, signing certificate and the SHA-256 (while copying into the install session)
+  before the system installer sees the file. Checks: every six hours (Release) or half hour
+  (Daily), on app resume (at most every five minutes) and **Check now**; one small signed list
+  per source. The big download waits for an unmetered network unless the user taps.
+- The installed build is known by the SHA-256 of the installed APK (`VARSTO_APK_PATH`)
+  matching a package the service fetched; otherwise the installed build is unknown
+  and any newer list is offered (Android still refuses a lower version code).
+- Nothing in the release process changes: keep `varsto-daily-android-debug.apk` as the
+  stable daily name, and publish `varsto-<version>-android.apk` in the manifest.
+
 ## Fast Android channel
 
 After every push to `main` that touches the app (`crates/`, `apps/android/`,
@@ -220,15 +327,15 @@ the tag `fast`, recreated on every run:
 
 - <https://github.com/janttsu/varsto/releases/download/fast/varsto-fast-android-arm64.apk>
 - `latest.json` (channel, build id `YYYYMMDD-<commit>`, commit, version, SHA-256, CI run)
-- `SHA256SUMS` and `SHA256SUMS.sig`
+- `SHA256SUMS`, `SHA256SUMS.sig` and `SHA256SUMS.slh`
 
 The APK is signed with the same release keystore secrets as the Android job
 of `ci.yml`, so it installs over (and is updated by) a normal Varsto. Its
 version code is that of the workspace version, the same as the next daily or
 release: a fast build does not replace a newer release.
 
-The list is signed with the **daily key** (secret `VARSTO_DAILY_KEY` of the
-`daily` environment, which allows `main` only; the publish job names that
+The list is signed with the **daily keys** (secrets `VARSTO_DAILY_KEY` and
+`VARSTO_DAILY_SLH_KEY` of the `daily` environment, which allows `main` only; the publish job names that
 environment). Format as for the daily list, with `channel:fast` in the signed
 trusted comment and `varsto-fast-*` names:
 `timestamp:<unix time> file:SHA256SUMS channel:fast build:<build id>`. A fast
@@ -249,7 +356,7 @@ no longer the tip of `main`. A manual run (`workflow_dispatch`, optional
 are retried (three attempts). One-time setup: the Android signing secrets
 (`VARSTO_ANDROID_KEYSTORE`, `VARSTO_ANDROID_KEYSTORE_PASSWORD`,
 `VARSTO_ANDROID_KEY_ALIAS`, `VARSTO_ANDROID_KEY_PASSWORD`) and the `daily`
-environment with `VARSTO_DAILY_KEY` must exist; the first run after merging
+environment with `VARSTO_DAILY_KEY` and `VARSTO_DAILY_SLH_KEY` must exist; the first run after merging
 creates the `fast` pre-release.
 
 ## Rotating or losing the key
@@ -260,3 +367,6 @@ built-in key cannot be replaced remotely: users must download a new build by
 hand and check it through another channel (the GitHub repository's
 `release-key.pub` and release checksums). If it leaks, publish a notice on the
 site and GitHub, and ship a release that changes the key as early as possible.
+The same holds for each SLH-DSA key; a client trusts a file only when both
+halves are valid, so losing or leaking one half alone does not let anyone
+install an update, but it does stop genuine updates until the key is replaced.

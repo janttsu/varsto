@@ -627,7 +627,7 @@ impl Engine {
         let (rec, _) = self.resolve_folder(folder)?;
         let fid = rec.folder_id.to_string();
         // Upload what the storages still lack, so the ledger is current.
-        self.push(&fid)?;
+        crate::yielding::holding(|| self.push(&fid))?;
         let now = util::now_utc();
         let list = self.list_files(&fid)?;
         let state = self.load_state(&rec.folder_id)?;

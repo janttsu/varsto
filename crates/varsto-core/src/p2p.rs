@@ -18,6 +18,7 @@
 //! relay through one of the user's own reachable devices. There are no
 //! trackers and no vendor servers: the user's storage is the rendezvous.
 
+pub mod candidates;
 pub mod portmap;
 pub mod quic;
 pub mod rendezvous;
@@ -96,6 +97,9 @@ pub struct Snapshot {
     /// Blocks of files a pull wrote since this snapshot was built, served
     /// like `pieces` (`FreshPieces`).
     pub fresh: Arc<FreshPieces>,
+    /// Signed records read through this device's storages for a peer that
+    /// reaches none (`v3::records`); `None` serves no records.
+    pub records: Option<Arc<dyn v3::records::RecordSource>>,
 }
 
 crate::redacted_opaque!(Snapshot);
@@ -926,6 +930,31 @@ fn answer(snap: &Snapshot, path: &str) -> (u16, Vec<u8>) {
         };
     }
     (404, b"not found".to_vec())
+}
+
+/// Whether `mapped`, the public address STUN reported for this device, is
+/// a public address (IP and port) another device of the vault announces
+/// in `peers`: behind a full-tunnel VPN into that device's network our
+/// "public" address leads to that device, so the self-probe would only
+/// meet its certificate. The probe is skipped then and this device counts
+/// as not reachable. The port must match too: two devices behind one home
+/// NAT share the IP but each has its own port, and both may be reachable.
+pub fn public_addr_is_a_peers(mapped: SocketAddr, peers: &[v3::PeerBody]) -> bool {
+    public_addr_among(
+        mapped,
+        peers.iter().flat_map(|p| {
+            p.public_addrs
+                .iter()
+                .chain(&p.udp_public)
+                .chain(&p.mapped_udp)
+                .chain(&p.mapped_tcp)
+                .copied()
+        }),
+    )
+}
+
+fn public_addr_among(mapped: SocketAddr, addrs: impl IntoIterator<Item = SocketAddr>) -> bool {
+    !is_lan(mapped.ip()) && addrs.into_iter().any(|a| a == mapped)
 }
 
 /// Private, loopback and link-local addresses: a path over them is "direct-lan".
@@ -1934,6 +1963,11 @@ impl Peers {
             (!routed, std::cmp::Reverse(h.last_ok), h.failures)
         });
         v
+    }
+
+    /// The devices worth asking now, best first (as `ask_each` asks them).
+    pub fn ordered_devices(&self) -> Vec<DeviceId> {
+        self.ordered().into_iter().map(|p| p.device).collect()
     }
 
     /// Whether `device` rests now (a failed attempt, `Health`).
@@ -3349,7 +3383,22 @@ mod tests {
             heads: Vec::new(),
             ledger_dir: None,
             fresh: Default::default(),
+            records: None,
         }
+    }
+
+    #[test]
+    fn a_stun_address_of_a_peer_is_told_apart() {
+        let home: SocketAddr = "192.0.2.20:41000".parse().unwrap();
+        let other: SocketAddr = "198.51.100.30:41000".parse().unwrap();
+        assert!(public_addr_among(home, [other, home]));
+        assert!(!public_addr_among(other, [home]));
+        // Another device behind the same NAT: same IP, its own port.
+        let neighbour: SocketAddr = "192.0.2.20:41001".parse().unwrap();
+        assert!(!public_addr_among(home, [neighbour]));
+        // A LAN address is never a "public" match.
+        let lan: SocketAddr = "10.0.0.2:41000".parse().unwrap();
+        assert!(!public_addr_among(lan, [lan]));
     }
 
     #[test]

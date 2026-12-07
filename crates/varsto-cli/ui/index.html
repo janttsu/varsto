@@ -536,6 +536,7 @@
       <div class="card">
         <h2 class="card-title">Storages</h2>
         <p class="muted small">Encrypted objects are written to every storage. Varsto never sends a key anywhere; a storage sees only sealed blocks.</p>
+        <div id="rotatebanner" class="notice warn hidden">A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.</div>
         <ul id="storages" class="list"></ul>
         <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
         <div id="storages-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">No storage yet</p><p class="muted">Add a folder, an S3 bucket, an rclone remote or a pool of removable disks below.</p></div>
@@ -737,6 +738,7 @@
           <details data-kinds="gopro" class="ij-advanced">
             <summary>Advanced</summary>
             <label>Camera address <input name="gopro_base_url" id="import-gopro-base" placeholder="http://10.5.5.9:8080" autocomplete="off"><span class="hint muted">only if the camera is not at its usual address</span></label>
+            <label class="ij-local-only">Folder with files already copied from this camera <input name="already_in" id="import-gopro-already" placeholder="/storage/emulated/0/Download/100GOPRO" autocomplete="off"><span class="hint muted">files in it that are the camera's files are used instead of downloaded again; the folder is only read</span></label>
             <label class="inline"><input type="checkbox" name="include_lrv"> Also copy the low-resolution videos (.LRV)</label>
             <label class="inline"><input type="checkbox" name="mobile_data"> Upload over mobile data for this import</label>
             <label class="inline"><input type="checkbox" name="delete_after"> Delete the files from the camera once everything is stored and checked</label>
@@ -1109,7 +1111,21 @@
         <div class="card">
           <h2 class="card-title">Service</h2>
           <p class="muted small">The background service watches your folders and serves this interface on this computer only. Quitting stops syncing until Varsto is started again.</p>
-          <label class="inline"><input id="auto-update" type="checkbox"> Check for updates every day</label>
+          <div id="update-android" class="hidden">
+            <h3 class="card-title">Updates</h3>
+            <label class="inline">Update channel
+              <select id="update-channel"><option value="release">Release</option><option value="daily">Daily</option></select>
+            </label>
+            <p class="muted small">Release: the tested versions, checked every six hours.</p>
+            <p class="muted small">Daily: the newest test builds, checked every half hour. They may be unstable.</p>
+            <dl class="small" id="update-lines"></dl>
+            <p class="small" id="update-state"></p>
+            <div class="actions">
+              <button id="update-check" type="button" class="secondary">Check now</button>
+              <button id="update-go" type="button" class="hidden">Install update</button>
+            </div>
+          </div>
+          <label class="inline"><input id="auto-update" type="checkbox"> <span id="auto-update-label">Check for updates every day</span></label>
           <p class="muted small" id="auto-update-note">Where Varsto can install a new version by itself (Windows) it does, after checking the Varsto release signature; elsewhere it tells you.</p>
           <div class="actions"><button id="quit" type="button" class="secondary danger"><svg class="icon"><use href="#i-power"/></svg>Quit Varsto</button></div>
         </div>

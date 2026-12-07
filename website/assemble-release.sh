@@ -11,7 +11,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(realpath "${1:-$root/website/public/downloads}")"
 version="$(grep -m1 '^version' "$root/Cargo.toml" | sed 's/.*"\(.*\)".*/\1/')"
-rm -f "$out/SHA256SUMS" "$out/SHA256SUMS.sig" "$out/manifest.json" "$out/manifest.json.minisig"
+rm -f "$out/SHA256SUMS" "$out/SHA256SUMS.sig" "$out/SHA256SUMS.slh" "$out/manifest.json" "$out/manifest.json.minisig" "$out/manifest.json.slh"
 if [ ! -f "$out/varsto-$version-source.tar.gz" ]; then
   if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     if git -C "$root" rev-parse --verify -q "v$version" >/dev/null; then ref="v$version"; else ref="HEAD"; fi

@@ -23,6 +23,7 @@ class VarstoService : Service() {
     private var camera: CameraUpload? = null
     private var conditions: Conditions? = null
     private val videoThumbs by lazy { VideoThumbs(this) }
+    @Volatile private var watchingUpdates = false
     private val keepAlive by lazy {
         KeepAlive(this) { onCamera ->
             // The notification says why nothing moves while the phone is on the camera's Wi-Fi.
@@ -68,6 +69,7 @@ class VarstoService : Service() {
         ensureRunning()
         // Network and battery for the service, which decides what may run now.
         val cond = conditions ?: Conditions(this).also { conditions = it }
+        current = cond
         cond.start()
         // The camera link (GoproLink) pauses sync: tell the service at once, joined or let go.
         GoproLink.listener = { cond.requestPost(0) }
@@ -79,7 +81,28 @@ class VarstoService : Service() {
         cam.start()
         videoThumbs.start()
         cam.requestScan(if (intent?.action == ACTION_CAMERA_SCAN) 500 else 10_000)
+        watchUpdates()
         return START_STICKY
+    }
+
+    /** Every ten minutes, tells the user (once per build) of an update the service has found or prepared. */
+    private fun watchUpdates() {
+        if (watchingUpdates) return
+        watchingUpdates = true
+        Thread {
+            try {
+                Thread.sleep(2 * 60 * 1000L)
+                while (watchingUpdates) {
+                    try {
+                        AppUpdater.poll(this)
+                    } catch (e: Exception) {
+                        AppLog.d("service", "update poll failed", e)
+                    }
+                    Thread.sleep(10 * 60 * 1000L)
+                }
+            } catch (e: InterruptedException) {
+            }
+        }.also { it.isDaemon = true }.start()
     }
 
     private fun ensureRunning() {
@@ -98,6 +121,8 @@ class VarstoService : Service() {
         val root = filesDir.resolve("Varsto")
         root.mkdirs()
         pb.environment()["VARSTO_MOBILE"] = "1"
+        // The installed APK: the service hashes it to know which build is installed.
+        pb.environment()["VARSTO_APK_PATH"] = applicationInfo.sourceDir
         pb.environment()["VARSTO_FOLDER_ROOT"] = root.absolutePath
         pb.environment()["VARSTO_PLAIN_ROOT"] = plainRoot().absolutePath
         // Shown to the user's other devices in their device list.
@@ -160,10 +185,12 @@ class VarstoService : Service() {
     override fun onDestroy() {
         running = false
         AppLog.i("service", "VarstoService destroyed: stopping the service process")
+        watchingUpdates = false
         GoproLink.listener = null
         keepAlive.stop()
         camera?.stop()
         conditions?.stop()
+        current = null
         videoThumbs.stop()
         GoproLink.disconnect(this)
         process?.destroy()
@@ -179,6 +206,13 @@ class VarstoService : Service() {
 
         /** The service is created and not destroyed (this process). */
         @Volatile var running = false
+
+        private var current: Conditions? = null
+
+        /** Post the phone's conditions again soon (after a permission changed what they can say). */
+        fun conditionsChanged() {
+            current?.requestPost(500)
+        }
 
         /** Where plain-file folders go: Internal storage/Varsto. */
         @Suppress("DEPRECATION")

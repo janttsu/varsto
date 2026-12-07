@@ -39,9 +39,13 @@ notify.workspace = true
 sha2.workspace = true
 ed25519-dalek.workspace = true
 blake2 = "0.10"
+# SLH-DSA-SHAKE-256s (FIPS 205), pure Rust, unaudited: the second release signature.
+varsto-slhdsa = { path = "../varsto-slhdsa" }
 base64 = "0.22"
 walkdir.workspace = true
 rpassword = "7"
+# The Android service downloads updates itself (no curl binary on a phone).
+ureq = "3"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

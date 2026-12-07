@@ -526,7 +526,7 @@ impl Engine {
         if in_place {
             // Whatever is on disk now is recorded (and uploaded) first: it
             // becomes a version when the restored one replaces it.
-            self.push(rec.folder_id.as_str())?;
+            crate::yielding::holding(|| self.push(rec.folder_id.as_str()))?;
             let state = self.load_state(&rec.folder_id)?;
             if state
                 .files
@@ -618,7 +618,7 @@ impl Engine {
                 }
             }
             // A new version; the one it replaced is kept by the scan.
-            self.push(rec.folder_id.as_str())?;
+            crate::yielding::holding(|| self.push(rec.folder_id.as_str()))?;
         }
         Ok(HistoryRestoreReport {
             folder: rec.name.clone(),
