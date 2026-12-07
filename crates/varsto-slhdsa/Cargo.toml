@@ -1,0 +1,19 @@
+[package]
+name = "varsto-slhdsa"
+description = "SLH-DSA-SHAKE-256s signatures of Varsto releases (verify in the updater, sign in tools/varsto-slh)"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+hex = "0.4"
+rand = "0.8"
+sha2 = "0.10"
+# Pure Rust, no native code, not independently audited. Pinned exactly: it is a
+# release candidate (the 0.1 line needs signature 2.3 pre-releases that clash
+# with ed25519-dalek 2).
+slh-dsa = "=0.2.0-rc.5"

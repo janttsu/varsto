@@ -404,7 +404,8 @@ impl MemberView {
             removed: None,
         };
         for e in &dir.entries {
-            if !e.id_matches() {
+            // A full device of the owner's vault may have rotated its keys.
+            if !e.full && !e.id_matches() {
                 continue;
             }
             let Some((stamp, role)) = e.history.last().copied() else {
@@ -425,6 +426,7 @@ impl MemberView {
                         name: e.name.clone(),
                         sign_pub: e.k6.clone(),
                         kem_pub: e.k8.clone(),
+                        enrol_sign_pub: e.k6.clone(),
                         stamp,
                         details: None,
                     },
@@ -468,8 +470,8 @@ impl MemberView {
             .prefix()
             .unwrap_or_default();
         let devices = &self.devices;
-        let envs = store::numbered(storages, vault, Kind::ShareEpoch, &prefix, &|d| {
-            devices.signing_key(d)
+        let envs = store::numbered(storages, vault, Kind::ShareEpoch, &prefix, &|d, sc, n| {
+            devices.numbered_signer(d, Kind::ShareEpoch, sc, n)
         })?;
         let mut ep = FolderEpochs::default();
         let empty = VaultKeys::default();

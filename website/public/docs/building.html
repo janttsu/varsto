@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Building Varsto</h1>
-<p class="note">From <code>BUILDING.md</code> in the repository, rendered 2026-12-02. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>BUILDING.md</code> in the repository, rendered 2026-12-06. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <p>How every part of Varsto is built, where (GitHub Actions, your machine, the Scaleway fallback), and how the screenshots, the daily channel and the website are produced. Written from the scripts and workflows in this repository; if they disagree with this page, they are right and this page needs a fix.</p>
 <p>Related: <a href="testing.html">TESTING.md</a> (tests and the VM lab: <a href="lab-runbook.html">docs/testing/lab.md</a>), <a href="./">RELEASING.md</a> (signing and publishing), <a href="./">HANDOVER.md</a> (current state), <a href="contributing.html">CONTRIBUTING.md</a>.</p>
 <p><strong>Default: let GitHub Actions build.</strong> The repository is public, so GitHub-hosted runners are free, and they build every platform (including macOS and iOS, which need Apple hardware). Build locally for a quick check of one platform, and use the Scaleway fallback only when GitHub cannot be used.</p>
@@ -170,11 +170,11 @@
 <h2 id="a-layout-for-build-outputs">A layout for build outputs</h2>
 <p>Rust builds are large: a workspace target directory runs to tens of GB, and a few branches' worth fills a small disk. A layout that works:</p>
 <ul>
-<li>Keep the build output off the disk with the source. Give every branch its own cargo target directory on a disk with room, for example <code>/mnt/ssd/varsto-lab/cargo-target-&lt;branch&gt;</code> (<a href="./">HANDOVER.md</a> uses this one). Delete the directory when the branch is merged.</li>
+<li>Keep the build output off the disk with the source. Give every branch its own cargo target directory on a disk with room, for example <code>&lt;big-disk&gt;/varsto-lab/cargo-target-&lt;branch&gt;</code> (<a href="./">HANDOVER.md</a> uses this one). Delete the directory when the branch is merged.</li>
 <li>On a small machine limit parallelism: <code>cargo build -j 2</code> (or <code>CARGO_BUILD_JOBS=2</code>); a full release build with many jobs can run the machine out of memory.</li>
 <li>Prefer CI for anything heavier than a unit test.</li>
 </ul>
-<p>How to point cargo at it: <code>export CARGO_TARGET_DIR=/mnt/ssd/varsto-lab/cargo-target-&lt;branch&gt;</code> works for <code>cargo build/test/clippy</code>. <strong>The packaging scripts do not honour it</strong>: <code>website/build-release.sh</code>, <code>apps/android/build.sh</code>, <code>apps/macos/build.sh</code> and the Xcode project (<code>apps/ios/project.yml</code>) read <code>&lt;repo&gt;/target/...</code>. For those, make <code>target</code> in the repository a symlink to the big directory instead (<code>ln -s /mnt/ssd/varsto-lab/cargo-target-&lt;branch&gt; target</code>; <code>target</code> is git-ignored) and leave <code>CARGO_TARGET_DIR</code> unset.</p>
+<p>How to point cargo at it: <code>export CARGO_TARGET_DIR=&lt;big-disk&gt;/varsto-lab/cargo-target-&lt;branch&gt;</code> works for <code>cargo build/test/clippy</code>. <strong>The packaging scripts do not honour it</strong>: <code>website/build-release.sh</code>, <code>apps/android/build.sh</code>, <code>apps/macos/build.sh</code> and the Xcode project (<code>apps/ios/project.yml</code>) read <code>&lt;repo&gt;/target/...</code>. For those, make <code>target</code> in the repository a symlink to the big directory instead (<code>ln -s &lt;big-disk&gt;/varsto-lab/cargo-target-&lt;branch&gt; target</code>; <code>target</code> is git-ignored) and leave <code>CARGO_TARGET_DIR</code> unset.</p>
 <p>Other git-ignored output: <code>dist/</code> (packages, screenshots, cloud-build and benchmark output), <code>test-results/</code>, <code>website/public/downloads/</code>.</p>
 <h2 id="github-actions">GitHub Actions</h2>
 <p>Three workflows in <code>.github/workflows/</code>. All use <code>permissions: contents: read</code> by default; only the jobs that publish a release asset get <code>contents: write</code>. No job gets a key that can push code. <strong>The release key is never in CI.</strong></p>

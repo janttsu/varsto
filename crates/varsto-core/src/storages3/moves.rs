@@ -221,6 +221,9 @@ pub struct MoveOptions {
 /// What a run did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MoveReport {
+    /// Bytes read from the source storage itself (a pack another storage
+    /// or this device supplied is not counted).
+    pub bytes_read_source: u64,
     /// Source packs copied whole to the destination.
     pub packs_copied: u64,
     /// New packs written (on the destination, and remainders on the source).
@@ -415,6 +418,8 @@ struct Runner<'a> {
     sources: &'a Sources<'a>,
     opts: &'a MoveOptions,
     run: MoveRun,
+    /// Bytes read from the source (`read_checked` borrows `self` shared).
+    source_read: std::cell::Cell<u64>,
 }
 
 impl Runner<'_> {
@@ -553,6 +558,8 @@ impl Runner<'_> {
         let bytes = read_pack(self.src, pack)
             .map_err(|e| hold_of(&e))?
             .ok_or_else(|| Hold::Unavailable("not on the source".into()))?;
+        self.source_read
+            .set(self.source_read.get() + bytes.len() as u64);
         if !pack_checks(&bytes, pack, check) {
             return Err(Hold::Corrupt);
         }
@@ -912,6 +919,7 @@ pub fn run_move_with(
         sources,
         opts,
         run: MoveRun::default(),
+        source_read: std::cell::Cell::new(0),
     };
     for (done, a) in plan.actions.iter().enumerate() {
         if opts.max_packs > 0 && done >= opts.max_packs {
@@ -945,6 +953,7 @@ pub fn run_move_with(
             }
         }
     }
+    r.run.report.bytes_read_source = r.source_read.get();
     r.run
 }
 
@@ -992,6 +1001,7 @@ pub fn run_drain_with(
         sources,
         opts,
         run: MoveRun::default(),
+        source_read: std::cell::Cell::new(0),
     };
     for (done, item) in plan
         .items
@@ -1027,5 +1037,6 @@ pub fn run_drain_with(
             r.drop_source(&item.pack);
         }
     }
+    r.run.report.bytes_read_source = r.source_read.get();
     r.run
 }

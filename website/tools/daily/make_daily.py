@@ -23,7 +23,7 @@ server by hand; this script never deletes anything).
 SHA256SUMS is NOT signed here. Sign it before upload, with the daily key:
   VARSTO_DAILY_KEY=~/.config/varsto-release/daily-key.pem \\
       scripts/sign-daily.sh --build-id <id> <out>/daily/builds/<id>/SHA256SUMS
-and copy SHA256SUMS.sig next to it and to daily/latest/. `varsto update --daily`
+and copy SHA256SUMS.sig and SHA256SUMS.slh (the SLH-DSA signature) next to it and to daily/latest/. `varsto update --daily`
 refuses a list without a valid signature. The page itself is static and reads
 daily/latest.json, so no site deploy is needed.
 
@@ -92,7 +92,7 @@ def build_index(meta: dict) -> str:
         f'<title>Varsto daily build {e(meta["id"])}</title>'
         f'<h1>Varsto daily build {e(meta["id"])}</h1>'
         '<p>Development build, not a release. See <a href="../../">the daily builds page</a>.</p>'
-        f'<ul>{rows}<li><a href="SHA256SUMS">SHA256SUMS</a> (<a href="SHA256SUMS.sig">signature</a>)</ul>\n'
+        f'<ul>{rows}<li><a href="SHA256SUMS">SHA256SUMS</a> (<a href="SHA256SUMS.sig">signature</a>, <a href="SHA256SUMS.slh">SLH-DSA signature</a>)</ul>\n'
     )
 
 
