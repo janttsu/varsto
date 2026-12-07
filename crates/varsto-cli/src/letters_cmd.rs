@@ -260,8 +260,32 @@ fn contact_line(c: &ContactView) -> String {
         c.words
     ) + &match (&c.card_changed, c.intro.as_str()) {
         (Some(w), _) => format!("\n{:<20} CARD CHANGED, new words: {w} (verify again)", ""),
+        (None, "pending") if !c.intro_error.is_empty() => format!(
+            "\n{:<20} first letter waits: {}",
+            "",
+            why_text(&c.intro_error, c.intro_next_try_utc)
+        ),
         (None, "pending") => format!("\n{:<20} first letter not confirmed yet", ""),
         _ => String::new(),
+    }
+}
+
+/// A refusal the API reports (`last_error`) in words, with the time of
+/// the next try.
+fn why_text(e: &str, next_try_utc: i64) -> String {
+    let what = match e {
+        "full" => "the server has no room right now".to_string(),
+        "rate_limited" => "the server asked to slow down".to_string(),
+        "unreachable" => "the server could not be reached".to_string(),
+        other => format!("the server refused it ({})", clean(other)),
+    };
+    let left = next_try_utc - varsto_core::util::now_utc();
+    if next_try_utc == 0 {
+        what
+    } else if left <= 60 {
+        format!("{what}; next try within a minute")
+    } else {
+        format!("{what}; next try in about {} min", (left + 59) / 60)
     }
 }
 
@@ -276,7 +300,17 @@ fn card_text(c: &CardView) -> String {
         c.code,
         c.link,
         c.words,
-        if c.published { "" } else { "\n\n(The card is put on the server by the next cycle: `varsto letter sync`.)" }
+        if !c.last_error.is_empty() {
+            format!(
+                "\n\n(The card {}: {}. `varsto letter sync --force` tries now.)",
+                if c.published { "could not be renewed on the server" } else { "is NOT on the server yet" },
+                why_text(&c.last_error, c.next_try_utc)
+            )
+        } else if c.published {
+            String::new()
+        } else {
+            "\n\n(The card is put on the server by the next cycle: `varsto letter sync`.)".to_string()
+        }
     )
 }
 
@@ -286,7 +320,13 @@ fn letter_line(l: &LetterView) -> String {
     if l.unread {
         extra.push_str("  new");
     }
-    if !l.status.is_empty() && l.status != "delivered" {
+    if !l.last_error.is_empty() {
+        extra.push_str(&format!(
+            "  ({}: {})",
+            l.status,
+            why_text(&l.last_error, l.next_try_utc)
+        ));
+    } else if !l.status.is_empty() && l.status != "delivered" {
         extra.push_str(&format!("  ({})", l.status));
     }
     format!(

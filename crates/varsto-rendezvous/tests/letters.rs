@@ -934,3 +934,143 @@ fn the_seen_set_and_a_contacts_pair_secrets_are_bounded() {
     settle(&ann, &bea);
     assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 2);
 }
+
+#[test]
+fn a_full_or_busy_server_is_reported_and_tried_again_with_growing_waits() {
+    // A server whose card memory holds no card at all.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| c.max_card_bytes = 1);
+    let addr = h.http;
+    let ann = Person::new("Ann", &url);
+    let t0 = now();
+    let rep = ann.lb.cycle(&ann.id, t0, false);
+    assert!(rep.errors.iter().any(|e| e.starts_with("card:")), "{rep:?}");
+    let card = ann.lb.card(&ann.id, t0).unwrap();
+    assert!(!card.published);
+    assert_eq!(card.last_error, "full");
+    assert_eq!(card.next_try_utc, t0 + 180);
+    // Not asked again before its time...
+    let rep = ann.lb.cycle(&ann.id, t0 + 60, false);
+    assert!(
+        !rep.errors.iter().any(|e| e.starts_with("card:")),
+        "{rep:?}"
+    );
+    // ...and each failure doubles the wait, up to an hour.
+    let mut t = t0;
+    for wait in [180, 360, 720, 1440, 2880, 3600, 3600] {
+        assert_eq!(ann.lb.card(&ann.id, t).unwrap().next_try_utc, t + wait);
+        t += wait;
+        let rep = ann.lb.cycle(&ann.id, t, false);
+        assert!(rep.errors.iter().any(|e| e.starts_with("card:")), "{rep:?}");
+    }
+    // The person can ask at once (`sync --force`).
+    let rep = ann.lb.cycle(&ann.id, t + 1, true);
+    assert!(rep.errors.iter().any(|e| e.starts_with("card:")), "{rep:?}");
+    // The server has room again: the next try goes through and the note
+    // is gone.
+    h.stop();
+    let (_u, _udp, h) = Server::spawn_for_tests_with(|c| {
+        c.listen = addr;
+        c.max_letter_bytes = 1;
+    });
+    let t = t + 2 * 3600;
+    ann.lb.cycle(&ann.id, t, false);
+    let card = ann.lb.card(&ann.id, t).unwrap();
+    assert!(card.published);
+    assert_eq!((card.last_error.as_str(), card.next_try_utc), ("", 0));
+
+    // No room for letters: the queued letter and the intro say why.
+    let bea = Person::new("Bea", &url);
+    let bea_code = bea.code();
+    bea.lb.cycle(&bea.id, t, false);
+    ann.add(&bea_code);
+    bea.add(&ann.code());
+    ann.lb
+        .send(&ann.id, "Bea", "is there room?", FORMAT_PLAIN, t)
+        .unwrap();
+    let rep = ann.lb.cycle(&ann.id, t, false);
+    assert!(rep.put_failed >= 2, "{rep:?}");
+    let sent = &ann.lb.letters(Some("sent")).unwrap()[0];
+    assert_eq!(sent.status, "queued");
+    assert_eq!(sent.last_error, "full");
+    assert_eq!(sent.next_try_utc, t + 180);
+    let c = &ann.lb.contacts().unwrap()[0];
+    assert_eq!(
+        (c.intro.as_str(), c.intro_error.as_str()),
+        ("pending", "full")
+    );
+    assert_eq!(c.intro_next_try_utc, t + 180);
+    let rep = ann.lb.cycle(&ann.id, t + 100, false);
+    assert_eq!((rep.put, rep.put_failed), (0, 0), "{rep:?}");
+    // Room again: it is delivered and the note is gone.
+    h.stop();
+    let (_u, _udp, h) = Server::spawn_for_tests_with(|c| c.listen = addr);
+    let t = t + 200;
+    bea.lb.cycle(&bea.id, t, true);
+    ann.lb.cycle(&ann.id, t, false);
+    let sent = &ann.lb.letters(Some("sent")).unwrap()[0];
+    assert_eq!((sent.last_error.as_str(), sent.next_try_utc), ("", 0));
+    for _ in 0..3 {
+        bea.lb.cycle(&bea.id, t, false);
+        ann.lb.cycle(&ann.id, t, false);
+    }
+    assert_eq!(ann.lb.letters(Some("sent")).unwrap()[0].status, "delivered");
+    assert!(ann.lb.contacts().unwrap()[0].intro_error.is_empty());
+    h.stop();
+
+    // A server that asks to slow down (429) is named as such.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| c.rates.put_per_ip = 1);
+    let cy = Person::new("Cy", &url);
+    let t0 = now();
+    cy.lb.cycle(&cy.id, t0, false);
+    assert!(cy.lb.card(&cy.id, t0).unwrap().published);
+    cy.lb.cycle(&cy.id, t0 + 1, true);
+    let card = cy.lb.card(&cy.id, t0 + 1).unwrap();
+    assert!(card.published, "the card that is there stays there");
+    assert_eq!(card.last_error, "rate_limited");
+    assert_eq!(card.next_try_utc, t0 + 1 + 180);
+    h.stop();
+}
+
+#[test]
+fn a_cycle_stays_inside_the_lookup_budget_of_a_real_server() {
+    // The limits a public server runs with: an address holds four lookups
+    // at a time and gets two a second back.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
+        c.rates = varsto_rendezvous::limits::RateConfig::default();
+        c.rates.put_per_ip = 0;
+        c.rates.put_per_tag = 0;
+    });
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+    for n in 0..3 {
+        ann.lb
+            .send(&ann.id, "Bea", &format!("letter {n}"), FORMAT_PLAIN, now())
+            .unwrap();
+    }
+    // Each cycle here asks for more than four tags; the client waits
+    // where the server tells it to instead of losing lookups.
+    for _ in 0..2 {
+        let rep = ann.cycle();
+        assert!(
+            !rep.errors.iter().any(|e| e.contains("rate_limited")),
+            "{rep:?}"
+        );
+        let rep = bea.cycle();
+        assert!(
+            !rep.errors.iter().any(|e| e.contains("rate_limited")),
+            "{rep:?}"
+        );
+    }
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 3);
+    assert!(ann
+        .lb
+        .letters(Some("sent"))
+        .unwrap()
+        .iter()
+        .all(|l| l.status == "delivered"));
+    h.stop();
+}

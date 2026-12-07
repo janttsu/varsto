@@ -68,6 +68,23 @@ pub const LETTER_TTL_SECS: i64 = 7 * 24 * 3600;
 /// How often a sender puts its slots again (the server keeps nothing over
 /// a restart), and a card is published again.
 pub const REPUT_SECS: i64 = 6 * 3600;
+/// A put the server refused or that did not reach it is tried again after
+/// this long, then after twice as long each time it fails again, up to
+/// [`RETRY_MAX_SECS`]: a server that is full or asks to slow down is not
+/// asked again every cycle.
+pub const RETRY_FIRST_SECS: i64 = 180;
+pub const RETRY_MAX_SECS: i64 = 3600;
+/// Lookups one pass of a cycle makes at most, besides the one of the own
+/// intro tag. With more to look at (many contacts, a long outbox) each
+/// pass goes on where the last one stopped, so every tag gets its turn and
+/// the device stays inside the server's lookup budget for one address.
+pub const LOOKUPS_PER_PASS: usize = 40;
+
+/// How long to wait after the `fails`-th failure in a row.
+pub fn retry_after(fails: u32) -> i64 {
+    let doubled = RETRY_FIRST_SECS << fails.saturating_sub(1).min(8);
+    doubled.min(RETRY_MAX_SECS)
+}
 /// How often a contact's card is read again for changes.
 pub const REFRESH_SECS: i64 = 24 * 3600;
 /// Unknown senders held in quarantine; the oldest is dropped past this.
@@ -202,6 +219,14 @@ struct OwnCard {
     last_put: i64,
     #[serde(default)]
     last_ts: u64,
+    /// Failed puts in a row, when to try next, and why the last one failed
+    /// (`full`, `rate_limited`, `unreachable` or another refusal code).
+    #[serde(default)]
+    fails: u32,
+    #[serde(default)]
+    next_try: i64,
+    #[serde(default)]
+    last_error: String,
     /// The hex hash of the card last made.
     #[serde(default)]
     hash: String,
@@ -272,6 +297,12 @@ struct LetterRec {
     /// Sent letters: `queued`, `delivered` or `expired`.
     #[serde(default)]
     status: String,
+    /// A queued letter whose last put failed: why, and when it is tried
+    /// again.
+    #[serde(default)]
+    last_error: String,
+    #[serde(default)]
+    next_try: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -312,6 +343,12 @@ struct OutRec {
     expires: i64,
     #[serde(default)]
     last_put: i64,
+    #[serde(default)]
+    fails: u32,
+    #[serde(default)]
+    next_try: i64,
+    #[serde(default)]
+    last_error: String,
     targets: Vec<OutTarget>,
 }
 
@@ -348,6 +385,9 @@ struct Book {
     invalid: std::collections::VecDeque<String>,
     #[serde(default)]
     events: u64,
+    /// Where the next pass goes on in the list of lookups.
+    #[serde(default)]
+    lookup_cursor: usize,
     /// The name on this person's card (empty: the device's name).
     #[serde(default)]
     name: String,
@@ -800,6 +840,14 @@ pub struct CardView {
     pub devices: usize,
     /// Whether the card has been put on the server at least once.
     pub published: bool,
+    /// Why the last put of the card failed (`full`: the server has no room,
+    /// `rate_limited`, `unreachable`, or another refusal code); empty when
+    /// it went through.
+    #[serde(default)]
+    pub last_error: String,
+    /// When the put is tried again (0: nothing waits).
+    #[serde(default)]
+    pub next_try_utc: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -821,6 +869,12 @@ pub struct ContactView {
     pub receiving: bool,
     /// A changed card waits for the person: its six words.
     pub card_changed: Option<String>,
+    /// A pending intro whose last put failed: why (as in the card view),
+    /// and when it is tried again.
+    #[serde(default)]
+    pub intro_error: String,
+    #[serde(default)]
+    pub intro_next_try_utc: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -841,6 +895,12 @@ pub struct LetterView {
     pub text: String,
     /// Sent letters: `queued`, `delivered` or `expired`.
     pub status: String,
+    /// A queued letter whose last put failed: why (`full`, `rate_limited`,
+    /// `unreachable` or another refusal code), and when it is tried again.
+    #[serde(default)]
+    pub last_error: String,
+    #[serde(default)]
+    pub next_try_utc: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1062,6 +1122,8 @@ impl Letterbox {
             intro: "none".into(),
             receiving: !c.recv.is_empty(),
             card_changed: c.pending.as_ref().map(|p| p.words.clone()),
+            intro_error: String::new(),
+            intro_next_try_utc: 0,
         })
     }
 
@@ -1072,6 +1134,14 @@ impl Letterbox {
         for c in &book.contacts {
             let mut v = Self::contact_view(c)?;
             v.intro = intro_state(&book, c);
+            if let Some(o) = book
+                .outbox
+                .iter()
+                .find(|o| o.kind == "intro" && o.contact == c.id && !o.last_error.is_empty())
+            {
+                v.intro_error = o.last_error.clone();
+                v.intro_next_try_utc = o.next_try;
+            }
             out.push(v);
         }
         Ok(out)
@@ -1364,6 +1434,9 @@ impl Letterbox {
                 created: now,
                 expires: now + LETTER_TTL_SECS,
                 last_put: 0,
+                fails: 0,
+                next_try: 0,
+                last_error: String::new(),
                 targets,
             });
             let rec = LetterRec {
@@ -1377,6 +1450,8 @@ impl Letterbox {
                 format: format.to_string(),
                 text,
                 status: "queued".into(),
+                last_error: String::new(),
+                next_try: 0,
             };
             let view = letter_view(&rec);
             push_letter(book, rec);
@@ -1427,6 +1502,9 @@ impl Letterbox {
             created: now,
             expires: now + LETTER_TTL_SECS,
             last_put: 0,
+            fails: 0,
+            next_try: 0,
+            last_error: String::new(),
             targets,
         })
     }
@@ -1619,12 +1697,13 @@ impl Letterbox {
     /// network is used.
     pub fn cycle(&self, me: &Identity, now: i64, force: bool) -> CycleReport {
         let mut rep = CycleReport::default();
+        let mut net = Net::default();
         // An intro that arrives tells the way to its letters, and what is
         // taken is acknowledged: go on while a pass brings something new
         // (three passes at most).
         for pass in 0..3 {
             let picked = rep.intros + rep.letters + rep.quarantined;
-            if let Err(e) = self.cycle_inner(me, now, force && pass == 0, &mut rep) {
+            if let Err(e) = self.cycle_inner(me, now, force && pass == 0, &mut rep, &mut net) {
                 rep.errors.push(format!("{e:#}"));
                 break;
             }
@@ -1641,8 +1720,8 @@ impl Letterbox {
         now: i64,
         force: bool,
         rep: &mut CycleReport,
+        net: &mut Net,
     ) -> Result<()> {
-        let mut net = Net::default();
         // ---- plan (locked)
         let plan = {
             let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1653,6 +1732,7 @@ impl Letterbox {
         };
         // ---- network (not locked)
         let mut put_ok: Vec<(String, String)> = Vec::new(); // (out id, device) put
+        let mut put_err: Vec<(String, String)> = Vec::new(); // (out id, why)
         for p in &plan.puts {
             match net.put(&p.url, &p.put) {
                 Ok(()) => {
@@ -1662,18 +1742,19 @@ impl Letterbox {
                 Err(e) => {
                     rep.put_failed += 1;
                     rep.errors.push(format!("put: {e}"));
+                    put_err.push((p.out.clone(), why(&e)));
                 }
             }
         }
         let card_put = match &plan.card {
             Some(c) => match net.put(&c.url, &c.put) {
-                Ok(()) => true,
+                Ok(()) => Some(Ok(())),
                 Err(e) => {
                     rep.errors.push(format!("card: {e}"));
-                    false
+                    Some(Err(why(&e)))
                 }
             },
-            None => false,
+            None => None,
         };
         let mut receipts_ok = Vec::new();
         for r in &plan.receipts {
@@ -1683,13 +1764,34 @@ impl Letterbox {
             }
         }
         let mut found: Vec<Found> = Vec::new();
-        for l in &plan.lookups {
+        // How many of the lookups that take turns were answered: the next
+        // pass goes on after them.
+        let mut turns_done = 0usize;
+        for (i, l) in plan.lookups.iter().enumerate() {
+            let turn = i >= plan.lookups.len() - plan.turns;
             match net.lookup(&l.url, l.what.kind(), &l.tag) {
-                Ok(entries) => found.push(Found {
-                    what: l.what.clone(),
-                    entries,
-                }),
-                Err(e) => rep.errors.push(format!("lookup: {e}")),
+                Ok(Some(entries)) => {
+                    found.push(Found {
+                        what: l.what.clone(),
+                        entries,
+                    });
+                    turns_done += usize::from(turn);
+                }
+                // The server asked this address to slow down and the wait
+                // did not help: leave the rest of its lookups to the next
+                // cycle.
+                Ok(None) => {
+                    if !rep.errors.iter().any(|e| e.starts_with("lookup: slow")) {
+                        rep.errors.push(format!(
+                            "lookup: slow down ({}): the rest waits for the next cycle",
+                            l.url
+                        ));
+                    }
+                }
+                Err(e) => {
+                    rep.errors.push(format!("lookup: {e}"));
+                    turns_done += usize::from(turn);
+                }
             }
         }
         // ---- apply (locked)
@@ -1702,11 +1804,15 @@ impl Letterbox {
                 now,
                 &plan,
                 &put_ok,
+                &put_err,
                 card_put,
                 &receipts_ok,
                 found,
                 rep,
             );
+            if plan.turns_of > 0 {
+                book.lookup_cursor = (plan.cursor + turns_done) % plan.turns_of;
+            }
             self.save(&book)?;
             deletes
         };
@@ -1718,16 +1824,15 @@ impl Letterbox {
 
     fn plan(&self, book: &mut Book, me: &Identity, now: i64, force: bool) -> Result<Plan> {
         let mut plan = Plan::default();
+        // Lookups that take turns when there are more than a pass makes.
+        let mut turns: Vec<LookupJob> = Vec::new();
         let ts_now = crate::rendezvous::now();
         // The card: put it when it changed, was never put, or is due.
         let card = self.make_card(book, me, now)?;
         let seed = h32(&book.own.owner_seed)?;
         let (owner, tag) = card_owner(&seed);
-        if force
-            || book.own.last_put == 0
-            || now - book.own.last_put >= REPUT_SECS
-            || book.own.last_put < 0
-        {
+        let card_due = book.own.last_put <= 0 || now - book.own.last_put >= REPUT_SECS;
+        if force || (card_due && now >= book.own.next_try) {
             let ts = ts_now.max(book.own.last_ts + 1);
             book.own.last_ts = ts;
             let blob = card.seal(&tag)?;
@@ -1761,7 +1866,8 @@ impl Letterbox {
             }
             let pair = Pair::new(secret);
             let id = h16(&o.id)?;
-            let due = force || o.last_put == 0 || now - o.last_put >= REPUT_SECS;
+            let due =
+                force || ((o.last_put == 0 || now - o.last_put >= REPUT_SECS) && now >= o.next_try);
             if due {
                 for t in o.targets.iter_mut().filter(|t| !t.done) {
                     let Ok(blob) = std::fs::read(self.out_dir().join(&t.file)) else {
@@ -1800,7 +1906,7 @@ impl Letterbox {
                 }
             }
             if o.last_put > 0 || due {
-                plan.lookups.push(LookupJob {
+                turns.push(LookupJob {
                     url: o.url.clone(),
                     tag: pair.receipt_tag(&id),
                     what: What::Receipts { out: o.id.clone() },
@@ -1854,7 +1960,7 @@ impl Letterbox {
             for c in &book.contacts {
                 for s in &c.recv {
                     if let Ok(secret) = h32(s) {
-                        plan.lookups.push(LookupJob {
+                        turns.push(LookupJob {
                             url: me.url.clone(),
                             tag: Pair::new(secret).letter_tag(),
                             what: What::Letters {
@@ -1867,10 +1973,10 @@ impl Letterbox {
             }
         }
         // Cards of contacts, once a day.
-        for c in book.contacts.iter_mut() {
+        for c in book.contacts.iter() {
             if force || now - c.last_refresh >= REFRESH_SECS {
                 if let Ok(tag) = h16(&c.tag) {
-                    plan.lookups.push(LookupJob {
+                    turns.push(LookupJob {
                         url: c.url.clone(),
                         tag,
                         what: What::Card {
@@ -1878,9 +1984,25 @@ impl Letterbox {
                         },
                     });
                 }
-                c.last_refresh = now;
             }
         }
+        // At most `LOOKUPS_PER_PASS` of them, starting where the last pass
+        // stopped.
+        plan.turns_of = turns.len();
+        if !turns.is_empty() {
+            plan.cursor = book.lookup_cursor % turns.len();
+            turns.rotate_left(plan.cursor);
+            turns.truncate(LOOKUPS_PER_PASS);
+        }
+        plan.turns = turns.len();
+        for l in &turns {
+            if let What::Card { contact } = &l.what {
+                if let Some(c) = book.contacts.iter_mut().find(|c| c.id == *contact) {
+                    c.last_refresh = now;
+                }
+            }
+        }
+        plan.lookups.extend(turns);
         Ok(plan)
     }
 
@@ -1892,26 +2014,58 @@ impl Letterbox {
         now: i64,
         plan: &Plan,
         put_ok: &[(String, String)],
-        card_put: bool,
+        put_err: &[(String, String)],
+        card_put: Option<Result<(), String>>,
         receipts_ok: &[(String, String)],
         found: Vec<Found>,
         rep: &mut CycleReport,
     ) -> Vec<DeleteJob> {
-        if card_put {
-            book.own.last_put = now;
+        match card_put {
+            Some(Ok(())) => {
+                book.own.last_put = now;
+                book.own.fails = 0;
+                book.own.next_try = 0;
+                book.own.last_error.clear();
+            }
+            Some(Err(e)) => {
+                book.own.fails = book.own.fails.saturating_add(1);
+                book.own.next_try = now + retry_after(book.own.fails);
+                book.own.last_error = e;
+            }
+            None => {}
         }
         // A record is "put" only when every put of it went out; a failed
-        // one is tried again in the next cycle, not in six hours.
+        // one is tried again soon (`retry_after`), not in six hours.
         for o in book.outbox.iter_mut() {
             let planned: Vec<&PutJob> = plan.puts.iter().filter(|p| p.out == o.id).collect();
-            if !planned.is_empty()
-                && planned.iter().all(|p| {
-                    put_ok
-                        .iter()
-                        .any(|(out, d)| *out == p.out && *d == p.device)
-                })
-            {
+            if planned.is_empty() {
+                continue;
+            }
+            let ok = planned.iter().all(|p| {
+                put_ok
+                    .iter()
+                    .any(|(out, d)| *out == p.out && *d == p.device)
+            });
+            if ok {
                 o.last_put = now;
+                o.fails = 0;
+                o.next_try = 0;
+                o.last_error.clear();
+            } else {
+                o.fails = o.fails.saturating_add(1);
+                o.next_try = now + retry_after(o.fails);
+                o.last_error = put_err
+                    .iter()
+                    .find(|(out, _)| *out == o.id)
+                    .map_or_else(|| "unreachable".to_string(), |(_, e)| e.clone());
+            }
+            if let Some(l) = book
+                .letters
+                .iter_mut()
+                .find(|l| l.id == o.id && l.place == "sent")
+            {
+                l.last_error = o.last_error.clone();
+                l.next_try = o.next_try;
             }
         }
         book.receipts_due
@@ -2199,6 +2353,8 @@ impl Letterbox {
             format: body.format,
             text,
             status: String::new(),
+            last_error: String::new(),
+            next_try: 0,
         };
         push_letter(book, rec);
         book.receipts_due.push(ReceiptDue {
@@ -2380,6 +2536,12 @@ fn card_view(book: &Book, card: &Card) -> Result<CardView> {
         words: card.words(),
         devices: card.devices.len(),
         published: book.own.last_put > 0,
+        last_error: book.own.last_error.clone(),
+        next_try_utc: if book.own.last_error.is_empty() {
+            0
+        } else {
+            book.own.next_try
+        },
     })
 }
 
@@ -2389,6 +2551,7 @@ fn letter_view(l: &LetterRec) -> LetterView {
     } else {
         l.text.clone()
     };
+    let queued = l.place == "sent" && l.status == "queued";
     LetterView {
         id: l.id.clone(),
         place: l.place.clone(),
@@ -2404,6 +2567,16 @@ fn letter_view(l: &LetterRec) -> LetterView {
             l.status.clone()
         } else {
             String::new()
+        },
+        last_error: if queued {
+            l.last_error.clone()
+        } else {
+            String::new()
+        },
+        next_try_utc: if queued && !l.last_error.is_empty() {
+            l.next_try
+        } else {
+            0
         },
     }
 }
@@ -2426,7 +2599,13 @@ struct Plan {
     card: Option<CardPut>,
     puts: Vec<PutJob>,
     receipts: Vec<ReceiptPut>,
+    /// The own intro tag first, then the lookups that take turns.
     lookups: Vec<LookupJob>,
+    /// How many at the end of `lookups` take turns, out of how many there
+    /// were in all, and where in those this pass began.
+    turns: usize,
+    turns_of: usize,
+    cursor: usize,
 }
 
 struct CardPut {
@@ -2485,7 +2664,14 @@ struct DeleteJob {
 #[derive(Default)]
 struct Net {
     clients: BTreeMap<String, std::sync::Arc<RvClient>>,
+    /// Servers that asked to slow down in this cycle: lookups there wait
+    /// a moment each, or stop.
+    slow: BTreeMap<String, bool>,
 }
+
+/// The wait before a lookup at a server that asked to slow down: its
+/// budget for one address gives two lookups a second back.
+const LOOKUP_PACE: Duration = Duration::from_millis(600);
 
 impl Net {
     fn client(&mut self, url: &str) -> Result<std::sync::Arc<RvClient>> {
@@ -2496,21 +2682,59 @@ impl Net {
         self.clients.insert(url.to_string(), c.clone());
         Ok(c)
     }
-    fn put(&mut self, url: &str, put: &PutSlot) -> Result<()> {
-        match self.client(url)?.put(put) {
-            Ok(_) => Ok(()),
-            Err(e) => Err(anyhow!("{}", rv_err(&e))),
-        }
+    fn put(&mut self, url: &str, put: &PutSlot) -> std::result::Result<(), RvError> {
+        self.client(url)
+            .map_err(RvError::Transport)?
+            .put(put)
+            .map(|_| ())
     }
     fn delete(&mut self, url: &str, del: &DeleteSlot) -> Result<()> {
         self.client(url)?
             .delete(del)
             .map_err(|e| anyhow!("{}", rv_err(&e)))
     }
-    fn lookup(&mut self, url: &str, kind: proto::Kind, tag: &Tag) -> Result<Vec<SlotEntry>> {
-        self.client(url)?
-            .lookup(kind, tag)
-            .map_err(|e| anyhow!("{}", rv_err(&e)))
+    /// `Ok(None)`: the server asked to slow down, and still did after a
+    /// wait; nothing more is asked of it in this cycle.
+    fn lookup(
+        &mut self,
+        url: &str,
+        kind: proto::Kind,
+        tag: &Tag,
+    ) -> Result<Option<Vec<SlotEntry>>> {
+        let client = self.client(url)?;
+        match self.slow.get(url) {
+            Some(true) => return Ok(None),
+            Some(false) => std::thread::sleep(LOOKUP_PACE),
+            None => {}
+        }
+        let limited = |e: &RvError| e.code() == Some(proto::ErrorCode::RateLimited);
+        match client.lookup(kind, tag) {
+            Ok(e) => Ok(Some(e)),
+            Err(e) if limited(&e) => {
+                // Once more after a wait, and from now on a wait before
+                // every lookup there.
+                self.slow.insert(url.to_string(), false);
+                std::thread::sleep(LOOKUP_PACE * 2);
+                match client.lookup(kind, tag) {
+                    Ok(e) => Ok(Some(e)),
+                    Err(e) if limited(&e) => {
+                        self.slow.insert(url.to_string(), true);
+                        Ok(None)
+                    }
+                    Err(e) => Err(anyhow!("{}", rv_err(&e))),
+                }
+            }
+            Err(e) => Err(anyhow!("{}", rv_err(&e))),
+        }
+    }
+}
+
+/// Why a put failed, in a word a program can act on: the server's refusal
+/// code (`full`, `rate_limited`, ...) or `unreachable`.
+fn why(e: &RvError) -> String {
+    match e.code() {
+        Some(c) => c.as_str().to_string(),
+        None => "unreachable".into(),
     }
 }
 
@@ -2624,6 +2848,90 @@ pub mod craft {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retries_wait_three_minutes_then_twice_as_long_up_to_an_hour() {
+        let waits: Vec<i64> = (1..=8).map(retry_after).collect();
+        assert_eq!(waits, [180, 360, 720, 1440, 2880, 3600, 3600, 3600]);
+        assert_eq!(retry_after(0), 180);
+        assert_eq!(retry_after(u32::MAX), 3600);
+    }
+
+    #[test]
+    fn lookups_take_turns_when_there_are_more_than_a_pass_makes() {
+        let dir = tempfile::tempdir().unwrap();
+        let lb = Letterbox::open(dir.path());
+        let me = Identity::generate("Me", "https://rv.example.org");
+        let now = 1_800_000_000;
+        // Thirty contacts with four pair secrets each: 120 letter tags.
+        let mut book = Book::default();
+        for c in 0..30u8 {
+            book.contacts.push(ContactRec {
+                id: hex::encode([c; 16]),
+                name: format!("contact {c}"),
+                url: "https://rv.example.org".into(),
+                tag: hex::encode([c; 16]),
+                hash: String::new(),
+                card: String::new(),
+                verified: false,
+                added: now,
+                send_secret: None,
+                recv: (0..4u8)
+                    .map(|i| {
+                        let mut s = [c; 32];
+                        s[0] = i;
+                        hex::encode(s)
+                    })
+                    .collect(),
+                pending: None,
+                last_refresh: now,
+            });
+        }
+        let mut seen: BTreeMap<Tag, usize> = BTreeMap::new();
+        for _ in 0..3 {
+            let plan = lb.plan(&mut book, &me, now, false).unwrap();
+            // The own intro tag every time, and forty of the others.
+            assert_eq!(plan.lookups.len(), 1 + LOOKUPS_PER_PASS);
+            assert!(matches!(plan.lookups[0].what, What::Intros));
+            assert_eq!((plan.turns, plan.turns_of), (LOOKUPS_PER_PASS, 120));
+            for l in &plan.lookups[1..] {
+                *seen.entry(l.tag).or_default() += 1;
+            }
+            book.lookup_cursor = (plan.cursor + plan.turns) % plan.turns_of;
+        }
+        // Three passes went round once: every tag exactly once.
+        assert_eq!(seen.len(), 120);
+        assert!(seen.values().all(|n| *n == 1));
+        // A pass that was cut short goes on from where it stopped.
+        let plan = lb.plan(&mut book, &me, now, false).unwrap();
+        let first = plan.lookups[1].tag;
+        book.lookup_cursor = (plan.cursor + 5) % plan.turns_of;
+        let plan = lb.plan(&mut book, &me, now, false).unwrap();
+        assert_ne!(plan.lookups[1].tag, first);
+        assert_eq!(plan.lookups[1].tag, {
+            let again = lb.plan(&mut book, &me, now, false).unwrap();
+            again.lookups[1].tag
+        });
+        // Cards that are due wait for their turn too, and are marked as
+        // read only when their turn came.
+        for c in book.contacts.iter_mut() {
+            c.last_refresh = 0;
+        }
+        let plan = lb.plan(&mut book, &me, now, false).unwrap();
+        assert_eq!(plan.turns_of, 150);
+        let cards = plan
+            .lookups
+            .iter()
+            .filter(|l| matches!(l.what, What::Card { .. }))
+            .count();
+        let marked = book
+            .contacts
+            .iter()
+            .filter(|c| c.last_refresh == now)
+            .count();
+        assert_eq!(cards, marked);
+        assert!(marked < 30);
+    }
 
     #[test]
     fn pair_derivations_are_stable_distinct_and_bound() {

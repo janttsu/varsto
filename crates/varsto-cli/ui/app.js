@@ -6918,6 +6918,21 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     richInto(doc.body, box);
     return box;
   }
+  // Why a put of the card, a letter or a first letter waits (`last_error`
+  // of the API: the server's refusal code, or `unreachable`).
+  function ctWhy(e, card) {
+    if (!e) { return ""; }
+    if (card) {
+      return e === "full" ? "Your card could not be put on the server: it has no room right now. Varsto keeps trying."
+        : e === "rate_limited" ? "Your card could not be put on the server: it asked to slow down. Varsto keeps trying."
+        : e === "unreachable" ? "Your card could not be put on the server: it could not be reached. Varsto keeps trying."
+        : "Your card could not be put on the server: it refused the card. Varsto keeps trying.";
+    }
+    return e === "full" ? "Waiting: the server has no room right now. Varsto keeps trying."
+      : e === "rate_limited" ? "Waiting: the server asked to slow down. Varsto keeps trying."
+      : e === "unreachable" ? "Waiting: the server could not be reached. Varsto keeps trying."
+      : "Waiting: the server refused it. Varsto keeps trying.";
+  }
   function ctWords(w) { var s = el("span", "pair-words", w); s.setAttribute("data-no-i18n", ""); return s; }
   function loadContacts() {
     return Promise.all([
@@ -6939,6 +6954,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (document.activeElement !== $("cc-name")) { $("cc-name").value = c.name || ""; }
     $("cc-code").value = c.code || "";
     $("cc-words").textContent = c.words || "";
+    $("cc-error").textContent = ctWhy(c.last_error, true);
+    $("cc-error").classList.toggle("hidden", !c.last_error);
     renderQr($("cc-qr"), c.link, true).catch(function () {});
     var list = $("ct-list"); list.innerHTML = "";
     $("ct-none").classList.toggle("hidden", ctState.contacts.length > 0);
@@ -6954,6 +6971,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         li.appendChild(el("p", "bad small", "Their card changed. Compare the new six words with them before you trust it."));
         li.appendChild(ctWords(p.card_changed));
       }
+      if (p.intro_error) { li.appendChild(el("p", "bad small", ctWhy(p.intro_error, false))); }
       var row = el("div", "actions");
       if (p.state !== "verified" || p.card_changed) {
         row.appendChild(ctButton("The words match", "secondary", function () {
@@ -6999,6 +7017,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       li.appendChild(document.createTextNode(" "));
       var when = el("span", "muted small", fmtWhen(l.sent_utc)); when.setAttribute("data-no-i18n", ""); li.appendChild(when);
       if (l.unread) { li.appendChild(document.createTextNode(" ")); li.appendChild(el("span", null, "New")); }
+      if (l.last_error) { li.appendChild(el("p", "bad small", ctWhy(l.last_error, false))); }
       var body;
       if (l.format !== "text/plain" && l.body) { body = richNode(l.body); }
       else { body = el("p", "letter-plain", l.text); }
