@@ -575,7 +575,7 @@ mod tests {
         let s = t.path();
         let info = "\
 22 1 259:1 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p1 rw
-40 22 8:1 / /mnt/hdd rw,relatime shared:2 - ext4 /dev/sda1 rw
+40 22 8:1 / /mnt/disk rw,relatime shared:2 - ext4 /dev/sda1 rw
 41 22 0:45 / /mnt/nas rw,relatime shared:3 - nfs4 nas:/export rw
 42 22 0:46 / /mnt/cloud rw,nosuid shared:4 - fuse.rclone remote: rw
 43 22 0:47 / /mnt/with\\040space rw shared:5 - btrfs /dev/dm-0 rw
@@ -589,7 +589,7 @@ mod tests {
             linux_media(s, mount_of(&mounts, Path::new(p)), dev, src)
         };
         assert_eq!(media("/home/me", (259, 1), None), Media::SolidState);
-        assert_eq!(media("/mnt/hdd/pool", (8, 1), None), Media::Rotational);
+        assert_eq!(media("/mnt/disk/pool", (8, 1), None), Media::Rotational);
         assert_eq!(media("/mnt/nas/x", (0, 45), None), Media::Network);
         assert_eq!(media("/mnt/cloud", (0, 46), None), Media::Network);
         // btrfs: anonymous device; the source (dm-crypt over sda2) decides.
@@ -602,11 +602,11 @@ mod tests {
         assert_eq!(media("/tmp/x", (0, 49), None), Media::SolidState);
         // The longest mount point wins over "/".
         assert_eq!(
-            mount_of(&mounts, Path::new("/mnt/hdd")).unwrap().source,
+            mount_of(&mounts, Path::new("/mnt/disk")).unwrap().source,
             "/dev/sda1"
         );
         assert!(
-            mount_of(&mounts, Path::new("/mnt/hddx"))
+            mount_of(&mounts, Path::new("/mnt/diskx"))
                 .unwrap()
                 .mount_point
                 == Path::new("/")

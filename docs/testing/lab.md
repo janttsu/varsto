@@ -37,14 +37,14 @@ Every name starts with `vl-` (VMs, networks, the pool `vl-pool`). `lab.py down` 
 - The libvirt network `default` exists and is active. The routers get a temporary NIC on it to install nftables, and the build VM lives on it.
 - Tools: `ssh`, `scp`, `ssh-keygen`, `rsync`, `curl`, `sha512sum`, `xorriso` (for the cloud-init seed), `python3`, and `rclone` (a current one: the host runs `rclone serve s3`).
 - Free ports on the host's `198.51.100.1` address once the network exists: TCP 9900, UDP 3478, TCP 8790, UDP 3334.
-- Disk: the lab directory (default `/mnt/ssd/varsto-lab`, set `VARSTO_LAB_DIR`) holds the base image, the VM disks, the S3 bucket data and built binaries. The scripts do not state how much space they need. The scale scenarios write 20 000 files and 1 GiB, so keep tens of GB free (an estimate, not a measurement). The build VM's cargo target directory lives inside the VM disk.
+- Disk: the lab directory (default `~/varsto-lab`, set `VARSTO_LAB_DIR`) holds the base image, the VM disks, the S3 bucket data and built binaries. The scripts do not state how much space they need. The scale scenarios write 20 000 files and 1 GiB, so keep tens of GB free (an estimate, not a measurement). The build VM's cargo target directory lives inside the VM disk.
 - Internet access on the host the first time (Debian cloud image) and for the build VM (Rust, crates, packages). The device VMs have no internet.
 - A host build of the rendezvous service, copied to `<lab dir>/bin/varsto-rendezvous` (or elsewhere, with `VARSTO_LAB_RENDEZVOUS_BIN`). Without it `lab.py services` still starts, but the rendezvous scenarios fail:
 
   ```bash
   cargo build --release -p varsto-rendezvous
-  mkdir -p /mnt/ssd/varsto-lab/bin
-  cp target/release/varsto-rendezvous /mnt/ssd/varsto-lab/bin/
+  mkdir -p ~/varsto-lab/bin
+  cp target/release/varsto-rendezvous ~/varsto-lab/bin/
   ```
 
 - Optional: for the `restic` scenario a static restic binary on the host (`VARSTO_LAB_RESTIC`, default `/usr/bin/restic`) is copied to the VM when the VM cannot install one.
@@ -52,7 +52,7 @@ Every name starts with `vl-` (VMs, networks, the pool `vl-pool`). `lab.py down` 
 
 ## Where things live
 
-All under the lab directory `DIR` (`VARSTO_LAB_DIR`, default `/mnt/ssd/varsto-lab`):
+All under the lab directory `DIR` (`VARSTO_LAB_DIR`, default `~/varsto-lab`):
 
 | Path | What |
 |---|---|
@@ -78,7 +78,7 @@ Constants in `lab.py`: S3 endpoint `http://198.51.100.1:9900` with the fixed lab
 | Variable | Used by | Meaning |
 |---|---|---|
 | `VARSTO_LIBVIRT_URI` | lab.py | libvirt URI, default `qemu:///system` |
-| `VARSTO_LAB_DIR` | lab.py | lab directory, default `/mnt/ssd/varsto-lab` |
+| `VARSTO_LAB_DIR` | lab.py | lab directory, default `~/varsto-lab` |
 | `VARSTO_LAB_RENDEZVOUS_BIN` | lab.py | path of the rendezvous binary, default `<dir>/bin/varsto-rendezvous` |
 | `VARSTO_LOG` | scenarios.py | log level for every `varsto` run on the VMs, default `debug` (for example `trace`) |
 | `VARSTO_LAB_RESTIC` | scenarios.py | static restic binary for the `restic` scenario, default `/usr/bin/restic` |
@@ -126,7 +126,7 @@ The scenario list is `scenarios.py --list`. The first, `reset`, deletes the vaul
 python3 scripts/test/lab/lab.py up
 python3 scripts/test/lab/lab.py build            # in the build VM, installs Rust the first time
 cargo build --release -p varsto-rendezvous       # on the host
-mkdir -p /mnt/ssd/varsto-lab/bin && cp target/release/varsto-rendezvous /mnt/ssd/varsto-lab/bin/
+mkdir -p ~/varsto-lab/bin && cp target/release/varsto-rendezvous ~/varsto-lab/bin/
 
 # 2. Services and binary on the devices
 python3 scripts/test/lab/lab.py services
