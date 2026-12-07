@@ -44,9 +44,14 @@ pub enum RvError {
     /// The server refused the request.
     #[error("rendezvous refused: {code}{}", if .message.is_empty() { String::new() } else { format!(" ({})", .message) })]
     Refused { code: ErrorCode, message: String },
-    /// No answer, a broken connection, an answer that does not parse.
+    /// No answer: the server was not reached, did not answer in time, or
+    /// something in front of it answered for it (a bare HTTP error).
     #[error("rendezvous not reached: {0:#}")]
     Transport(anyhow::Error),
+    /// The server began an answer that then broke off or does not parse.
+    /// It says nothing about the server's other answers.
+    #[error("rendezvous answer broken: {0:#}")]
+    Answer(anyhow::Error),
 }
 
 impl RvError {
@@ -54,8 +59,13 @@ impl RvError {
     pub fn code(&self) -> Option<ErrorCode> {
         match self {
             RvError::Refused { code, .. } => Some(*code),
-            RvError::Transport(_) => None,
+            RvError::Transport(_) | RvError::Answer(_) => None,
         }
+    }
+    /// Whether the server gave no answer at all, so that asking it more
+    /// right now is pointless.
+    pub fn no_answer(&self) -> bool {
+        matches!(self, RvError::Transport(_))
     }
 }
 
@@ -307,9 +317,9 @@ fn answer<A: serde::de::DeserializeOwned>(
         .with_config()
         .limit(proto::MAX_LOOKUP_ANSWER as u64)
         .read_to_vec()
-        .map_err(|e| RvError::Transport(e.into()))?;
+        .map_err(|e| RvError::Answer(e.into()))?;
     if status == 200 {
-        return serde_json::from_slice(&bytes).map_err(|e| RvError::Transport(e.into()));
+        return serde_json::from_slice(&bytes).map_err(|e| RvError::Answer(e.into()));
     }
     match serde_json::from_slice::<ErrorAnswer>(&bytes) {
         Ok(e) => Err(RvError::Refused {
