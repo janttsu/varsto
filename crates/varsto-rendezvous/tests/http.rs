@@ -253,6 +253,23 @@ fn a_large_lookup_comes_back_in_bounded_chunks() {
     h.stop();
 }
 
+#[test]
+fn a_lookup_over_the_open_answers_of_its_address_is_refused() {
+    // No answer may be open at all here: the refusal is the one of a
+    // spent budget, and nothing is answered.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| c.lookup_streams_per_ip = 0);
+    let a = agent();
+    let l = Lookup::new(Kind::Peer, [0x45; 16]);
+    assert_eq!(post(&a, &format!("{url}/v1/lookup"), &l).0, 429);
+    h.stop();
+    // With the default every lookup of a reader that reads is answered.
+    let (url, _udp, h) = Server::spawn_for_tests();
+    for _ in 0..20 {
+        assert_eq!(post(&a, &format!("{url}/v1/lookup"), &l).0, 200);
+    }
+    h.stop();
+}
+
 fn post_from<T: serde::Serialize>(a: &ureq::Agent, url: &str, body: &T, client: &str) -> u16 {
     a.post(url)
         .header("Content-Type", "application/json")

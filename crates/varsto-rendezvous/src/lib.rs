@@ -84,6 +84,15 @@ pub struct Config {
     pub stats_every: std::time::Duration,
     /// How often expired slots, relay tokens and rate buckets are swept.
     pub sweep_every: std::time::Duration,
+    /// How long a lookup answer waits for its reader to take the next
+    /// chunk.
+    pub lookup_stall: std::time::Duration,
+    /// How long a whole lookup answer may take; what the reader has not
+    /// taken by then is not sent.
+    pub lookup_time: std::time::Duration,
+    /// Lookup answers that may be on their way to one source address
+    /// (a /64 for IPv6) at a time.
+    pub lookup_streams_per_ip: usize,
 }
 
 impl Default for Config {
@@ -112,6 +121,9 @@ impl Default for Config {
             grace: std::time::Duration::from_secs(5),
             stats_every: std::time::Duration::from_secs(600),
             sweep_every: std::time::Duration::from_secs(30),
+            lookup_stall: std::time::Duration::from_secs(30),
+            lookup_time: std::time::Duration::from_secs(120),
+            lookup_streams_per_ip: 8,
         }
     }
 }

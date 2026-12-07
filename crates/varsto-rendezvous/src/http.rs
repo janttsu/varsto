@@ -71,6 +71,76 @@ pub struct Shared {
     /// Whether the warning about an untrusted proxy was logged.
     proxy_warned: std::sync::atomic::AtomicBool,
     forwarded_warned: std::sync::atomic::AtomicBool,
+    /// Lookup answers on their way, per source address.
+    lookup_streams: Arc<Streams>,
+}
+
+/// How many lookup answers are on their way to each source address. An
+/// answer holds a snapshot of its tag (the blobs of slots that may be gone
+/// from the registry by now, so outside the pools' accounting) until it is
+/// sent or given up: the count per address and the time limits of an
+/// answer bound what all of them can hold.
+#[derive(Default)]
+struct Streams(Mutex<HashMap<[u8; 16], usize>>);
+
+/// One answer on its way; dropping it gives the place back.
+struct StreamGuard {
+    streams: Arc<Streams>,
+    key: [u8; 16],
+}
+
+impl Streams {
+    /// A place for one more answer to `key`, unless `max` are open.
+    fn open(self: &Arc<Self>, key: [u8; 16], max: usize) -> Option<StreamGuard> {
+        let mut m = self.0.lock().unwrap();
+        let n = m.entry(key).or_insert(0);
+        if *n >= max {
+            if *n == 0 {
+                m.remove(&key);
+            }
+            return None;
+        }
+        *n += 1;
+        Some(StreamGuard {
+            streams: self.clone(),
+            key,
+        })
+    }
+}
+
+impl Drop for StreamGuard {
+    fn drop(&mut self) {
+        let mut m = self.streams.0.lock().unwrap();
+        if let Some(n) = m.get_mut(&self.key) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                m.remove(&self.key);
+            }
+        }
+    }
+}
+
+/// Hand the chunks of a lookup answer to its reader, one at a time. Gives
+/// up, ending the answer short, when a chunk is not taken within `stall`,
+/// when the whole answer is not taken within `whole`, or when the reader
+/// is gone. Whatever `next` holds is dropped when this returns, and with
+/// it the answer's place among those of its address (`open`).
+async fn feed_lookup(
+    mut next: impl FnMut() -> Option<Vec<u8>>,
+    tx: mpsc::Sender<Bytes>,
+    stall: Duration,
+    whole: Duration,
+    open: StreamGuard,
+) {
+    let _open = open;
+    let end = tokio::time::Instant::now() + whole;
+    while let Some(bytes) = next() {
+        let by = end.min(tokio::time::Instant::now() + stall);
+        match tokio::time::timeout_at(by, tx.send(Bytes::from(bytes))).await {
+            Ok(Ok(())) => {}
+            _ => break,
+        }
+    }
 }
 
 impl std::fmt::Debug for Shared {
@@ -232,6 +302,7 @@ pub async fn bind(cfg: Config) -> Result<Bound> {
         udp_announced,
         proxy_warned: std::sync::atomic::AtomicBool::new(false),
         forwarded_warned: std::sync::atomic::AtomicBool::new(false),
+        lookup_streams: Arc::new(Streams::default()),
         cfg,
     });
     Ok(Bound {
@@ -338,9 +409,6 @@ fn is_private(ip: IpAddr) -> bool {
         },
     }
 }
-
-/// How long a lookup answer waits for its reader to take the next chunk.
-const LOOKUP_STALL: Duration = Duration::from_secs(30);
 
 /// What the `X-Forwarded-For` headers of a request say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -546,10 +614,8 @@ async fn lookup(
     body: Bytes,
 ) -> Response {
     let now = Instant::now();
-    if !shared
-        .limiter
-        .allow_ip(Class::Lookup, client_ip(&shared, peer, &headers), now)
-    {
+    let ip = client_ip(&shared, peer, &headers);
+    if !shared.limiter.allow_ip(Class::Lookup, ip, now) {
         return refuse(&shared, ErrorCode::RateLimited);
     }
     let l: Lookup = match parse(&body) {
@@ -559,6 +625,14 @@ async fn lookup(
     if let Err(e) = l.verify() {
         return refuse(&shared, e);
     }
+    // Only so many answers on their way to one address: each holds a
+    // snapshot until it is sent or given up (below).
+    let Some(open) = shared
+        .lookup_streams
+        .open(crate::limits::ip_key(ip), shared.cfg.lookup_streams_per_ip)
+    else {
+        return refuse(&shared, ErrorCode::RateLimited);
+    };
     // A lookup needs no key, so it is budgeted by the asker's address only
     // (above): a budget per tag could be spent by anyone who knows the tag.
     // The snap shares the registry's blobs. The JSON is written as the
@@ -569,21 +643,22 @@ async fn lookup(
         .lock()
         .unwrap()
         .lookup_snap(l.kind, &l.tag.0, unix_now());
-    // A reader that stops reading must not hold the snap (the blobs of
-    // slots that may be long gone) for as long as it keeps the connection:
-    // a task hands the chunks over one at a time and gives up, dropping
-    // the snap and ending the answer short, when one is not taken in
-    // `LOOKUP_STALL`.
+    // A reader that stops reading, or reads slowly, must not hold the
+    // snap (the blobs of slots that may be long gone) for as long as it
+    // keeps the connection: a task hands the chunks over one at a time
+    // and gives up, dropping the snap and ending the answer short, when
+    // one is not taken in `lookup_stall` or the whole answer is not taken
+    // in `lookup_time` (`feed_lookup`).
     let mut enc = LookupEncoder::from_snap(snap);
     let (tx, rx) = mpsc::channel::<Bytes>(1);
-    tokio::spawn(async move {
-        while let Some(bytes) = enc.next_chunk() {
-            match tokio::time::timeout(LOOKUP_STALL, tx.send(Bytes::from(bytes))).await {
-                Ok(Ok(())) => {}
-                _ => break,
-            }
-        }
-    });
+    let (stall, whole) = (shared.cfg.lookup_stall, shared.cfg.lookup_time);
+    tokio::spawn(feed_lookup(
+        move || enc.next_chunk(),
+        tx,
+        stall,
+        whole,
+        open,
+    ));
     let stream = stream::unfold(rx, |mut rx| async move {
         rx.recv()
             .await
@@ -943,6 +1018,105 @@ async fn sweeper(shared: Arc<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_reader_does_not_hold_a_lookup_answer_past_its_time() {
+        // An answer of 500 chunks to a reader that takes one chunk every
+        // 29 seconds: no chunk waits for the stall limit of 30 seconds,
+        // but the whole answer has 120.
+        let (stall, whole) = (Duration::from_secs(30), Duration::from_secs(120));
+        // One answer at a time for this address.
+        let streams = Arc::new(Streams::default());
+        let key = [7u8; 16];
+        let place = || streams.open(key, 1);
+        let open = place().unwrap();
+        let held = Arc::new(());
+        let (tx, mut rx) = mpsc::channel::<Bytes>(1);
+        let mut left = 500;
+        let snap = held.clone();
+        let start = tokio::time::Instant::now();
+        let feeder = tokio::spawn(async move {
+            feed_lookup(
+                move || {
+                    let _held = &snap;
+                    left -= 1;
+                    (left > 0).then(|| vec![0u8; 16])
+                },
+                tx,
+                stall,
+                whole,
+                open,
+            )
+            .await;
+            start.elapsed()
+        });
+        let mut taken = 0;
+        loop {
+            tokio::time::sleep(Duration::from_secs(29)).await;
+            // While the answer is on its way no other is begun; when its
+            // time is up the place is free again.
+            if start.elapsed() < whole {
+                assert!(place().is_none(), "{:?}", start.elapsed());
+            }
+            if rx.recv().await.is_none() {
+                break;
+            }
+            taken += 1;
+        }
+        assert!(place().is_some());
+        // The answer ended short, and what it held was let go when its
+        // time was up.
+        assert_eq!(feeder.await.unwrap(), whole);
+        assert!((1..10).contains(&taken), "{taken}");
+        assert_eq!(Arc::strong_count(&held), 1);
+
+        // A reader that takes nothing is given up after the stall limit.
+        let (tx, rx) = mpsc::channel::<Bytes>(1);
+        let start = tokio::time::Instant::now();
+        feed_lookup(|| Some(vec![0u8; 16]), tx, stall, whole, place().unwrap()).await;
+        assert_eq!(start.elapsed(), stall);
+        assert!(place().is_some());
+        drop(rx);
+
+        // One that reads at once gets everything.
+        let (tx, mut rx) = mpsc::channel::<Bytes>(1);
+        let mut left = 500;
+        let feeder = tokio::spawn(feed_lookup(
+            move || {
+                left -= 1;
+                (left >= 0).then(|| vec![0u8; 16])
+            },
+            tx,
+            stall,
+            whole,
+            place().unwrap(),
+        ));
+        let mut taken = 0;
+        while rx.recv().await.is_some() {
+            taken += 1;
+        }
+        feeder.await.unwrap();
+        assert_eq!(taken, 500);
+    }
+
+    #[test]
+    fn only_so_many_lookup_answers_are_open_for_one_address() {
+        let s = Arc::new(Streams::default());
+        let (a, b) = ([1u8; 16], [2u8; 16]);
+        let held: Vec<StreamGuard> = (0..8).map(|_| s.open(a, 8).unwrap()).collect();
+        assert!(s.open(a, 8).is_none());
+        // Another address has its own count.
+        let other = s.open(b, 8).unwrap();
+        // A place comes back when an answer ends.
+        drop(held);
+        assert!(s.0.lock().unwrap().get(&a).is_none());
+        let again = s.open(a, 8).unwrap();
+        drop((other, again));
+        assert!(s.0.lock().unwrap().is_empty());
+        // None allowed: none opened, and nothing is kept.
+        assert!(s.open(a, 0).is_none());
+        assert!(s.0.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn the_forwarded_address_is_the_last_entry_of_the_last_header_line() {

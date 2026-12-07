@@ -1032,6 +1032,46 @@ fn a_full_or_busy_server_is_reported_and_tried_again_with_growing_waits() {
 }
 
 #[test]
+fn a_server_that_is_not_reached_is_asked_once_a_cycle() {
+    let (url, _udp, h) = Server::spawn_for_tests();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+    settle(&ann, &bea);
+    // The server goes away; three letters wait.
+    h.stop();
+    let t = now();
+    for text in ["one", "two", "three"] {
+        ann.lb.send(&ann.id, "Bea", text, FORMAT_PLAIN, t).unwrap();
+    }
+    let started = std::time::Instant::now();
+    let rep = ann.lb.cycle(&ann.id, t, false);
+    // One request found out; nothing else was sent there, puts or
+    // lookups, and every letter is noted as not sent.
+    let skipped = rep
+        .errors
+        .iter()
+        .filter(|e| e.ends_with("was not reached"))
+        .count();
+    assert_eq!(rep.put, 0, "{rep:?}");
+    assert!(rep.put_failed >= 3, "{rep:?}");
+    assert_eq!(skipped, rep.put_failed - 1, "{rep:?}");
+    assert_eq!(rep.errors.len(), rep.put_failed, "{rep:?}");
+    assert!(!rep.late);
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    for l in ann.lb.letters(Some("sent")).unwrap() {
+        if l.status == "queued" {
+            assert_eq!(l.last_error, "unreachable");
+            // Not reached is no refusal: the wait does not grow.
+            assert_eq!(l.next_try_utc, t + 180);
+        }
+    }
+}
+
+#[test]
 fn a_cycle_stays_inside_the_lookup_budget_of_a_real_server() {
     // The limits a public server runs with: an address holds four lookups
     // at a time and gets two a second back.
