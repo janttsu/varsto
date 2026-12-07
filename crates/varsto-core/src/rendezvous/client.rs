@@ -267,10 +267,16 @@ impl RvClient {
         Ok(())
     }
 
-    /// `POST /v1/lookup`: every live slot of `tag` (empty for an unknown
-    /// tag).
-    pub fn lookup(&self, tag: &Tag) -> Result<Vec<SlotEntry>, RvError> {
-        let a: LookupAnswer = self.post(proto::PATH_LOOKUP, &Lookup::new(*tag))?;
+    /// `POST /v1/lookup`: every live slot of `kind` under `tag` (empty for
+    /// an unknown tag). An answer of another kind than the one asked for
+    /// is refused.
+    pub fn lookup(&self, kind: proto::Kind, tag: &Tag) -> Result<Vec<SlotEntry>, RvError> {
+        let a: LookupAnswer = self.post(proto::PATH_LOOKUP, &Lookup::new(kind, *tag))?;
+        if a.kind != kind {
+            return Err(RvError::Transport(anyhow::anyhow!(
+                "the server answered a lookup with another kind of slot"
+            )));
+        }
         Ok(a.slots)
     }
 
@@ -431,7 +437,7 @@ fn is_timeout(e: &tungstenite::Error) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Welcome {
     pub udp_token: Token,
-    pub claimed: Vec<(Tag, proto::Slot)>,
+    pub claimed: Vec<(proto::Kind, Tag, proto::Slot)>,
 }
 
 /// One control connection (`/v1/control`). Not thread-safe: the service
@@ -476,8 +482,14 @@ impl Control {
     }
 
     /// A claim of (`tag`, `slot`) with its owner key, for this connection.
-    pub fn claim(&self, tag: Tag, slot: proto::Slot, owner: &ed25519_dalek::SigningKey) -> Claim {
-        Claim::sign(&self.challenge, tag, slot, owner)
+    pub fn claim(
+        &self,
+        kind: proto::Kind,
+        tag: Tag,
+        slot: proto::Slot,
+        owner: &ed25519_dalek::SigningKey,
+    ) -> Claim {
+        Claim::sign(&self.challenge, kind, tag, slot, owner)
     }
 
     /// Send `hello` and wait (up to `timeout`) for `welcome`; messages of
@@ -503,7 +515,7 @@ impl Control {
                 Some(ToClient::Welcome { udp_token, claimed }) => {
                     return Ok(Welcome {
                         udp_token: udp_token.0,
-                        claimed: claimed.into_iter().map(|(t, s)| (t.0, s.0)).collect(),
+                        claimed: claimed.into_iter().map(|(k, t, s)| (k, t.0, s.0)).collect(),
                     })
                 }
                 Some(ToClient::Error { error, message, .. }) => {

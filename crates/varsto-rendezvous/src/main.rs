@@ -54,9 +54,6 @@ struct Args {
     /// Writes per minute per vault tag.
     #[arg(long, env = "VARSTO_RV_RATE_TAG_PUT", default_value_t = RateConfig::default().put_per_tag)]
     rate_tag_put: u32,
-    /// Lookups per minute per vault tag.
-    #[arg(long, env = "VARSTO_RV_RATE_TAG_LOOKUP", default_value_t = RateConfig::default().lookup_per_tag)]
-    rate_tag_lookup: u32,
     /// Relay bytes per second per session and direction; 0 turns the relay off.
     #[arg(long, env = "VARSTO_RV_RELAY_RATE", default_value_t = proto::Limits::default().relay_rate)]
     relay_rate: u64,
@@ -81,21 +78,36 @@ struct Args {
     /// Control connections at once per client address.
     #[arg(long, env = "VARSTO_RV_MAX_CONTROLS_PER_IP", default_value_t = Config::default().max_controls_per_ip)]
     max_controls_per_ip: usize,
-    /// Most slots held in all (memory bound).
+    /// Most peer and pairing slots held in all (memory bound).
     #[arg(long, env = "VARSTO_RV_MAX_SLOTS", default_value_t = Config::default().max_slots)]
     max_slots: usize,
-    /// Most blob bytes held in all (memory bound).
+    /// Most blob bytes of peer and pairing slots held in all (memory bound).
     #[arg(long, env = "VARSTO_RV_MAX_BYTES", default_value_t = Config::default().max_bytes)]
     max_bytes: usize,
-    /// Memory bound of letters, cards and receipts (bytes).
+    /// Memory of intros, letters and receipts (bytes); a slot counts for
+    /// at least 4 KiB, so this also bounds their number.
     #[arg(long, env = "VARSTO_RV_MAX_LETTER_BYTES", default_value_t = Config::default().max_letter_bytes)]
     max_letter_bytes: usize,
+    /// Memory of contact cards (bytes), apart from the letters'; a card
+    /// counts for at least 16 KiB.
+    #[arg(long, env = "VARSTO_RV_MAX_CARD_BYTES", default_value_t = Config::default().max_card_bytes)]
+    max_card_bytes: usize,
     /// Do not offer the relay.
     #[arg(long, env = "VARSTO_RV_NO_RELAY")]
     no_relay: bool,
     /// Ignore X-Forwarded-For even from a proxy on loopback.
     #[arg(long, env = "VARSTO_RV_NO_TRUST_PROXY")]
     no_trust_proxy: bool,
+    /// The address of a reverse proxy that is not on loopback (another
+    /// host, a container network): its last X-Forwarded-For entry is the
+    /// client address. Repeat for more than one. Without it every client
+    /// behind such a proxy would count as one address.
+    #[arg(
+        long = "trusted-proxy",
+        env = "VARSTO_RV_TRUSTED_PROXY",
+        value_delimiter = ','
+    )]
+    trusted_proxy: Vec<std::net::IpAddr>,
     /// Seconds open connections get to finish on SIGTERM or Ctrl-C.
     #[arg(long, env = "VARSTO_RV_GRACE", default_value_t = 5)]
     grace: u64,
@@ -190,19 +202,27 @@ fn main() -> anyhow::Result<()> {
         max_slots: a.max_slots,
         max_bytes: a.max_bytes,
         max_letter_bytes: a.max_letter_bytes,
+        max_card_bytes: a.max_card_bytes,
+        trusted_proxies: a.trusted_proxy,
         relay_total_rate: a.relay_total_rate,
         relay_tag_bytes: a.relay_tag_bytes,
         grace: Duration::from_secs(a.grace),
         stats_every: Duration::from_secs(a.stats_every),
         ..Config::default()
     };
+    if cfg.listen.ip().is_loopback() && !cfg.trust_proxy {
+        anyhow::bail!(
+            "listening on loopback with --no-trust-proxy: every client would reach this server \
+             through one local address and count as one, so the quotas and rate limits would \
+             protect nobody. Drop --no-trust-proxy, or listen on a public address"
+        );
+    }
     cfg.rates.put_per_ip = a.rate_put;
     cfg.rates.lookup_per_ip = a.rate_lookup;
     cfg.rates.coordinate_per_ip = a.rate_coordinate;
     cfg.rates.udp_per_ip = a.rate_udp;
     cfg.rates.control_per_ip = a.rate_control;
     cfg.rates.put_per_tag = a.rate_tag_put;
-    cfg.rates.lookup_per_tag = a.rate_tag_lookup;
     cfg.limits.relay_rate = if cfg.relay { a.relay_rate } else { 0 };
     cfg.limits.relay_idle = a.relay_idle;
     cfg.limits.relay_per_tag = a.relay_per_tag;

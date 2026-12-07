@@ -8,7 +8,7 @@ use crate::limits::{Buckets, Class, RateLimit};
 use crate::proto::{
     self, DeleteSlot, ErrorAnswer, ErrorCode, Health, Info, Lookup, PutSlot, ToClient, Token,
 };
-use crate::registry::{LookupEncoder, Registry};
+use crate::registry::{LookupEncoder, Registry, Source};
 use crate::relay::{Caps, RelayTable, Side, SpliceLimits, TagBytes, Throttle};
 use crate::udp::Observed;
 use crate::Config;
@@ -68,6 +68,8 @@ pub struct Shared {
     next_session: AtomicU64,
     started: Instant,
     udp_announced: Vec<String>,
+    /// Whether the warning about an untrusted proxy was logged.
+    proxy_warned: std::sync::atomic::AtomicBool,
 }
 
 impl std::fmt::Debug for Shared {
@@ -199,7 +201,9 @@ pub async fn bind(cfg: Config) -> Result<Bound> {
     };
     let shared = Arc::new(Shared {
         registry: Mutex::new(
-            Registry::new(cfg.max_slots, cfg.max_bytes).with_letter_cap(cfg.max_letter_bytes),
+            Registry::new(cfg.max_slots, cfg.max_bytes)
+                .with_letter_cap(cfg.max_letter_bytes)
+                .with_card_cap(cfg.max_card_bytes),
         ),
         hub: Mutex::new(Hub::default()),
         relays: Mutex::new(RelayTable::new(cfg.limits.relay_per_tag)),
@@ -215,6 +219,7 @@ pub async fn bind(cfg: Config) -> Result<Bound> {
         next_session: AtomicU64::new(1),
         started: Instant::now(),
         udp_announced,
+        proxy_warned: std::sync::atomic::AtomicBool::new(false),
         cfg,
     });
     Ok(Bound {
@@ -310,29 +315,49 @@ fn json<T: serde::Serialize>(v: &T) -> Response {
         .into_response()
 }
 
-/// The client's address: the connection's, or behind a proxy on loopback
-/// the last `X-Forwarded-For` entry (the one the proxy added).
-/// A nonzero hash of an address, the registry's "source". IPv6 addresses
-/// count by their /64.
-fn src_of(ip: IpAddr) -> u64 {
-    let bytes: Vec<u8> = match ip {
-        IpAddr::V4(a) => a.octets().to_vec(),
-        IpAddr::V6(a) => a.octets()[..8].to_vec(),
-    };
-    let h = blake3::hash(&bytes);
-    u64::from_le_bytes(h.as_bytes()[..8].try_into().unwrap()) | 1
+/// Whether `ip` can only be a neighbour of this server (a private,
+/// unique-local or link-local address), never a client on the internet.
+fn is_private(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(a) => a.is_private() || a.is_link_local(),
+        IpAddr::V6(a) => match a.to_ipv4_mapped() {
+            Some(a) => a.is_private() || a.is_link_local(),
+            None => (a.segments()[0] & 0xfe00) == 0xfc00 || (a.segments()[0] & 0xffc0) == 0xfe80,
+        },
+    }
 }
 
+/// The client's address: the connection's, or behind a trusted proxy (one
+/// on loopback, or one named in `trusted_proxies`) the last
+/// `X-Forwarded-For` entry (the one the proxy added).
+///
+/// Every quota and rate limit counts by this address. A proxy that is not
+/// trusted makes all its clients one address; that is logged once, loudly,
+/// when a forwarded request arrives from a private address.
 fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
-    if shared.cfg.trust_proxy && peer.ip().is_loopback() {
-        if let Some(ip) = headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.rsplit(',').next())
-            .and_then(|v| v.trim().parse::<IpAddr>().ok())
-        {
+    let forwarded = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.rsplit(',').next())
+        .and_then(|v| v.trim().parse::<IpAddr>().ok());
+    let trusted = (shared.cfg.trust_proxy && peer.ip().is_loopback())
+        || shared.cfg.trusted_proxies.contains(&peer.ip());
+    if trusted {
+        if let Some(ip) = forwarded {
             return ip;
         }
+    } else if forwarded.is_some()
+        && (is_private(peer.ip()) || peer.ip().is_loopback())
+        && !shared.proxy_warned.swap(true, Ordering::Relaxed)
+    {
+        log::error!(
+            "requests arrive through a reverse proxy at {} that this server does not trust: \
+             every client counts as ONE address, so one client can use up the quotas and \
+             rate limits of all. Start the server with --trusted-proxy {} (or run the proxy \
+             on the same host and connect over loopback)",
+            peer.ip(),
+            peer.ip()
+        );
     }
     peer.ip()
 }
@@ -395,15 +420,21 @@ async fn put(
         Ok(p) => p,
         Err(e) => return refuse(&shared, e),
     };
+    // The signature first: the budget of a tag is spent only by whoever
+    // holds a key that may write under it, never by unsigned junk from
+    // someone who merely knows the tag (a card or intro tag is public).
+    if let Err(e) = p.verify(unix_now()) {
+        return refuse(&shared, e);
+    }
     if !shared.limiter.allow_tag(Class::Put, &p.tag.0, now) {
         return refuse(&shared, ErrorCode::RateLimited);
     }
-    let src = src_of(client_ip(&shared, peer, &headers));
+    let src = Source::of(client_ip(&shared, peer, &headers));
     let r = shared
         .registry
         .lock()
         .unwrap()
-        .put_from(&p, unix_now(), src);
+        .put_verified(&p, unix_now(), src);
     match r {
         Ok(a) => json(&a),
         Err(e) => refuse(&shared, e),
@@ -450,9 +481,8 @@ async fn lookup(
     if let Err(e) = l.verify() {
         return refuse(&shared, e);
     }
-    if !shared.limiter.allow_tag(Class::Lookup, &l.tag.0, now) {
-        return refuse(&shared, ErrorCode::RateLimited);
-    }
+    // A lookup needs no key, so it is budgeted by the asker's address only
+    // (above): a budget per tag could be spent by anyone who knows the tag.
     // The snap shares the registry's blobs. The JSON is written as the
     // socket takes it, one small chunk at a time, so this request does not
     // allocate the whole answer (a full tag is about 11 MiB).
@@ -460,7 +490,7 @@ async fn lookup(
         .registry
         .lock()
         .unwrap()
-        .lookup_snap(&l.tag.0, unix_now());
+        .lookup_snap(l.kind, &l.tag.0, unix_now());
     let enc = LookupEncoder::from_snap(snap);
     let stream = stream::unfold(enc, |mut enc| async move {
         enc.next_chunk()

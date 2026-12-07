@@ -49,14 +49,19 @@ pub struct Config {
     /// the connection comes from a loopback address (Caddy on the same
     /// host).
     pub trust_proxy: bool,
+    /// Reverse proxies that are not on loopback: a connection from one of
+    /// these addresses is read the same way. The quotas and rate limits
+    /// count by client address, so the server must see the real one.
+    pub trusted_proxies: Vec<std::net::IpAddr>,
     /// Whether relay sessions are offered.
     pub relay: bool,
-    /// Memory bounds of the registry.
+    /// Memory bounds of the peer and pairing slots.
     pub max_slots: usize,
     pub max_bytes: usize,
-    /// Memory bound of the letter kinds (cards, intros, letters, receipts)
-    /// inside `max_bytes`.
+    /// Memory of intros, letters and receipts, apart from the above.
     pub max_letter_bytes: usize,
+    /// Memory of contact cards, apart from both.
+    pub max_card_bytes: usize,
     /// Most control connections at once, and per client address.
     pub max_controls: usize,
     pub max_controls_per_ip: usize,
@@ -90,10 +95,12 @@ impl Default for Config {
             limits: proto::Limits::default(),
             rates: limits::RateConfig::default(),
             trust_proxy: true,
+            trusted_proxies: Vec::new(),
             relay: true,
             max_slots: 200_000,
             max_bytes: 1 << 30,
             max_letter_bytes: registry::DEFAULT_MAX_LETTER_BYTES,
+            max_card_bytes: registry::DEFAULT_MAX_CARD_BYTES,
             max_controls: 50_000,
             max_controls_per_ip: 32,
             max_relays: 1_000,

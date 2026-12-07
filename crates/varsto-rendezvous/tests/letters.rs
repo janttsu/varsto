@@ -467,7 +467,7 @@ fn a_stranger_cannot_fill_a_pairwise_tag_even_knowing_it() {
         let e = rv.put(&put).unwrap_err();
         assert_eq!(e.code(), Some(ErrorCode::BadRequest), "write {n}");
     }
-    let found = rv.lookup(&tag).unwrap();
+    let found = rv.lookup(Kind::Letter, &tag).unwrap();
     assert!(
         found.iter().all(|e| e.blob.0.len() > 64),
         "no stranger slot is there"
@@ -787,4 +787,150 @@ fn refused_junk_is_remembered_in_a_bounded_list_not_as_seen_and_a_refused_card_k
     let c = &target.lb.contacts().unwrap()[0];
     assert!(c.card_changed.is_some(), "waits for the person");
     assert_eq!(state_json(&target)["contacts"][0]["tag"], tag_before);
+}
+
+#[test]
+fn an_intro_under_a_card_tag_neither_hides_the_card_nor_slips_another_in() {
+    use varsto_core::contacts::{Card, ShortCode};
+    let (url, _h) = spawn();
+    let target = Person::new("Target", &url);
+    let code = target.publish();
+    let friend = Person::new("Friend", &url);
+    friend.publish();
+    friend.add(&code);
+    // The attacker holds the code, so it knows the card's tag, and the
+    // seal of a card slot is derived from the tag. It makes a card of its
+    // own for the target's mailbox, with a newer serial, sealed as the
+    // real one would be ...
+    let tag = ShortCode::parse(&code).unwrap().tag;
+    let evil = Identity::generate("Target", &url);
+    let forged = Card::new(
+        "Target",
+        &url,
+        target.id.mailbox,
+        1_000,
+        now(),
+        evil.devices.clone(),
+        evil.device,
+        &evil.signing,
+    )
+    .unwrap();
+    let blob = forged.seal(&tag).unwrap();
+    assert!(blob.len() <= proto::INTRO_BLOB_MAX);
+    let rv = RvClient::new(&url).unwrap();
+    let key = ed25519_dalek::SigningKey::from_bytes(&[7; 32]);
+    // ... and cannot write it as a card (the tag is bound to the owner),
+    let as_card = proto::PutSlot::sign(
+        Kind::Card,
+        tag,
+        proto::PAIR_SLOT,
+        &key,
+        varsto_core::rendezvous::now(),
+        3600,
+        blob.clone(),
+    );
+    assert_eq!(
+        rv.put(&as_card).unwrap_err().code(),
+        Some(ErrorCode::BadRequest)
+    );
+    // but may write anything as an intro under any tag, this one too.
+    rv.put(&proto::PutSlot::sign(
+        Kind::LetterIntro,
+        tag,
+        proto::PAIR_SLOT,
+        &key,
+        varsto_core::rendezvous::now(),
+        3600,
+        blob,
+    ))
+    .unwrap();
+    // The card is still what a lookup of the card answers: someone new
+    // adds the target with the code,
+    let newcomer = Person::new("Newcomer", &url);
+    newcomer.publish();
+    newcomer.add(&code);
+    let slots = rv.lookup(Kind::Card, &tag).unwrap();
+    assert_eq!(slots.len(), 1);
+    let real = Card::open(&tag, &slots[0].blob.0).unwrap();
+    assert_eq!(real.devices[0].sign_pub, target.id.devices[0].sign_pub);
+    // and a friend's daily refresh sees no "changed card" to confirm.
+    let rep = friend.lb.cycle(&friend.id, now() + 2 * 24 * 3600, true);
+    assert!(rep.errors.is_empty(), "{rep:?}");
+    let c = &friend.lb.contacts().unwrap()[0];
+    assert_eq!(c.card_changed, None);
+    // The attacker cannot take the card away either.
+    let del = proto::DeleteSlot::sign(
+        Kind::Card,
+        tag,
+        proto::PAIR_SLOT,
+        &key,
+        varsto_core::rendezvous::now(),
+    );
+    assert_eq!(
+        rv.delete(&del).unwrap_err().code(),
+        Some(ErrorCode::NotOwner)
+    );
+    assert_eq!(rv.lookup(Kind::Card, &tag).unwrap().len(), 1);
+    // Letters still go both ways.
+    friend
+        .lb
+        .send(&friend.id, "Target", "still here?", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&friend, &target);
+    assert_eq!(target.lb.quarantine().unwrap().len(), 1);
+}
+
+#[test]
+fn the_seen_set_and_a_contacts_pair_secrets_are_bounded() {
+    use varsto_core::letterbox::{RECV_MAX, SEEN_OTHER_MAX};
+    let (url, _h) = spawn();
+    let ann = Person::new("Ann", &url);
+    let bea = Person::new("Bea", &url);
+    let ann_code = ann.publish();
+    let bea_code = bea.publish();
+    ann.add(&bea_code);
+    bea.add(&ann_code);
+    ann.lb
+        .send(&ann.id, "Bea", "one", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    // Grow the state by hand past the caps (as a flood over days would),
+    // then run a cycle: it comes back to the caps, oldest first.
+    let path = bea._dir.path().join("state/letterbox.json");
+    let mut st: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let seen = st["seen"].as_object_mut().unwrap();
+    let real: Vec<String> = seen.keys().cloned().collect();
+    assert!(real.iter().any(|k| k.starts_with("L:")));
+    for i in 0..(SEEN_OTHER_MAX + 500) {
+        seen.insert(format!("B:{i:032x}"), serde_json::json!(now() - 100_000));
+    }
+    let recv = st["contacts"][0]["recv"].as_array_mut().unwrap();
+    let newest = recv.last().unwrap().clone();
+    for i in 0..(3 * RECV_MAX) {
+        recv.insert(0, serde_json::json!(format!("{i:064x}")));
+    }
+    std::fs::write(&path, serde_json::to_vec(&st).unwrap()).unwrap();
+    bea.cycle();
+    let st = state_json(&bea);
+    let seen = st["seen"].as_object().unwrap();
+    assert_eq!(
+        seen.keys().filter(|k| !k.starts_with("L:")).count(),
+        SEEN_OTHER_MAX
+    );
+    for k in real {
+        assert!(
+            seen.contains_key(&k),
+            "a recent or letter key was dropped: {k}"
+        );
+    }
+    // A contact's pair secrets: the newest few are kept.
+    let recv = st["contacts"][0]["recv"].as_array().unwrap();
+    assert_eq!(recv.len(), RECV_MAX);
+    assert_eq!(recv.last(), Some(&newest));
+    // Letters under the newest secret still arrive.
+    ann.lb
+        .send(&ann.id, "Bea", "two", FORMAT_PLAIN, now())
+        .unwrap();
+    settle(&ann, &bea);
+    assert_eq!(bea.lb.letters(Some("inbox")).unwrap().len(), 2);
 }

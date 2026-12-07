@@ -86,18 +86,18 @@ fn replay_window_owner_and_rising_timestamps_are_enforced() {
             status(addr, proto::PATH_PUT, &other).await,
             (403, Some(ErrorCode::NotOwner))
         );
-        let del = DeleteSlot::sign(tag, slot, &key(2), now() + 10);
+        let del = DeleteSlot::sign(Kind::Peer, tag, slot, &key(2), now() + 10);
         assert_eq!(
             status(addr, proto::PATH_DELETE, &del).await,
             (403, Some(ErrorCode::NotOwner))
         );
         // A delete of an old replayed request is refused, the owner's works.
-        let old_del = DeleteSlot::sign(tag, slot, &k, now() - w - 10);
+        let old_del = DeleteSlot::sign(Kind::Peer, tag, slot, &k, now() - w - 10);
         assert_eq!(
             status(addr, proto::PATH_DELETE, &old_del).await,
             (409, Some(ErrorCode::Stale))
         );
-        let del = DeleteSlot::sign(tag, slot, &k, now() + 10);
+        let del = DeleteSlot::sign(Kind::Peer, tag, slot, &k, now() + 10);
         assert_eq!(status(addr, proto::PATH_DELETE, &del).await.0, 200);
         // Tags are kept per kind: a pairing offer under a peer tag's name is
         // a tag of its own and does not touch the peer slot.
@@ -128,7 +128,7 @@ fn expired_slots_are_swept_and_leave_no_trace() {
         let (_, body) = http(addr, "GET", "/health", b"").await.unwrap();
         assert_eq!(Health::parse(body.trim()).unwrap().slots, 1);
         tokio::time::sleep(Duration::from_millis(2500)).await;
-        let (_, body) = post(addr, proto::PATH_LOOKUP, &Lookup::new([3; 16]))
+        let (_, body) = post(addr, proto::PATH_LOOKUP, &Lookup::new(Kind::Peer, [3; 16]))
             .await
             .unwrap();
         assert!(serde_json::from_str::<LookupAnswer>(&body)
@@ -170,7 +170,7 @@ fn rate_limits_per_tag_and_per_address_apply_and_recover_per_class() {
         // Three lookups per minute per address; puts have their own bucket.
         for want in [200, 200, 200, 429] {
             assert_eq!(
-                status(addr, proto::PATH_LOOKUP, &Lookup::new([5; 16]))
+                status(addr, proto::PATH_LOOKUP, &Lookup::new(Kind::Peer, [5; 16]))
                     .await
                     .0,
                 want
@@ -248,6 +248,7 @@ fn a_vault_that_spends_its_relay_quota_is_refused_more_for_now() {
         a.hello(vec![(tag, s1, &k1)]).await.unwrap();
         b.hello(vec![(tag, s2, &k2)]).await.unwrap();
         let ask = |id| ToServer::Relay {
+            kind: Kind::Peer,
             id,
             tag: Hex(tag),
             slot: Hex(s2),
@@ -309,6 +310,7 @@ fn a_vault_that_spends_its_relay_quota_is_refused_more_for_now() {
         c.hello(vec![(t2, s1, &k1)]).await.unwrap();
         d.hello(vec![(t2, s2, &k2)]).await.unwrap();
         c.send(&ToServer::Relay {
+            kind: Kind::Peer,
             id: 3,
             tag: Hex(t2),
             slot: Hex(s2),

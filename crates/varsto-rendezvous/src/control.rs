@@ -22,7 +22,7 @@ pub struct Session {
     pub challenge: [u8; 32],
     pub udp_token: Token,
     pub hello: bool,
-    pub claims: HashSet<(Tag, Slot)>,
+    pub claims: HashSet<(Kind, Tag, Slot)>,
 }
 
 /// Every live control connection and the slots they claimed.
@@ -30,7 +30,7 @@ pub struct Session {
 pub struct Hub {
     sessions: HashMap<SessionId, Session>,
     /// The newest connection that claimed each slot.
-    by_slot: HashMap<(Tag, Slot), SessionId>,
+    by_slot: HashMap<(Kind, Tag, Slot), SessionId>,
 }
 
 /// One message to deliver.
@@ -115,9 +115,9 @@ impl Hub {
             .count()
     }
 
-    /// The connection holding a live claim on (`tag`, `slot`).
-    pub fn holder(&self, tag: &Tag, slot: &Slot) -> Option<SessionId> {
-        self.by_slot.get(&(*tag, *slot)).copied()
+    /// The connection holding a live claim on the slot of `kind`.
+    pub fn holder(&self, kind: Kind, tag: &Tag, slot: &Slot) -> Option<SessionId> {
+        self.by_slot.get(&(kind, *tag, *slot)).copied()
     }
 
     fn take_claims(&mut self, id: SessionId, claims: &[Claim], reg: &Registry, now: u64) {
@@ -128,21 +128,27 @@ impl Hub {
             if c.verify(&s.challenge).is_err() {
                 continue;
             }
-            if reg.owner(&c.tag.0, &c.slot.0, now) != Some(c.owner.0) {
+            // The claim names its kind (and signs it): only a slot of that
+            // kind under the tag is looked at.
+            if reg.owner(c.kind, &c.tag.0, &c.slot.0, now) != Some(c.owner.0) {
                 continue;
             }
-            if s.claims.len() >= proto::MAX_CLAIMS * 2 && !s.claims.contains(&(c.tag.0, c.slot.0)) {
+            let key = (c.kind, c.tag.0, c.slot.0);
+            if s.claims.len() >= proto::MAX_CLAIMS * 2 && !s.claims.contains(&key) {
                 continue;
             }
-            s.claims.insert((c.tag.0, c.slot.0));
-            self.by_slot.insert((c.tag.0, c.slot.0), id);
+            s.claims.insert(key);
+            self.by_slot.insert(key, id);
         }
     }
 
     fn welcome(&self, id: SessionId) -> ToClient {
         let s = &self.sessions[&id];
-        let mut claimed: Vec<(Hex<16>, Hex<16>)> =
-            s.claims.iter().map(|(t, sl)| (Hex(*t), Hex(*sl))).collect();
+        let mut claimed: Vec<(Kind, Hex<16>, Hex<16>)> = s
+            .claims
+            .iter()
+            .map(|(k, t, sl)| (*k, Hex(*t), Hex(*sl)))
+            .collect();
         claimed.sort();
         ToClient::Welcome {
             udp_token: Hex(s.udp_token),
@@ -150,32 +156,35 @@ impl Hub {
         }
     }
 
-    /// May connection `id` ask for the holder of (`tag`, `slot`)? A pairing
-    /// offer: anyone with a control connection (the joiner knows the code or
-    /// the link, which is what found the tag). A peer slot: only a
-    /// connection that holds a claim under the same tag (a device of the
-    /// same vault).
+    /// May connection `id` ask for the holder of a slot of `kind` under
+    /// `tag`? A pairing offer: anyone with a control connection (the joiner
+    /// knows the code or the link, which is what found the tag). A peer
+    /// slot: only a connection that holds a peer claim under the same tag
+    /// (a device of the same vault). Cards, intros and letters are looked
+    /// up over HTTP; they carry no claims and no punching. Only slots of
+    /// the kind asked for are looked at.
     fn may_reach(
         &self,
         id: SessionId,
+        kind: Kind,
         tag: &Tag,
         reg: &Registry,
         now: u64,
     ) -> Result<(), ErrorCode> {
-        match reg.kind(tag, now) {
-            None => Err(ErrorCode::NotFound),
-            Some(Kind::Pair) => Ok(()),
-            // Cards, intros and letters are looked up over HTTP; they carry
-            // no claims and no punching.
-            Some(Kind::Card | Kind::LetterIntro | Kind::Letter) => Err(ErrorCode::NotOwner),
-            Some(Kind::Peer) => {
-                let s = &self.sessions[&id];
-                if s.claims.iter().any(|(t, _)| t == tag) {
-                    Ok(())
-                } else {
-                    Err(ErrorCode::NotOwner)
-                }
-            }
+        if !kind.has_control() {
+            return Err(ErrorCode::NotOwner);
+        }
+        if !reg.exists(kind, tag, now) {
+            return Err(ErrorCode::NotFound);
+        }
+        if kind == Kind::Pair {
+            return Ok(());
+        }
+        let s = &self.sessions[&id];
+        if s.claims.iter().any(|(k, t, _)| *k == kind && t == tag) {
+            Ok(())
+        } else {
+            Err(ErrorCode::NotOwner)
         }
     }
 
@@ -183,16 +192,17 @@ impl Hub {
     fn target(
         &self,
         id: SessionId,
+        kind: Kind,
         tag: &Tag,
         slot: &Slot,
         reg: &Registry,
         now: u64,
     ) -> Result<SessionId, ErrorCode> {
-        self.may_reach(id, tag, reg, now)?;
-        if reg.owner(tag, slot, now).is_none() {
+        self.may_reach(id, kind, tag, reg, now)?;
+        if reg.owner(kind, tag, slot, now).is_none() {
             return Err(ErrorCode::NotFound);
         }
-        match self.holder(tag, slot) {
+        match self.holder(kind, tag, slot) {
             Some(t) if t != id => Ok(t),
             _ => Err(ErrorCode::NotFound),
         }
@@ -221,8 +231,8 @@ impl Hub {
                 vec![(id, self.welcome(id))]
             }
             ToServer::Unclaim { slots } => {
-                for (t, sl) in slots {
-                    let key = (t.0, sl.0);
+                for (k, t, sl) in slots {
+                    let key = (k, t.0, sl.0);
                     if let Some(s) = self.sessions.get_mut(&id) {
                         s.claims.remove(&key);
                     }
@@ -233,11 +243,17 @@ impl Hub {
                 vec![(id, self.welcome(id))]
             }
             ToServer::Ping { id: n } => vec![(id, ToClient::Pong { id: n })],
-            ToServer::Punch { id: n, tag, slot } => {
-                let target = match self.target(id, &tag.0, &slot.0, ctx.registry, ctx.now_unix) {
-                    Ok(t) => t,
-                    Err(e) => return vec![(id, error(Some(n), e, ""))],
-                };
+            ToServer::Punch {
+                id: n,
+                kind,
+                tag,
+                slot,
+            } => {
+                let target =
+                    match self.target(id, kind, &tag.0, &slot.0, ctx.registry, ctx.now_unix) {
+                        Ok(t) => t,
+                        Err(e) => return vec![(id, error(Some(n), e, ""))],
+                    };
                 let age = Duration::from_secs(proto::OBSERVED_MAX_AGE_SECS);
                 let mine = ctx
                     .observed
@@ -253,6 +269,7 @@ impl Hub {
                         id,
                         ToClient::PunchGo {
                             id: Some(n),
+                            kind,
                             tag,
                             slot,
                             peer: theirs.to_string(),
@@ -262,6 +279,7 @@ impl Hub {
                         target,
                         ToClient::PunchGo {
                             id: None,
+                            kind,
                             tag,
                             slot,
                             peer: mine.to_string(),
@@ -269,14 +287,20 @@ impl Hub {
                     ),
                 ]
             }
-            ToServer::Relay { id: n, tag, slot } => {
+            ToServer::Relay {
+                id: n,
+                kind,
+                tag,
+                slot,
+            } => {
                 if !ctx.relay_enabled {
                     return vec![(id, error(Some(n), ErrorCode::Unavailable, "no relay here"))];
                 }
-                let target = match self.target(id, &tag.0, &slot.0, ctx.registry, ctx.now_unix) {
-                    Ok(t) => t,
-                    Err(e) => return vec![(id, error(Some(n), e, ""))],
-                };
+                let target =
+                    match self.target(id, kind, &tag.0, &slot.0, ctx.registry, ctx.now_unix) {
+                        Ok(t) => t,
+                        Err(e) => return vec![(id, error(Some(n), e, ""))],
+                    };
                 let (a, b) = match ctx.relays.create(tag.0, ctx.now) {
                     Ok(x) => x,
                     Err(e) => return vec![(id, error(Some(n), e, ""))],
@@ -293,6 +317,7 @@ impl Hub {
                         target,
                         ToClient::RelayOffer {
                             token: Hex(b),
+                            kind,
                             tag,
                             slot,
                         },
@@ -360,7 +385,12 @@ mod tests {
     }
 
     fn claim(ch: &[u8; 32], tag: u8, slot: Slot, k: &SigningKey) -> Claim {
-        Claim::sign(ch, [tag; 16], slot, k)
+        let kind = if slot == PAIR_SLOT {
+            Kind::Pair
+        } else {
+            Kind::Peer
+        };
+        Claim::sign(ch, kind, [tag; 16], slot, k)
     }
 
     #[test]
@@ -387,13 +417,13 @@ mod tests {
         match &out[0].1 {
             ToClient::Welcome { udp_token, claimed } => {
                 assert_eq!(udp_token.0, [1; 16]);
-                assert_eq!(claimed, &vec![(Hex([1; 16]), Hex([1; 16]))]);
+                assert_eq!(claimed, &vec![(Kind::Peer, Hex([1; 16]), Hex([1; 16]))]);
             }
             other => panic!("{other:?}"),
         }
-        assert_eq!(w.hub.holder(&[1; 16], &[1; 16]), Some(1));
+        assert_eq!(w.hub.holder(Kind::Peer, &[1; 16], &[1; 16]), Some(1));
         w.hub.close(1);
-        assert_eq!(w.hub.holder(&[1; 16], &[1; 16]), None);
+        assert_eq!(w.hub.holder(Kind::Peer, &[1; 16], &[1; 16]), None);
     }
 
     #[test]
@@ -443,6 +473,7 @@ mod tests {
         let mut w = World::new();
         two_devices(&mut w);
         let ask = ToServer::Punch {
+            kind: Kind::Peer,
             id: 5,
             tag: Hex([7; 16]),
             slot: Hex([2; 16]),
@@ -464,6 +495,7 @@ mod tests {
             (
                 1,
                 ToClient::PunchGo {
+                    kind: Kind::Peer,
                     id: Some(5),
                     tag: Hex([7; 16]),
                     slot: Hex([2; 16]),
@@ -476,6 +508,7 @@ mod tests {
             (
                 2,
                 ToClient::PunchGo {
+                    kind: Kind::Peer,
                     id: None,
                     tag: Hex([7; 16]),
                     slot: Hex([2; 16]),
@@ -500,6 +533,7 @@ mod tests {
         let out = w.handle(
             3,
             ToServer::Relay {
+                kind: Kind::Peer,
                 id: 1,
                 tag: Hex([7; 16]),
                 slot: Hex([2; 16]),
@@ -529,6 +563,7 @@ mod tests {
         let out = w.handle(
             3,
             ToServer::Relay {
+                kind: Kind::Pair,
                 id: 2,
                 tag: Hex([9; 16]),
                 slot: Hex(PAIR_SLOT),
@@ -548,6 +583,7 @@ mod tests {
         let out = w.handle(
             3,
             ToServer::Punch {
+                kind: Kind::Peer,
                 id: 3,
                 tag: Hex([0x55; 16]),
                 slot: Hex([1; 16]),
@@ -563,6 +599,7 @@ mod tests {
         let out = w.handle(
             1,
             ToServer::Relay {
+                kind: Kind::Peer,
                 id: 4,
                 tag: Hex([7; 16]),
                 slot: Hex([1; 16]),
@@ -582,6 +619,7 @@ mod tests {
         let mut w = World::new();
         two_devices(&mut w);
         let ask = |n| ToServer::Relay {
+            kind: Kind::Peer,
             id: n,
             tag: Hex([7; 16]),
             slot: Hex([2; 16]),
@@ -601,5 +639,125 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn slots_of_other_kinds_under_a_peer_tag_change_nothing_for_its_devices() {
+        let mut w = World::new();
+        // Someone who knows the vault's tag (a removed device, say) writes
+        // intros under it with the devices' slot ids, and a pairing offer.
+        let bad = key(66);
+        for slot in [[1u8; 16], [2; 16]] {
+            w.reg
+                .put(
+                    &PutSlot::sign(Kind::LetterIntro, [7; 16], slot, &bad, NOW, 100, vec![9]),
+                    NOW,
+                )
+                .unwrap();
+        }
+        w.reg
+            .put(
+                &PutSlot::sign(Kind::Pair, [7; 16], PAIR_SLOT, &bad, NOW, 60, vec![9]),
+                NOW,
+            )
+            .unwrap();
+        // The devices still write, claim and reach each other.
+        two_devices(&mut w);
+        assert_eq!(w.hub.holder(Kind::Peer, &[7; 16], &[1; 16]), Some(1));
+        assert_eq!(w.hub.holder(Kind::Peer, &[7; 16], &[2; 16]), Some(2));
+        w.observe(1, "198.51.100.1:1000");
+        w.observe(2, "198.51.100.2:2000");
+        let out = w.handle(
+            1,
+            ToServer::Punch {
+                id: 5,
+                kind: Kind::Peer,
+                tag: Hex([7; 16]),
+                slot: Hex([2; 16]),
+            },
+        );
+        assert_eq!(out.len(), 2, "{out:?}");
+        assert!(matches!(
+            &out[1],
+            (
+                2,
+                ToClient::PunchGo {
+                    id: None,
+                    kind: Kind::Peer,
+                    ..
+                }
+            )
+        ));
+        let out = w.handle(
+            1,
+            ToServer::Relay {
+                id: 6,
+                kind: Kind::Peer,
+                tag: Hex([7; 16]),
+                slot: Hex([2; 16]),
+            },
+        );
+        assert!(matches!(out[0].1, ToClient::RelayReady { .. }), "{out:?}");
+        // The writer of the intros claims nothing with them: not the peer
+        // slots (another owner), and an intro has no claims at all.
+        let ch = w.connect(3, 3);
+        let as_peer = Claim::sign(&ch, Kind::Peer, [7; 16], [2; 16], &bad);
+        let as_intro = Claim::sign(&ch, Kind::LetterIntro, [7; 16], [2; 16], &bad);
+        let out = w.handle(
+            3,
+            ToServer::Hello {
+                v: proto::VERSION,
+                claims: vec![as_peer, as_intro],
+            },
+        );
+        match &out[0].1 {
+            ToClient::Welcome { claimed, .. } => assert!(claimed.is_empty()),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(w.hub.holder(Kind::Peer, &[7; 16], &[2; 16]), Some(2));
+        // It may not reach the devices as a peer, and the letter kinds
+        // have no punching or relay.
+        for (kind, want) in [
+            (Kind::Peer, ErrorCode::NotOwner),
+            (Kind::LetterIntro, ErrorCode::NotOwner),
+            (Kind::Card, ErrorCode::NotOwner),
+        ] {
+            let out = w.handle(
+                3,
+                ToServer::Punch {
+                    id: 7,
+                    kind,
+                    tag: Hex([7; 16]),
+                    slot: Hex([2; 16]),
+                },
+            );
+            match &out[0].1 {
+                ToClient::Error { error, .. } => assert_eq!(*error, want, "{kind:?}"),
+                other => panic!("{other:?}"),
+            }
+        }
+        // Its pairing offer under the same tag is a tag of its own: it
+        // claims that, and a device's peer claim is not a pairing claim.
+        let own = Claim::sign(&ch, Kind::Pair, [7; 16], PAIR_SLOT, &bad);
+        let out = w.handle(3, ToServer::Claim { claims: vec![own] });
+        match &out[0].1 {
+            ToClient::Welcome { claimed, .. } => {
+                assert_eq!(claimed, &vec![(Kind::Pair, Hex([7; 16]), Hex(PAIR_SLOT))])
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(w.hub.holder(Kind::Pair, &[7; 16], &[2; 16]), None);
+        // Dropping the pairing claim leaves the peer claims alone.
+        w.handle(
+            3,
+            ToServer::Unclaim {
+                slots: vec![
+                    (Kind::Pair, Hex([7; 16]), Hex(PAIR_SLOT)),
+                    (Kind::Peer, Hex([7; 16]), Hex([2; 16])),
+                ],
+            },
+        );
+        assert_eq!(w.hub.holder(Kind::Pair, &[7; 16], &PAIR_SLOT), None);
+        assert_eq!(w.hub.holder(Kind::Peer, &[7; 16], &[2; 16]), Some(2));
     }
 }

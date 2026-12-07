@@ -78,6 +78,16 @@ pub const QUARANTINE_PER_KEY: usize = 2;
 pub const INTRO_TEXT_MAX: usize = 2048;
 /// How long a handled blob is remembered: past the life of a letter.
 pub const SEEN_KEEP_SECS: i64 = LETTER_TTL_SECS + 2 * 24 * 3600;
+/// Most remembered letter ids (`L:` keys of the seen set): they come only
+/// from contacts and are what stops a replayed letter.
+pub const SEEN_LETTERS_MAX: usize = 20_000;
+/// Most other remembered keys (blob hashes and intro ids): anyone who has
+/// this person's card can make these, so past this the oldest are
+/// forgotten. A forgotten one is only checked again.
+pub const SEEN_OTHER_MAX: usize = 4096;
+/// Most pair secrets kept for one contact's letters to this person (each
+/// is one tag to look up in every cycle); the oldest makes way.
+pub const RECV_MAX: usize = 8;
 /// How far in the future a sent time may be (clock skew).
 pub const FUTURE_SKEW_SECS: i64 = 600;
 /// Most inbox and sent letters one device keeps.
@@ -1093,7 +1103,7 @@ impl Letterbox {
     pub fn fetch_card(code: &ShortCode) -> Result<Card> {
         let rv = RvClient::new(&code.url)?;
         let entries = rv
-            .lookup(&code.tag)
+            .lookup(proto::Kind::Card, &code.tag)
             .map_err(|e| anyhow!("the card could not be fetched: {e}"))?;
         let mut last = anyhow!("no card is published under that code");
         for e in entries {
@@ -1674,7 +1684,7 @@ impl Letterbox {
         }
         let mut found: Vec<Found> = Vec::new();
         for l in &plan.lookups {
-            match net.lookup(&l.url, &l.tag) {
+            match net.lookup(&l.url, l.what.kind(), &l.tag) {
                 Ok(entries) => found.push(Found {
                     what: l.what.clone(),
                     entries,
@@ -1927,6 +1937,10 @@ impl Letterbox {
         }
         // Forget what is past its time.
         book.seen.retain(|_, t| now - *t < SEEN_KEEP_SECS);
+        book.cap_seen();
+        for c in book.contacts.iter_mut() {
+            trim_recv(&mut c.recv);
+        }
         deletes
     }
 
@@ -1968,14 +1982,19 @@ impl Letterbox {
             for t in &o.targets {
                 let _ = std::fs::remove_file(self.out_dir().join(&t.file));
                 if let Ok(slot) = h16(&t.slot) {
-                    let (tag, owner) = if o.kind == "intro" {
-                        (intro_tag(&card.mailbox), pair.intro_owner())
+                    let (kind, tag, owner) = if o.kind == "intro" {
+                        (
+                            proto::Kind::LetterIntro,
+                            intro_tag(&card.mailbox),
+                            pair.intro_owner(),
+                        )
                     } else {
-                        (pair.letter_tag(), pair.letter_owner())
+                        (proto::Kind::Letter, pair.letter_tag(), pair.letter_owner())
                     };
                     deletes.push(DeleteJob {
                         url: o.url.clone(),
                         del: DeleteSlot::sign(
+                            kind,
                             tag,
                             slot,
                             &owner,
@@ -2047,9 +2066,7 @@ impl Letterbox {
         });
         if let Some(c) = known {
             let s = hex::encode(body.secret);
-            if !c.recv.contains(&s) {
-                c.recv.push(s.clone());
-            }
+            push_recv(&mut c.recv, &s);
             book.receipts_due.push(ReceiptDue {
                 secret: s,
                 id: hex::encode(body.id),
@@ -2223,7 +2240,44 @@ impl Letterbox {
 /// Most refused blob hashes remembered.
 const INVALID_KEEP: usize = 1024;
 
+/// Remember a pair secret a contact chose, the newest [`RECV_MAX`] only.
+fn push_recv(recv: &mut Vec<String>, secret: &str) {
+    if recv.iter().any(|s| s == secret) {
+        return;
+    }
+    recv.push(secret.to_string());
+    trim_recv(recv);
+}
+
+fn trim_recv(recv: &mut Vec<String>) {
+    if recv.len() > RECV_MAX {
+        let extra = recv.len() - RECV_MAX;
+        recv.drain(..extra);
+    }
+}
+
 impl Book {
+    /// Keep the seen set bounded: letter ids and the rest each to their
+    /// cap, the oldest forgotten first.
+    fn cap_seen(&mut self) {
+        for (letters, cap) in [(true, SEEN_LETTERS_MAX), (false, SEEN_OTHER_MAX)] {
+            let mut of_kind: Vec<(i64, String)> = self
+                .seen
+                .iter()
+                .filter(|(k, _)| k.starts_with("L:") == letters)
+                .map(|(k, t)| (*t, k.clone()))
+                .collect();
+            if of_kind.len() <= cap {
+                continue;
+            }
+            of_kind.sort();
+            let extra = of_kind.len() - cap;
+            for (_, k) in of_kind.into_iter().take(extra) {
+                self.seen.remove(&k);
+            }
+        }
+    }
+
     fn blob_known(&self, key: &str) -> bool {
         self.seen.contains_key(key) || self.invalid.iter().any(|k| k == key)
     }
@@ -2255,9 +2309,7 @@ fn adopt_quarantined(book: &mut Book, sender: &str) {
         });
     book.quarantine = rest;
     for q in mine {
-        if !book.contacts[ci].recv.contains(&q.secret) {
-            book.contacts[ci].recv.push(q.secret.clone());
-        }
+        push_recv(&mut book.contacts[ci].recv, &q.secret);
         book.receipts_due.push(ReceiptDue {
             secret: q.secret,
             id: q.id,
@@ -2403,6 +2455,17 @@ enum What {
     Card { contact: String },
 }
 
+impl What {
+    /// The kind of slot this lookup asks for: the server answers no other.
+    fn kind(&self) -> proto::Kind {
+        match self {
+            What::Receipts { .. } | What::Letters { .. } => proto::Kind::Letter,
+            What::Intros => proto::Kind::LetterIntro,
+            What::Card { .. } => proto::Kind::Card,
+        }
+    }
+}
+
 struct LookupJob {
     url: String,
     tag: Tag,
@@ -2444,9 +2507,9 @@ impl Net {
             .delete(del)
             .map_err(|e| anyhow!("{}", rv_err(&e)))
     }
-    fn lookup(&mut self, url: &str, tag: &Tag) -> Result<Vec<SlotEntry>> {
+    fn lookup(&mut self, url: &str, kind: proto::Kind, tag: &Tag) -> Result<Vec<SlotEntry>> {
         self.client(url)?
-            .lookup(tag)
+            .lookup(kind, tag)
             .map_err(|e| anyhow!("{}", rv_err(&e)))
     }
 }
