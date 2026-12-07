@@ -54,6 +54,7 @@ impl Engine {
     /// device's own open requests with `f(request, now)` and publishes them
     /// again, with the same one-time key (`now` is this module's clock).
     #[doc(hidden)]
+    #[cfg(feature = "software-key")]
     pub fn republish_own_requests_for_tests(
         &mut self,
         f: impl Fn(&mut Request, i64),
