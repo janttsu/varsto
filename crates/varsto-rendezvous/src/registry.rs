@@ -761,6 +761,9 @@ impl Registry {
         let mut bytes = 0;
         let mut pool_bytes = [0usize; 2];
         let mut pool_slots = [0usize; 2];
+        // What every owner and every address group holds, from the slots.
+        let mut owners: [HashMap<[u8; 32], (usize, usize)>; 2] = Default::default();
+        let mut groups: [[HashMap<u64, (usize, usize)>; LEVELS]; 2] = Default::default();
         for (k, t) in &self.tags {
             assert!(!t.slots.is_empty(), "an empty tag is kept");
             for s in t.slots.values() {
@@ -769,6 +772,14 @@ impl Registry {
                     Some(p) => {
                         pool_bytes[p.index()] += s.charged;
                         pool_slots[p.index()] += 1;
+                        let o = owners[p.index()].entry(s.owner).or_default();
+                        *o = (o.0 + s.charged, o.1 + 1);
+                        for (level, id) in s.src.groups.iter().enumerate() {
+                            if *id != 0 {
+                                let g = groups[p.index()][level].entry(*id).or_default();
+                                *g = (g.0 + s.charged, g.1 + 1);
+                            }
+                        }
                     }
                     None => {
                         slots += 1;
@@ -780,11 +791,23 @@ impl Registry {
         assert_eq!((slots, bytes), (self.slots_total, self.bytes_total));
         for (i, ps) in self.pools.iter().enumerate() {
             assert_eq!((pool_bytes[i], pool_slots[i]), (ps.bytes, ps.slots));
-            assert_eq!(ps.owners.values().map(|h| h.bytes).sum::<usize>(), ps.bytes);
+            let held = |m: &HashMap<_, Holder>| -> HashMap<_, (usize, usize)> {
+                m.iter()
+                    .map(|(k, h)| (*k, (h.bytes, h.order.len())))
+                    .collect()
+            };
+            let kept: HashMap<[u8; 32], (usize, usize)> = ps
+                .owners
+                .iter()
+                .map(|(k, h)| (*k, (h.bytes, h.order.len())))
+                .collect();
+            assert_eq!(kept, owners[i], "what each owner holds");
             for level in 0..LEVELS {
-                let held: usize = ps.groups[level].values().map(|h| h.bytes).sum();
-                assert!(held <= ps.bytes);
-                assert!(ps.groups[level].values().all(|h| !h.order.is_empty()));
+                assert_eq!(
+                    held(&ps.groups[level]),
+                    groups[i][level],
+                    "groups of size {level}"
+                );
             }
         }
     }
@@ -1507,6 +1530,55 @@ mod tests {
     }
 
     #[test]
+    fn a_new_intro_refused_for_room_leaves_the_full_tag_as_it_was() {
+        // A full intro tag would give the place of its first arrival to a
+        // new intro. When that intro is then refused (its address is over
+        // its share and its key has nothing to give), the first arrival is
+        // back and nothing has changed.
+        let n = crate::proto::INTRO_SLOTS_MAX as u8;
+        let mut r = letters_reg(lim(100_000, 100_000, [500, 100_000, 100_000], 0));
+        let tag = [0x45; 16];
+        for i in 0..n {
+            r.put_from(
+                &intro(tag, i, &key(i + 1), NOW, 50),
+                NOW,
+                alone(1 + i as u64),
+            )
+            .unwrap();
+        }
+        // The writer's address already holds its share under another key.
+        let crowded = alone(900);
+        r.put_from(&letter(&key(200), 1, 480), NOW, crowded)
+            .unwrap();
+        let before = r.counts();
+        let slots = |r: &Registry| -> Vec<u8> {
+            r.lookup(Kind::LetterIntro, &tag, NOW)
+                .slots
+                .iter()
+                .map(|s| s.slot.0[0])
+                .collect()
+        };
+        let had = slots(&r);
+        assert_eq!(had.len(), n as usize);
+        assert_eq!(
+            r.put_from(&intro(tag, 250, &key(201), NOW, 50), NOW, crowded),
+            Err(ErrorCode::Full)
+        );
+        assert_eq!(r.counts(), before);
+        assert_eq!(slots(&r), had);
+        assert_eq!(held(&r, &key(200)), 1);
+        r.check_counts();
+        // The first arrival is still the first to go: from an address with
+        // room the new intro takes exactly its place.
+        r.put_from(&intro(tag, 250, &key(201), NOW, 50), NOW, alone(901))
+            .unwrap();
+        let now_there = slots(&r);
+        assert!(!now_there.contains(&0) && now_there.contains(&250));
+        assert_eq!(now_there.len(), n as usize);
+        r.check_counts();
+    }
+
+    #[test]
     fn cards_letters_and_peer_slots_each_have_their_own_memory() {
         // Room for two letters, two cards and two peer slots.
         let mut r = Registry::new(2, 1 << 20)
@@ -1943,6 +2015,17 @@ mod tests {
         // was one card short of sixteen shares.
         assert_eq!(stored, cl.max_slots - 1);
         assert_eq!(r.counts().card_slots, cl.max_slots);
+        // No address holds more than its share, no /24 more than its own.
+        for a in 0..16u32 {
+            let g = addr(a).groups;
+            let short = if a == 15 { CARD_FLOOR } else { 0 };
+            assert_eq!(
+                r.group_bytes(Pool::Card, 0, g[0]),
+                cl.group_quota[0] - short,
+                "address {a}"
+            );
+            assert!(r.group_bytes(Pool::Card, 1, g[1]) <= cl.group_quota[1]);
+        }
         assert_eq!(r.counts().card_bytes, DEFAULT_MAX_CARD_BYTES);
         // What it costs the others: a newcomer is refused for as long as
         // the squatter keeps its slots alive...
@@ -1986,6 +2069,12 @@ mod tests {
         assert_eq!(r.counts().letter_bytes, DEFAULT_MAX_LETTER_BYTES);
         assert_eq!(r.counts().letter_slots, ll.max_slots - 1);
         assert_eq!(r.lookup(Kind::Letter, &tagn(3), NOW).slots.len(), 1);
+        for a in 0..16u32 {
+            let g = addr(a).groups;
+            assert!(r.group_bytes(Pool::Letter, 0, g[0]) <= ll.group_quota[0]);
+            assert!(r.group_bytes(Pool::Letter, 0, g[0]) >= ll.group_quota[0] - 2 * LETTER_FLOOR);
+            assert!(r.group_bytes(Pool::Letter, 1, g[1]) <= ll.group_quota[1]);
+        }
         assert_eq!(
             r.put_verified(&raw(Kind::Letter, tagn(4), 1, 4, 100), NOW, elsewhere),
             Err(ErrorCode::Full)
