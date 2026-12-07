@@ -99,7 +99,9 @@ keeps nothing on disk, logs no tags or addresses, and has no accounts.
 
 ## Letters between users who share nothing
 
-The server also keeps three kinds of slot for letters ([api-letters.md](api-letters.md), spec section 93): `card` (a person's contact card, one slot under a tag bound to the owner's key), `letter_intro` (a public intro tag with 32 slots of at most 16 KiB, the oldest replaced by a new one, 48 hours) and `letter` (a pairwise letter or receipt tag, 16 slots of at most 96 KiB, seven days). A tag of the kinds `card` and `letter` accepts writes only from the key its name is derived from, so nobody can fill another person's tag. The memory all letter slots may hold is capped (`--max-letter-bytes`, default 128 MiB); when it is full the oldest slots go first. Like everything here it is held in memory only: a restart empties it, and the senders put their slots again.
+The server also keeps three kinds of slot for letters ([api-letters.md](api-letters.md), spec section 93): `card` (a person's contact card, one slot under a tag bound to the owner's key), `letter_intro` (a public intro tag with 32 slots of at most 16 KiB, the one that arrived first replaced by a new one, 48 hours) and `letter` (a pairwise letter or receipt tag, 16 slots of at most 96 KiB, seven days). A tag of the kinds `card` and `letter` accepts writes only from the key its name is derived from, so nobody can fill another person's tag. A tag is one tag per kind: every request names the kind it means, so a letter slot under some tag never hides or replaces a device's or a pairing's slot under the same tag.
+
+Letter slots have memory of their own, apart from the devices' slots and from each other: cards (`--max-card-bytes`, default 32 MiB) and intros, letters and receipts (`--max-letter-bytes`, default 128 MiB). A slot counts for at least 16 KiB (card) or 4 KiB (the others). Within a pool one key may hold 1/16, one client address (IPv6: one /64) 1/16, one IPv4 /24 or IPv6 /48 1/8 and one IPv6 /32 1/4. A key over its share loses its own oldest slots; an address or network over its share is refused (`full`) once the writer has no older slots of its own to give up, and never costs another key a slot. When a pool is full, the address group holding the most pays with the slot that arrived first, the writer's own group before any other, and a writer never pushes out a holder that is not bigger than itself: if there is none, the put is refused with `full` (HTTP 507) and the sender tries again later. Order is always the order of arrival at the server, never the time a client states. These shares only mean something when the server sees real client addresses: read [Behind a reverse proxy](#behind-a-reverse-proxy) below. Like everything here it is held in memory only: a restart empties it, and the senders put their slots again.
 
 ## Pairing across networks
 
@@ -210,10 +212,11 @@ varsto-rendezvous --listen 127.0.0.1:8790 --udp 0.0.0.0:3334 \
     [--relay-tag-bytes 4294967296] [--relay-idle 300] [--relay-per-tag 4] \
     [--max-relays 1000] [--no-relay] \
     [--rate-put 60] [--rate-lookup 120] [--rate-coordinate 60] [--rate-udp 600] \
-    [--rate-control 20] [--rate-tag-put 120] [--rate-tag-lookup 240] \
+    [--rate-control 20] [--rate-tag-put 120] \
     [--max-controls 50000] [--max-controls-per-ip 32] \
     [--max-slots 200000] [--max-bytes 1073741824] \
-    [--no-trust-proxy] [--grace 5] [--log info] [--stats-every 600]
+    [--max-letter-bytes 134217728] [--max-card-bytes 33554432] \
+    [--no-trust-proxy] [--trusted-proxy 192.0.2.10,2001:db8::10] [--grace 5] [--log info] [--stats-every 600]
 varsto-rendezvous --self-test
 ```
 
@@ -223,7 +226,7 @@ service and are far above what a household needs):
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--rate-put`, `--rate-lookup` | 60, 120 | writes and lookups per client address |
-| `--rate-tag-put`, `--rate-tag-lookup` | 120, 240 | the same per vault tag, so one vault cannot starve the rest |
+| `--rate-tag-put` | 120 | writes per tag, so one vault cannot starve the rest; counted only for writes whose signature verified, so a stranger cannot spend a tag's budget. Lookups have no budget per tag (they need no key), only per address |
 | `--rate-control` | 20 | control connections opened per address |
 | `--rate-coordinate` | 60 | punch and relay requests per address (and per tag) |
 | `--rate-udp` | 600 | observe datagrams per address |
@@ -234,6 +237,8 @@ service and are far above what a household needs):
 | `--relay-per-tag`, `--max-relays` | 4, 1000 | sessions at once per vault and in all |
 | `--max-controls`, `--max-controls-per-ip` | 50000, 32 | open control connections |
 | `--max-slots`, `--max-bytes` | 200000, 1 GiB | memory bounds of the registry; past them new slots are refused `unavailable` |
+| `--max-letter-bytes`, `--max-card-bytes` | 128 MiB, 32 MiB | memory for intros, letters and receipts, and for contact cards; each apart from the slots above |
+| `--trusted-proxy` | none | addresses of reverse proxies on other hosts whose `X-Forwarded-For` is believed |
 
 IPv6 clients are counted by their /64. A refused request is answered `429`
 (`rate_limited`); clients wait and try again, and everything they need keeps
@@ -320,11 +325,24 @@ rv.example.org {
 
 Clients then use `https://rv.example.org`.
 
+<a id="behind-a-reverse-proxy"></a>
+**The server must see the real client address.** Every rate limit and every
+share of the letter memory is counted per client address. If all clients
+appear to come from one address (the proxy's), one person can use up what is
+meant for everybody, and everybody is refused together.
+
 The server takes the client address from the last `X-Forwarded-For` entry
-only when the connection comes from loopback (the proxy on the same host);
-`--no-trust-proxy` turns that off. Behind a proxy on another host, either
-run the server on that proxy's host or accept that all clients share the
-proxy's address for rate limiting.
+(the one your proxy adds; the proxy must add or overwrite it, never pass a
+client's own header through as the last entry) only when the connection
+comes from loopback (the proxy on the same host) or from an address listed in
+`--trusted-proxy` (comma separated, for a proxy on another host, for example
+`--trusted-proxy 192.0.2.10`). `--no-trust-proxy` turns the loopback rule
+off, for a server that is reached directly.
+
+Two guards: the server refuses to start when it listens on loopback with
+`--no-trust-proxy` (every client would be 127.0.0.1), and it logs an error,
+once, when a request with `X-Forwarded-For` arrives from a private address
+that is not a trusted proxy (a proxy you forgot to name).
 
 ### Firewall
 
@@ -389,6 +407,10 @@ Everything is in memory with a hard bound:
   about 200 bytes; `--max-slots` and `--max-bytes` stop growth (refused
   `unavailable`). A vault with 5 devices is 5 slots; peer records expire
   after 48 h without a refresh;
+- letter slots live in two pools beside that, `--max-card-bytes` (32 MiB)
+  and `--max-letter-bytes` (128 MiB), which also bound their number (a slot
+  counts for at least 16 KiB or 4 KiB); a full pool refuses with `full` or
+  drops the biggest holder's oldest slot, see the letters section above;
 - an open control connection costs a few tens of kB (socket buffers and a
   64-message queue); `--max-controls` bounds them. Each device holds one
   while its service runs;
