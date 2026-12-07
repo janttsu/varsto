@@ -9,7 +9,7 @@ Alpha.15 cambia el formato de almacenamiento. Eso es lo principal que hay que sa
 
 ## El formato 2 y qué significa
 
-La revisión de seguridad que hay detrás de alpha.14 encontró dos problemas en cómo se guardaban los bloques que no se podían corregir sin cambiar el formato. El formato 2 los corrige:
+La revisión de seguridad que hay detrás de alpha.14 encontró dos problemas en la forma de guardar los bloques que no se podían corregir sin cambiar el formato. El formato 2 los corrige:
 
 - El nonce de un bloque cifrado se deriva ahora de los bytes exactos que se cifran (después de la compresión), no del texto en claro. Antes, el nonce dependía de un resultado de compresión que no estaba garantizado que fuera el mismo entre versiones de zstd.
 - El fragmentador tiene una clave por carpeta. Los puntos de corte eran una función pública del contenido del archivo, así que un almacenamiento que conociera un archivo podía reconocerlo por los tamaños de sus bloques. Ahora el mismo archivo en dos carpetas se corta en sitios distintos.
@@ -33,7 +33,7 @@ El zip portable ya no está. Windows tiene ahora una sola descarga, `Varsto-<ver
 ## Todo lo demás desde alpha.14
 
 - Un resumen de carpetas con un indicador de seguridad por carpeta: 100 % en almacenamiento externo, 100 % solo en tus propios discos, protegida en parte, o solo en dispositivos.
-- Una visualización en directo de dispositivos, almacenamientos, discos y la nube, con flujos animados, y pantalla completa de verdad en el navegador y en las envolturas de Android, macOS y Windows (Esc para salir).
+- Una visualización en directo de dispositivos, almacenamientos, discos y la nube, con flujos animados, y pantalla completa de verdad en el navegador y en las capas nativas de Android, macOS y Windows (Esc para salir).
 - Reenvío: un dispositivo acoplado a una carpeta, incluso con sincronización selectiva, puede llevar los bloques de otros dispositivos a los almacenamientos en los que puede escribir, así que las fotos de un teléfono llegan a un bucket para el que solo el portátil tiene credenciales. El diálogo de acoplar pregunta ahora si la sincronización es completa o selectiva, y la dirección.
 - El emparejamiento ofrece cada dirección local utilizable, la mejor primero, y unirse recurre a ellas y a una búsqueda en la red local, con el progreso a la vista y un error que nombra lo que se intentó.
 - Los datos nuevos tienen un periodo de gracia antes de que la verificación informe de un incumplimiento: los bloques guardados dentro del mayor entre la ventana de verificación y 24 horas se muestran como «verificación pendiente».

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha.6: el código fuente es público y cada plataforma se compila en la nube: Varsto</title>
-<meta name="description" content="El repositorio ya es público en GitHub bajo la licencia PolyForm Shield. Las aplicaciones nativas de macOS y de iOS se compilan en GitHub Actions. Linux, Windows y Android se compilan en máquinas de nube de corta vida, y la interfaz se rehízo alrededor de una vista de archivos.">
+<meta name="description" content="El repositorio ya es público en GitHub bajo la licencia PolyForm Shield. Las aplicaciones nativas de macOS y de iOS se compilan en GitHub Actions. Linux, Windows y Android se compilan en máquinas en la nube de corta vida, y la interfaz se rehízo alrededor de una vista de archivos.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Alpha.6: el código fuente es público y cada plataforma se compila en la nube: Varsto">
-<meta property="og:description" content="El repositorio ya es público en GitHub bajo la licencia PolyForm Shield. Las aplicaciones nativas de macOS y de iOS se compilan en GitHub Actions. Linux, Windows y Android se compilan en máquinas de nube de corta vida, y la interfaz se rehízo alrededor de una vista de archivos.">
+<meta property="og:description" content="El repositorio ya es público en GitHub bajo la licencia PolyForm Shield. Las aplicaciones nativas de macOS y de iOS se compilan en GitHub Actions. Linux, Windows y Android se compilan en máquinas en la nube de corta vida, y la interfaz se rehízo alrededor de una vista de archivos.">
 <meta property="og:url" content="https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-09-alpha-6-source-on-github.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-09-alpha-6-source-on-github.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.6: el código fuente es público y cada plataforma se compila en la nube","description":"El repositorio ya es público en GitHub bajo la licencia PolyForm Shield. Las aplicaciones nativas de macOS y de iOS se compilan en GitHub Actions. Linux, Windows y Android se compilan en máquinas de nube de corta vida, y la interfaz se rehízo alrededor de una vista de archivos.","datePublished":"2026-10-09","url":"https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html","inLanguage":"es","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.6: el código fuente es público y cada plataforma se compila en la nube","description":"El repositorio ya es público en GitHub bajo la licencia PolyForm Shield. Las aplicaciones nativas de macOS y de iOS se compilan en GitHub Actions. Linux, Windows y Android se compilan en máquinas en la nube de corta vida, y la interfaz se rehízo alrededor de una vista de archivos.","datePublished":"2026-10-09","url":"https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html","inLanguage":"es","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../es/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=c2d24e0110">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -62,11 +62,11 @@
 <article class="prose"><h1>Alpha.6: el código fuente es público y cada plataforma se compila en la nube</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
 <p>Desde alpha-0, las alfas han añadido casi todo lo que el plan llama el núcleo: almacenamientos S3 y rclone, compartir con otra persona mediante una clave sellada, firmas e intercambio de claves híbridos poscuánticos, políticas de conservación que avisan a tiempo, transferencia de par a par entre tus propios dispositivos, compresión antes del cifrado, carpetas Strongroom detrás de una llave de seguridad FIDO2, un kit de recuperación para imprimir, y un servidor MCP para que un asistente pueda leer y reorganizar exactamente las carpetas que le concedes. Alpha.6 trata del proyecto que rodea a ese código.</p>
 <h2 id="el-código-fuente-es-público">El código fuente es público</h2>
-<p>El repositorio está en <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, bajo la <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a>: el código fuente está disponible, pero no es código abierto. Léelo, compílalo y cuenta lo que se rompe en el seguimiento de incidencias. El historial se reescribió antes de publicarlo para que no lleve rutas ni direcciones personales; si clonaste una copia privada anterior, clónalo de nuevo.</p>
+<p>El repositorio está en <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, bajo la <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a>: el código fuente está disponible, pero no es código abierto. Léelo, compílalo y informa en el seguimiento de incidencias de lo que falle. El historial se reescribió antes de publicarlo para que no lleve rutas ni direcciones personales; si clonaste una copia privada anterior, clónalo de nuevo.</p>
 <h2 id="cada-plataforma-la-compila-una-máquina-que-no-existía-una-hora-antes">Cada plataforma la compila una máquina que no existía una hora antes</h2>
 <ul>
-<li><strong>macOS e iOS</strong> se compilan en GitHub Actions, en runners Apple Silicon: la batería de pruebas, la aplicación nativa Varsto.app con su propia ventana, su elemento en la barra de menús y la línea de comandos incluida, y la envoltura de iOS para el Simulator, que se lanza allí y se fotografía. Una publicación etiquetada recibe el zip de macOS adjunto automáticamente.</li>
-<li><strong>Linux, Windows y Android</strong> se compilan y se prueban en máquinas de nube de corta vida que crea un script, se usan una vez y se borran: la batería de pruebas completa en un Ubuntu real, el zip de Windows instalado y ejercitado en un Windows Server real, el APK de Android compilado con el SDK y el NDK y luego ejecutado en un emulador.</li>
+<li><strong>macOS e iOS</strong> se compilan en GitHub Actions, en runners Apple Silicon: la batería de pruebas, la aplicación nativa Varsto.app con su propia ventana, su elemento en la barra de menús y la línea de comandos incluida, y la capa nativa de iOS para el simulador, que se ejecuta allí y se fotografía. Una publicación etiquetada recibe el zip de macOS adjunto automáticamente.</li>
+<li><strong>Linux, Windows y Android</strong> se compilan y se prueban en máquinas en la nube de corta vida que crea un script, se usan una vez y se borran: la batería de pruebas completa en un Ubuntu real, el zip de Windows instalado y puesto a prueba en un Windows Server real, el APK de Android compilado con el SDK y el NDK y luego ejecutado en un emulador.</li>
 </ul>
 <p>Ninguna compilación depende ya del portátil de un desarrollador, y eso también significa que cada paquete de la página de descargas sale de una vía documentada y repetible.</p>
 <h2 id="primero-una-vista-de-archivos">Primero, una vista de archivos</h2>

@@ -1,7 +1,7 @@
 ---
 title: Alpha.9: los datos donde tú quieres, reparación por sí sola, actualizaciones firmadas y cada plataforma compilada a la vista
 date: 2026-10-10
-summary: Las carpetas se pueden colocar en los almacenamientos que elijas y mover entre ellos, las copias perdidas se reparan solas, las actualizaciones se firman con una clave fuera de línea, las descargas de par a par piden muchos bloques a la vez, y cada paquete se compila, se prueba y se fotografía ahora en los runners de GitHub.
+summary: Las carpetas se pueden colocar en los almacenamientos que elijas y mover entre ellos, las copias perdidas se reparan solas, las actualizaciones se firman con una clave guardada sin conexión, las descargas de par a par piden muchos bloques a la vez, y cada paquete se compila, se prueba y se fotografía ahora en los runners de GitHub.
 ---
 Alpha.9 (una compilación que nunca se etiquetó por sí sola; sus cambios salieron en alpha.10) mira a largo plazo: decidir dónde viven los datos, devolverlos a las copias que pide tu política sin que tengas que hacerlo tú, y fiarte de la actualización que trae la siguiente versión.
 
@@ -9,7 +9,7 @@ Alpha.9 (una compilación que nunca se etiquetó por sí sola; sus cambios salie
 
 Cada carpeta puede tener ahora una ubicación: los almacenamientos a los que van sus bloques. Los datos se pueden mover de un almacenamiento a otro (una carpeta entera, o solo los archivos inactivos desde hace unos días), bloque a bloque; cada bloque se escribe y se vuelve a leer en el almacenamiento nuevo antes de borrar la copia antigua, y un movimiento interrumpido sigue sin más cuando se vuelve a ejecutar. Un grupo de discos extraíbles puede pedir copias en discos que se guardan en lugares distintos, por ejemplo uno en casa y uno en el trabajo, y Varsto llena cada disco con lo que a su lugar aún le falta.
 
-## Reparación por sí sola
+## Reparación automática
 
 Cuando falta una copia, se quita un almacenamiento o falla una verificación, el dispositivo que tiene los datos vuelve a poner el bloque donde lo quieren la política de conservación y la ubicación de la carpeta, desde sus propios archivos, la caché de bloques cifrados, otro almacenamiento o un par. La cola de reparación se ve en la interfaz y con `varsto repair`.
 
@@ -21,7 +21,7 @@ La lista de sumas de comprobación de cada publicación se firma ahora con la cl
 
 Las descargas mantienen hasta ocho bloques en vuelo (entonces), piden por adelantado los archivos pequeños de una carpeta y comparten una conexión por par; un dispositivo que sirve bloques ya no arranca una sincronización completa propia cada pocos segundos. Las [mediciones](../benchmarks/) comparan París, Ámsterdam y Varsovia, de par a par frente a un bucket S3.
 
-## Compilado a la vista
+## Construido a la vista de todos
 
 Cada plataforma se compila y se prueba ahora en los runners de GitHub con cada cambio: los paquetes de Linux y de Windows (el de Windows, probado en Windows Server 2025, incluidas las entradas del menú del Explorador), la aplicación de Android en el emulador, la imagen de disco de macOS y la aplicación de iOS en Apple Silicon. Las mismas ejecuciones toman las [capturas de pantalla](../screenshots/), así que las imágenes de este sitio siguen la compilación más reciente.
 
