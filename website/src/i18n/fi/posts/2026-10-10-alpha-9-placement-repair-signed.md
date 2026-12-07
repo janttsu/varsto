@@ -3,7 +3,7 @@ title: Alpha.9: data sinne minne haluat sen, korjaus itsestään, allekirjoitetu
 date: 2026-10-10
 summary: Kansiot voi sijoittaa valittuihin tallennuspaikkoihin ja siirtää niiden välillä, kadonneet kopiot korjataan automaattisesti, päivitykset allekirjoitetaan avaimella joka ei poistu koneelta, vertaislataukset hakevat monta lohkoa kerralla, ja jokainen paketti käännetään, testataan ja kuvataan nyt GitHubin ajokoneilla.
 ---
-Alpha.9 (käännös, jota ei koskaan merkitty omaksi julkaisukseen; sen muutokset tulivat version alpha.10 mukana) katsoo pitkälle: missä data asuu, miten se palaa niihin kopioihin, joita sääntösi pyytää, ilman erillistä käskyä, ja miten seuraavan version tuovaan päivitykseen voi luottaa.
+Alpha.9 (käännös, jota ei koskaan merkitty omaksi julkaisukseen; sen muutokset tulivat version alpha.10 mukana) koskee pitkää aikaväliä: sitä, missä data asuu, miten se palautuu niihin kopioihin, joita sääntösi vaativat, ilman erillistä käskyä, ja miten voi luottaa päivitykseen, joka tuo seuraavan version.
 
 ## Data sinne, minne haluat sen
 

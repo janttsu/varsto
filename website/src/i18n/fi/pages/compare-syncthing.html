@@ -13,7 +13,7 @@ description: Etsitkö Syncthing-vaihtoehtoa, joka salaa päästä päähän ja t
       <li>Kahden laitteen ei tarvitse olla verkossa yhtä aikaa: tallennuspaikkasi kuljettavat muutokset, joten yöllä synkronoiva kannettava ja aamulla synkronoiva puhelin päätyvät silti samaan tilaan.</li>
       <li>Tiedostonimet ja sisältö ovat salattuina levossa jokaisessa tallennuspaikassa, ei vain erikseen nimetyillä ”epäluotetuilla laitteilla”: säilössä, NASissa, levyllä tai ystävän koneella on aina vain salakirjoitusta.</li>
       <li>Kopiot lasketaan: allekirjoitettu kirjanpito kertoo, missä jokainen kopio on ja milloin toinen laite tarkisti sen, ja säilytyssääntö kuten ”yksi kopio kodin ulkopuolella” varoittaa ennen kuin se rikkoutuu.</li>
-      <li>Tulevista ja lähtevistä irrotettavista levyistä kootut levyvarastot täytetään, tarkistetaan ja lasketaan kopioiksi.</li>
+      <li>Levyvarastot irrotettaville levyille, jotka tulevat ja menevät, täytetään, tarkistetaan ja lasketaan kopioiksi.</li>
       <li>Varmuuskopiot: vain luku -muotoiset, salatut tilannevedokset mistä tahansa kansiosta tallennuspaikoissasi, säilytettyinä valitsemasi määrän päiviä.</li>
     </ul>
 
@@ -26,11 +26,11 @@ description: Etsitkö Syncthing-vaihtoehtoa, joka salaa päästä päähän ja t
       <tbody>
       <tr><th scope="row">Missä tiedostosi ovat</th><td>Vain laitteilla, joilla Syncthing on käynnissä (myös NAS tai palvelin käy, jos siinä ajetaan Syncthingiä).</td><td>Omilla laitteillasi ja valitsemissasi tallennuspaikoissa: S3-yhteensopivissa säilöissä, missä tahansa rclone-etäkohteessa, paikallisissa tai verkkohakemistoissa sekä irrotettavien levyjen levyvarastoissa.</td></tr>
       <tr><th scope="row">Tili tai keskuspalvelin</th><td>Ei kumpaakaan; projektin ylläpitämät haku- ja välittäjäpalvelimet (voi ajaa itse).</td><td>Ei kumpaakaan. Varstolla ei ole palvelinta; laitteet löytävät toisensa tallennuspaikkojesi kautta ja lähiverkossa.</td></tr>
-      <tr><th scope="row">Salaus</th><td>TLS siirron aikana; ei omaa salausta levossa. ”Epäluotetut (salatut) laitteet” ovat olemassa, mutta ne on yhä merkitty beetaksi.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; hybridi post-kvanttisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
+      <tr><th scope="row">Salaus</th><td>TLS siirron aikana; ei omaa salausta levossa. ”Epäluotetut (salatut) laitteet” ovat olemassa, mutta ne on yhä merkitty beetaksi.</td><td>Päästä päähän, asiakaspäässä, ennen kuin mitään lähtee laitteelta; jälkikvanttinen hybridisalaus (ML-KEM avainten jakamiseen, Ed25519 + ML-DSA-65 -allekirjoitukset). Ei vielä riippumattomasti auditoitu.</td></tr>
       <tr><th scope="row">Laitteet verkossa yhtä aikaa</th><td>Kyllä: kahden laitteen on oltava verkossa yhtä aikaa vaihtaakseen muutoksia, ellei jokin laite ole aina päällä.</td><td>Ei tarvita: laitteet synkronoituvat tallennuspaikkojesi kautta ja suoraan vertaisyhteydellä, kun ne tavoittavat toisensa.</td></tr>
       <tr><th scope="row">Tietää, missä jokainen kopio on</th><td>Kopioista tai niiden määrästä ei pidetä kirjaa.</td><td>Kyllä: allekirjoitettu kirjanpito kertoo, mikä tallennuspaikka ja laite säilyttää kunkin lohkon; säilytyssäännöt (oletuksena 1 kopio missä tahansa, 1 ulkoinen ja 1 omilla laitteillasi tai levyilläsi, toisen laitteen tarkistamana 30 päivän sisällä) varoittavat, kun jokin sääntö ei täyty.</td></tr>
       <tr><th scope="row">Irrotettavat ja verkosta irti olevat levyt</th><td>Ei irrotettavien levyjen työnkulkua.</td><td>Kyllä: levyvarastot täytetään, tarkistetaan ja tunnistetaan, kun levyt palaavat; poissa olevalla levyllä olevat tiedostot pyytävät kyseistä levyä.</td></tr>
-      <tr><th scope="row">Varmuuskopiot</th><td>Oman FAQ:nsa mukaan ei varmuuskopiotyökalu: muokkaukset ja poistot leviävät kaikille laitteille. Tiedostojen versiointi säilyttää korvatut tiedostot vastaanottavilla laitteilla.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia tilannevedoksia pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Tilannevedokset säilytetään valitsemasi päivien määrän ajan (oletuksena 90 päivää), ja vanhentuneet poistetaan. Minkä tahansa tilannevedoksen voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
+      <tr><th scope="row">Varmuuskopiot</th><td>Projektin oman UKK:n mukaan se ei ole varmuuskopiotyökalu: muokkaukset ja poistot leviävät kaikille laitteille. Tiedostojen versiointi säilyttää korvatut tiedostot vastaanottavilla laitteilla.</td><td>Kyllä: valitse kansio millä tahansa laitteella. Varsto säilyttää siitä salattuja, vain luku -muotoisia tilannevedoksia pelkästään ulkoisissa tallennuspaikoissasi, ei koskaan laitteillasi. Tilannevedoksia säilytetään valitsemasi määrän päiviä (oletuksena 90), ja vanhentuneet poistetaan. Minkä tahansa tilannevedoksen voi palauttaa nimeämääsi hakemistoon sovelluksesta tai komentoriviltä.</td></tr>
             <tr><th scope="row">Lisenssi</th><td>Avoin lähdekoodi (MPL-2.0).</td><td>Avoin lähdekoodi (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Hinta</th><td>Ilmainen.</td><td>Ilmainen; maksat vain tallennuspalvelun tarjoajallesi</td></tr>
       <tr><th scope="row">Kypsyys</th><td>Kypsä, pitkäikäinen projekti (2.x).</td><td>Alfa: ei tuotantodatalle, ja formaatit voivat vielä muuttua.</td></tr>
@@ -38,7 +38,7 @@ description: Etsitkö Syncthing-vaihtoehtoa, joka salaa päästä päähän ja t
     </table>
 
     <h2 id="measured">Mitattu Syncthingiä vastaan (marraskuu 2026)</h2>
-    <p>Varston luvut ovat 10. marraskuuta 2026. Syncthing mitattiin uudelleen 11. marraskuuta 2026. Molemmat työkalut siirsivät saman datan samojen kolmen vuokratun koneen välillä (kirjoittaja Pariisissa, lukijat Amsterdamissa ja Varsovassa, 2 vCPU kukin), yksi työkalu kerrallaan. Syncthingin versiossa 2.1.7 yleinen ja paikallinen etsintä sekä välittimet olivat pois, ja laitteet osoittivat toisensa suoraan. Varsto oli päivittäinen koontiversio (daily build) 20261109-c1cf5c2; nämä ovat samat Varsto-ajot, jotka on jo julkaistu Resilio Synciä vastaan, ei uusi mittaus. Kahden ajon mediaanit. "Tavut" ovat se, mitä kirjoittaja lähetti verkkorajapinnastaan. Jokainen valmis ajo tarkistettiin tiivisteellä. Menetelmä on sama kuin <a href="{{P}}docs/resilio-vs-varsto.html">Resilio Sync -mittauksessa</a>.</p>
+    <p>Varston luvut ovat 10. marraskuuta 2026. Syncthing mitattiin uudelleen 11. marraskuuta 2026. Molemmat työkalut siirsivät saman datan samojen kolmen vuokratun koneen välillä (kirjoittaja Pariisissa, lukijat Amsterdamissa ja Varsovassa, 2 vCPU kukin), yksi työkalu kerrallaan. Syncthingin (2.1.7) yleinen ja paikallinen etsintä sekä välittäjät olivat pois, ja laitteet osoittivat toisensa suoraan. Varsto oli daily-koontiversio 20261109-c1cf5c2; nämä ovat samat Varsto-ajot, jotka on jo julkaistu Resilio Synciä vastaan, ei uusi mittaus. Kahden ajon mediaanit. ”Tavut” ovat se, mitä kirjoittaja lähetti verkkorajapinnastaan. Jokainen valmis ajo tarkistettiin tiivisteellä. Menetelmä on sama kuin <a href="{{P}}docs/resilio-vs-varsto.html">Resilio Sync -mittauksessa</a>.</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Tilanne</th><th>Varsto</th><th>Syncthing 2.1.7</th></tr></thead>
       <tbody>
@@ -137,7 +137,7 @@ description: Etsitkö Syncthing-vaihtoehtoa, joka salaa päästä päähän ja t
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Syncthing valmistui 6 sekunnissa ja lähetti 12 MB. Varston yksi laskettu ajo lähetti 26 MB 12 sekunnissa. Molemmat siirtävät vain muuttuneen. Varston kirjoittaja synkronoi myös kaikki kansionsa, ja lukija tiivistää uudelleen lohkot, jotka sillä jo on.</p>
+      <p class="pace-why">Syncthing valmistui 7 sekunnissa ja lähetti 12 MB. Varston yksi laskettu ajo lähetti 26 MB 12 sekunnissa. Molemmat siirtävät vain muuttuneen. Varston kirjoittaja synkronoi myös kaikki kansionsa, ja lukija tiivistää uudelleen lohkot, jotka sillä jo on.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Toista" data-pace data-scene="rename" data-nofinish="1" data-resilio="— · 0,1 MB" data-varsto="10 s · 0 MB tiedostodataa">
@@ -174,5 +174,5 @@ description: Etsitkö Syncthing-vaihtoehtoa, joka salaa päästä päähän ja t
       <li><a href="https://syncthing.net/">Syncthingin verkkosivusto</a></li>
       <li><a href="https://docs.syncthing.net/users/untrusted.html">Epäluotetut laitteet</a></li>
       <li><a href="https://docs.syncthing.net/users/versioning.html">Tiedostojen versiointi</a></li>
-      <li><a href="https://docs.syncthing.net/users/faq.html">Syncthingin FAQ (en)</a></li>
+      <li><a href="https://docs.syncthing.net/users/faq.html">Syncthingin UKK (en)</a></li>
     </ul>

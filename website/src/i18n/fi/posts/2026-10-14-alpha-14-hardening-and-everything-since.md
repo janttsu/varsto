@@ -19,11 +19,11 @@ Kaksi löydöstä tarvitsee uuden tallennusmuodon, eivätkä ne ole tässä julk
 
 ## Nopeampi
 
-50 000 pienen tiedoston synkronointi paikalliseen tallennuspaikkaan vei 167 sekunnin sijaan 21; 10 000 tiedostoa 77:n sijaan 8,5. Kelloa ei enää kirjoiteta levylle tiedosto kerrallaan, tallennuspaikat avataan kerran synkronointia kohden, lähetykset hajautuvat tallennuspaikoittain, S3-asiakas kokeilee kerran noudatetaanko ehdollisia kirjoituksia, ja binäärit käännetään linkkiaikaisella optimoinnilla ja nopeammalla muistivaraajalla.
+50 000 pienen tiedoston synkronointi paikalliseen tallennuspaikkaan vei 167 sekunnin sijaan 21; 10 000 tiedostoa 77:n sijaan 8,5. Kelloa ei enää kirjoiteta levylle tiedosto kerrallaan, tallennuspaikat avataan kerran synkronointia kohden, lähetykset hajautuvat tallennuspaikoittain, S3-asiakas kokeilee kerran noudatetaanko ehdollisia kirjoituksia, ja binäärit käännetään linkkiaikaisella optimoinnilla ja nopeammalla muistinvaraajalla.
 
 ## Kaikki alpha.13:n jälkeen
 
-Reaaliaikainen toiminta laitteiden välillä, bittimätätarkistus, kokonaiset asemat levyvarastoihin, varmuuskopiot resticillä, tiedostoanalyysit ja `varsto search`, rajatut MCP-avaimet, kirjanpidon uudelleenrakennus, mediatietoinen tarkistus, levyjen kirjanpito ja ”seuraava telakoitava levy”, palautusaineiston opas, tuonnit git-annexista, pilviasemista ja paikallisista kansioista, holvinlaajuinen roskakori, tallennuspaikkojen kiintiöt ja tyhjennys, paikalliset vianjäljityslokit, alkuperäiset nimet, kansion turva (merkki, massapoiston esto, vain lähetys ja vain vastaanotto), ohitussäännöt, tiedostojen metatiedot, versiohistoria, QR-kutsut, reitittimen porttiohjaus, vähimmäisvapaa levytila, tapahtumavirta, vain luku -jäsenet, alustasäännöt, muutoshistoria ja jatkettavat siirrot kansiosta irrotettavien levyjen pinoon, yksi levy kerrallaan.
+Reaaliaikainen toiminta laitteiden välillä, bittimädän tarkistus, kokonaiset asemat levyvarastoihin, varmuuskopiot resticillä, tiedostoanalyysit ja `varsto search`, rajatut MCP-avaimet, kirjanpidon uudelleenrakennus, mediatietoinen tarkistus, levyjen kirjanpito ja ”seuraava telakoitava levy”, palautusaineiston opas, tuonnit git-annexista, pilviasemista ja paikallisista kansioista, holvinlaajuinen roskakori, tallennuspaikkojen kiintiöt ja tyhjennys, paikalliset vianjäljityslokit, alkuperäiset nimet, kansion turva (merkki, massapoiston esto, vain lähetys ja vain vastaanotto), ohitussäännöt, tiedostojen metatiedot, versiohistoria, QR-kutsut, reitittimen porttiohjaus, vähimmäisvapaa levytila, tapahtumavirta, vain luku -jäsenet, alustasäännöt, muutoshistoria ja jatkettavat siirrot kansiosta irrotettavien levyjen pinoon, yksi levy kerrallaan.
 
 ## Yhteensopivuus
 
