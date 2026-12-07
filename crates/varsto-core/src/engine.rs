@@ -103,6 +103,7 @@ mod share_ops;
 mod share_roles;
 mod staged_moves;
 mod storage_directory;
+mod storage_share;
 mod storages3_ops;
 mod strongroom_ops;
 mod thumbs3;
@@ -189,6 +190,9 @@ pub use share_ops::{ShareMember, ShareMembers, ShareRevokeReport};
 pub use share_roles::{ShareRoleReport, KEPT_ASIDE_DIR};
 pub use staged_moves::{JobRunLimits, MoveJobRequest, MoveJobRun, SERVICE_RUN_GROUPS};
 pub use storage_directory::KnownStorage;
+pub use storage_share::{
+    allow_loopback_shares_for_tests, storage_share_clock_skew_for_tests, ShareArrival,
+};
 pub use strongroom_ops::{CleanupReport, ConvertReport, StrongroomKeySummary};
 pub use torrent::{
     find_job, plan_batch, torrent_jobs_at, BatchPlan, Candidate, CompletedFiles, FileOutcome,
@@ -8309,6 +8313,9 @@ impl Engine {
         if let Err(e) = self.pull_messages() {
             log::warn!("letters not read: {e:#}");
         }
+        // Requests for a storage and the answers to this device's own
+        // (`storage_share`); nothing is sent without a person's approval.
+        self.storage_share_round();
         let _ = self.manifest_upkeep();
         // No claims at all while manifests name blocks: the ledger is gone
         // everywhere (checked at most hourly, and only without claims).
