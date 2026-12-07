@@ -448,8 +448,8 @@ Everything is in memory with a hard bound:
   see the letters section above;
 - so the blobs take at most `--max-bytes` + `--max-letter-bytes` +
   `--max-card-bytes`: 768 MiB at the defaults. Keep the unit's `MemoryMax`
-  at that sum plus a half (1536M in the example unit covers the defaults,
-  the control connections and the relay buffers of a busy service). If you
+  at that sum plus a half (1536M in the example unit is twice the defaults' 768 MiB; control
+  connections and relay buffers come on top, see the next items). If you
   raise a pool, raise `MemoryMax` by the same amount: the kernel kills a
   service that passes it, and everything it held is gone;
 - an open control connection costs a few tens of kB (socket buffers and a

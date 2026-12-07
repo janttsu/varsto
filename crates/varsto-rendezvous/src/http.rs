@@ -70,6 +70,7 @@ pub struct Shared {
     udp_announced: Vec<String>,
     /// Whether the warning about an untrusted proxy was logged.
     proxy_warned: std::sync::atomic::AtomicBool,
+    forwarded_warned: std::sync::atomic::AtomicBool,
 }
 
 impl std::fmt::Debug for Shared {
@@ -230,6 +231,7 @@ pub async fn bind(cfg: Config) -> Result<Bound> {
         started: Instant::now(),
         udp_announced,
         proxy_warned: std::sync::atomic::AtomicBool::new(false),
+        forwarded_warned: std::sync::atomic::AtomicBool::new(false),
         cfg,
     });
     Ok(Bound {
@@ -391,7 +393,7 @@ fn client_ip(shared: &Shared, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
                 // Not the proxy's own address: that would give whoever
                 // sent this the budget of the proxy itself. All such
                 // requests share one address of their own.
-                if !shared.proxy_warned.swap(true, Ordering::Relaxed) {
+                if !shared.forwarded_warned.swap(true, Ordering::Relaxed) {
                     log::error!(
                         "the trusted proxy at {peer_ip} sent an X-Forwarded-For whose last                          entry is not an address: such requests all count as one client                          ({UNREADABLE_CLIENT}). The proxy must add the client's address as                          the last entry"
                     );

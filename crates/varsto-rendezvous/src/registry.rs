@@ -143,8 +143,8 @@ pub const DEFAULT_MAX_LETTER_BYTES: usize = 128 * 1024 * 1024;
 /// Default memory of the card pool.
 pub const DEFAULT_MAX_CARD_BYTES: usize = 128 * 1024 * 1024;
 /// A card counts for at least this much: a one-device card is about
-/// 10 KiB, so every such card weighs the same and a smaller blob written
-/// by a flood of addresses never makes an honest card "the biggest".
+/// 10 KiB, so every such card weighs the same and tiny blobs cannot
+/// multiply the number of cards a share holds.
 pub const CARD_FLOOR: usize = 16 * 1024;
 /// An intro, a letter or a receipt counts for at least this much.
 pub const LETTER_FLOOR: usize = 4 * 1024;
@@ -1742,8 +1742,8 @@ mod tests {
             r.put_from(&p, NOW, alone(i as u64)).unwrap();
         }
         let before = r.counts();
-        // A victim that writes last, at the same size: nobody holds more
-        // than it would, so nobody pays; it is told the server is full.
+        // A victim that writes last, at the same size: it has no slot of
+        // its own to give up, so it is told the server is full.
         let last = key(99);
         assert_eq!(
             r.put_from(&letter(&last, 1, 100), NOW, alone(99)),
@@ -1768,7 +1768,7 @@ mod tests {
     }
 
     #[test]
-    fn a_holder_at_the_floor_is_never_the_biggest_for_a_smaller_blob() {
+    fn a_smaller_blob_does_not_push_out_a_holder_at_the_floor() {
         // The victim holds one 150-byte slot, the flood writes 100-byte
         // slots: both count for the floor, so they are equals.
         let mut r = letters_reg(lim(2000, 600, [600, 1000, 2000], 200));

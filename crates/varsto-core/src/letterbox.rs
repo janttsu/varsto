@@ -80,6 +80,17 @@ pub const RETRY_MAX_SECS: i64 = 3600;
 /// the device stays inside the server's lookup budget for one address.
 pub const LOOKUPS_PER_PASS: usize = 40;
 
+/// Count a failed put and say how long to wait. A refusal of the server
+/// grows the wait; a server that was not reached does not (the device may
+/// just have been offline, and should send as soon as it is back).
+fn wait_after(fails: &mut u32, why: &str) -> i64 {
+    if why == "unreachable" {
+        return RETRY_FIRST_SECS;
+    }
+    *fails = fails.saturating_add(1);
+    retry_after(*fails)
+}
+
 /// How long to wait after the `fails`-th failure in a row.
 pub fn retry_after(fails: u32) -> i64 {
     let doubled = RETRY_FIRST_SECS << fails.saturating_sub(1).min(8);
@@ -2028,8 +2039,7 @@ impl Letterbox {
                 book.own.last_error.clear();
             }
             Some(Err(e)) => {
-                book.own.fails = book.own.fails.saturating_add(1);
-                book.own.next_try = now + retry_after(book.own.fails);
+                book.own.next_try = now + wait_after(&mut book.own.fails, &e);
                 book.own.last_error = e;
             }
             None => {}
@@ -2052,12 +2062,11 @@ impl Letterbox {
                 o.next_try = 0;
                 o.last_error.clear();
             } else {
-                o.fails = o.fails.saturating_add(1);
-                o.next_try = now + retry_after(o.fails);
                 o.last_error = put_err
                     .iter()
                     .find(|(out, _)| *out == o.id)
                     .map_or_else(|| "unreachable".to_string(), |(_, e)| e.clone());
+                o.next_try = now + wait_after(&mut o.fails, &o.last_error);
             }
             if let Some(l) = book
                 .letters
@@ -2855,6 +2864,14 @@ mod tests {
         assert_eq!(waits, [180, 360, 720, 1440, 2880, 3600, 3600, 3600]);
         assert_eq!(retry_after(0), 180);
         assert_eq!(retry_after(u32::MAX), 3600);
+        // Only a refusal grows the wait: a server that was not reached is
+        // asked again after the first wait every time.
+        let mut fails = 0;
+        assert_eq!(wait_after(&mut fails, "full"), 180);
+        assert_eq!(wait_after(&mut fails, "rate_limited"), 360);
+        assert_eq!(wait_after(&mut fails, "unreachable"), 180);
+        assert_eq!(wait_after(&mut fails, "unreachable"), 180);
+        assert_eq!(wait_after(&mut fails, "full"), 720);
     }
 
     #[test]

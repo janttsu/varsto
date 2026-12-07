@@ -65,7 +65,7 @@ The service listens on `127.0.0.1` on the port in `service.json` in the Varsto h
 
 A letter has `id`, `place` (`inbox`, `sent`, `held`), `contact`, `contact_name`, `sent_utc`, `received_utc`, `unread`, `format` (`text/plain` or `text/x-varsto-html`), `body` (as sanitised), `text` (without markup) and, for sent letters, `status` (`queued`, `delivered`, `expired`). A queued letter whose last put failed also has `last_error` (as on the card: `full`, `rate_limited`, `unreachable` or another refusal code of the server) and `next_try_utc`.
 
-A put that fails is tried again after 3 minutes, then after twice as long each time, up to an hour; `POST /api/letters/sync` with `{"force": true}` (`varsto letter sync --force`) tries at once. `full` means the contact's server (for a letter) or your own (for the card) has no room for it now: nothing is lost on your side, and Varsto keeps trying for the seven days a letter lives.
+A put the server refuses is tried again after 3 minutes, then after twice as long each time, up to an hour (one that did not reach the server: after 3 minutes every time); `POST /api/letters/sync` with `{"force": true}` (`varsto letter sync --force`) tries at once. `full` means the contact's server (for a letter) or your own (for the card) has no room for it now: nothing is lost on your side, and Varsto keeps trying for the seven days a letter lives.
 
 ### Waiting for a letter
 

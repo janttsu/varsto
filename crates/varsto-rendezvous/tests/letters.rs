@@ -1056,12 +1056,16 @@ fn a_cycle_stays_inside_the_lookup_budget_of_a_real_server() {
     for _ in 0..2 {
         let rep = ann.cycle();
         assert!(
-            !rep.errors.iter().any(|e| e.contains("rate_limited")),
+            !rep.errors
+                .iter()
+                .any(|e| e.contains("rate_limited") || e.contains("slow down")),
             "{rep:?}"
         );
         let rep = bea.cycle();
         assert!(
-            !rep.errors.iter().any(|e| e.contains("rate_limited")),
+            !rep.errors
+                .iter()
+                .any(|e| e.contains("rate_limited") || e.contains("slow down")),
             "{rep:?}"
         );
     }
