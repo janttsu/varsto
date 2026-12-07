@@ -4594,7 +4594,13 @@ fn api_unlocked(
         // approve: true with the six words typed from the asking device; false declines.
         (Method::Post, "/api/storage/share/answer") => {
             let id = s(input, "id")?;
-            if input.get("approve").and_then(|v| v.as_bool()).unwrap_or(false) {
+            // Only a real boolean answers: a decline marks the request id answered
+            // for good, so a missing or mistyped field must never count as one.
+            let approve = match input.get("approve") {
+                Some(Value::Bool(b)) => *b,
+                _ => bail!("\"approve\" must be true (with the typed words) or false (decline)"),
+            };
+            if approve {
                 // The words the person typed from the asking device's screen; the
                 // engine compares them. The page is never given the expected words.
                 let words = opt(input, "words").unwrap_or_default();
@@ -8049,6 +8055,55 @@ mod tests {
             .unwrap_err();
             assert!(format!("{e:#}").contains("six words"), "{e:#}");
         }
+    }
+
+    /// `approve` must be a real boolean: a missing or mistyped field is refused,
+    /// never read as a decline (a decline marks the request answered for good).
+    #[test]
+    fn storage_answer_needs_a_boolean_approve() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, _b, _) = f3_pair(tmp.path());
+        let mut st = State {
+            home: tmp.path().join("a"),
+            engine: Some(a),
+            token: String::new(),
+            bound: "127.0.0.1:0".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        for body in [
+            json!({"id": "00000000"}),
+            json!({"id": "00000000", "words": "a b c d e f"}),
+            json!({"id": "00000000", "approve": null}),
+            json!({"id": "00000000", "approve": "true"}),
+            json!({"id": "00000000", "approve": 1}),
+        ] {
+            let e = api(
+                &mut st,
+                Method::Post,
+                "/api/storage/share/answer",
+                "",
+                &body,
+            )
+            .unwrap_err();
+            assert!(
+                format!("{e:#}").contains("\"approve\" must be"),
+                "{body}: {e:#}"
+            );
+        }
+        // A real boolean gets past the check (and fails later: there is no such request).
+        let e = api(
+            &mut st,
+            Method::Post,
+            "/api/storage/share/answer",
+            "",
+            &json!({"id": "00000000", "approve": false}),
+        )
+        .unwrap_err();
+        assert!(!format!("{e:#}").contains("must be"), "{e:#}");
     }
 
     /// ticked folders are granted before the vault key goes out.

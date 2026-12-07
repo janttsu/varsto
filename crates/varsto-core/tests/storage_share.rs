@@ -15,6 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use varsto_core::engine::{allow_loopback_shares_for_tests, storage_share_clock_skew_for_tests};
+use varsto_core::events::{self, Since};
 use varsto_core::org::OrgRequest;
 use varsto_core::storage::StorageSpec;
 use varsto_core::storage_share::ShareRequestView;
@@ -55,6 +56,10 @@ fn lock() -> MutexGuard<'static, ()> {
 fn world() -> Option<World> {
     let guard = lock();
     if !s3server::available() {
+        // On CI a missing rclone must not turn these tests into silent passes.
+        if std::env::var_os("CI").is_some() {
+            panic!("rclone missing: 1.65+ with `serve s3` is required on CI");
+        }
         eprintln!("rclone 1.65+ with `serve s3` not installed; skipping");
         return None;
     }
@@ -180,6 +185,16 @@ fn the_phone_asks_and_the_server_approves_by_confirming_the_words() {
     );
     let overview = serde_json::to_string(&w.a.storage_share_overview(true).unwrap()).unwrap();
     assert!(!overview.contains(&asked.words), "{overview}");
+    // The JSON that `GET /api/storage/share` serves: every incoming entry has empty words.
+    let served = serde_json::to_value(w.a.storage_share_overview(true).unwrap()).unwrap();
+    let entries: Vec<&serde_json::Value> = served["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["direction"] == "incoming")
+        .collect();
+    assert!(!entries.is_empty());
+    assert!(entries.iter().all(|r| r["words"] == ""), "{served}");
     assert_eq!(seen[0].device_name, "phone");
     assert!(seen[0].can_send, "{}", seen[0].reason);
     assert_eq!(seen[0].kind, "s3");
@@ -567,4 +582,181 @@ fn a_removed_device_is_not_answered_and_a_device_that_got_the_bucket_marks_it() 
     assert_eq!(w.a.credentials_to_rotate(), vec!["box".to_string()]);
     tablet.sync(None).unwrap();
     assert_eq!(tablet.credentials_to_rotate(), vec!["box".to_string()]);
+}
+
+fn id_bytes(hex: &str) -> [u8; 16] {
+    let mut out = [0u8; 16];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap();
+    }
+    out
+}
+
+/// The words of an incoming request never leave the engine: not in the event
+/// that tells the page about it (nor in a replay of the whole ring).
+#[test]
+fn no_event_carries_the_words_of_an_incoming_request() {
+    let Some(mut w) = world() else { return };
+    let mut phone = w.join("phone");
+    let before = events::bus().last_id();
+    let asked = phone.storage_request("box", None, None, false).unwrap();
+    w.a.sync(None).unwrap();
+    w.a.sync(None).unwrap();
+    let Since::Events(new) = events::bus().since(before) else {
+        panic!("the ring was reset")
+    };
+    let requests: Vec<_> = new.iter().filter(|e| e.kind == "storage.request").collect();
+    assert_eq!(requests.len(), 1, "told once: {new:?}");
+    assert_eq!(requests[0].data["device"], "phone");
+    assert!(requests[0].data.get("words").is_none(), "{:?}", requests[0]);
+    // Replayed from the start, as `/api/events?last_id=0` serves it.
+    let Since::Events(all) = events::bus().since(0) else {
+        panic!("the ring was reset")
+    };
+    assert!(all.iter().any(|e| e.kind == "storage.request"));
+    for e in &all {
+        let text = e.sse().to_lowercase() + &e.data.to_string().to_lowercase();
+        assert!(!text.contains(&asked.words), "{text}");
+        for word in asked.words.split(' ') {
+            // A request's six words are not even listed one by one.
+            assert!(!text.contains(&format!("\"words\":\"{word}")), "{text}");
+        }
+    }
+}
+
+/// Wrong words against a real open request: an error, nothing written, the
+/// request is still open and the right words still send it.
+#[test]
+fn wrong_words_leave_an_open_request_open() {
+    let Some(mut w) = world() else { return };
+    let mut phone = w.join("phone");
+    let asked = phone.storage_request("box", None, None, false).unwrap();
+    let id = incoming(&mut w.a)[0].id.clone();
+    for bad in [
+        WRONG_WORDS,
+        "",
+        "   ",
+        "box",
+        &asked.words[..asked.words.len() - 3],
+    ] {
+        assert!(w.a.storage_approve(&id, bad).is_err(), "{bad:?}");
+    }
+    assert!(w.grant_objects().is_empty(), "no grant object was written");
+    let still = incoming(&mut w.a);
+    assert_eq!(still.len(), 1);
+    assert_eq!(still[0].state, "open");
+    assert!(still[0].can_send);
+    assert!(w.a.storage_approve(&id, &asked.words).is_ok());
+    assert_eq!(w.grant_objects().len(), 1);
+}
+
+/// Another trusted device publishing a request with the same id is a
+/// different request: it neither makes the right words fail nor marks the real
+/// request answered.
+#[test]
+fn a_request_id_published_by_two_devices_stays_two_requests() {
+    let Some(mut w) = world() else { return };
+    let mut phone = w.join("phone");
+    let mut laptop = w.join("laptop");
+    let asked = phone.storage_request("box", None, None, false).unwrap();
+    let id = id_bytes(&asked.id);
+    laptop.storage_request("box", None, None, false).unwrap();
+    laptop
+        .republish_own_requests_for_tests(|r, _| r.id = id)
+        .unwrap();
+    let laptop_words = laptop
+        .storage_share_overview(false)
+        .unwrap()
+        .requests
+        .into_iter()
+        .find(|r| r.direction == "outgoing")
+        .unwrap()
+        .words;
+    assert_ne!(laptop_words, asked.words);
+
+    let seen = incoming(&mut w.a);
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert!(seen.iter().all(|r| r.id == asked.id));
+    let phone_dev = seen
+        .iter()
+        .find(|r| r.device_name == "phone")
+        .unwrap()
+        .device
+        .clone();
+    let laptop_dev = seen
+        .iter()
+        .find(|r| r.device_name == "laptop")
+        .unwrap()
+        .device
+        .clone();
+
+    // The bare id is not guessed, and the other device's words do not fit.
+    let e = w.a.storage_approve(&asked.id, &asked.words).unwrap_err();
+    assert!(format!("{e:#}").contains("<device>/<id>"), "{e:#}");
+    let phone_sel = format!("{}/{}", &phone_dev[..8], asked.id);
+    assert!(w.a.storage_approve(&phone_sel, &laptop_words).is_err());
+    assert!(w.grant_objects().is_empty());
+
+    // The phone's request is answered with the phone's words; the laptop's is still open.
+    w.a.storage_approve(&phone_sel, &asked.words).unwrap();
+    let left = incoming(&mut w.a);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].device, laptop_dev);
+    assert_eq!(left[0].state, "open");
+    w.a.storage_approve(&format!("{}/{}", laptop_dev, asked.id), &laptop_words)
+        .unwrap();
+    assert_eq!(w.grant_objects().len(), 2);
+}
+
+/// A request cannot be kept alive by publishing it again with a later
+/// creation time: the creation time must be near the receiver's clock, and the
+/// request is never open for longer than the maximum from when it was first seen.
+#[test]
+fn a_republished_request_does_not_live_longer() {
+    let Some(mut w) = world() else { return };
+    let mut phone = w.join("phone");
+    let asked = phone.storage_request("box", None, None, false).unwrap();
+    w.a.sync(None).unwrap(); // first seen
+    assert_eq!(incoming(&mut w.a).len(), 1);
+
+    // A creation time in the future (beyond the clock tolerance): not shown, not sent.
+    phone
+        .republish_own_requests_for_tests(|r, now| {
+            r.created_utc = now + 3600;
+            r.expires_utc = now + 3600 + 1800;
+        })
+        .unwrap();
+    assert!(incoming(&mut w.a).is_empty());
+    assert!(w.a.storage_approve(&asked.id, &asked.words).is_err());
+    // The same request with an honest creation time is open again.
+    phone
+        .republish_own_requests_for_tests(|r, now| {
+            r.created_utc = now;
+            r.expires_utc = now + 1800;
+        })
+        .unwrap();
+    assert_eq!(incoming(&mut w.a).len(), 1);
+
+    // Moved forward by hand, hour after hour: open while inside the first day ...
+    let refresh = |phone: &mut Engine| {
+        phone
+            .republish_own_requests_for_tests(|r, now| {
+                r.created_utc = now;
+                r.expires_utc = now + 24 * 3600;
+            })
+            .unwrap();
+    };
+    storage_share_clock_skew_for_tests(23 * 3600);
+    refresh(&mut phone);
+    assert_eq!(
+        incoming(&mut w.a).len(),
+        1,
+        "inside 24 hours from first seen"
+    );
+    // ... and refused after it, though the record itself says it is fresh.
+    storage_share_clock_skew_for_tests(25 * 3600);
+    refresh(&mut phone);
+    assert!(incoming(&mut w.a).is_empty());
+    let e = w.a.storage_approve(&asked.id, &asked.words).unwrap_err();
+    assert!(w.grant_objects().is_empty(), "{e:#}");
 }
