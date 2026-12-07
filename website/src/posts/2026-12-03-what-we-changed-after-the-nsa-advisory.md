@@ -63,7 +63,7 @@ Everything below is merged and is in the daily build 20261206 and later, unless 
 
 ## What you can do
 
-1. Install the daily build 20261206 or a later one from the [daily builds page](../daily/), or wait for the next tagged release. Daily builds are development builds and are not for data you cannot afford to lose.
+1. Install the daily build 20261206 or a later one from the [daily builds page](../daily/index.html), or wait for the next tagged release. Daily builds are development builds and are not for data you cannot afford to lose.
 2. Create your vault again. Vaults of an earlier format cannot be read and are not migrated.
 3. Tell us if you find a problem. Ordinary bugs go to the [issues page](https://github.com/janttsu/varsto/issues). For a security problem, please follow the [security policy](../docs/security-policy.html) and do not open a public issue.
 
