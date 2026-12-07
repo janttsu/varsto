@@ -339,6 +339,9 @@ fn is_private(ip: IpAddr) -> bool {
     }
 }
 
+/// How long a lookup answer waits for its reader to take the next chunk.
+const LOOKUP_STALL: Duration = Duration::from_secs(30);
+
 /// What the `X-Forwarded-For` headers of a request say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Forwarded {
@@ -362,9 +365,12 @@ fn forwarded_for(headers: &HeaderMap) -> Forwarded {
     let Some(last) = headers.get_all("x-forwarded-for").iter().next_back() else {
         return Forwarded::None;
     };
-    last.to_str()
-        .ok()
-        .and_then(|v| v.rsplit(',').next())
+    // Only the last entry is read, as bytes: what a client put before it
+    // (it may be anything, not even text) has no say.
+    last.as_bytes()
+        .rsplit(|b| *b == b',')
+        .next()
+        .and_then(|v| std::str::from_utf8(v).ok())
         .and_then(|v| v.trim().parse::<IpAddr>().ok())
         .map_or(Forwarded::Unreadable, Forwarded::Ip)
 }
@@ -563,10 +569,25 @@ async fn lookup(
         .lock()
         .unwrap()
         .lookup_snap(l.kind, &l.tag.0, unix_now());
-    let enc = LookupEncoder::from_snap(snap);
-    let stream = stream::unfold(enc, |mut enc| async move {
-        enc.next_chunk()
-            .map(|bytes| (Ok::<Bytes, Infallible>(Bytes::from(bytes)), enc))
+    // A reader that stops reading must not hold the snap (the blobs of
+    // slots that may be long gone) for as long as it keeps the connection:
+    // a task hands the chunks over one at a time and gives up, dropping
+    // the snap and ending the answer short, when one is not taken in
+    // `LOOKUP_STALL`.
+    let mut enc = LookupEncoder::from_snap(snap);
+    let (tx, rx) = mpsc::channel::<Bytes>(1);
+    tokio::spawn(async move {
+        while let Some(bytes) = enc.next_chunk() {
+            match tokio::time::timeout(LOOKUP_STALL, tx.send(Bytes::from(bytes))).await {
+                Ok(Ok(())) => {}
+                _ => break,
+            }
+        }
+    });
+    let stream = stream::unfold(rx, |mut rx| async move {
+        rx.recv()
+            .await
+            .map(|bytes| (Ok::<Bytes, Infallible>(bytes), rx))
     });
     (
         StatusCode::OK,
@@ -944,5 +965,15 @@ mod tests {
         let mut h = HeaderMap::new();
         h.append("x-forwarded-for", "198.51.100.4,".parse().unwrap());
         assert_eq!(forwarded_for(&h), Forwarded::Unreadable);
+        // A proxy that appends to the client's own line: bytes that are
+        // not text in the client's part do not make the line unreadable.
+        let mut h = HeaderMap::new();
+        let line = axum::http::HeaderValue::from_bytes(b"\xff\xfe caf\xe9, 198.51.100.4").unwrap();
+        assert!(line.to_str().is_err());
+        h.append("x-forwarded-for", line);
+        assert_eq!(
+            forwarded_for(&h),
+            Forwarded::Ip("198.51.100.4".parse().unwrap())
+        );
     }
 }
