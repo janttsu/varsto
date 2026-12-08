@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Varsto: encrypted file sync and backup on your own storage</title>
-<meta name="description" content="Varsto keeps encrypted copies of your files on storage you already own, and tells you when a file no longer has enough of them.">
+<meta name="description" content="Varsto keeps your files in sync between your devices and stores encrypted copies where you choose: a disk at home, a cloud provider you pick, or both. You can switch any time.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Varsto: encrypted file sync and backup on your own storage">
-<meta property="og:description" content="Varsto keeps encrypted copies of your files on storage you already own, and tells you when a file no longer has enough of them.">
+<meta property="og:description" content="Varsto keeps your files in sync between your devices and stores encrypted copies where you choose: a disk at home, a cloud provider you pick, or both. You can switch any time.">
 <meta property="og:url" content="https://varsto.net/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,9 +26,9 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/","description":"Varsto keeps encrypted copies of your files on storage you already own, and tells you when a file no longer has enough of them.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/","description":"Varsto keeps your files in sync between your devices and stores encrypted copies where you choose: a disk at home, a cloud provider you pick, or both. You can switch any time.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="blog/feed.xml">
-<link rel="stylesheet" href="assets/css/site.css?v=c2d24e0110">
+<link rel="stylesheet" href="assets/css/site.css?v=7e6d2f9c28">
 <script src="assets/js/theme.js?v=c66b8308e9"></script>
 </head>
 <body>
@@ -61,23 +61,45 @@
   <div class="wrap">
     <section class="hero">
       <canvas class="field" id="field" aria-hidden="true"></canvas>
-      <h1>Your files should exist in more than one place. You should be able to see that.</h1>
-      <p class="lead">A NAS, a bucket you already pay for, disks in a drawer. Varsto keeps encrypted copies there and tells you when a file has fallen short, before you find out by needing it. No account, and no server that holds the files.</p>
-      <div class="cta"><a class="button" href="how-it-works/">How it works</a> <a class="button secondary" href="compare/syncthing/">Compared with Syncthing</a></div>
+      <h1>Bring your own storage. Keep your own keys. Know where every block is.</h1>
+      <p class="lead">Varsto keeps your files in sync between your computers and your phone. It cuts each file into small encrypted pieces, called blocks, and stores them on a disk at home, at a cloud provider you pick, or both. Only you hold the keys that open them. Varsto knows which storage holds every block and warns you when one is missing. There is no account to create.</p>
+      <div class="cta"><a class="button" href="downloads/">Download the test version</a> <a class="button secondary" href="use-cases/">Everyday examples</a></div>
     </section>
-    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="assets/img/screenshots/desktop-where-dark.png?v=2cf4181b0d" alt="Where your data is: Varsto follows every folder to the storages and devices that hold its blocks, and counts how many copies each block has." width="976" height="669"></picture><picture class="theme-light"><img src="assets/img/screenshots/desktop-where-light.png?v=8adbba14cc" alt="Where your data is: Varsto follows every folder to the storages and devices that hold its blocks, and counts how many copies each block has." width="976" height="669" loading="lazy"></picture></div></figure>
+    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="assets/img/screenshots/desktop-where-dark.png?v=2cf4181b0d" alt="The Varsto app showing where your data is: each folder, the places that hold it, and how many copies there are." width="976" height="669"></picture><picture class="theme-light"><img src="assets/img/screenshots/desktop-where-light.png?v=8adbba14cc" alt="The Varsto app showing where your data is: each folder, the places that hold it, and how many copies there are." width="976" height="669" loading="lazy"></picture></div></figure>
 
     <div class="home">
 
-    <h2>Why you would want it</h2>
+    <h2>What you get</h2>
     <div class="grid">
-      <section class="card"><h3>You want to know a copy is really there</h3><p>Every device signs what it stored and what it checked. A rule such as “one at home, one elsewhere, checked this month” warns you when it stops being true. <a href="features/#ledger">Ledger and policies</a>.</p></section>
-      <section class="card"><h3>You already have the storage</h3><p>A folder on this machine, a NAS, an S3 bucket, an rclone remote. They see ciphertext and sizes, never names or contents. There is no account to create. <a href="features/#storage">Your own storage</a>.</p></section>
-      <section class="card"><h3>A disk in a drawer should count</h3><p>Dock a disk, let it fill with whatever has the fewest copies, and eject it when it says it is safe. When it comes back, it still counts as a copy at home. <a href="features/#disks">Disk pools</a>.</p></section>
-      <section class="card"><h3>A lost laptop should not be the end</h3><p>The keys stay on your devices, and the recovery words stay on paper. Remove a lost device and the others move on. Someone else’s NAS can hold copies it cannot read. <a href="features/#replicas">Copies that cannot read</a>.</p></section>
+      <section class="card"><h3>Your files stay private</h3><p>Files are encrypted on your own device before they go anywhere. A storage provider sees that some data is there and how big it is. It cannot see file names or contents. The keys stay on your devices. <a href="how-it-works/#visibility">Who can see what</a>.</p></section>
+      <section class="card"><h3>You choose where they are stored</h3><p>A folder on your computer, a home server, an external disk, or cloud storage from a provider you pick. Use several at once. There is no Varsto account, and Varsto runs no server that holds your files. <a href="features/#storage">Your own storage</a>.</p></section>
+      <section class="card"><h3>Switch providers when you like</h3><p>Found a cheaper provider, or stopped trusting the old one? Add the new storage and let Varsto move your files across. It never removes the last copy of anything. The files on your devices stay as they are.</p></section>
+      <section class="card"><h3>On your computer and your phone</h3><p>Linux, Windows, macOS and Android. Change a file on one device and the others get the change. A phone can show a folder without downloading all of it. The iPhone version is still experimental.</p></section>
+      <section class="card"><h3>It keeps working when the internet does not</h3><p>Devices on the same network send files straight to each other, with no internet at all. Away from home they also connect directly when they can. Your storage catches up when the connection is back. <a href="features/#p2p">Device to device</a>.</p></section>
+      <section class="card"><h3>It checks your files and repairs them</h3><p>Disks wear out, and a file can go bad without anyone noticing. Varsto re-checks the stored copies in the background. A missing or damaged copy is repaired from another good one. If that is not possible, Varsto tells you.</p></section>
+      <section class="card"><h3>You can see that the copies exist</h3><p>Set a rule such as “one copy at home, one elsewhere, checked this month”. Varsto shows where each folder is stored and warns you when the rule is no longer met, before you find out by needing the file. <a href="features/#ledger">Rules and warnings</a>.</p></section>
+      <section class="card"><h3>Share safely with family or colleagues</h3><p>Share a folder with another Varsto user. Only people you approve can open it. You both compare six words, by phone or in person, to be sure it is really them. A team can have an administrator who lets new people in and removes those who leave. <a href="features/#replicas">Sharing</a>, <a href="features/#organizations">teams</a>.</p></section>
+      <section class="card"><h3>A lost laptop is not the end</h3><p>Remove a lost or stolen device from any other device of yours. Keep all the words Varsto showed you at setup on paper. With them and your storage, a new device gets your files back. <a href="features/#recovery">Recovery</a>.</p></section>
+      <section class="card"><h3>No lock-in</h3><p>Your files sit on storage that is yours, not ours. The code is open source. If the Varsto project ended tomorrow, your devices would keep syncing. <a href="compare/">Compared with other tools</a>.</p></section>
     </div>
 
-    <p>This is an alpha, and neither the design nor the code has been audited. <a href="how-it-works/">How the encryption works</a>, the <a href="docs/threat-model.html">threat model</a>, and <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">what changed in this release</a>. The builds are on the <a href="downloads/">downloads</a> page.</p>
+    <h2>An example</h2>
+    <p>Anna keeps the family photos on her laptop. Varsto puts one encrypted copy on a disk at home and another at a cloud provider she chose. Her phone shows the same photos. One day a file on the home disk goes bad. Varsto notices, repairs it from the cloud copy and tells her. A year later Anna moves to a cheaper provider. Her files and folders stay exactly as they were. <a href="use-cases/">More examples</a>.</p>
+
+    <h2>How to start</h2>
+    <ul>
+      <li>Install Varsto on your computer, and on your phone if you like.</li>
+      <li>Write down all the words it shows you at setup. Nobody else has them, so they are the only way back in if you lose every device.</li>
+      <li>Tell Varsto where to keep the copies: a disk, a home server, a cloud provider.</li>
+      <li>Pick the folders. Varsto does the rest in the background.</li>
+    </ul>
+    <p>The builds are on the <a href="downloads/">downloads</a> page, and the <a href="docs/quick-start.html">quick start</a> walks through the first setup.</p>
+
+    <h2>Before you rely on it</h2>
+    <p>Varsto is an alpha: an early test version. It can have bugs that lose data. Nobody outside the project has audited the design or the code yet. Do not keep the only copy of anything in Varsto.</p>
+
+    <h2>For the technically minded</h2>
+    <p><a href="how-it-works/">How it works</a> explains the encryption, the keys and the sync. The <a href="docs/threat-model.html">threat model</a> says what Varsto protects against and what it does not. <a href="features/">Features</a> lists everything in detail, and <a href="compare/">Compare</a> sets Varsto next to Syncthing, Resilio Sync and others. The source is on <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>. See also <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">what changed in the latest release</a>.</p>
 
     <h2>Latest from the blog</h2>
     <ul class="posts"><li><time datetime="2026-12-08">2026-12-08</time> <a href="blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">What we changed after the NSA advisory and the lattice papers</a><br><span class="note">What was published at the start of December, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what the daily builds now contain.</span></li>

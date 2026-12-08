@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Varsto: krypterad filsynkronisering och säkerhetskopiering till dina egna lagringsplatser</title>
-<meta name="description" content="Varsto håller krypterade kopior av dina filer på lagring du redan har, och säger till när en fil inte längre har tillräckligt många.">
+<meta name="description" content="Varsto håller dina filer synkade mellan dina enheter och lagrar krypterade kopior där du väljer: en disk hemma, en molntjänst du själv väljer, eller båda. Du kan byta när som helst.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/sv/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Varsto: krypterad filsynkronisering och säkerhetskopiering till dina egna lagringsplatser">
-<meta property="og:description" content="Varsto håller krypterade kopior av dina filer på lagring du redan har, och säger till när en fil inte längre har tillräckligt många.">
+<meta property="og:description" content="Varsto håller dina filer synkade mellan dina enheter och lagrar krypterade kopior där du väljer: en disk hemma, en molntjänst du själv väljer, eller båda. Du kan byta när som helst.">
 <meta property="og:url" content="https://varsto.net/sv/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,9 +26,9 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/sv/","description":"Varsto håller krypterade kopior av dina filer på lagring du redan har, och säger till när en fil inte längre har tillräckligt många.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/sv/","description":"Varsto håller dina filer synkade mellan dina enheter och lagrar krypterade kopior där du väljer: en disk hemma, en molntjänst du själv väljer, eller båda. Du kan byta när som helst.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../sv/blog/feed.xml">
-<link rel="stylesheet" href="../assets/css/site.css?v=c2d24e0110">
+<link rel="stylesheet" href="../assets/css/site.css?v=7e6d2f9c28">
 <script src="../assets/js/theme.js?v=c66b8308e9"></script>
 </head>
 <body>
@@ -61,23 +61,45 @@
   <div class="wrap">
     <section class="hero">
       <canvas class="field" id="field" aria-hidden="true"></canvas>
-      <h1>Dina filer borde finnas på mer än ett ställe. Du borde kunna se det.</h1>
-      <p class="lead">En NAS, en bucket du redan betalar för, diskar i en låda. Varsto håller krypterade kopior där och säger till när en fil har för få kopior, innan du märker det genom att behöva den. Inget konto, och ingen server som håller filerna.</p>
-      <div class="cta"><a class="button" href="how-it-works/">Så fungerar det</a> <a class="button secondary" href="compare/syncthing/">Jämfört med Syncthing</a></div>
+      <h1>Ta med din egen lagring. Behåll dina egna nycklar. Vet var varje block finns.</h1>
+      <p class="lead">Varsto håller dina filer synkade mellan dina datorer och din telefon. Det delar varje fil i små krypterade bitar, som kallas block, och lagrar dem på en disk hemma, hos en molntjänst du själv väljer, eller båda. Bara du har nycklarna som öppnar dem. Varsto vet vilken lagring som har varje block och varnar när något saknas. Du behöver inte skapa något konto.</p>
+      <div class="cta"><a class="button" href="downloads/">Ladda ner testversionen</a> <a class="button secondary" href="use-cases/">Vardagsexempel</a></div>
     </section>
-    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-sv/desktop-where-dark.png?v=392345dbf1" alt="Var dina data finns: Varsto följer varje mapp till de lagringsplatser och enheter som har dess block och räknar hur många kopior varje block har." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-sv/desktop-where-light.png?v=a39bf082c7" alt="Var dina data finns: Varsto följer varje mapp till de lagringsplatser och enheter som har dess block och räknar hur många kopior varje block har." width="976" height="669" loading="lazy"></picture></div></figure>
+    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-sv/desktop-where-dark.png?v=392345dbf1" alt="Varsto-appen visar var dina data finns: varje mapp, platserna som håller den och hur många kopior det finns." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-sv/desktop-where-light.png?v=a39bf082c7" alt="Varsto-appen visar var dina data finns: varje mapp, platserna som håller den och hur många kopior det finns." width="976" height="669" loading="lazy"></picture></div></figure>
 
     <div class="home">
 
-    <h2>Varför du vill ha det</h2>
+    <h2>Vad du får</h2>
     <div class="grid">
-      <section class="card"><h3>Du vill veta att en kopia verkligen finns</h3><p>Varje enhet signerar vad den lagrade och vad den kontrollerade. En regel som ”en hemma, en någon annanstans, kontrollerad den här månaden” varnar när den slutar vara sann. <a href="features/#ledger">Liggare och regler</a>.</p></section>
-      <section class="card"><h3>Du har redan lagringen</h3><p>En mapp på den här datorn, en NAS, en S3-bucket, en rclone-fjärrlagring. De ser chiffertext och storlekar, aldrig namn eller innehåll. Inget konto att skapa. <a href="features/#storage">Din egen lagring</a>.</p></section>
-      <section class="card"><h3>En disk i en låda ska räknas</h3><p>Docka en disk, låt den fyllas med det som har lägst antal kopior, och mata ut den när den säger att det är säkert. När den kommer tillbaka räknas den fortfarande som en kopia hemma. <a href="features/#disks">Diskpooler</a>.</p></section>
-      <section class="card"><h3>En förlorad bärbar dator ska inte vara slutet</h3><p>Nycklarna stannar på dina enheter och återställningsorden på papper. Ta bort en förlorad enhet så går de andra vidare. Någon annans NAS kan hålla kopior den inte kan läsa. <a href="features/#replicas">Kopior som inte kan läsa</a>.</p></section>
+      <section class="card"><h3>Dina filer förblir privata</h3><p>Filerna krypteras på din egen enhet innan de skickas någonstans. Lagringstjänsten ser att det finns data och hur mycket det är. Den kan inte se filnamn eller innehåll. Nycklarna stannar på dina enheter. <a href="how-it-works/#visibility">Vem som ser vad</a>.</p></section>
+      <section class="card"><h3>Du väljer var de lagras</h3><p>En mapp på din dator, en hemmaserver, en extern disk eller molnlagring hos en leverantör du själv väljer. Använd flera samtidigt. Det finns inget Varsto-konto, och Varsto driver ingen server som håller dina filer. <a href="features/#storage">Din egen lagring</a>.</p></section>
+      <section class="card"><h3>Byt leverantör när du vill</h3><p>Hittade du en billigare leverantör, eller litar du inte längre på den gamla? Lägg till den nya lagringen och låt Varsto flytta dina filer dit. Det tar aldrig bort den sista kopian av något. Filerna på dina enheter förblir som de är.</p></section>
+      <section class="card"><h3>På din dator och din telefon</h3><p>Linux, Windows, macOS och Android. Ändra en fil på en enhet så får de andra ändringen. En telefon kan visa en mapp utan att ladda ner hela den. iPhone-versionen är fortfarande experimentell.</p></section>
+      <section class="card"><h3>Det fungerar även när internet inte gör det</h3><p>Enheter på samma nätverk skickar filer direkt till varandra, helt utan internet. Borta från hemmet kopplar de också upp sig direkt när de kan. Din lagring hinner ikapp när anslutningen är tillbaka. <a href="features/#p2p">Enhet till enhet</a>.</p></section>
+      <section class="card"><h3>Det kontrollerar och reparerar dina filer</h3><p>Diskar slits, och en fil kan skadas utan att någon märker det. Varsto kontrollerar de lagrade kopiorna igen i bakgrunden. En saknad eller skadad kopia repareras från en annan, hel kopia. Om det inte går säger Varsto till.</p></section>
+      <section class="card"><h3>Du kan se att kopiorna finns</h3><p>Ange en regel som ”en kopia hemma, en någon annanstans, kontrollerad den här månaden”. Varsto visar var varje mapp lagras och varnar när regeln inte längre uppfylls, innan du märker det för att du behöver filen. <a href="features/#ledger">Regler och varningar</a>.</p></section>
+      <section class="card"><h3>Dela tryggt med familj eller kollegor</h3><p>Dela en mapp med en annan Varsto-användare. Bara personer du godkänner kan öppna den. Ni jämför sex ord, per telefon eller öga mot öga, för att vara säkra på att det verkligen är rätt person. Ett team kan ha en administratör som släpper in nya personer och tar bort dem som slutar. <a href="features/#replicas">Delning</a>, <a href="features/#organizations">team</a>.</p></section>
+      <section class="card"><h3>En förlorad dator är inte slutet</h3><p>Ta bort en förlorad eller stulen enhet från vilken som helst av dina andra enheter. Förvara på papper alla ord som Varsto visade när du kom igång. Med dem och din lagring får en ny enhet tillbaka dina filer. <a href="features/#recovery">Återställning</a>.</p></section>
+      <section class="card"><h3>Ingen inlåsning</h3><p>Dina filer ligger på lagring som är din, inte vår. Koden är öppen källkod. Om Varsto-projektet skulle upphöra i morgon skulle dina enheter fortsätta synkronisera. <a href="compare/">Jämfört med andra verktyg</a>.</p></section>
     </div>
 
-    <p>Det här är en alfa, och varken utformningen eller koden har granskats. <a href="how-it-works/">Så fungerar krypteringen</a>, <a href="../docs/threat-model.html">hotmodellen</a> (på engelska) och <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">vad som ändrades i den här versionen</a>. Byggena finns på <a href="downloads/">nedladdningssidan</a>.</p>
+    <h2>Ett exempel</h2>
+    <p>Anna har familjens foton på sin bärbara dator. Varsto lägger en krypterad kopia på en disk hemma och en annan hos en molntjänst som hon har valt. Hennes telefon visar samma foton. En dag skadas en fil på hemmadisken. Varsto märker det, reparerar den från molnkopian och talar om det för henne. Ett år senare byter Anna till en billigare leverantör. Hennes filer och mappar förblir precis som de var. <a href="use-cases/">Fler exempel</a>.</p>
+
+    <h2>Så kommer du igång</h2>
+    <ul>
+      <li>Installera Varsto på din dator, och på telefonen om du vill.</li>
+      <li>Skriv ner alla ord som Varsto visar när du kommer igång. Ingen annan har dem, så de är den enda vägen tillbaka om du förlorar alla dina enheter.</li>
+      <li>Tala om för Varsto var kopiorna ska lagras: en disk, en hemmaserver, en molntjänst.</li>
+      <li>Välj mapparna. Varsto sköter resten i bakgrunden.</li>
+    </ul>
+    <p>Versionerna finns på <a href="downloads/">nedladdningssidan</a>, och <a href="../docs/quick-start.html">snabbstarten</a> (på engelska) går igenom den första installationen.</p>
+
+    <h2>Innan du förlitar dig på det</h2>
+    <p>Varsto är en alfa: en tidig testversion. Den kan ha buggar som förlorar data. Ingen utanför projektet har ännu granskat utformningen eller koden. Förvara inte den enda kopian av något i Varsto.</p>
+
+    <h2>För den tekniskt intresserade</h2>
+    <p><a href="how-it-works/">Så fungerar det</a> förklarar krypteringen, nycklarna och synkroniseringen. <a href="../docs/threat-model.html">Hotmodellen</a> (på engelska) säger vad Varsto skyddar mot och vad det inte skyddar mot. <a href="features/">Funktioner</a> listar allt i detalj, och <a href="compare/">Jämförelse</a> ställer Varsto bredvid Syncthing, Resilio Sync och andra. Källkoden finns på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>. Se också <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">vad som ändrades i den senaste versionen</a>.</p>
 
     <h2>Senaste från bloggen</h2>
     <ul class="posts"><li><time datetime="2026-12-08">2026-12-08</time> <a href="blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">Vad vi ändrade efter NSA:s rådgivning och gitterartiklarna</a><br><span class="note">Vad som publicerades i början av december, vad som är bekräftat och vad som inte är det, vilka delar av Varsto som bara förlitade sig på klassisk kryptografi och vad de dagliga byggena nu innehåller.</span></li>

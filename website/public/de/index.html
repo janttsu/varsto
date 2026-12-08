@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Varsto: verschlüsselte Dateisynchronisierung und Sicherung auf deinem eigenen Speicher</title>
-<meta name="description" content="Varsto hält verschlüsselte Kopien deiner Dateien auf Speicher, den du schon hast, und sagt dir, wenn eine Datei nicht mehr genug davon hat.">
+<meta name="description" content="Varsto hält deine Dateien zwischen deinen Geräten synchron und legt verschlüsselte Kopien dort ab, wo du willst: auf einer Platte zu Hause, bei einem Cloud-Anbieter deiner Wahl oder bei beiden. Du kannst jederzeit wechseln.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/de/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Varsto: verschlüsselte Dateisynchronisierung und Sicherung auf deinem eigenen Speicher">
-<meta property="og:description" content="Varsto hält verschlüsselte Kopien deiner Dateien auf Speicher, den du schon hast, und sagt dir, wenn eine Datei nicht mehr genug davon hat.">
+<meta property="og:description" content="Varsto hält deine Dateien zwischen deinen Geräten synchron und legt verschlüsselte Kopien dort ab, wo du willst: auf einer Platte zu Hause, bei einem Cloud-Anbieter deiner Wahl oder bei beiden. Du kannst jederzeit wechseln.">
 <meta property="og:url" content="https://varsto.net/de/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,9 +26,9 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/de/","description":"Varsto hält verschlüsselte Kopien deiner Dateien auf Speicher, den du schon hast, und sagt dir, wenn eine Datei nicht mehr genug davon hat.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/de/","description":"Varsto hält deine Dateien zwischen deinen Geräten synchron und legt verschlüsselte Kopien dort ab, wo du willst: auf einer Platte zu Hause, bei einem Cloud-Anbieter deiner Wahl oder bei beiden. Du kannst jederzeit wechseln.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.16","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.16","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../de/blog/feed.xml">
-<link rel="stylesheet" href="../assets/css/site.css?v=c2d24e0110">
+<link rel="stylesheet" href="../assets/css/site.css?v=7e6d2f9c28">
 <script src="../assets/js/theme.js?v=c66b8308e9"></script>
 </head>
 <body>
@@ -61,23 +61,45 @@
   <div class="wrap">
     <section class="hero">
       <canvas class="field" id="field" aria-hidden="true"></canvas>
-      <h1>Deine Dateien sollten an mehr als einem Ort existieren. Du solltest das sehen können.</h1>
-      <p class="lead">Ein NAS, ein Bucket, den du schon bezahlst, Platten in einer Schublade. Varsto hält dort verschlüsselte Kopien und sagt dir, wenn eine Datei zu wenige hat, bevor du es merkst, weil du sie brauchst. Kein Konto, und kein Server, der die Dateien hält.</p>
-      <div class="cta"><a class="button" href="how-it-works/">So funktioniert es</a> <a class="button secondary" href="compare/syncthing/">Im Vergleich zu Syncthing</a></div>
+      <h1>Bring deinen eigenen Speicher mit. Behalte deine eigenen Schlüssel. Wisse, wo jeder Block ist.</h1>
+      <p class="lead">Varsto hält deine Dateien zwischen deinen Computern und deinem Handy synchron. Es zerlegt jede Datei in kleine verschlüsselte Stücke, die Blöcke, und legt sie auf einer Platte zu Hause, bei einem Cloud-Anbieter deiner Wahl oder bei beiden ab. Die Schlüssel, die sie öffnen, hast nur du. Varsto weiß, auf welchem Speicher jeder Block liegt, und warnt dich, wenn einer fehlt. Du musst kein Konto anlegen.</p>
+      <div class="cta"><a class="button" href="downloads/">Die Testversion herunterladen</a> <a class="button secondary" href="use-cases/">Beispiele aus dem Alltag</a></div>
     </section>
-    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-de/desktop-where-dark.png?v=0" alt="Wo deine Daten sind: Varsto folgt jedem Ordner zu den Speichern und Geräten, die seine Blöcke halten, und zählt, wie viele Kopien jeder Block hat." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-de/desktop-where-light.png?v=0" alt="Wo deine Daten sind: Varsto folgt jedem Ordner zu den Speichern und Geräten, die seine Blöcke halten, und zählt, wie viele Kopien jeder Block hat." width="976" height="669" loading="lazy"></picture></div></figure>
+    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-de/desktop-where-dark.png?v=0" alt="Die Varsto-App zeigt, wo deine Daten sind: jeden Ordner, die Orte, die ihn halten, und wie viele Kopien es gibt." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-de/desktop-where-light.png?v=0" alt="Die Varsto-App zeigt, wo deine Daten sind: jeden Ordner, die Orte, die ihn halten, und wie viele Kopien es gibt." width="976" height="669" loading="lazy"></picture></div></figure>
 
     <div class="home">
 
-    <h2>Warum du es wollen würdest</h2>
+    <h2>Was du bekommst</h2>
     <div class="grid">
-      <section class="card"><h3>Du willst wissen, dass eine Kopie wirklich da ist</h3><p>Jedes Gerät signiert, was es gespeichert und was es geprüft hat. Eine Regel wie „eine zu Hause, eine woanders, in diesem Monat geprüft“ warnt, wenn sie nicht mehr stimmt. <a href="features/#ledger">Hauptbuch und Regeln</a>.</p></section>
-      <section class="card"><h3>Den Speicher hast du schon</h3><p>Ein Ordner auf diesem Rechner, ein NAS, ein S3-Bucket, ein rclone-Remote. Sie sehen Geheimtext und Größen, nie Namen oder Inhalt. Kein Konto, das du anlegen müsstest. <a href="features/#storage">Dein eigener Speicher</a>.</p></section>
-      <section class="card"><h3>Eine Platte in der Schublade soll zählen</h3><p>Docke eine Platte an, lass sie sich mit dem füllen, was die wenigsten Kopien hat, und wirf sie aus, wenn sie sagt, dass es sicher ist. Wenn sie zurückkommt, zählt sie weiter als Kopie zu Hause. <a href="features/#disks">Plattenpools</a>.</p></section>
-      <section class="card"><h3>Ein verlorener Laptop soll nicht das Ende sein</h3><p>Die Schlüssel bleiben auf deinen Geräten, die Wiederherstellungswörter auf Papier. Du entfernst ein verlorenes Gerät, und die anderen machen weiter. Das NAS eines anderen kann Kopien halten, die es nicht lesen kann. <a href="features/#replicas">Kopien, die nicht lesen können</a>.</p></section>
+      <section class="card"><h3>Deine Dateien bleiben privat</h3><p>Dateien werden auf deinem eigenen Gerät verschlüsselt, bevor sie irgendwohin gehen. Ein Speicheranbieter sieht, dass Daten da sind und wie groß sie sind. Dateinamen und Inhalte sieht er nicht. Die Schlüssel bleiben auf deinen Geräten. <a href="how-it-works/#visibility">Wer was sehen kann</a>.</p></section>
+      <section class="card"><h3>Du bestimmst, wo sie liegen</h3><p>Ein Ordner auf deinem Computer, ein Heimserver, eine externe Platte oder Cloud-Speicher eines Anbieters deiner Wahl. Du kannst mehrere gleichzeitig nutzen. Es gibt kein Varsto-Konto, und Varsto betreibt keinen Server, der deine Dateien hält. <a href="features/#storage">Dein eigener Speicher</a>.</p></section>
+      <section class="card"><h3>Wechsle den Anbieter, wann du willst</h3><p>Einen günstigeren Anbieter gefunden, oder dem alten nicht mehr vertraut? Füge den neuen Speicher hinzu und lass Varsto deine Dateien hinüberbringen. Die letzte Kopie von etwas entfernt es nie. Die Dateien auf deinen Geräten bleiben, wie sie sind.</p></section>
+      <section class="card"><h3>Auf deinem Computer und deinem Handy</h3><p>Linux, Windows, macOS und Android. Änderst du eine Datei auf einem Gerät, bekommen die anderen die Änderung. Ein Handy kann einen Ordner anzeigen, ohne ihn ganz herunterzuladen. Die iPhone-Version ist noch experimentell.</p></section>
+      <section class="card"><h3>Es funktioniert weiter, wenn das Internet es nicht tut</h3><p>Geräte im selben Netzwerk schicken sich Dateien direkt, ganz ohne Internet. Unterwegs verbinden sie sich ebenfalls direkt, wenn sie können. Dein Speicher holt auf, sobald die Verbindung wieder da ist. <a href="features/#p2p">Von Gerät zu Gerät</a>.</p></section>
+      <section class="card"><h3>Es prüft deine Dateien und repariert sie</h3><p>Platten verschleißen, und eine Datei kann kaputtgehen, ohne dass es jemand merkt. Varsto prüft die gespeicherten Kopien im Hintergrund immer wieder. Eine fehlende oder beschädigte Kopie wird aus einer anderen, guten repariert. Geht das nicht, sagt Varsto dir Bescheid.</p></section>
+      <section class="card"><h3>Du siehst, dass die Kopien existieren</h3><p>Lege eine Regel fest, zum Beispiel „eine Kopie zu Hause, eine woanders, in diesem Monat geprüft“. Varsto zeigt, wo jeder Ordner gespeichert ist, und warnt dich, wenn die Regel nicht mehr erfüllt ist, bevor du es merkst, weil du die Datei brauchst. <a href="features/#ledger">Regeln und Warnungen</a>.</p></section>
+      <section class="card"><h3>Sicher teilen mit Familie oder Kollegen</h3><p>Teile einen Ordner mit einer anderen Varsto-Nutzerin oder einem anderen Nutzer. Nur Personen, die du genehmigst, können ihn öffnen. Ihr vergleicht beide sechs Wörter, am Telefon oder persönlich, um sicher zu sein, dass es wirklich die Person ist. Ein Team kann eine Administratorin oder einen Administrator haben, die oder der neue Leute hereinlässt und die entfernt, die gehen. <a href="features/#replicas">Teilen</a>, <a href="features/#organizations">Teams</a>.</p></section>
+      <section class="card"><h3>Ein verlorener Laptop ist nicht das Ende</h3><p>Entferne ein verlorenes oder gestohlenes Gerät von jedem anderen deiner Geräte aus. Bewahre alle Wörter, die Varsto dir bei der Einrichtung gezeigt hat, auf Papier auf. Mit ihnen und deinem Speicher bekommt ein neues Gerät deine Dateien zurück. <a href="features/#recovery">Wiederherstellung</a>.</p></section>
+      <section class="card"><h3>Keine Bindung an einen Anbieter</h3><p>Deine Dateien liegen auf Speicher, der dir gehört, nicht uns. Der Code ist Open Source. Wenn das Varsto-Projekt morgen endete, würden deine Geräte weiter synchronisieren. <a href="compare/">Im Vergleich zu anderen Werkzeugen</a>.</p></section>
     </div>
 
-    <p>Das ist eine Alpha, und weder der Entwurf noch der Code ist geprüft. <a href="how-it-works/">Wie die Verschlüsselung funktioniert</a>, das <a href="../docs/threat-model.html">Bedrohungsmodell</a> (auf Englisch) und <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">was sich in dieser Version geändert hat</a>. Die Builds liegen auf der <a href="downloads/">Download-Seite</a>.</p>
+    <h2>Ein Beispiel</h2>
+    <p>Anna hat die Familienfotos auf ihrem Laptop. Varsto legt eine verschlüsselte Kopie auf eine Platte zu Hause und eine weitere bei einem Cloud-Anbieter, den sie gewählt hat. Ihr Handy zeigt dieselben Fotos. Eines Tages geht eine Datei auf der Platte zu Hause kaputt. Varsto bemerkt es, repariert sie aus der Cloud-Kopie und sagt es ihr. Ein Jahr später wechselt Anna zu einem günstigeren Anbieter. Ihre Dateien und Ordner bleiben genau, wie sie waren. <a href="use-cases/">Weitere Beispiele</a>.</p>
+
+    <h2>So fängst du an</h2>
+    <ul>
+      <li>Installiere Varsto auf deinem Computer und, wenn du magst, auf deinem Handy.</li>
+      <li>Schreib alle Wörter auf, die es dir bei der Einrichtung zeigt. Niemand sonst hat sie, sie sind also der einzige Weg zurück, wenn du alle Geräte verlierst.</li>
+      <li>Sag Varsto, wo es die Kopien aufbewahren soll: eine Platte, ein Heimserver, ein Cloud-Anbieter.</li>
+      <li>Such die Ordner aus. Den Rest erledigt Varsto im Hintergrund.</li>
+    </ul>
+    <p>Die Versionen findest du auf der <a href="downloads/">Download-Seite</a>, und die <a href="../docs/quick-start.html">Kurzanleitung</a> (auf Englisch) führt dich durch die erste Einrichtung.</p>
+
+    <h2>Bevor du dich darauf verlässt</h2>
+    <p>Varsto ist eine Alpha: eine frühe Testversion. Sie kann Fehler haben, die Daten verlieren. Bisher hat niemand außerhalb des Projekts den Entwurf oder den Code geprüft. Bewahre nichts als einzige Kopie in Varsto auf.</p>
+
+    <h2>Für Technikinteressierte</h2>
+    <p><a href="how-it-works/">So funktioniert es</a> erklärt die Verschlüsselung, die Schlüssel und die Synchronisierung. Das <a href="../docs/threat-model.html">Bedrohungsmodell</a> (auf Englisch) sagt, wogegen Varsto schützt und wogegen nicht. <a href="features/">Funktionen</a> listet alles im Detail auf, und <a href="compare/">Vergleich</a> stellt Varsto neben Syncthing, Resilio Sync und andere. Der Quellcode liegt auf <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>. Siehe auch <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">was sich in der neuesten Version geändert hat</a>.</p>
 
     <h2>Zuletzt aus dem Blog</h2>
     <ul class="posts"><li><time datetime="2026-12-08">2026-12-08</time> <a href="blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben</a><br><span class="note">Was Anfang Dezember veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was die täglichen Builds jetzt enthalten.</span></li>
