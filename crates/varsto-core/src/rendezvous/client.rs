@@ -51,9 +51,13 @@ pub enum RvError {
     /// The server began an answer and then sent nothing for some seconds.
     #[error("rendezvous answer broke off: {0:#}")]
     Stalled(anyhow::Error),
-    /// An answer that is not what was asked for (it does not parse, or is
-    /// of another kind), or that was still arriving when the call's time
-    /// was up. It says nothing about the server's other answers.
+    /// An answer that was still arriving when the call's time was up: a
+    /// large answer over a slow link, or a server that sends a little at
+    /// a time. One says little about the server; several in a row do.
+    #[error("rendezvous answer too slow: {0:#}")]
+    Slow(anyhow::Error),
+    /// An answer that is not what was asked for: it does not parse, or is
+    /// of another kind. It says nothing about the server's other answers.
     #[error("rendezvous answer not understood: {0:#}")]
     Answer(anyhow::Error),
 }
@@ -63,7 +67,9 @@ impl RvError {
     pub fn code(&self) -> Option<ErrorCode> {
         match self {
             RvError::Refused { code, .. } => Some(*code),
-            RvError::Transport(_) | RvError::Stalled(_) | RvError::Answer(_) => None,
+            RvError::Transport(_) | RvError::Stalled(_) | RvError::Slow(_) | RvError::Answer(_) => {
+                None
+            }
         }
     }
     /// Whether the server gave no answer or stalled in one (each such
@@ -319,7 +325,7 @@ impl RvClient {
 /// for that long, the server stalled.
 fn body_error(e: anyhow::Error, got: usize, since_last: Duration) -> RvError {
     if got > 0 && since_last < HTTP_TIMEOUT {
-        RvError::Answer(e.context(format!(
+        RvError::Slow(e.context(format!(
             "the answer was still arriving ({got} bytes) when the time was up"
         )))
     } else {
@@ -743,7 +749,7 @@ mod tests {
         // Bytes were still arriving when the time was up: this answer's
         // trouble, not the server's.
         let slow = body_error(e(), 6 << 20, Duration::from_millis(40));
-        assert!(matches!(slow, RvError::Answer(_)) && !slow.server_fault());
+        assert!(matches!(slow, RvError::Slow(_)) && !slow.server_fault());
         // Nothing came at all, or nothing for a long while: the server
         // stalled.
         for (got, quiet) in [

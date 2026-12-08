@@ -92,6 +92,9 @@ pub const PUT_TIME_SECS: u64 = 30;
 /// A server that took this long for the puts of a cycle gets no more of
 /// them in it, so one slow server does not use up the time of the others.
 pub const SERVER_PUT_SECS: u64 = 10;
+/// A server with this many lookups in a cycle whose answers were still
+/// arriving when their time was up is left alone for the rest of it.
+pub const TOO_SLOW_MAX: u32 = 2;
 /// The receipts of a cycle stop when they took this long together.
 pub const RECEIPT_TIME_SECS: u64 = 10;
 
@@ -121,8 +124,12 @@ enum Ask {
     /// No answer at all: no connection, a name that does not resolve, a
     /// server that hangs.
     Unreachable(String),
-    /// Another refusal of the server, or an answer that broke off or does
-    /// not parse: this tag's trouble.
+    /// The answer was still arriving when its time was up: this tag's
+    /// trouble the first time, the server's when it happens again in the
+    /// cycle.
+    TooSlow(String),
+    /// Another refusal of the server, or an answer that does not parse:
+    /// this tag's trouble.
     Refused(String),
 }
 
@@ -136,6 +143,9 @@ struct Stops {
     down: BTreeSet<String>,
     /// Still asks to slow down after a wait: no more lookups there.
     slow: BTreeSet<String>,
+    /// Lookups at each server whose answer was still arriving when its
+    /// time was up.
+    too_slow: BTreeMap<String, u32>,
     /// Tags asked in every pass (the own intro tag) whose lookup failed
     /// in this cycle.
     failed_fixed: BTreeSet<Tag>,
@@ -229,6 +239,7 @@ fn asked(r: std::result::Result<Vec<SlotEntry>, RvError>) -> Ask {
         // A refusal, an answer that is not understood, or one that was
         // still arriving when its time was up (a full tag over a slow
         // link): this tag's trouble, the server's other tags are asked.
+        Err(e @ RvError::Slow(_)) => Ask::TooSlow(rv_err(&e)),
         Err(e) => Ask::Refused(rv_err(&e)),
     }
 }
@@ -285,6 +296,25 @@ fn run_lookups(
             Ask::Refused(e) => {
                 rep.errors.push(format!("lookup: {e}"));
                 out.failed.push((l.what.clone(), "refused"));
+                true
+            }
+            Ask::TooSlow(e) => {
+                // Once it may be the tag (a full one over a slow link);
+                // a server whose answers keep trickling in is left alone
+                // like one that does not answer, or each of its tags
+                // would cost a whole timeout.
+                let n = stops.too_slow.entry(l.url.clone()).or_insert(0);
+                *n += 1;
+                if *n >= TOO_SLOW_MAX {
+                    stops.down.insert(l.url.clone());
+                    rep.errors.push(format!(
+                        "lookup: {e} ({}): nothing more is sent there in this cycle",
+                        l.url
+                    ));
+                } else {
+                    rep.errors.push(format!("lookup: {e}"));
+                }
+                out.failed.push((l.what.clone(), "broken_answer"));
                 true
             }
             Ask::Slow => {
@@ -3079,7 +3109,7 @@ fn why(e: &RvError) -> String {
     match e {
         RvError::Refused { code, .. } => code.as_str().to_string(),
         RvError::Transport(_) => "unreachable".into(),
-        RvError::Stalled(_) | RvError::Answer(_) => "broken_answer".into(),
+        RvError::Stalled(_) | RvError::Slow(_) | RvError::Answer(_) => "broken_answer".into(),
     }
 }
 
@@ -3829,8 +3859,8 @@ mod tests {
         // answer is still arriving when the lookup's time is up. That is
         // an answer that failed (`RvError::Answer`), not a server that
         // does not answer.
-        let slow = asked(Err(RvError::Answer(anyhow!("still arriving"))));
-        assert!(matches!(slow, Ask::Refused(_)));
+        let slow = asked(Err(RvError::Slow(anyhow!("still arriving"))));
+        assert!(matches!(slow, Ask::TooSlow(_)));
         let mut book = Book::default();
         for c in 0..6u8 {
             book.contacts.push(contact(c, OWN, 1, false, now));
@@ -3843,7 +3873,7 @@ mod tests {
             pass(&lb, &mut book, &me, now, &mut stops, &mut rep, |l| {
                 if matches!(l.what, What::Intros) {
                     intros += 1;
-                    return Ask::Refused("still arriving".into());
+                    return Ask::TooSlow("still arriving".into());
                 }
                 others += 1;
                 Ask::Got(Vec::new())
@@ -3861,6 +3891,36 @@ mod tests {
             Ask::Got(Vec::new())
         });
         assert_eq!(intros, 2);
+
+        // A server all of whose answers trickle in (a byte now and then,
+        // never done) is another matter: after the second such lookup in
+        // a cycle it is left alone, so it costs two timeouts, not one
+        // for each of its tags.
+        let mut book = Book::default();
+        book.contacts.push(contact(200, OTHER, 0, true, now));
+        for n in 0..12u8 {
+            book.outbox.push(sent(n, 200, OTHER, now));
+        }
+        for c in 0..3u8 {
+            book.contacts.push(contact(c, OWN, 1, false, now));
+        }
+        let mut stops = Stops::default();
+        let (mut trickled, mut own) = (0, 0);
+        for _ in 0..2 {
+            pass(&lb, &mut book, &me, now, &mut stops, &mut rep, |l| {
+                if l.url == OTHER {
+                    trickled += 1;
+                    return Ask::TooSlow("still arriving".into());
+                }
+                own += 1;
+                Ask::Got(Vec::new())
+            });
+        }
+        assert_eq!(trickled, TOO_SLOW_MAX as usize);
+        assert!(stops.down.contains(OTHER));
+        assert_eq!(own, 2 * 4);
+        // Both tags have had their turn.
+        assert_eq!(book.lookup_cursors[OTHER], 2);
     }
 
     #[test]

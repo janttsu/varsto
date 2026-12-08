@@ -1073,8 +1073,12 @@ fn a_server_that_is_not_reached_is_asked_once_a_cycle() {
 }
 
 /// A server that takes a request, sends the head of an answer and then
-/// nothing more. Counts the requests it got.
-fn stalling_server(addr: std::net::SocketAddr) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
+/// nothing more, or with `trickle` a byte of the body every second for
+/// as long as anyone listens. Counts the requests it got.
+fn stalling_server(
+    addr: std::net::SocketAddr,
+    trickle: bool,
+) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
     use std::io::{Read, Write};
     let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let seen = n.clone();
@@ -1097,7 +1101,18 @@ fn stalling_server(addr: std::net::SocketAddr) -> std::sync::Arc<std::sync::atom
                 b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 4096\r\n\r\n{",
             );
             let _ = s.flush();
-            kept.push(s);
+            if trickle {
+                std::thread::spawn(move || {
+                    for _ in 0..120 {
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                        if s.write_all(b" ").and_then(|_| s.flush()).is_err() {
+                            break;
+                        }
+                    }
+                });
+            } else {
+                kept.push(s);
+            }
         }
     });
     n
@@ -1129,7 +1144,7 @@ fn a_server_that_stalls_in_its_answers_costs_one_timeout_and_holds_up_nothing_el
     // Hos's server is replaced by one that begins every answer and never
     // ends it.
     h2.stop();
-    let asked = stalling_server(addr2);
+    let asked = stalling_server(addr2, false);
     // Two letters to Hos wait, older than the one to Bea; the card is due
     // again too (six hours later).
     let t = now() + 6 * 3600 + 60;
@@ -1201,6 +1216,46 @@ fn a_server_that_stalls_in_its_answers_costs_one_timeout_and_holds_up_nothing_el
     assert!(started.elapsed() < std::time::Duration::from_secs(25));
     let inbox = ann.lb.letters(Some("inbox")).unwrap();
     assert!(inbox.iter().any(|l| l.body == "from Bea"), "{rep:?}");
+    h.stop();
+}
+
+#[test]
+fn a_server_whose_answers_trickle_in_is_left_alone_after_two_lookups() {
+    use std::sync::atomic::Ordering;
+    let (url, _udp, h) = Server::spawn_for_tests();
+    let (url2, _udp2, h2) = Server::spawn_for_tests();
+    let addr2 = h2.http;
+    let ann = Person::new("Ann", &url);
+    let hos = Person::new("Hos", &url2);
+    let (ann_code, hos_code) = (ann.publish(), hos.publish());
+    ann.add(&hos_code);
+    hos.add(&ann_code);
+    // Four letters to Hos are put; Hos does not read them, so four
+    // receipts are looked for at Hos's server from now on.
+    let t = now();
+    for text in ["one", "two", "three", "four"] {
+        ann.lb.send(&ann.id, "Hos", text, FORMAT_PLAIN, t).unwrap();
+    }
+    let rep = ann.lb.cycle(&ann.id, t, false);
+    assert!(rep.put >= 4 && rep.errors.is_empty(), "{rep:?}");
+    // The server is replaced by one that answers every request with a
+    // byte a second: never silent for long, never done.
+    h2.stop();
+    let asked = stalling_server(addr2, true);
+    let started = std::time::Instant::now();
+    let rep = ann.lb.cycle(&ann.id, t + 100, false);
+    let took = started.elapsed();
+    // Two lookups ran into the time limit of a request; after the second
+    // the server was left alone, though more of its tags were due.
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "{rep:?}");
+    assert!(took < std::time::Duration::from_secs(45), "{took:?}");
+    assert!(
+        rep.errors
+            .iter()
+            .any(|e| e.contains("too slow") && e.contains("nothing more is sent there")),
+        "{rep:?}"
+    );
+    assert!(!rep.late, "{rep:?}");
     h.stop();
 }
 
