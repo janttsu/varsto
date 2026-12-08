@@ -1,5 +1,5 @@
 ---
-title: Alpha.9: data där du vill ha den, reparation av sig själv, signerade uppdateringar, och varje plattform byggd öppet
+title: Alpha.9: data där du vill ha den, självreparation, signerade uppdateringar, och varje plattform byggd öppet
 date: 2026-10-10
 summary: Mappar kan placeras på valda lagringsplatser och flyttas mellan dem, förlorade kopior repareras automatiskt, uppdateringar signeras med en nyckel som är offline, peer-to-peer-nedladdningar hämtar många block samtidigt, och varje paket byggs, testas och fotograferas nu på GitHubs runners.
 ---
@@ -9,7 +9,7 @@ Alpha.9 (ett bygge som aldrig taggades för sig; dess ändringar kom med i alpha
 
 Varje mapp kan nu ha en placering: de lagringsplatser dess block ska till. Data kan flyttas från en lagringsplats till en annan (en hel mapp, eller bara filer som varit inaktiva ett antal dagar), block för block, varje block skrivet och läst tillbaka på den nya lagringsplatsen innan den gamla kopian raderas, och en avbruten flytt fortsätter helt enkelt när den körs igen. En pool av flyttbara diskar kan be om kopior på diskar som förvaras på olika platser, till exempel en hemma och en på jobbet, och Varsto fyller varje disk med det dess plats fortfarande saknar.
 
-## Reparation av sig själv
+## Självreparation
 
 När en kopia försvinner, en lagringsplats tas bort eller en verifiering misslyckas lägger enheten som har datan tillbaka blocket dit mappens regel och placering vill ha det, från sina egna filer, cachen med krypterade block, en annan lagringsplats eller en peer. Reparationskön syns i gränssnittet och med `varsto repair`.
 

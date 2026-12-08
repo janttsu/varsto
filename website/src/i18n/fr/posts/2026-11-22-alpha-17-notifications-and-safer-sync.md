@@ -78,7 +78,7 @@ Une commande et le service en arrière-plan prennent le même verrou pour récup
 
 ## Un appareil retiré le reste
 
-Les enregistrements de dossier, les autorisations et le séquestre d’un appareil retiré ne comptent que jusqu’au premier numéro de séquence qu’il a laissé vide. Il ne peut pas revenir plus tard et combler ce trou avec un enregistrement antidaté. Un membre d’un autre coffre applique un retrait qu’il lit dans l’époque du dossier. Un dossier que celui qui retire n’a pas pu doter d’une nouvelle clé en reçoit une à la prochaine synchronisation d’un propriétaire qui détient encore la clé. Ce que l’appareil retiré a déjà sur son propre disque, il le garde. C’était déjà vrai, et ça l’est encore.
+Les enregistrements de dossier, les concessions et le séquestre d’un appareil retiré ne comptent que jusqu’au premier numéro de séquence qu’il a laissé vide. Il ne peut pas revenir plus tard et combler ce trou avec un enregistrement antidaté. Un membre d’un autre coffre applique un retrait qu’il lit dans l’époque du dossier. Un dossier que celui qui retire n’a pas pu doter d’une nouvelle clé en reçoit une à la prochaine synchronisation d’un propriétaire qui détient encore la clé. Ce que l’appareil retiré a déjà sur son propre disque, il le garde. C’était déjà vrai, et ça l’est encore.
 
 Rejoindre lit le manifeste de l’organisation et ne prend les époques de coffre et les révocations que de ses administrateurs. Une révocation écrite par un membre ordinaire de la liste n’ouvre plus le coffre pour un appareil qui rejoint.
 

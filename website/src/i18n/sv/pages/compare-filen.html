@@ -2,7 +2,7 @@
 title: Alternativ till Filen: Varsto och Filen jämförda
 nav: Compare
 output: compare/filen/index.html
-description: Söker du ett alternativ till Filen med totalsträckskryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Filen är till för, hur det fungerar och hur det står sig mot Varsto.
+description: Söker du ett alternativ till Filen med end-to-end-kryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Filen är till för, hur det fungerar och hur det står sig mot Varsto.
 ---
     <p class="back-link"><a href="{{L}}compare/">Alla jämförelser</a></p>
     <h1>Varsto och Filen</h1>
@@ -10,7 +10,7 @@ description: Söker du ett alternativ till Filen med totalsträckskryptering på
 
     <h2>Där Varsto skiljer sig</h2>
     <ul>
-      <li>Du väljer lagringen och kan byta den: en bucket hos valfri leverantör, en NAS, en rclone-remote, dina egna diskar.</li>
+      <li>Du väljer lagringen och kan byta den: en bucket hos valfri leverantör, en NAS, en rclone-fjärrlagring, dina egna diskar.</li>
       <li>Kopior på dina egna diskar och hos flera leverantörer samtidigt, var och en räknad i liggaren.</li>
       <li>Regler som ”minst en kopia utanför huset”, kontrollerade mot liggaren med en varning innan de bryts.</li>
       <li>Strongroom-mappar som bara öppnas med en säkerhetsnyckel i hårdvara.</li>
@@ -26,11 +26,11 @@ description: Söker du ett alternativ till Filen med totalsträckskryptering på
       <tbody>
       <tr><th scope="row">Var dina filer finns</th><td>I Filens moln i Tyskland; inga egna backends.</td><td>På dina egna enheter och på lagringsplatser du väljer: S3-kompatibla buckets, valfri rclone-fjärrlagring, lokala kataloger eller nätverkskataloger och pooler av flyttbara diskar.</td></tr>
       <tr><th scope="row">Konto eller central server</th><td>Konto krävs.</td><td>Inget. Det finns ingen Varsto-server; enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>End-to-end, på klientsidan (AES-256); klienter med öppen källkod.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid postkvantkryptografi (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>End-to-end, på klientsidan (AES-256); klienter med öppen källkod.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
       <tr><th scope="row">Enheterna online samtidigt</th><td>Behövs inte: molnet har kopian.</td><td>Behövs inte: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
-      <tr><th scope="row">Vet var varje kopia finns</th><td>En kopia hos leverantören; ingen uppföljning på dina egna lagringsmedier.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna enheter eller diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
+      <tr><th scope="row">Vet var varje kopia finns</th><td>En kopia hos leverantören; ingen uppföljning på dina egna lagringsmedier.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td>Inget arbetsflöde för flyttbara diskar.</td><td>Ja: diskpooler fylls, kontrolleras och känns igen när de kommer tillbaka; filer på en disk som är borta ber om just den disken.</td></tr>
-      <tr><th scope="row">Säkerhetskopior</th><td>Skrivbordsappen har synkläget "Local Backup", som bara laddar upp och aldrig raderar något i Filens moln.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara i din externa lagring, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
+      <tr><th scope="row">Säkerhetskopior</th><td>Skrivbordsappen har synkläget "Local Backup", som bara laddar upp och aldrig raderar något i Filens moln.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara på dina externa lagringsplatser, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
             <tr><th scope="row">Licens</th><td>Klienterna under AGPL-3.0.</td><td>Öppen källkod (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Pris</th><td>Gratis 10 GB för ett nytt konto som uppfyller villkoren. Månadspriser 12 november 2026: Pro I 200 GiB för 1,99 €, Pro II 500 GiB för 3,99 €, Pro III 2 TiB för 8,99 €, Pro X 10 TiB för 39,99 €. Abonnemang kan staplas på ett konto, och de betalda abonnemangen har obegränsad bandbredd.</td><td>Gratis; du betalar bara din lagringsleverantör</td></tr>
       <tr><th scope="row">Mognad</th><td>Etablerad tjänst.</td><td>Alfa: inte för produktionsdata, formaten kan fortfarande ändras.</td></tr>

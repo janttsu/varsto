@@ -2,11 +2,11 @@
 title: Vertailu
 nav: Compare
 output: compare/index.html
-description: Miten Varsto vertautuu Syncthingiin, Resilio Synciin, MEGAan, Fileniin, Tresoritiin, git-anneximiin, Cryptomatoriin, rcloneen ja resticiin/borgiin: mihin kukin on tarkoitettu ja missä ne eroavat.
+description: Miten Varsto vertautuu Syncthingiin, Resilio Synciin, MEGAan, Fileniin, Tresoritiin, git-annexiin, Cryptomatoriin, rcloneen ja resticiin/borgiin: mihin kukin on tarkoitettu ja missä ne eroavat.
 ---
     <h1>Varsto vertailussa</h1>
     <figure class="qpace" data-qpace>
-      <h2>Onko kvantinkestävä salaus hidasta?</h2>
+      <h2>Onko kvanttikestävä salaus hidasta?</h2>
       <p class="qpace-scene">Kymmenen tuhatta pientä tiedostoa, noin 330 MB, 100 Mbit/s yhteydellä, jossa on 40 ms viive, 1 % pakettihävikki ja 0,3 s katko 4 s välein. Kukin palkki etenee mitatun maalinajan suhteessa.</p>
       <canvas width="720" height="150" role="img" aria-label="Varsto valmistuu 432 sekunnissa, Syncthing 489 sekunnissa ja Resilio Sync 934 sekunnissa."></canvas>
       <ol class="qpace-lanes">
@@ -14,7 +14,7 @@ description: Miten Varsto vertautuu Syncthingiin, Resilio Synciin, MEGAan, Filen
         <li data-lane="syncthing" data-sec="489"><i class="qpace-swatch" aria-hidden="true"></i><span>Syncthing</span><b>489 s</b><small>299 MB</small></li>
         <li data-lane="resilio" data-sec="934"><i class="qpace-swatch" aria-hidden="true"></i><span>Resilio Sync</span><b>934 s</b><small>328 MB</small></li>
       </ol>
-      <p class="qpace-answer">Varsto oli ensimmäisenä maalissa, 432 s. Syncthingillä kesti 489 s ja Resilio Syncillä 934 s. Tässä ajossa kvantinkestävä työkalu oli nopein.</p>
+      <p class="qpace-answer">Varsto oli ensimmäisenä maalissa, 432 s. Syncthingillä kesti 489 s ja Resilio Syncillä 934 s. Tässä ajossa kvanttikestävä työkalu oli nopein.</p>
       <button type="button" class="qpace-play" hidden>Toista</button>
     </figure>
     <p class="lead">Tiedostojen synkronointityökalut jakautuvat kolmeen ryhmään. Vertaisyhteyttä (P2P) käyttävät työkalut, kuten Syncthing ja Resilio Sync, kopioivat kansioita omien laitteidesi välillä. Salatut pilvet, kuten MEGA, Filen ja Tresorit, säilyttävät tiedostosi yhden palveluntarjoajan luona. git-annex pitää kirjaa suurista tiedostoista kaikilla omistamillasi levyillä ja etäkohteissa. Varsto yhdistää osia kaikista kolmesta: päästä päähän salatut tiedostot valitsemissasi tallennuspaikoissa, siirrot vertaisyhteydellä laitteidesi välillä ja kirjanpidon siitä, missä jokainen kopio on.</p>
@@ -29,7 +29,7 @@ description: Miten Varsto vertautuu Syncthingiin, Resilio Synciin, MEGAan, Filen
       <tr><th scope="row">Tietää, missä jokainen kopio on (täysi kirjanpito on kootusti saatavilla yhdessä paikassa)</th><td class="win"><strong>Kyllä</strong></td><td class="cloud">Ei</td><td class="cloud">Ei</td><td class="win">Yksi kopio palveluntarjoajalla</td><td class="win">Yksi kopio palveluntarjoajalla</td><td class="win">Yksi kopio palveluntarjoajalla</td><td class="win">Kyllä</td></tr>
       <tr><th scope="row">Irrotettavat ja verkosta irti olevat levyt</th><td class="win"><strong>Kyllä</strong></td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td class="win">Kyllä</td></tr>
       <tr><th scope="row">Varmuuskopiot</th><td class="win"><strong>Vain luku -tilannevedokset omissa tallennuspaikoissa, säilytys N päivää</strong></td><td>Versiointi vain vastaanottavilla laitteilla</td><td>Arkistokansio, oletuksena 30 päivää</td><td>Vain luku -varmuuskopiot MEGAn pilvessä</td><td>Yksisuuntainen varmuuskopiotila Filenin pilveen</td><td class="closed">Versiohistoria, ei erillisiä varmuuskopioita</td><td>Kopiot lasketaan, ei tilannevedoksia eikä säilytysaikaa</td></tr>
-      <tr><th scope="row">Kvantinkestävä salaus</th><td class="win"><strong>Kyllä, hybridi (ei auditoitu)</strong></td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td></tr>
+      <tr><th scope="row">Kvanttikestävä salaus</th><td class="win"><strong>Kyllä, hybridi (ei auditoitu)</strong></td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td><td>Ei</td></tr>
       <tr><th scope="row">Lisenssi</th><td class="win"><strong>Avoin lähdekoodi (AGPL-3.0)</strong></td><td class="win">Avoin lähdekoodi</td><td class="cloud">Suljettu</td><td class="closed">Asiakasohjelmien lähdekoodi julkaistu</td><td class="closed">Avoimen lähdekoodin asiakasohjelmat</td><td class="closed">Suljettu</td><td class="cloud">Vapaa ohjelmisto</td></tr>
       <tr><th scope="row">Hinta</th><td class="win"><strong>Ilmainen</strong></td><td class="win">Ilmainen</td><td class="plain">Ilmaisversio</td><td class="plain">Ilmainen 20 GB; alkaen 4,99 € kuukaudessa, siirtokiintiöillä</td><td class="plain">Ilmainen 10 GB; alkaen 1,99 € kuukaudessa</td><td class="plain">Ilmainen 3 GB; alkaen 5,99 € kuukaudessa</td><td class="win">Ilmainen</td></tr>
       </tbody>

@@ -1,13 +1,13 @@
 ---
 title: Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä
 date: 2026-10-09
-summary: Tietovarasto on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.
+summary: Repositorio on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.
 ---
 Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnitelma kutsuu ytimeksi: S3- ja rclone-tallennuspaikat, jakaminen toiselle ihmiselle sinetöidyllä avaimella, jälkikvanttiset hybridiallekirjoitukset ja avaimenvaihto, säilytyssäännöt, jotka varoittavat ajoissa, vertaissiirto omien laitteidesi välillä, pakkaus ennen salausta, Strongroom-kansiot FIDO2-turva-avaimen takana, tulostettava palautuspaketti ja MCP-palvelin, jotta avustaja voi lukea ja järjestellä täsmälleen ne kansiot, joihin annat sille oikeuden. Alpha.6 koskee projektia tuon koodin ympärillä.
 
 ## Lähdekoodi on julkinen
 
-Tietovarasto on osoitteessa [github.com/janttsu/varsto](https://github.com/janttsu/varsto) [PolyForm Shield License 1.0.0](../../docs/licence.html) -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro ongelmaseurannassa mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.
+Repositorio on osoitteessa [github.com/janttsu/varsto](https://github.com/janttsu/varsto) [PolyForm Shield License 1.0.0](../../docs/licence.html) -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro issue-seurannassa, mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.
 
 ## Jokainen alusta käännetään koneella, jota ei ollut tuntia aiemmin
 

@@ -1,7 +1,7 @@
 ---
 title: Alpha.7 : appairer les appareils avec un code, actions du Finder, et un vrai chemin à travers le NAT
 date: 2026-10-09
-summary: Les appareils s’appairent maintenant depuis l’interface avec un code à usage unique, le Finder peut télécharger un fichier substitut ou libérer de la place d’un clic droit, l’application macOS s’installe depuis une image disque, les appareils s’atteignent à travers le NAT, et les disques amovibles peuvent former un pool.
+summary: Les appareils s’appairent maintenant depuis l’interface avec un code à usage unique, le Finder peut télécharger un fichier substitut ou libérer de l’espace d’un clic droit, l’application macOS s’installe depuis une image disque, les appareils s’atteignent à travers le NAT, et les disques amovibles peuvent former un pool.
 ---
 Alpha.7 est surtout le résultat d’une journée d’usage de l’alpha sur de vrais appareils : un téléphone Samsung, un Mac et un bucket de test. Chaque section ci-dessous a commencé par quelque chose qui ne marchait pas comme il fallait.
 
@@ -9,11 +9,11 @@ Alpha.7 est surtout le résultat d’une journée d’usage de l’alpha sur de 
 
 Ajouter un appareil voulait dire copier une clé de coffre de 64 caractères et taper les réglages d’un stockage que les deux appareils peuvent atteindre. Maintenant, l’appareil qui a déjà le coffre affiche **Ajouter un appareil** sous Appareils : un code de neuf chiffres qui ne sert qu’une fois, pendant dix minutes. Sur le nouvel appareil, vous choisissez **Appairer avec votre autre appareil**, vous tapez le code, un nom et une phrase secrète, et c’est tout.
 
-Les deux appareils se trouvent sur le réseau local, exécutent SPAKE2 avec le code comme secret (une mauvaise supposition ne peut pas être vérifiée hors ligne, et trois mauvais codes ferment l’offre), confirment la clé dans les deux sens, et alors seulement la clé du coffre voyage, avec les réglages des stockages et leurs secrets, scellée sous la clé partagée. Le nouvel appareil rejoint par le premier stockage qu’il peut atteindre. S’il n’est pas trouvé sur le réseau, l’adresse affichée sous le code fonctionne aussi. Le même parcours existe en ligne de commande : `varsto pair offer` et `varsto pair join`.
+Les deux appareils se trouvent sur le réseau local, exécutent SPAKE2 avec le code comme secret (une tentative erronée ne peut pas être testée hors ligne, et trois mauvais codes ferment l’offre), confirment la clé dans les deux sens, et alors seulement la clé du coffre voyage, avec les réglages des stockages et leurs secrets, scellée sous la clé partagée. Le nouvel appareil rejoint par le premier stockage qu’il peut atteindre. S’il n’est pas trouvé sur le réseau, l’adresse affichée sous le code fonctionne aussi. Le même parcours existe en ligne de commande : `varsto pair offer` et `varsto pair join`.
 
 ## Le Finder connaît les fichiers substituts
 
-Sous macOS, un clic droit sur les fichiers propose **Télécharger avec Varsto** ou **Libérer de l’espace avec Varsto**, et un double-clic sur un fichier substitut télécharge le fichier et l’ouvre. Libérer de la place est refusé tant que chaque bloc n’est pas sur un stockage *et* que le fichier sur le disque n’est pas la version qui a été synchronisée ; avant cette version, un fichier modifié après la dernière synchronisation aurait pu être remplacé par son fichier substitut. Le téléchargement macOS est maintenant une image disque : ouvrez-la et faites glisser Varsto vers Applications.
+Sous macOS, un clic droit sur les fichiers propose **Télécharger avec Varsto** ou **Libérer de l’espace avec Varsto**, et un double-clic sur un fichier substitut télécharge le fichier et l’ouvre. Libérer de l’espace est refusé tant que chaque bloc n’est pas sur un stockage *et* que le fichier sur le disque n’est pas la version qui a été synchronisée ; avant cette version, un fichier modifié après la dernière synchronisation aurait pu être remplacé par son fichier substitut. Le téléchargement macOS est maintenant une image disque : ouvrez-la et faites glisser Varsto vers Applications.
 
 ## Les appareils s’atteignent à travers le NAT
 

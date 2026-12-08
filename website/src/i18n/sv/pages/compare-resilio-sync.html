@@ -2,7 +2,7 @@
 title: Alternativ till Resilio Sync: Varsto och Resilio Sync jämförda
 nav: Compare
 output: compare/resilio-sync/index.html
-description: Söker du ett alternativ till Resilio Sync med totalsträckskryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Resilio Sync är till för, hur det fungerar och hur det står sig mot Varsto.
+description: Söker du ett alternativ till Resilio Sync med end-to-end-kryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Resilio Sync är till för, hur det fungerar och hur det står sig mot Varsto.
 ---
     <p class="back-link"><a href="{{L}}compare/">Alla jämförelser</a></p>
     <h1>Varsto och Resilio Sync</h1>
@@ -11,10 +11,10 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
     <h2>Där Varsto skiljer sig</h2>
     <ul>
       <li>Öppen källkod, med ett publicerat lagringsformat: dina data förblir återställningsbara utan leverantören.</li>
-      <li>Hybrid postkvantkryptografi för varje lagrad signatur och varje förseglad nyckel (utformad för det; inte granskad).</li>
+      <li>Hybrid kvantsäker kryptering för varje lagrad signatur och varje förseglad nyckel (utformad för det; inte granskad).</li>
       <li>Dina lagringsplatser är den alltid tillgängliga kopian, så ingen enhet behöver vara igång hela tiden; enheterna utbyter ändå block direkt när de når varandra.</li>
       <li>En signerad liggare räknar och verifierar varje kopia, och lagringsregler varnar innan en regel bryts.</li>
-      <li>Inga trackers eller reläer hos leverantören: enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket, och går via en av dina egna enheter när NAT inte kan punchas.</li>
+      <li>Inga trackers eller reläer hos leverantören: enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket, och går via en av dina egna enheter som relä när det inte går att ta sig förbi NAT.</li>
     </ul>
 
     <h2>Så fungerar Resilio Sync</h2>
@@ -26,11 +26,11 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
       <tbody>
       <tr><th scope="row">Var dina filer finns</th><td>Bara på enheterna (en NAS eller server räknas om den kör Resilio).</td><td>På dina egna enheter och på lagringsplatser du väljer: S3-kompatibla buckets, valfri rclone-fjärrlagring, lokala kataloger eller nätverkskataloger och pooler av flyttbara diskar.</td></tr>
       <tr><th scope="row">Konto eller central server</th><td>Inget konto; trackers och reläer som Resilio driver.</td><td>Inget. Det finns ingen Varsto-server; enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>Krypterat under överföring; krypterade mappar för opålitliga enheter. Stängd källkod, så det går inte att verifiera oberoende.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid postkvantkryptografi (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>Krypterat under överföring; krypterade mappar för opålitliga enheter. Stängd källkod, så det går inte att verifiera oberoende.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
       <tr><th scope="row">Enheterna online samtidigt</th><td>Ja, om inte en enhet hålls ständigt påslagen.</td><td>Behövs inte: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
-      <tr><th scope="row">Vet var varje kopia finns</th><td>Ingen uppföljning av kopior eller antal kopior.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna enheter eller diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
+      <tr><th scope="row">Vet var varje kopia finns</th><td>Ingen uppföljning av kopior eller antal kopior.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td>Inget arbetsflöde för flyttbara diskar.</td><td>Ja: diskpooler fylls, kontrolleras och känns igen när de kommer tillbaka; filer på en disk som är borta ber om just den disken.</td></tr>
-      <tr><th scope="row">Säkerhetskopior</th><td>En arkivmapp på varje enhet sparar raderade och ersatta filer, 30 dagar som standard på datorer. Ingen separat säkerhetskopia på annan plats.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara i din externa lagring, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
+      <tr><th scope="row">Säkerhetskopior</th><td>En arkivmapp på varje enhet sparar raderade och ersatta filer, 30 dagar som standard på datorer. Ingen separat säkerhetskopia på annan plats.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara på dina externa lagringsplatser, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
             <tr><th scope="row">Licens</th><td>Proprietär.</td><td>Öppen källkod (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Pris</th><td>Sync Home är gratis.</td><td>Gratis; du betalar bara din lagringsleverantör</td></tr>
       <tr><th scope="row">Mognad</th><td>Mogen kommersiell produkt; dess framtid efter förvärvet 2026 är ännu inte klarlagd.</td><td>Alfa: inte för produktionsdata, formaten kan fortfarande ändras.</td></tr>
@@ -38,7 +38,7 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
     </table>
 
     <h2 id="measured">Mätt mot Resilio Sync (november 2026)</h2>
-    <p>Den 10 november 2026 flyttade båda verktygen samma data mellan samma tre hyrda maskiner (en skrivare i Paris, läsare i Amsterdam och Warszawa, 2 vCPU vardera), ett verktyg i taget, med reläer och trackers avstängda, och varje fil kontrollerades efteråt med SHA-256. Varsto var dagsbygget 20261109-c1cf5c2; Resilio Sync var 2.8.1, eftersom 3.1.2 inte synkroniserade från en konfigurationsfil alls. Medianer av två körningar. "Byte" är vad läsaren utbytte med de andra maskinerna. Metoden, dess begränsningar, rådata och skripten för att upprepa den finns i <a href="{{P}}docs/resilio-vs-varsto.html">mätrapporten</a> (på engelska).</p>
+    <p>Den 10 november 2026 flyttade båda verktygen samma data mellan samma tre hyrda maskiner (en skrivande dator i Paris, läsare i Amsterdam och Warszawa, 2 vCPU vardera), ett verktyg i taget, med reläer och trackers avstängda, och varje fil kontrollerades efteråt med SHA-256. Varsto var dagsbygget 20261109-c1cf5c2; Resilio Sync var 2.8.1, eftersom 3.1.2 inte synkroniserade från en konfigurationsfil alls. Medianer av två körningar. "Byte" är vad läsaren utbytte med de andra maskinerna. Metoden, dess begränsningar, rådata och skripten för att upprepa den finns i <a href="{{P}}docs/resilio-vs-varsto.html">mätrapporten</a> (på engelska).</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Scenario</th><th>Varsto</th><th>Resilio Sync 2.8.1</th></tr></thead>
       <tbody>
@@ -46,7 +46,7 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
         <tr><th scope="row">Två filer på 1 GiB</th><td class="win">44 s · 2 178 MB</td><td>90 s · 2 226 MB</td></tr>
         <tr><th scope="row">537 MB loggliknande text</th><td class="win">17 s · 169 MB</td><td>47 s · 563 MB</td></tr>
         <tr><th scope="row">816 MB, hälften kopior</th><td class="win">13 s · 419 MB</td><td>62 s · 856 MB</td></tr>
-        <tr><th scope="row">Två läsare samtidigt (Amsterdam, Warszawa)</th><td class="win">Amsterdam 70 s, Warszawa 118 s; skrivaren sände 3 685 MB</td><td class="win">Amsterdam 76 s, Warszawa 118 s; skrivaren sände 3 636 MB</td></tr>
+        <tr><th scope="row">Två läsare samtidigt (Amsterdam, Warszawa)</th><td class="win">Amsterdam 70 s, Warszawa 118 s; den skrivande datorn sände 3 685 MB</td><td class="win">Amsterdam 76 s, Warszawa 118 s; den skrivande datorn sände 3 636 MB</td></tr>
         <tr><th scope="row">11 MiB ändrade inuti 1,13 GiB</th><td class="win">12 s · 26 MB, en körning</td><td>15 s · 12 MB</td></tr>
         <tr><th scope="row">En katalog på 1,13 GiB bytte namn</th><td class="win">10 s · 0 MB fildata</td><td>67 s · 1 269 MB</td></tr>
         <tr><th scope="row">100 Mbit/s, 40 ms, 1 % förlust, avbrott 0,3 s var 4:e sekund (de små filerna)</th><td class="win">432 s · 336 MB</td><td>934 s · 328 MB</td></tr>
@@ -54,12 +54,12 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
     </table>
     <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Grönt är den snabbare tiden. Om den långsammare tiden är högst 10 % längre är båda kolumnerna gröna.</p>
     <ul>
-      <li><strong>Varsto var snabbare</strong> på de två stora filerna, på loggtext, på kopior och på länken som klipptes avsiktligt. Text kostar ungefär en tredjedel av bytena, eftersom blocken komprimeras innan de krypteras. Kopior flyttar mindre data, eftersom block som redan finns på läsarens disk återanvänds.</li>
+      <li><strong>Varsto var snabbare</strong> på de två stora filerna, på loggtext, på kopior och på länken som bröts avsiktligt. Text kostar ungefär en tredjedel av bytena, eftersom blocken komprimeras innan de krypteras. Kopior flyttar mindre data, eftersom block som redan finns på läsarens disk återanvänds.</li>
       <li><strong>Små filer var oavgjort</strong> på 25 s, och Resilio Sync fastnade inte. För den lilla ändringen och namnbytet är Resilio Syncs siffror från den 8 november medan fallet körs om: 15 s och 12 MB för ändringen, 67 s och 1 269 MB för namnbytet. Varstos ändring den 10 november, en räknad körning, var 12 s och 26 MB.</li>
-      <li><strong>Två läsare</strong> blev klara tillsammans på ungefär två minuter med båda verktygen. Warszawa var den långsamma. Skrivarna sände ungefär 3,6 GB var.</li>
-      <li><strong>Minne:</strong> Varstos skrivartjänst toppade på 360–800 MiB mot Resilio Syncs 70–250 MiB.</li>
+      <li><strong>Två läsare</strong> blev klara tillsammans på ungefär två minuter med båda verktygen. Warszawa var den långsamma. De skrivande datorerna sände ungefär 3,6 GB var.</li>
+      <li><strong>Minne:</strong> Varstos tjänst på den skrivande datorn toppade på 360–800 MiB mot Resilio Syncs 70–250 MiB.</li>
     </ul>
-    <p class="note">En dag, en leverantör, två körningar per fall och en alfa: det här är indikationer, inte en dom. Rapporten räknar upp allt som begränsar dem.</p>
+    <p class="note">En dag, en leverantör, två körningar per fall och en alfa: det här är fingervisningar, inte en dom. Rapporten räknar upp allt som begränsar dem.</p>
 
     <div class="pace-set" data-play="Spela">
       <div class="pace-top" role="tablist" aria-label="Scenarier">
@@ -92,7 +92,7 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Varsto var snabbare, 44 s mot 90 s, och båda flyttade ungefär 2,2 GB. Filerna är stora, så gränsen är länken, inte förberedelsen per fil. Varsto håller anslutningen till den andra enheten öppen och har många blockförfrågningar i gång, så linjen förblir full. Resilio Sync tog längre tid på sig att flytta samma två filer på den här vägen.</p>
+      <p class="pace-why">Varsto var snabbare, 44 s mot 90 s, och båda flyttade ungefär 2,2 GB. Filerna är stora, så gränsen är länken, inte förberedelsen per fil. Varsto håller anslutningen till den andra enheten öppen och har många blockförfrågningar i gång, så länken förblir fullt utnyttjad. Resilio Sync tog längre tid på sig att flytta samma två filer på den här vägen.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="text" hidden>
     <figure class="pace" data-play="Spela" data-pace data-scene="text" data-resilio="47 s · 563 MB" data-varsto="17 s · 169 MB">
@@ -125,7 +125,7 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Den långsammare läsaren blev klar på ungefär 118 s med båda verktygen. Amsterdam var snabbare än Warszawa för båda. Varje skrivare sände ungefär 3,6 GB. Två läsare hämtade samma stora filer samtidigt, och byte rörde sig också mellan läsarna, så skrivarens summa är mer än en kopia av filerna.</p>
+      <p class="pace-why">Den långsammare läsaren blev klar på ungefär 118 s med båda verktygen. Amsterdam var snabbare än Warszawa för båda. Varje skrivande dator sände ungefär 3,6 GB. Två läsare hämtade samma stora filer samtidigt, och byte rörde sig också mellan läsarna, så den skrivande datorns summa är mer än en kopia av filerna.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="edit" hidden>
     <figure class="pace" data-play="Spela" data-pace data-scene="edit" data-resilio="15 s · 12 MB" data-varsto="12 s · 26 MB, en körning">
@@ -136,7 +136,7 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Resilio Syncs siffra är från den 8 november, medan fallet körs om. Då blev det klart på 15 s och flyttade 12 MB: det skickar den ändrade biten och slutar. Varstos enda räknade körning den 10 november flyttade 26 MB på 12 s. Varsto överför också bara de ändrade blocken, men skrivaren synkroniserar varje mapp den har och läsaren räknar om kontrollsummor för block den redan har. Det kan kosta mer än själva överföringen. Den andra Varsto-körningen flyttade inget och räknades inte.</p>
+      <p class="pace-why">Resilio Syncs siffra är från den 8 november, medan fallet körs om. Då blev det klart på 15 s och flyttade 12 MB: det skickar den ändrade biten och slutar. Varstos enda räknade körning den 10 november flyttade 26 MB på 12 s. Varsto överför också bara de ändrade blocken, men den skrivande datorn synkroniserar varje mapp den har och läsaren räknar om kontrollsummor för block den redan har. Det kan kosta mer än själva överföringen. Den andra Varsto-körningen flyttade inget och räknades inte.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Spela" data-pace data-scene="rename" data-resilio="67 s · 1 269 MB" data-varsto="10 s · 0 MB fildata">
@@ -158,7 +158,7 @@ description: Söker du ett alternativ till Resilio Sync med totalsträckskrypter
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Läsarens länk hölls på 100 Mbit/s, med 40 ms fördröjning och 1 % av paketen slumpmässigt borta, och den klipptes avsiktligt i 0,3 sekunder var fjärde sekund. Paket som är i luften under klippet försvinner, och TCP väntar och skickar dem igen. De små filerna komprimeras knappt, så båda verktygen flyttade ungefär 330 MB. Varsto blev klart på 432 s och Resilio Sync på 934 s. I bilden krymper och försvinner de kuber som är i gapet medan länken är klippt, och börjar sedan om.</p>
+      <p class="pace-why">Läsarens länk hölls på 100 Mbit/s, med 40 ms fördröjning och 1 % av paketen slumpmässigt borta, och den bröts avsiktligt i 0,3 sekunder var fjärde sekund. Paket som är på väg under avbrottet försvinner, och TCP väntar och skickar dem igen. De små filerna komprimeras knappt, så båda verktygen flyttade ungefär 330 MB. Varsto blev klart på 432 s och Resilio Sync på 934 s. I bilden krymper och försvinner de kuber som når luckan medan länken är bruten, och börjar sedan om.</p>
     </div>
     </div>
     <h2>Vilken passar</h2>

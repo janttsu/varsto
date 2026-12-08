@@ -31,17 +31,17 @@ Den andra halvan är enheten som just skrev filen. Den serverar varje fil den ha
 
 Första gången den här enheten möter en annan, innan den enheten har läst det här certifikatet, visas vägen som ”ansluter” och prövas igen genast. Ett senare avvisande väntar några sekunder och visas som ”kan inte nås”. En enhet som aldrig har svarat väntar inte längre en minut, och sedan upp till femton, innan det första riktiga försöket. Medan den första synkroniseringen fortfarande pågår visas en mapp som ännu inte har några filer som att den hämtas. Det är inte en tom mapp som redan är klar.
 
-En peer som svarade och sedan misslyckas vilar en sekund, och vilan fördubblas, i stället för en fast minut. Ett block som ingen annan har frågas den peeren om en gång till. Om peeren startar om avslutar nästa synkronisering, en nyare peer-post eller en fyr i det lokala nätverket vilan, i stället för att rapportera varje fil som otillgänglig. Enheter som helt enkelt är borta vilar längre, och upp till åtta av dem frågas tillsammans, så de kostar en timeout i stället för åtta.
+En peer som svarade och sedan misslyckas vilar en sekund, och vilan fördubblas, i stället för en fast minut. Ett block som ingen annan har frågas den peeren om en gång till. Om peeren startar om avslutar nästa synkronisering, en nyare peer-post eller ett beacon i det lokala nätverket vilan, i stället för att rapportera varje fil som otillgänglig. Enheter som helt enkelt är borta vilar längre, och upp till åtta av dem frågas tillsammans, så de kostar en tidsgräns i stället för åtta.
 
 ## Vad ett misslyckande inte längre får göra
 
 En hämtning som misslyckas publicerar inte längre raderingar av filer som den här enheten inte har läst. Det du har lagt till eller redigerat här sänds ändå. Nästa hämtning hämtar de kopior som de andra enheterna fortfarande har, innan en saknad fil kan förklaras borta.
 
-Om en annan enhets version vinner en konflikt flyttas filen här undan först när vinnaren faktiskt har kommit fram. En vinnare som inte kunde hämtas lämnade förr sökvägen tom, och nästa sändning publicerade sedan en radering av den. En fil som växer eller krymper medan avläsningen läser den väntar på nästa avläsning. Den publiceras inte med en storlek som dess block inte rymmer, vilket förr fick varje annan enhet att vägra mappens hela lista.
+Om en annan enhets version vinner en konflikt flyttas filen här undan först när vinnaren faktiskt har kommit fram. En vinnare som inte kunde hämtas lämnade förr sökvägen tom, och nästa sändning publicerade sedan en radering av den. En fil som växer eller krymper medan genomsökningen läser den väntar på nästa genomsökning. Den publiceras inte med en storlek som dess block inte rymmer, vilket förr fick varje annan enhet att vägra mappens hela lista.
 
-Paket som ingen gjort anspråk på raderas efter 48 timmar, eller efter 24 när en lokal lagringsplats har under 10 procent ledigt. Det var sju dagar. En sändning, en import eller en säkerhetskopia vars kartpost aldrig blev publicerad raderar paketen den just skrev, och det gör också en reparation vars batch inte förseglades. Om förseglingen misslyckas efter att kartposten publicerats blir paketen kvar, eftersom påståendet redan finns i liggaren. `varsto gc orphans` raderar paket utan anspråk nu, om du hellre inte vill vänta.
+Paket som ingen gjort anspråk på raderas efter 48 timmar, eller efter 24 när en lokal lagringsplats har under 10 procent ledigt. Det var sju dagar. En sändning, en import eller en säkerhetskopia vars kartpost aldrig blev publicerad raderar paketen den just skrev, och det gör också en reparation vars batch inte förseglades. Om förseglingen misslyckas efter att kartposten publicerats blir paketen kvar, eftersom anspråket redan finns i liggaren. `varsto gc orphans` raderar paket utan anspråk nu, om du hellre inte vill vänta.
 
-Lagringstiden för en säkerhetskopia äter inte längre upp den nyaste ögonblicksbilden bara för att den är gammal. En förlorad källkatalog, eller en enhet som aldrig tog en nyare, brukade låta den ögonblicksbilden gå ut enligt schemat och sedan samla in dess block, och då fanns inget kvar att återställa. Att stoppa säkerhetskopian låter fortfarande den sista ögonblicksbilden gå ut. Den delen är oförändrad, och det är så du säger att du är klar med den.
+Lagringstiden för en säkerhetskopia äter inte längre upp den nyaste ögonblicksbilden bara för att den är gammal. En förlorad källkatalog, eller en enhet som aldrig tog en nyare, brukade låta den ögonblicksbilden gå ut enligt schemat och sedan städa bort dess block, och då fanns inget kvar att återställa. Att stoppa säkerhetskopian låter fortfarande den sista ögonblicksbilden gå ut. Den delen är oförändrad, och det är så du säger att du är klar med den.
 
 ## Klockor, namn och en nyckel som överlevde enheten
 
@@ -59,16 +59,16 @@ Att ta bort en enhet ändrar inte, i sig, lösenordet hos lagringsleverantören.
 
 En delningsbegäran och en organisationsbegäran hade förr sina privata nycklar i en JSON-fil i klartext. En kopia av enhetskatalogen, tagen medan begäran väntade, kunde läsa dem, och när ägaren hade godkänt öppna mappen utan någon lösenfras alls. Nycklarna är nu förseglade under enhetens lösenfras. Att visa begäranskoden frågar efter den, och att godkänna begäran frågar igen. En begäran som alpha.16 lämnade i klartext förseglas nästa gång ett kommando läser den.
 
-Loggarna får samma behandling för sättet en felsökningsskrivare skriver ett valfritt värde. En rad som `password: Some("…")` klipptes förr vid citattecknet och lämnade hemligheten i resten av raden. Lösenfrasen registreras hos skrubbaren på varje upplåsningsväg, också när tjänsten kommer tillbaka från nyckelringen. Förut kunde den tjänsten köra i dagar utan att något var registrerat.
+Loggarna får samma behandling för sättet som felsökningsutskriften skriver ett valfritt värde. En rad som `password: Some("…")` klipptes förr vid citattecknet och lämnade hemligheten i resten av raden. Lösenfrasen registreras hos loggrensaren på varje upplåsningsväg, också när tjänsten kommer tillbaka från nyckelringen. Förut kunde den tjänsten köra i dagar utan att något var registrerat.
 
 ## En paus som betyder pausad
 
 <figure class="shot">
-<picture class="theme-dark"><source type="image/webp" srcset="../assets/img/blog/pause-dark.webp"><img src="../assets/img/blog/pause-dark.png" alt="En pausad telefon mellan en bärbar dator hemma och en NAS på kontoret. Båda länkarna är markerade som av." width="640" height="320"></picture>
-<picture class="theme-light"><source type="image/webp" srcset="../assets/img/blog/pause.webp"><img src="../assets/img/blog/pause.png" alt="En pausad telefon mellan en bärbar dator hemma och en NAS på kontoret. Båda länkarna är markerade som av." width="640" height="320"></picture>
+<picture class="theme-dark"><source type="image/webp" srcset="../assets/img/blog/pause-dark.webp"><img src="../assets/img/blog/pause-dark.png" alt="En pausad telefon mellan en bärbar dator hemma och en NAS på kontoret. Båda länkarna är markerade som avstängda." width="640" height="320"></picture>
+<picture class="theme-light"><source type="image/webp" srcset="../assets/img/blog/pause.webp"><img src="../assets/img/blog/pause.png" alt="En pausad telefon mellan en bärbar dator hemma och en NAS på kontoret. Båda länkarna är markerade som avstängda." width="640" height="320"></picture>
 </figure>
 
-Att pausa bakgrundstjänsten brukade stoppa synkroniseringen och lämna resten av enheten pratsam. Lyssnaren, fyren i det lokala nätverket, mötestjänsten, reläet och portmappningen i routern stannar nu med den, och de förblir stoppade tills du återupptar. En paus du själv har satt överlever en omstart, vilket spelar roll på en telefon som stoppar och startar tjänsten hela dagen. Den korta paus som `varsto disk` eller en import tar för sin egen skull sparas inte. Den tar slut när kommandot tar slut.
+Att pausa bakgrundstjänsten brukade stoppa synkroniseringen och lämna resten av enheten pratsam. Lyssnaren, beaconen i det lokala nätverket, mötestjänsten, reläet och portmappningen i routern stannar nu med den, och de förblir stoppade tills du återupptar. En paus du själv har satt överlever en omstart, vilket spelar roll på en telefon som stoppar och startar tjänsten hela dagen. Den korta paus som `varsto disk` eller en import tar för sin egen skull sparas inte. Den tar slut när kommandot tar slut.
 
 Miniatyrer i fillistan syns på telefoner igen. När motorn var upptagen svarade tjänsten förr ”ingen miniatyr”, och sidan trodde på det. Nu svarar den ”upptagen”, och sidan försöker igen.
 
@@ -78,7 +78,7 @@ Ett kommando och bakgrundstjänsten tar samma lås för att hämta, frigöra, sk
 
 ## En borttagen enhet förblir borttagen
 
-En borttagen enhets mapposter, beviljanden och återställningsdeposition räknas bara fram till det första löpnummer den lämnade tomt. Den kan inte komma tillbaka senare och fylla luckan med en bakdaterad post. En medlem i ett annat valv tillämpar en borttagning som den läser ur mappepoken. En mapp som den som tog bort inte kunde nyckla om nycklas om vid nästa synkronisering hos en ägare som fortfarande har nyckeln. Det den borttagna enheten redan har på sin egen disk får den behålla. Det var alltid sant, och det är fortfarande sant.
+En borttagen enhets mapposter, beviljanden och återställningsdeponering räknas bara fram till det första löpnummer den lämnade tomt. Den kan inte komma tillbaka senare och fylla luckan med en bakdaterad post. En medlem i ett annat valv tillämpar en borttagning som den läser ur mappepoken. En mapp som den som tog bort inte kunde nyckla om nycklas om vid nästa synkronisering hos en ägare som fortfarande har nyckeln. Det den borttagna enheten redan har på sin egen disk får den behålla. Det var alltid sant, och det är fortfarande sant.
 
 Vid anslutning läser enheten organisationens manifest och tar valvepoker och återkallelser bara från dess administratörer. En återkallelse skriven av en vanlig medlem i förteckningen öppnar inte längre valvet för en enhet som ansluter.
 

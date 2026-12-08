@@ -11,8 +11,8 @@ Alpha.15 ändrar lagringsformatet. Det är det viktigaste att veta innan du uppd
 
 Säkerhetsgranskningen bakom alpha.14 hittade två problem i hur block lagrades som inte kunde åtgärdas utan att ändra formatet. Format 2 åtgärdar dem:
 
-- Nonce för ett krypterat block härleds nu från de exakta bytes som krypteras (efter komprimering), inte från klartexten. Förut berodde nonce på ett komprimeringsresultat som inte var garanterat att bli detsamma mellan olika versioner av zstd.
-- Bitindelaren är nycklad per mapp. Skärpunkterna var förr en publik funktion av filinnehållet, så en lagringsplats som kände en fil kunde känna igen den på storlekarna hos dess block. Nu skärs samma fil i två mappar på olika ställen.
+- Nonce för ett krypterat block härleds nu från de exakta byte som krypteras (efter komprimering), inte från klartexten. Förut berodde nonce på ett komprimeringsresultat som inte var garanterat att bli detsamma mellan olika versioner av zstd.
+- Bitindelaren är nycklad per mapp. Skärpunkterna var förr en offentlig funktion av filinnehållet, så en lagringsplats som kände en fil kunde känna igen den på storlekarna hos dess block. Nu skärs samma fil på olika ställen i två mappar.
 - Varje block lagras i ett paket (64 MiB, 256 MiB på kalla lagringsplatser) och inget block är ett eget objekt, så en lagringsplats ser paketstorlekar och inte storlekarna eller antalet block inuti dem. Paketen har krypterade index, och raderade block spåras per mapp och skrivs bort.
 - Komprimeringen är zstd nivå 3 efter en snabb sondering: text komprimeras nästan lika bra som förut och är flera gånger snabbare att skriva.
 
@@ -38,7 +38,7 @@ Den portabla zipen är borta. Windows har nu en nedladdning, `Varsto-<version>-s
 - Parkoppling erbjuder varje användbar lokal adress, den bästa först, och anslutningen provar dem i tur och ordning och söker därefter i det lokala nätverket, med synligt förlopp och ett felmeddelande som anger vad som prövades.
 - Ny data får en frist innan verifieringen rapporterar ett brott: block som lagrats inom det större av verifieringsfönstret och 24 timmar visas som ”verifiering väntar”.
 - Gränssnittet förblir användbart under långa synkroniseringar: läsningar besvaras från det senaste sparade svaret när tjänsten är upptagen, listor ritas stegvis, och sidan laddas aldrig om.
-- Fixar: tömning och placering vägrar nu motsägelsefulla val, miniatyrer för lagringsplatser som lagts till senare, telefoner godtar bara S3- och rclone-lagringsplatser, foton och videor som redan finns på en telefon säkerhetskopieras de nyaste först, utskrift av återställningsmaterialet, Dock-ikonen på macOS, Tillbaka och tangentbordet på Android, `reset` och omstarter av tjänsten, och initiering av diskar med en modern GPT-layout.
+- Fixar: tömning och placering vägrar nu motsägelsefulla val, miniatyrer för lagringsplatser som lagts till senare, telefoner godtar bara S3- och rclone-lagringsplatser, foton och videor som redan finns på en telefon säkerhetskopieras de nyaste först, utskrift av återställningspaketet, Dock-ikonen på macOS, Tillbaka och tangentbordet på Android, `reset` och omstarter av tjänsten, och initiering av diskar med en modern GPT-layout.
 - En osignerad iOS-`.ipa` för AltStore, SideStore och Sideloadly.
 - Webbplatsen har en fransk översättning, och de finska och svenska sidorna visar skärmbilder av gränssnittet på sitt eget språk.
 
