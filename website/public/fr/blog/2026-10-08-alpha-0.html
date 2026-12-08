@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha-0 : la première version de bout en bout</h1><p class="note"><time datetime="2026-10-08">2026-10-08</time></p>
-<p>Alpha-0 est la première chose que vous pouvez lancer. C’est volontairement étroit : un seul backend de stockage (un répertoire), un outil en ligne de commande avec une petite interface de bureau locale, et le plus petit ensemble de mécanismes qui rendent l’idée centrale réelle.</p>
+<p>Alpha-0 est la première chose que vous pouvez lancer. Sa portée est volontairement étroite : un seul backend de stockage (un répertoire), un outil en ligne de commande avec une petite interface de bureau locale, et le plus petit ensemble de mécanismes qui rendent l’idée centrale réelle.</p>
 <h2 id="quelle-est-lidée-centrale">Quelle est l’idée centrale</h2>
 <p>La plupart des produits de synchronisation chiffrée font tourner un serveur qui voit au moins qui se connecte et quand, et qui vend en général le stockage aussi. Varsto n’a pas de serveur. Vos appareils écrivent des objets chiffrés dans un stockage qui vous appartient, et ils écrivent à côté des données un enregistrement signé et chiffré de ce qu’ils ont fait. Un autre appareil qui atteint le même stockage lit cet enregistrement, vérifie les signatures, et sait ce qui existe, où cela se trouve et quelles copies ont été contrôlées. Deux appareils qui ne sont jamais en ligne en même temps finissent quand même avec les mêmes fichiers.</p>
 <h2 id="ce-que-fait-alpha-0">Ce que fait alpha-0</h2>

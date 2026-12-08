@@ -1,5 +1,5 @@
 ---
-title: Alpha.13: Sicherungen, die nichts ändern kann
+title: Alpha.13: Sicherungen, die niemand verändern kann
 date: 2026-10-13
 summary: Wähle einen Ordner auf einem beliebigen Gerät, und Varsto behält verschlüsselte, schreibgeschützte Schnappschüsse davon auf deinen externen Speichern, nie auf deinen Geräten, so viele Tage, wie du wählst (standardmäßig 90). Wiederherstellungen gehen in ein Verzeichnis, das du nennst, aus der App oder von der Kommandozeile.
 ---
@@ -20,11 +20,11 @@ Schnappschüsse werden standardmäßig täglich erstellt, auf Wunsch wöchentlic
 
 ## Schreibgeschützt und für eine festgelegte Zeit aufbewahrt
 
-Ein Schnappschuss wird nach dem Erstellen nie geändert. Sein Ablaufdatum wird beim Schreiben in ihm versiegelt, sodass eine spätere Änderung der Aufbewahrung nur neue Schnappschüsse betrifft. Sobald ein Schnappschuss abgelaufen ist, löscht das Gerät, das die Sicherung gemacht hat, ihn von den Speichern. Gelöscht werden nur Blöcke, die kein verbleibender Schnappschuss braucht, und ein Tag Schonfrist lässt Uhren zu, die ein wenig danebenliegen. Wenn dieses Gerät weg ist, tut es ein beliebiges anderes Gerät des Tresors etwas später. Eine Sicherung zu stoppen nimmt keine neuen Schnappschüsse, löscht aber nichts vorzeitig.
+Ein Schnappschuss wird nach dem Erstellen nie geändert. Sein Ablaufdatum wird beim Schreiben in ihm versiegelt, sodass eine spätere Änderung der Aufbewahrung nur neue Schnappschüsse betrifft. Sobald ein Schnappschuss abgelaufen ist, löscht das Gerät, das die Sicherung gemacht hat, ihn von den Speichern. Gelöscht werden nur Blöcke, die kein verbleibender Schnappschuss braucht, und ein Tag Schonfrist gleicht Uhren aus, die ein wenig danebenliegen. Wenn dieses Gerät nicht mehr da ist, übernimmt das etwas später ein anderes Gerät des Tresors. Wird eine Sicherung gestoppt, entstehen keine neuen Schnappschüsse, aber nichts wird vorzeitig gelöscht.
 
 ## Wiederherstellen
 
-Eine Wiederherstellung geht immer in ein Verzeichnis, das du nennst, und dieses Verzeichnis muss leer sein, außer du erlaubst das Überschreiben. Du kannst den neuesten Schnappschuss wählen, einen nummerierten oder den neuesten an oder vor einem Datum, und alles wiederherstellen oder nur einige Pfade. Die App hat eine Seite „Sicherungen“, die dasselbe tut.
+Eine Wiederherstellung geht immer in ein Verzeichnis, das du nennst, und dieses Verzeichnis muss leer sein, es sei denn, du erlaubst das Überschreiben. Du kannst den neuesten Schnappschuss wählen, einen nummerierten oder den neuesten an oder vor einem Datum, und alles wiederherstellen oder nur einige Pfade. Die App hat eine Seite „Sicherungen“, die dasselbe tut.
 
 ## Einzelheiten und Grenzen
 

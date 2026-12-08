@@ -36,7 +36,7 @@ Los dispositivos pueden encontrarse entre redes a través de un servicio de rend
 
 ## Una red mala y trabajar sin conexión
 
-- Un almacenamiento al que no se llega ya no hace fallar toda una sincronización. Se marca como caído durante esa pasada y descansa entre pasadas, y los otros almacenamientos siguen; lo que se perdió se copia allí más tarde.
+- Un almacenamiento al que no se llega ya no hace fallar toda una sincronización. Se marca como caído durante esa ejecución y descansa entre ejecuciones, y los otros almacenamientos siguen; lo que se perdió se copia allí más tarde.
 - Las llamadas a S3 y a rclone tienen límites de tiempo que se ajustan al tamaño de la transferencia, reintentos y subidas multiparte que se pueden reanudar, así que un enlace lento cuesta segundos, no minutos.
 - La transferencia de par a par funciona sin ningún almacenamiento, a partir de un directorio de pares guardado, así que la sincronización en la LAN funciona sin internet.
 - Unirse por emparejamiento ya no necesita que responda un almacenamiento, y los cambios de miembros (añadir una carpeta, aprobar, cambiar un papel, compartir) se guardan primero en el dispositivo y se envían cuando un almacenamiento responde. `varsto status` dice «N changes waiting to upload» (N cambios esperando a subirse).

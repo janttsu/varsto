@@ -9,9 +9,9 @@ Det korta svaret: så vitt någon vet i dag är data som krypterats med Varsto s
 
 ## Varför gå över till kvantsäker kryptering redan nu
 
-En tillräckligt stor kvantdator skulle bryta de algoritmer med öppen nyckel som nästan allt använder i dag: RSA och elliptiska kurvor, bland dem X25519 och Ed25519. Ingen har någon sådan maskin ännu, och ingen vet när det kommer att finnas en. Det finns ändå tre skäl att inte vänta.
+En tillräckligt stor kvantdator skulle bryta de algoritmer med offentlig nyckel som nästan allt använder i dag: RSA och elliptiska kurvor, bland dem X25519 och Ed25519. Ingen har någon sådan maskin ännu, och ingen vet när det kommer att finnas en. Det finns ändå tre skäl att inte vänta.
 
-- **Samla nu, dekryptera senare (harvest now, decrypt later).** Krypterad data kan kopieras i dag och sparas tills den går att öppna. Det du lagrar på någon annans disk eller moln är precis den sortens data som kan kopieras.
+- **Samla nu, dekryptera senare (harvest now, decrypt later).** Krypterad data kan kopieras i dag och sparas tills den går att öppna. Det du lagrar på någon annans disk eller i någon annans moln är precis den sortens data som kan kopieras.
 - **Arkiv lever länge.** Foton, dokument och säkerhetskopior sparas i decennier. Krypteringen måste hålla så länge datan spelar roll, inte bara till nästa år.
 - **Migreringen är långsam.** Att byta algoritmer i format, enheter och programvara tar flera år. Att börja först när hotet är verkligt är för sent.
 
@@ -21,13 +21,13 @@ Standarderna är färdiga. I augusti 2024 fastställde NIST ML-KEM ([FIPS 203](h
 
 Varsto har tre lager av kryptografi. Detaljerna finns i [formatspecifikationen](../../docs/alpha-0-format.html) och [nyckelhierarkin](../../docs/key-hierarchy.html).
 
-- **Filinnehåll, filnamn och metadata** krypteras med XChaCha20-Poly1305 under 256-bitarsnycklar. Nycklarna härleds från varandra med BLAKE3, och en lösenfras förstärks med Argon2id. Det här lagret är symmetriskt. Kvantdatorer försvagar symmetrisk kryptering mycket mindre än kryptering med öppen nyckel, och 256-bitarsnycklar ger en bred marginal.
-- **Nycklar som skickas till en annan enhet**, när du parar ihop en ny enhet eller ger någon åtkomst till en mapp, förseglas med en hybrid av X25519 och ML-KEM-768. Båda ger en hemlighet, och de två hemligheterna hashas ihop till den nyckel som används.
+- **Filinnehåll, filnamn och metadata** krypteras med XChaCha20-Poly1305 under 256-bitarsnycklar. Nycklarna härleds från varandra med BLAKE3, och en lösenfras förstärks med Argon2id. Det här lagret är symmetriskt. Kvantdatorer försvagar symmetrisk kryptering mycket mindre än kryptering med offentlig nyckel, och 256-bitarsnycklar ger en bred marginal.
+- **Nycklar som skickas till en annan enhet**, när du parkopplar en ny enhet eller ger någon åtkomst till en mapp, förseglas med en hybrid av X25519 och ML-KEM-768. Båda ger en hemlighet, och de två hemligheterna hashas ihop till den nyckel som används.
 - **Signaturer** på enhetsposter och på valvets signerade poster är en hybrid av Ed25519 och ML-DSA-65. En signatur godtas bara om båda delarna går att verifiera.
 
 Skälet till hybriderna är enkelt. ML-KEM och ML-DSA är nya, och X25519 och Ed25519 har utsatts för angrepp utan framgång under lång tid, men en kvantdator skulle bryta dem. Med båda tillsammans måste en angripare bryta båda: den klassiska delen, vilket kräver en stor kvantdator, och den kvantsäkra delen, vilket kräver ett angrepp på gitter som ingen har.
 
-Allt är inte hybrid ännu. Till exempel använder direkta anslutningar mellan dina enheter TLS 1.3 med klassiskt nyckelutbyte, och nedladdningar av versioner signeras med Ed25519. Filinnehållet går genom de anslutningarna som samma krypterade block som ligger på dina lagringar, så en anslutning som spelas in i dag avslöjar inte filinnehållet senare.
+Allt är inte hybrid ännu. Till exempel använder direkta anslutningar mellan dina enheter TLS 1.3 med klassiskt nyckelutbyte, och nedladdningar av versioner signeras med Ed25519. Filinnehållet går genom de anslutningarna som samma krypterade block som ligger på dina lagringsplatser, så en anslutning som spelas in i dag avslöjar inte filinnehållet senare.
 
 ## Vad Anthropic publicerade
 
@@ -35,7 +35,7 @@ Enligt rapporterna ([The Next Web](https://thenextweb.com/news/anthropic-claude-
 
 Uppsnabbningen är teoretisk. Den syns när gitterdimensionen växer långt över de storlekar som används i praktiken. Vid de storlekar som ML-KEM och ML-DSA använder kostar den nya algoritmen mycket mer än de angrepp som redan var kända, och de låg utom räckhåll. De kryptografer som granskade arbetet före publiceringen kallade angreppet "galaktiskt". Det gäller även de minsta parameteruppsättningarna, ML-KEM-512 och ML-DSA-44. Varsto använder de mellersta, ML-KEM-768 och ML-DSA-65.
 
-Anthropic själva säger att resultaten saknar praktiska följder för dagens säkerhetssystem, och räknar fortfarande båda standarderna till de starkaste algoritmerna med öppen nyckel som finns. De säger också att deras långsiktiga förtroende för strukturerade gitter är lägre än tidigare. Det är en rättvis sammanfattning: inget är brutet, men det finns nu en ny sorts angrepp där det förut inte fanns någon, och angrepp brukar bli bättre. Bevisen är nya och måste ännu granskas av andra kryptografer.
+Anthropic själva säger att resultaten saknar praktiska följder för dagens säkerhetssystem, och räknar fortfarande båda standarderna till de starkaste algoritmerna med offentlig nyckel som finns. De säger också att deras långsiktiga förtroende för strukturerade gitter är lägre än tidigare. Det är en rättvis sammanfattning: inget är brutet, men det finns nu en ny sorts angrepp där det förut inte fanns någon, och angrepp brukar bli bättre. Bevisen är nya och måste fortfarande granskas av andra kryptografer.
 
 ## Är data som krypterats med Varsto säker?
 

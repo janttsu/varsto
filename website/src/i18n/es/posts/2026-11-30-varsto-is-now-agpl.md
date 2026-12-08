@@ -17,7 +17,7 @@ La AGPL también mantiene las mejoras abiertas. Quien construye sobre Varsto y e
 
 - **Usar Varsto** es gratis, para lo que sea, a título personal o en una empresa. Si solo lo usas, para ti no cambia nada.
 - **Modificarlo para ti** también es gratis. No tienes que publicar los cambios que te quedes para ti.
-- **Dar una versión modificada a otros**, como descarga o como app, significa que también les das su código fuente, con la misma licencia.
+- **Dar una versión modificada a otros**, como descarga o como aplicación, significa que también les das su código fuente, con la misma licencia.
 - **Ejecutar una versión modificada como servicio de red** para otras personas, por ejemplo un servicio alojado de sincronización o de rendezvous, significa que ofreces a esos usuarios el código fuente de lo que ejecutas. Esta es la parte que distingue a la AGPL de la GPL normal.
 
 ## Las condiciones adicionales
@@ -26,14 +26,14 @@ La AGPL permite a un proyecto añadir algunos tipos de condiciones propias (secc
 
 - **Una mención de atribución.** Una versión modificada conserva la línea "Based on Varsto, https://github.com/janttsu/varsto" entre sus avisos legales, por ejemplo en `--version` o en una página de Acerca de. Una línea de texto, sin logotipo.
 - **Marcada como modificada.** Una versión modificada debe marcarse como distinta del original, para que nadie la confunda con Varsto.
-- **La App Store.** Las condiciones de la App Store de Apple son difíciles de conciliar con la familia GPL. Siguiendo el ejemplo que Signal dio en 2016, Varsto concede un permiso explícito para distribuirlo a través de la App Store, siempre que se cumpla todo lo demás de la AGPL, incluido el código fuente. Eso permite que la app de iOS salga allí, y los forks también.
+- **La App Store.** Las condiciones de la App Store de Apple son difíciles de conciliar con la familia GPL. Siguiendo el ejemplo que Signal dio en 2016, Varsto concede un permiso explícito para distribuirlo a través de la App Store, siempre que se cumpla todo lo demás de la AGPL, incluido el código fuente. Eso permite que la aplicación de iOS salga allí, y los forks también.
 - **Sin derechos de marca.** La licencia cubre el código, no el nombre ni el logotipo. La [política de marca](../../docs/trademark.html) explica cómo se puede usar el nombre.
 
 Estas condiciones las escribió el proyecto, no un abogado. Todavía no las ha revisado ninguno y aún pueden perfilarse.
 
 ## Contribuciones
 
-Las contribuciones son bienvenidas, bajo la AGPL y las condiciones adicionales. Con una pull request también aceptas un breve [acuerdo de licencia de colaborador](../../docs/cla.html): conservas los derechos de autor de lo que escribiste y das al proyecto una licencia para usarlo, también bajo otras condiciones, para que pueda, por ejemplo, publicar las apps en la App Store. Basta con escribir "I agree to CLA.md" en la pull request.
+Las contribuciones son bienvenidas, bajo la AGPL y las condiciones adicionales. Con una pull request también aceptas un breve [acuerdo de licencia de colaborador](../../docs/cla.html): conservas los derechos de autor de lo que escribiste y das al proyecto una licencia para usarlo, también bajo otras condiciones, para que pueda, por ejemplo, publicar las aplicaciones en la App Store. Basta con escribir "I agree to CLA.md" en la pull request.
 
 ## Envíalo de vuelta
 

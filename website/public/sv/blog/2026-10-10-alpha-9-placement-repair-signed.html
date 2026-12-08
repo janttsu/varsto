@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alpha.9: data där du vill ha den, reparation av sig själv, signerade uppdateringar, och varje plattform byggd öppet: Varsto</title>
+<title>Alpha.9: data där du vill ha den, självreparation, signerade uppdateringar, och varje plattform byggd öppet: Varsto</title>
 <meta name="description" content="Mappar kan placeras på valda lagringsplatser och flyttas mellan dem, förlorade kopior repareras automatiskt, uppdateringar signeras med en nyckel som är offline, peer-to-peer-nedladdningar hämtar många block samtidigt, och varje paket byggs, testas och fotograferas nu på GitHubs runners.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/sv/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Alpha.9: data där du vill ha den, reparation av sig själv, signerade uppdateringar, och varje plattform byggd öppet: Varsto">
+<meta property="og:title" content="Alpha.9: data där du vill ha den, självreparation, signerade uppdateringar, och varje plattform byggd öppet: Varsto">
 <meta property="og:description" content="Mappar kan placeras på valda lagringsplatser och flyttas mellan dem, förlorade kopior repareras automatiskt, uppdateringar signeras med en nyckel som är offline, peer-to-peer-nedladdningar hämtar många block samtidigt, och varje paket byggs, testas och fotograferas nu på GitHubs runners.">
 <meta property="og:url" content="https://varsto.net/sv/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-10-alpha-9-placement-repair-signed.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.9: data där du vill ha den, reparation av sig själv, signerade uppdateringar, och varje plattform byggd öppet","description":"Mappar kan placeras på valda lagringsplatser och flyttas mellan dem, förlorade kopior repareras automatiskt, uppdateringar signeras med en nyckel som är offline, peer-to-peer-nedladdningar hämtar många block samtidigt, och varje paket byggs, testas och fotograferas nu på GitHubs runners.","datePublished":"2026-10-10","url":"https://varsto.net/sv/blog/2026-10-10-alpha-9-placement-repair-signed.html","inLanguage":"sv","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.9: data där du vill ha den, självreparation, signerade uppdateringar, och varje plattform byggd öppet","description":"Mappar kan placeras på valda lagringsplatser och flyttas mellan dem, förlorade kopior repareras automatiskt, uppdateringar signeras med en nyckel som är offline, peer-to-peer-nedladdningar hämtar många block samtidigt, och varje paket byggs, testas och fotograferas nu på GitHubs runners.","datePublished":"2026-10-10","url":"https://varsto.net/sv/blog/2026-10-10-alpha-9-placement-repair-signed.html","inLanguage":"sv","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../sv/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=c2d24e0110">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -59,11 +59,11 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Alpha.9: data där du vill ha den, reparation av sig själv, signerade uppdateringar, och varje plattform byggd öppet</h1><p class="note"><time datetime="2026-10-10">2026-10-10</time></p>
+<article class="prose"><h1>Alpha.9: data där du vill ha den, självreparation, signerade uppdateringar, och varje plattform byggd öppet</h1><p class="note"><time datetime="2026-10-10">2026-10-10</time></p>
 <p>Alpha.9 (ett bygge som aldrig taggades för sig; dess ändringar kom med i alpha.10) handlar om det långa loppet: att bestämma var data ska bo, att få tillbaka den till de kopior din regel kräver utan att bli tillsagd, och att lita på uppdateringen som kommer med nästa version.</p>
 <h2 id="data-där-du-vill-ha-den">Data där du vill ha den</h2>
 <p>Varje mapp kan nu ha en placering: de lagringsplatser dess block ska till. Data kan flyttas från en lagringsplats till en annan (en hel mapp, eller bara filer som varit inaktiva ett antal dagar), block för block, varje block skrivet och läst tillbaka på den nya lagringsplatsen innan den gamla kopian raderas, och en avbruten flytt fortsätter helt enkelt när den körs igen. En pool av flyttbara diskar kan be om kopior på diskar som förvaras på olika platser, till exempel en hemma och en på jobbet, och Varsto fyller varje disk med det dess plats fortfarande saknar.</p>
-<h2 id="reparation-av-sig-själv">Reparation av sig själv</h2>
+<h2 id="självreparation">Självreparation</h2>
 <p>När en kopia försvinner, en lagringsplats tas bort eller en verifiering misslyckas lägger enheten som har datan tillbaka blocket dit mappens regel och placering vill ha det, från sina egna filer, cachen med krypterade block, en annan lagringsplats eller en peer. Reparationskön syns i gränssnittet och med <code>varsto repair</code>.</p>
 <h2 id="signerade-uppdateringar">Signerade uppdateringar</h2>
 <p>Varje releases kontrollsummelista signeras nu med projektets releasenyckel, som aldrig lämnar underhållarens maskin, och uppdateraren vägrar en release som inte är signerad med den. Den jämför också kontrollsumman med den som hör till GitHub-releasen, en andra kanal. <code>varsto verify-release</code> kontrollerar en nedladdning för hand, och det gör <code>minisign</code> också. <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a> förklarar upplägget.</p>

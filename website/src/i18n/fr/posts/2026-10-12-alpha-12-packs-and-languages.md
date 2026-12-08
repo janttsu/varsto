@@ -1,7 +1,7 @@
 ---
 title: Alpha.12 : les petits fichiers dans des paquets, et Varsto en finnois et en suédois
 date: 2026-10-12
-summary: Les petits blocs chiffrés sont maintenant écrits dans des paquets, de sorte qu’un dossier de 20 000 petits fichiers devient 79 objets sur un bucket au lieu de 20 000. L’interface, la zone de notification, la barre de menus, les enveloppes mobiles et ce site sont disponibles en finnois et en suédois aussi bien qu’en anglais.
+summary: Les petits blocs chiffrés sont maintenant écrits dans des paquets, de sorte qu’un dossier de 20 000 petits fichiers devient 79 objets sur un bucket au lieu de 20 000. L’interface, la zone de notification, la barre de menus, les interfaces mobiles natives et ce site sont disponibles en finnois et en suédois aussi bien qu’en anglais.
 ---
 Alpha.12 a deux thèmes : moins d’objets sur votre stockage, et l’interface dans davantage de langues.
 
@@ -29,7 +29,7 @@ Les exécutions du labo ont trouvé des problèmes que les tests unitaires avaie
 
 ## Finnois et suédois
 
-L’interface de bureau, la zone de notification et la barre de menus macOS, les enveloppes Android et iOS, et ce site sont maintenant disponibles en finnois et en suédois. L’anglais reste la langue par défaut. La langue se choisit dans les réglages de l’interface ou en bas de la barre latérale, et la zone de notification et les applications suivent le même choix. La ligne de commande, la documentation et tout ce qui est dans le dépôt restent en anglais.
+L’interface de bureau, la zone de notification et la barre de menus macOS, les interfaces natives Android et iOS, et ce site sont maintenant disponibles en finnois et en suédois. L’anglais reste la langue par défaut. La langue se choisit dans les réglages de l’interface ou en bas de la barre latérale, et la zone de notification et les applications suivent le même choix. La ligne de commande, la documentation et tout ce qui est dans le dépôt restent en anglais.
 
 Les traductions des textes critiques pour la sécurité, comme ceux sur la suppression, le retrait des appareils et les mots de récupération, sont marquées pour relecture par des locuteurs natifs. Les corrections sont les bienvenues.
 

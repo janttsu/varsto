@@ -29,7 +29,7 @@ Labbkörningarna hittade problem som enhetstesterna hade missat:
 
 ## Finska och svenska
 
-Skrivbordsgränssnittet, systemfältet och menyraden på macOS, skalen för Android och iOS och den här webbplatsen finns nu på finska och svenska. Engelska förblir standard. Språket väljs i gränssnittets inställningar eller längst ned i sidofältet, och systemfältet och apparna följer samma val. Kommandoraden, dokumentationen och allt i kodförrådet förblir på engelska.
+Skrivbordsgränssnittet, systemfältet och menyraden på macOS, skalen för Android och iOS och den här webbplatsen finns nu på finska och svenska. Engelska förblir standard. Språket väljs i gränssnittets inställningar eller längst ned i sidofältet, och systemfältet och apparna följer samma val. Kommandoraden, dokumentationen och allt i repositoryt förblir på engelska.
 
 Översättningar av de säkerhetskritiska texterna, till exempel de om att radera, återkalla enheter och återställningsord, är markerade för granskning av modersmålstalare. Rättelser tas gärna emot.
 

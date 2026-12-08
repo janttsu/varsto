@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alternativ till Tresorit: Varsto och Tresorit jämförda</title>
-<meta name="description" content="Söker du ett alternativ till Tresorit med totalsträckskryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Tresorit är till för, hur det fungerar och hur det står sig mot Varsto.">
+<meta name="description" content="Söker du ett alternativ till Tresorit med end-to-end-kryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Tresorit är till för, hur det fungerar och hur det står sig mot Varsto.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/sv/compare/tresorit/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Alternativ till Tresorit: Varsto och Tresorit jämförda">
-<meta property="og:description" content="Söker du ett alternativ till Tresorit med totalsträckskryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Tresorit är till för, hur det fungerar och hur det står sig mot Varsto.">
+<meta property="og:description" content="Söker du ett alternativ till Tresorit med end-to-end-kryptering på din egen lagring (S3, NAS, diskar, rclone)? Vad Tresorit är till för, hur det fungerar och hur det står sig mot Varsto.">
 <meta property="og:url" content="https://varsto.net/sv/compare/tresorit/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -71,7 +71,7 @@
     </ul>
 
     <h2>Så fungerar Tresorit</h2>
-    <p>Du skapar ett konto och filerna lagras i Tresorits datacenter, där företagskunder kan välja var deras data ska finnas. Filer och relevanta metadata krypteras end-to-end; nycklar delas med asymmetrisk kryptografi. Tjänsten erbjuder krypterade delningslänkar, versionshistorik (antalet versioner beror på abonnemanget), fjärradering av enheter och appar för Windows, macOS, Linux, Android, iOS och webben.</p>
+    <p>Du skapar ett konto och filerna lagras i Tresorits datacenter, där företagskunder kan välja var deras data ska finnas. Filer och relevanta metadata krypteras end-to-end; nycklar delas med kryptografi med offentlig nyckel. Tjänsten erbjuder krypterade delningslänkar, versionshistorik (antalet versioner beror på abonnemanget), fjärradering av enheter och appar för Windows, macOS, Linux, Android, iOS och webben.</p>
 
     <h2>Sida vid sida</h2>
     <table class="compare-table">
@@ -79,13 +79,13 @@
       <tbody>
       <tr><th scope="row">Var dina filer finns</th><td>I Tresorits moln; inga egna backends.</td><td>På dina egna enheter och på lagringsplatser du väljer: S3-kompatibla buckets, valfri rclone-fjärrlagring, lokala kataloger eller nätverkskataloger och pooler av flyttbara diskar.</td></tr>
       <tr><th scope="row">Konto eller central server</th><td>Konto krävs.</td><td>Inget. Det finns ingen Varsto-server; enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>End-to-end, nollkunskap; stängd källkod.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid postkvantkryptografi (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>End-to-end, nollkunskap; stängd källkod.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
       <tr><th scope="row">Enheterna online samtidigt</th><td>Behövs inte: molnet har kopian.</td><td>Behövs inte: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
-      <tr><th scope="row">Vet var varje kopia finns</th><td>En kopia hos leverantören; ingen uppföljning på dina egna lagringsmedier.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna enheter eller diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
+      <tr><th scope="row">Vet var varje kopia finns</th><td>En kopia hos leverantören; ingen uppföljning på dina egna lagringsmedier.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td>Inget arbetsflöde för flyttbara diskar.</td><td>Ja: diskpooler fylls, kontrolleras och känns igen när de kommer tillbaka; filer på en disk som är borta ber om just den disken.</td></tr>
-      <tr><th scope="row">Säkerhetskopior</th><td>Tvåvägssynkronisering med versionshistorik (antalet versioner beror på abonnemanget) och återställning av raderade filer. Ingen enkelriktad säkerhetskopiering.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara i din externa lagring, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
+      <tr><th scope="row">Säkerhetskopior</th><td>Tvåvägssynkronisering med versionshistorik (antalet versioner beror på abonnemanget) och återställning av raderade filer. Ingen enkelriktad säkerhetskopiering.</td><td>Ja: välj en mapp på valfri enhet. Varsto sparar krypterade, skrivskyddade ögonblicksbilder av den bara på dina externa lagringsplatser, aldrig på dina enheter. Ögonblicksbilderna sparas i det antal dagar du väljer (90 som standard), och de som har gått ut raderas. Återställ vilken ögonblicksbild som helst till en katalog du anger, från appen eller kommandoraden.</td></tr>
             <tr><th scope="row">Licens</th><td>Proprietär.</td><td>Öppen källkod (AGPL-3.0-only)</td></tr>
-      <tr><th scope="row">Pris</th><td>Gratis Basic är 3 GB. Personliga priser i euro, 12 november 2026: Lite 50 GB för 5,99 € i månaden (57,50 € om året); Essential 1 TB för 13,99 € i månaden (134,30 € om året); Pro 4 TB för 35,99 € i månaden (345,50 € om året). Business börjar på 24 € per användare i månaden.</td><td>Gratis; du betalar bara din lagringsleverantör</td></tr>
+      <tr><th scope="row">Pris</th><td>Gratisabonnemanget Basic ger 3 GB. Personliga priser i euro, 12 november 2026: Lite 50 GB för 5,99 € i månaden (57,50 € om året); Essential 1 TB för 13,99 € i månaden (134,30 € om året); Pro 4 TB för 35,99 € i månaden (345,50 € om året). Business börjar på 24 € per användare i månaden.</td><td>Gratis; du betalar bara din lagringsleverantör</td></tr>
       <tr><th scope="row">Mognad</th><td>Mogen kommersiell tjänst med funktioner för regelefterlevnad.</td><td>Alfa: inte för produktionsdata, formaten kan fortfarande ändras.</td></tr>
       </tbody>
     </table>
