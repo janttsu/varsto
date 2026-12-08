@@ -75,74 +75,196 @@ pub struct Shared {
     lookup_streams: Arc<Streams>,
 }
 
-/// How many lookup answers are on their way to each source address. An
-/// answer holds a snapshot of its tag (the blobs of slots that may be gone
-/// from the registry by now, so outside the pools' accounting) until it is
-/// sent or given up: the count per address and the time limits of an
-/// answer bound what all of them can hold.
+/// The lookup answers that are on their way. An answer holds a snapshot
+/// of its tag: the registry's own blobs (shared, not copied), which stay
+/// in memory while the answer holds them even when their slots are gone
+/// from the registry, outside the pools' accounting. Each blob is counted
+/// once however many answers hold it; the count per address, the bytes of
+/// all answers together and the time limits of an answer bound it.
 #[derive(Default)]
-struct Streams(Mutex<StreamCounts>);
+struct Streams(Mutex<StreamState>);
 
 #[derive(Default)]
-struct StreamCounts {
-    /// Answers on their way, per address key.
-    open: HashMap<[u8; 16], usize>,
-    /// Blob bytes all of them hold.
+struct StreamState {
+    next: u64,
+    /// By age: the lowest id is the answer that began first.
+    open: std::collections::BTreeMap<u64, OpenAnswer>,
+    /// Each blob that an answer holds, by its address: how many answers
+    /// hold it, and its length.
+    blobs: HashMap<usize, (usize, usize)>,
+    /// The sum of the lengths in `blobs`.
     bytes: usize,
+}
+
+struct OpenAnswer {
+    key: [u8; 16],
+    since: Instant,
+    /// The blobs themselves: while they are held here their addresses
+    /// name them.
+    blobs: Vec<Arc<[u8]>>,
+    /// Tells the answer's task to give up.
+    stop: Arc<tokio::sync::Notify>,
+}
+
+/// The limits of [`Streams::open`].
+#[derive(Clone, Copy)]
+struct StreamLimits {
+    /// Answers on their way to one address.
+    per_ip: usize,
+    /// Bytes of blobs all answers hold together.
+    bytes: usize,
+    /// An answer that has been on its way this long gives way to a new
+    /// one that would otherwise be refused.
+    fair: Duration,
 }
 
 /// One answer on its way; dropping it gives the place back.
 struct StreamGuard {
     streams: Arc<Streams>,
-    key: [u8; 16],
-    bytes: usize,
+    id: u64,
+    stop: Arc<tokio::sync::Notify>,
+}
+
+fn blob_addr(b: &Arc<[u8]>) -> usize {
+    Arc::as_ptr(b) as *const u8 as usize
+}
+
+impl StreamState {
+    fn close(&mut self, id: u64) {
+        let Some(a) = self.open.remove(&id) else {
+            return;
+        };
+        for b in &a.blobs {
+            let addr = blob_addr(b);
+            if let Some(e) = self.blobs.get_mut(&addr) {
+                e.0 -= 1;
+                if e.0 == 0 {
+                    self.bytes -= e.1;
+                    self.blobs.remove(&addr);
+                }
+            }
+        }
+    }
+    /// The bytes held if the answers `gone` ended and one with `blobs`
+    /// began.
+    fn held_without(&self, gone: &[u64], blobs: &[Arc<[u8]>]) -> usize {
+        if gone.is_empty() {
+            let mut seen = std::collections::HashSet::new();
+            let extra: usize = blobs
+                .iter()
+                .filter(|b| !self.blobs.contains_key(&blob_addr(b)) && seen.insert(blob_addr(b)))
+                .map(|b| b.len())
+                .sum();
+            return self.bytes.saturating_add(extra);
+        }
+        let mut seen = std::collections::HashSet::new();
+        self.open
+            .iter()
+            .filter(|(id, _)| !gone.contains(id))
+            .flat_map(|(_, a)| a.blobs.iter())
+            .chain(blobs.iter())
+            .filter(|b| seen.insert(blob_addr(b)))
+            .map(|b| b.len())
+            .sum()
+    }
+    /// Which answers must give way for one more of `key` with `blobs`:
+    /// the longest on their way first, only such as have had their fair
+    /// time, and none unless that makes room. `None`: there is no room.
+    fn make_way(
+        &self,
+        key: [u8; 16],
+        blobs: &[Arc<[u8]>],
+        lim: StreamLimits,
+        now: Instant,
+    ) -> Option<Vec<u64>> {
+        let had_its_time = |a: &OpenAnswer| now.saturating_duration_since(a.since) >= lim.fair;
+        let mut gone: Vec<u64> = Vec::new();
+        let of_key = self.open.values().filter(|a| a.key == key).count();
+        if lim.per_ip == 0 || of_key > lim.per_ip {
+            return None;
+        }
+        if of_key == lim.per_ip {
+            let (id, _) = self
+                .open
+                .iter()
+                .find(|(_, a)| a.key == key)
+                .filter(|(_, a)| had_its_time(a))?;
+            gone.push(*id);
+        }
+        while self.held_without(&gone, blobs) > lim.bytes {
+            let (id, _) = self
+                .open
+                .iter()
+                .find(|(id, _)| !gone.contains(id))
+                .filter(|(_, a)| had_its_time(a))?;
+            gone.push(*id);
+        }
+        Some(gone)
+    }
 }
 
 impl Streams {
-    /// A place for one more answer to `key` that holds `bytes` of blobs,
-    /// unless `max` are open for that address or all answers together
-    /// would hold more than `cap` bytes. An empty answer holds nothing
-    /// and is never refused for `cap`.
+    /// A place for one more answer to `key` that holds `blobs`. When the
+    /// address has `per_ip` answers on their way, or all answers together
+    /// would hold more than `bytes`, the answers that have been on their
+    /// way longest (of that address, or of all) are given up for it if
+    /// they have had their fair time and that makes room; otherwise the
+    /// new one is refused and nothing is given up. A blob that another
+    /// answer already holds adds nothing, and an answer without blobs is
+    /// never refused for the bytes.
     fn open(
         self: &Arc<Self>,
         key: [u8; 16],
-        max: usize,
-        bytes: usize,
-        cap: usize,
+        blobs: Vec<Arc<[u8]>>,
+        lim: StreamLimits,
+        now: Instant,
     ) -> Option<StreamGuard> {
         let mut m = self.0.lock().unwrap();
-        let n = m.open.get(&key).copied().unwrap_or(0);
-        if n >= max || (bytes > 0 && m.bytes.saturating_add(bytes) > cap) {
-            return None;
+        for id in m.make_way(key, &blobs, lim, now)? {
+            if let Some(a) = m.open.get(&id) {
+                a.stop.notify_one();
+            }
+            m.close(id);
         }
-        m.open.insert(key, n + 1);
-        m.bytes += bytes;
+        for b in &blobs {
+            let e = m.blobs.entry(blob_addr(b)).or_insert((0, b.len()));
+            e.0 += 1;
+            if e.0 == 1 {
+                m.bytes += b.len();
+            }
+        }
+        m.next += 1;
+        let id = m.next;
+        let stop = Arc::new(tokio::sync::Notify::new());
+        m.open.insert(
+            id,
+            OpenAnswer {
+                key,
+                since: now,
+                blobs,
+                stop: stop.clone(),
+            },
+        );
         Some(StreamGuard {
             streams: self.clone(),
-            key,
-            bytes,
+            id,
+            stop,
         })
     }
 }
 
 impl Drop for StreamGuard {
     fn drop(&mut self) {
-        let mut m = self.streams.0.lock().unwrap();
-        m.bytes = m.bytes.saturating_sub(self.bytes);
-        if let Some(n) = m.open.get_mut(&self.key) {
-            *n = n.saturating_sub(1);
-            if *n == 0 {
-                m.open.remove(&self.key);
-            }
-        }
+        self.streams.0.lock().unwrap().close(self.id);
     }
 }
 
 /// Hand the chunks of a lookup answer to its reader, one at a time. Gives
 /// up, ending the answer short, when a chunk is not taken within `stall`,
-/// when the whole answer is not taken within `whole`, or when the reader
-/// is gone. Whatever `next` holds is dropped when this returns, and with
-/// it the answer's place among those of its address (`open`).
+/// when the whole answer is not taken within `whole`, when the answer was
+/// given up for a newer one (`Streams::open`), or when the reader is gone.
+/// Whatever `next` holds is dropped when this returns, and with it the
+/// answer's place (`open`).
 async fn feed_lookup(
     mut next: impl FnMut() -> Option<Vec<u8>>,
     tx: mpsc::Sender<Bytes>,
@@ -150,13 +272,16 @@ async fn feed_lookup(
     whole: Duration,
     open: StreamGuard,
 ) {
-    let _open = open;
     let end = tokio::time::Instant::now() + whole;
     while let Some(bytes) = next() {
         let by = end.min(tokio::time::Instant::now() + stall);
-        match tokio::time::timeout_at(by, tx.send(Bytes::from(bytes))).await {
-            Ok(Ok(())) => {}
-            _ => break,
+        tokio::select! {
+            _ = open.stop.notified() => break,
+            sent = tokio::time::timeout_at(by, tx.send(Bytes::from(bytes))) => {
+                if !matches!(sent, Ok(Ok(()))) {
+                    break;
+                }
+            }
         }
     }
 }
@@ -656,12 +781,15 @@ async fn lookup(
     // Only so many answers on their way to one address, and only so many
     // bytes of blobs held by all answers together: each holds its snap
     // until it is sent or given up (below).
-    let held: usize = snap.slots.iter().map(|s| s.blob.len()).sum();
     let Some(open) = shared.lookup_streams.open(
         crate::limits::ip_key(ip),
-        shared.cfg.lookup_streams_per_ip,
-        held,
-        shared.cfg.lookup_held_bytes,
+        snap.slots.iter().map(|s| s.blob.clone()).collect(),
+        StreamLimits {
+            per_ip: shared.cfg.lookup_streams_per_ip,
+            bytes: shared.cfg.lookup_held_bytes,
+            fair: shared.cfg.lookup_fair_time,
+        },
+        now,
     ) else {
         return refuse(&shared, ErrorCode::RateLimited);
     };
@@ -1050,7 +1178,13 @@ mod tests {
         // One answer at a time for this address.
         let streams = Arc::new(Streams::default());
         let key = [7u8; 16];
-        let place = || streams.open(key, 1, 100, 1000);
+        let blob: Arc<[u8]> = Arc::from(vec![0u8; 100]);
+        let lim = StreamLimits {
+            per_ip: 1,
+            bytes: 1000,
+            fair: Duration::from_secs(3600),
+        };
+        let place = || streams.open(key, vec![blob.clone()], lim, Instant::now());
         let open = place().unwrap();
         let held = Arc::new(());
         let (tx, mut rx) = mpsc::channel::<Bytes>(1);
@@ -1124,37 +1258,142 @@ mod tests {
     #[test]
     fn only_so_many_lookup_answers_are_open_for_one_address_and_hold_so_much() {
         let s = Arc::new(Streams::default());
+        let blob = |n: usize| -> Arc<[u8]> { Arc::from(vec![0u8; n]) };
+        let lim = StreamLimits {
+            per_ip: 8,
+            bytes: 1000,
+            fair: Duration::from_secs(10),
+        };
+        let t0 = Instant::now();
+        let bytes = |s: &Arc<Streams>| s.0.lock().unwrap().bytes;
         let (a, b) = ([1u8; 16], [2u8; 16]);
-        let cap = 1000;
-        let held: Vec<StreamGuard> = (0..8).map(|_| s.open(a, 8, 10, cap).unwrap()).collect();
-        assert!(s.open(a, 8, 10, cap).is_none());
+        let held: Vec<StreamGuard> = (0..8)
+            .map(|_| s.open(a, vec![blob(10)], lim, t0).unwrap())
+            .collect();
+        assert!(s.open(a, vec![blob(10)], lim, t0).is_none());
         // Another address has its own count.
-        let other = s.open(b, 8, 10, cap).unwrap();
+        let other = s.open(b, vec![blob(10)], lim, t0).unwrap();
+        assert_eq!(bytes(&s), 90);
         // A place comes back when an answer ends.
         drop(held);
-        assert!(!s.0.lock().unwrap().open.contains_key(&a));
-        let again = s.open(a, 8, 10, cap).unwrap();
+        let again = s.open(a, vec![blob(10)], lim, t0).unwrap();
         drop((other, again));
         assert!(s.0.lock().unwrap().open.is_empty());
-        assert_eq!(s.0.lock().unwrap().bytes, 0);
-        // None allowed: none opened, and nothing is kept.
-        assert!(s.open(a, 0, 10, cap).is_none());
-        assert!(s.0.lock().unwrap().open.is_empty());
+        assert!(s.0.lock().unwrap().blobs.is_empty());
+        assert_eq!(bytes(&s), 0);
+        // None allowed: none opened.
+        let none = StreamLimits { per_ip: 0, ..lim };
+        assert!(s.open(a, Vec::new(), none, t0).is_none());
 
-        // All answers together hold at most `cap` bytes of blobs, whoever
+        // All answers together hold at most `bytes` of blobs, whoever
         // asks; an empty answer holds nothing and always has a place.
-        let big: Vec<StreamGuard> = (0..4u8)
-            .map(|i| s.open([i; 16], 8, 250, cap).unwrap())
+        let mut big: Vec<StreamGuard> = (0..4u8)
+            .map(|i| s.open([i; 16], vec![blob(250)], lim, t0).unwrap())
             .collect();
-        assert_eq!(s.0.lock().unwrap().bytes, 1000);
-        assert!(s.open([9; 16], 8, 1, cap).is_none());
-        let empty = s.open([9; 16], 8, 0, cap).unwrap();
-        drop(big.into_iter().next());
-        assert_eq!(s.0.lock().unwrap().bytes, 0);
-        assert!(s.open([9; 16], 8, 1000, cap).is_some());
-        assert!(s.open([9; 16], 8, 1001, cap).is_none());
-        drop(empty);
+        assert_eq!(bytes(&s), 1000);
+        assert!(s.open([9; 16], vec![blob(1)], lim, t0).is_none());
+        let empty = s.open([9; 16], Vec::new(), lim, t0).unwrap();
+        // One answer ends: its bytes are free, the others' are not.
+        drop(big.pop());
+        assert_eq!(bytes(&s), 750);
+        assert!(s.open([9; 16], vec![blob(251)], lim, t0).is_none());
+        let fits = s.open([9; 16], vec![blob(250)], lim, t0).unwrap();
+        assert_eq!(bytes(&s), 1000);
+        drop((big, empty, fits));
+        assert_eq!(bytes(&s), 0);
         assert!(s.0.lock().unwrap().open.is_empty());
+    }
+
+    #[test]
+    fn a_blob_counts_once_however_many_answers_hold_it() {
+        let s = Arc::new(Streams::default());
+        let lim = StreamLimits {
+            per_ip: 8,
+            bytes: 1000,
+            fair: Duration::from_secs(10),
+        };
+        let t0 = Instant::now();
+        let bytes = |s: &Arc<Streams>| s.0.lock().unwrap().bytes;
+        // A full tag: four blobs, 800 bytes. Sixteen answers of it from
+        // two addresses hold the same 800 bytes, not sixteen times that.
+        let tag: Vec<Arc<[u8]>> = (0..4).map(|_| Arc::from(vec![0u8; 200])).collect();
+        let held: Vec<StreamGuard> = (0..16u8)
+            .map(|i| s.open([i % 2; 16], tag.clone(), lim, t0).unwrap())
+            .collect();
+        assert_eq!(bytes(&s), 800);
+        // So another tag is still answered.
+        let other: Arc<[u8]> = Arc::from(vec![0u8; 200]);
+        let more = s.open([3; 16], vec![other.clone()], lim, t0).unwrap();
+        assert_eq!(bytes(&s), 1000);
+        // The bytes are free when the last answer that holds them ends.
+        let mut held = held;
+        let last = held.pop();
+        drop(held);
+        assert_eq!(bytes(&s), 1000);
+        drop(last);
+        assert_eq!(bytes(&s), 200);
+        drop(more);
+        assert_eq!(bytes(&s), 0);
+    }
+
+    #[test]
+    fn the_answer_longest_on_its_way_gives_way_after_its_fair_time() {
+        let s = Arc::new(Streams::default());
+        let blob = |n: usize| -> Arc<[u8]> { Arc::from(vec![0u8; n]) };
+        let lim = StreamLimits {
+            per_ip: 2,
+            bytes: 1000,
+            fair: Duration::from_secs(10),
+        };
+        let t0 = Instant::now();
+        let at = |secs: u64| t0 + Duration::from_secs(secs);
+        let open_ids =
+            |s: &Arc<Streams>| -> Vec<u64> { s.0.lock().unwrap().open.keys().copied().collect() };
+        let a = [1u8; 16];
+        // Two answers of one address, begun at 0 and at 5 seconds.
+        let first = s.open(a, vec![blob(10)], lim, at(0)).unwrap();
+        let second = s.open(a, vec![blob(10)], lim, at(5)).unwrap();
+        // A third is refused while both are younger than the fair time...
+        assert!(s.open(a, vec![blob(10)], lim, at(9)).is_none());
+        // ...and takes the place of the oldest once that has had it.
+        let third = s.open(a, vec![blob(10)], lim, at(10)).unwrap();
+        assert_eq!(open_ids(&s), [second.id, third.id]);
+        // The one given up is told to stop, and its guard ending later
+        // changes nothing.
+        let told = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap()
+            .block_on(async {
+                tokio::time::timeout(Duration::from_secs(1), first.stop.notified())
+                    .await
+                    .is_ok()
+            });
+        assert!(told);
+        drop(first);
+        assert_eq!(open_ids(&s), [second.id, third.id]);
+        assert_eq!(s.0.lock().unwrap().bytes, 20);
+        drop((second, third));
+
+        // The same for the bytes of all answers, whoever holds them: the
+        // oldest answers give way, as many as it takes, but none that has
+        // not had its fair time.
+        let lim = StreamLimits { per_ip: 8, ..lim };
+        let held: Vec<StreamGuard> = (0..4u8)
+            .map(|i| {
+                s.open([i; 16], vec![blob(250)], lim, at(u64::from(i)))
+                    .unwrap()
+            })
+            .collect();
+        // (At 10 seconds only the first has had its time, which would not
+        // make room: nothing is given up in vain.)
+        assert!(s.open([9; 16], vec![blob(500)], lim, at(10)).is_none());
+        assert_eq!(open_ids(&s).len(), 4);
+        let new = s.open([9; 16], vec![blob(500)], lim, at(11)).unwrap();
+        assert_eq!(open_ids(&s), [held[2].id, held[3].id, new.id]);
+        assert_eq!(s.0.lock().unwrap().bytes, 1000);
+        drop((held, new));
+        assert_eq!(s.0.lock().unwrap().bytes, 0);
     }
 
     #[test]

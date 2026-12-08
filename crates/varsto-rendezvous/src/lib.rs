@@ -95,9 +95,13 @@ pub struct Config {
     pub lookup_streams_per_ip: usize,
     /// Blob bytes that all lookup answers on their way may hold together
     /// (each holds a snapshot of its tag, which may outlive the slots in
-    /// the registry). A lookup that would go over it is answered
-    /// `rate_limited`.
+    /// the registry; a blob counts once however many answers hold it). A
+    /// lookup that would go over it takes the place of the answer longest
+    /// on its way, or is answered `rate_limited`.
     pub lookup_held_bytes: usize,
+    /// How long an answer is on its way before it gives way to a new one
+    /// that would otherwise be refused for one of the two limits above.
+    pub lookup_fair_time: std::time::Duration,
 }
 
 impl Default for Config {
@@ -130,6 +134,7 @@ impl Default for Config {
             lookup_time: std::time::Duration::from_secs(120),
             lookup_streams_per_ip: 8,
             lookup_held_bytes: 128 << 20,
+            lookup_fair_time: std::time::Duration::from_secs(10),
         }
     }
 }

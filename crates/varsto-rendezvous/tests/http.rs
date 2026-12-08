@@ -319,6 +319,8 @@ fn slow_readers_hold_only_so_many_answers_of_their_address() {
     let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
         c.lookup_streams_per_ip = 2;
         c.lookup_time = Duration::from_secs(2);
+        // No answer gives way to a newer one here.
+        c.lookup_fair_time = Duration::from_secs(3600);
     });
     let (big, small) = ([0x51; 16], [0x52; 16]);
     fill_tag(&url, big);
@@ -351,14 +353,16 @@ fn slow_readers_hold_only_so_many_answers_of_their_address() {
 }
 
 #[test]
-fn all_open_answers_together_hold_only_so_many_bytes() {
+fn all_open_answers_together_hold_only_so_many_bytes_and_a_tag_counts_once() {
     // Room for one full tag (8 MiB of blobs) in all answers on their way.
     let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
         c.lookup_held_bytes = 9 << 20;
-        c.lookup_time = Duration::from_secs(2);
+        c.lookup_time = Duration::from_secs(3);
+        c.lookup_fair_time = Duration::from_secs(3600);
     });
-    let (big, small, none) = ([0x53; 16], [0x54; 16], [0x55; 16]);
+    let (big, big2, small, none) = ([0x53; 16], [0x56; 16], [0x54; 16], [0x55; 16]);
     fill_tag(&url, big);
+    fill_tag(&url, big2);
     let a = agent();
     let lookup = format!("{url}/v1/lookup");
     let p = PutSlot::sign(
@@ -371,18 +375,53 @@ fn all_open_answers_together_hold_only_so_many_bytes() {
         vec![1; 2 << 10],
     );
     assert_eq!(post(&a, &format!("{url}/v1/put"), &p).0, 200);
-    let held = lookup_and_stop_reading(h.http, big);
-    assert_eq!(held.1, 200);
-    // A second full tag would go over; a small answer still fits, and an
-    // empty one holds nothing.
-    assert_eq!(lookup_and_stop_reading(h.http, big).1, 429);
+    // Seven slow readers of the same full tag: they hold the same 8 MiB,
+    // not seven times that, so all of them are answered...
+    let held: Vec<_> = (0..7)
+        .map(|_| lookup_and_stop_reading(h.http, big))
+        .collect();
+    assert!(held.iter().all(|(_, status)| *status == 200));
+    // ...and a small answer still fits, and an empty one holds nothing.
     assert_eq!(post(&a, &lookup, &Lookup::new(Kind::Peer, small)).0, 200);
     assert_eq!(post(&a, &lookup, &Lookup::new(Kind::Peer, none)).0, 200);
-    // Given up after its time, the first answer holds nothing any more.
-    std::thread::sleep(Duration::from_millis(2600));
-    let again = lookup_and_stop_reading(h.http, big);
+    // Another full tag would go over.
+    assert_eq!(lookup_and_stop_reading(h.http, big2).1, 429);
+    // Given up after their time, the answers hold nothing any more.
+    std::thread::sleep(Duration::from_millis(3600));
+    let again = lookup_and_stop_reading(h.http, big2);
     assert_eq!(again.1, 200);
     drop((held, again));
+    h.stop();
+}
+
+#[test]
+fn the_answer_longest_on_its_way_gives_way_to_a_new_one() {
+    use std::io::Read;
+    // Room for one full tag; an answer has a minute, but gives way after
+    // half a second to one that would otherwise be refused.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
+        c.lookup_held_bytes = 9 << 20;
+        c.lookup_time = Duration::from_secs(60);
+        c.lookup_fair_time = Duration::from_millis(500);
+    });
+    let (big, big2) = ([0x57; 16], [0x58; 16]);
+    fill_tag(&url, big);
+    fill_tag(&url, big2);
+    let (mut first, status) = lookup_and_stop_reading(h.http, big);
+    assert_eq!(status, 200);
+    // Too early: the new one is refused.
+    assert_eq!(lookup_and_stop_reading(h.http, big2).1, 429);
+    std::thread::sleep(Duration::from_millis(700));
+    let second = lookup_and_stop_reading(h.http, big2);
+    assert_eq!(second.1, 200);
+    // The first answer was ended short: its reader gets what was on the
+    // way and then the end, long before the minute is over.
+    let started = std::time::Instant::now();
+    let mut rest = Vec::new();
+    first.read_to_end(&mut rest).unwrap();
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(rest.len() < 8 << 20, "{}", rest.len());
+    drop(second);
     h.stop();
 }
 
