@@ -56,8 +56,9 @@ fn lock() -> MutexGuard<'static, ()> {
 fn world() -> Option<World> {
     let guard = lock();
     if !s3server::available() {
-        // On CI a missing rclone must not turn these tests into silent passes.
-        if std::env::var_os("CI").is_some() {
+        // On the Linux CI job (which installs rclone and fails if it cannot) a
+        // missing rclone must not turn these tests into silent passes.
+        if std::env::var_os("CI").is_some() && cfg!(target_os = "linux") {
             panic!("rclone missing: 1.65+ with `serve s3` is required on CI");
         }
         eprintln!("rclone 1.65+ with `serve s3` not installed; skipping");
