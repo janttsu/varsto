@@ -9,9 +9,11 @@
 #   website/publish-macos.sh apps/macos/dist/Varsto-<version>-macos.dmg
 # Needs: pandoc (brew install pandoc), python3, rsync, OpenSSL 3 (macOS: brew
 # install openssl@3), the release key (VARSTO_RELEASE_KEY), SSH access to the
-# site host (DEPLOY_HOST, default "dedibox"; DEPLOY_PATH, default
-# sites/varsto/public, relative to the home directory on that host).
+# site host (DEPLOY_HOST, ssh destination; DEPLOY_PATH, web root on that host;
+# both are required and never committed).
 set -euo pipefail
+: "${DEPLOY_HOST:?set DEPLOY_HOST (ssh destination, user@host) before running this script}"
+: "${DEPLOY_PATH:?set DEPLOY_PATH (web root on that host) before running this script}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 zip="${1:?usage: publish-macos.sh <Varsto-<version>-macos.dmg>}"
 site="${SITE_URL:-https://varsto.net}"
@@ -44,5 +46,5 @@ print("download table entry added for", name)
 PY
 "$root/scripts/sign-release.sh" "$out/SHA256SUMS"
 python3 "$root/website/build.py"
-DEPLOY_HOST="${DEPLOY_HOST:-dedibox}" DEPLOY_PATH="${DEPLOY_PATH:-sites/varsto/public}" "$root/website/deploy.sh"
+"$root/website/deploy.sh"
 echo "published: $site/downloads/$name"

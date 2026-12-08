@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn request_links_round_trip() {
-        let (_d, code) = request("Robin Söderlund");
+        let (_d, code) = request("Robin Åkerström");
         let l = Link::from_text(&code).unwrap();
         let uri = l.to_uri().unwrap();
         assert!(uri.starts_with("varsto://share/request?c="));
