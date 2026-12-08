@@ -71,6 +71,7 @@
     <button type="button" class="nav-item" data-nav="overview" aria-current="page"><svg class="icon"><use href="#i-overview"/></svg><span>Overview</span></button>
     <button type="button" class="nav-item" data-nav="files"><svg class="icon"><use href="#i-files"/></svg><span>Files</span></button>
     <button type="button" class="nav-item" data-nav="letters"><svg class="icon"><use href="#i-bell"/></svg><span>Letters</span><span class="nav-count hidden" data-letter-count data-no-i18n></span></button>
+    <button type="button" class="nav-item" data-nav="contacts"><svg class="icon"><use href="#i-peers"/></svg><span>Contacts</span><span class="nav-count hidden" data-contact-count data-no-i18n></span></button>
     <ul id="foldertree" class="tree" aria-label="Folders"></ul>
     <button type="button" class="nav-item tree-add" id="treeadd"><svg class="icon"><use href="#i-plus"/></svg><span>Add folder</span></button>
     <button type="button" class="nav-item" data-nav="shared"><svg class="icon"><use href="#i-sharing"/></svg><span>Shared</span></button>
@@ -929,6 +930,72 @@
       </div>
     </div>
 
+    <!-- Contacts: people who share nothing with you, and letters to them (spec 93) -->
+    <div class="page hidden" data-page="contacts">
+      <div class="card">
+        <h2 class="card-title"><svg class="icon accent"><use href="#i-peers"/></svg>Your contact card</h2>
+        <p class="muted small">Give this code to someone who should be able to write to you, and read the six words out to them over a call or in person. They compare the words with what their Varsto shows.</p>
+        <label for="cc-name">Name on the card</label>
+        <div class="actions"><input id="cc-name" type="text" maxlength="64"><button id="cc-save" type="button" class="secondary">Save name</button></div>
+        <textarea id="cc-code" readonly rows="3" class="mono-box" data-no-i18n></textarea>
+        <p id="cc-words" class="pair-words" data-no-i18n></p>
+        <p id="cc-error" class="bad small hidden"></p>
+        <div id="cc-qr" class="qr-box hidden"></div>
+        <div class="actions"><button id="cc-copy" type="button">Copy code</button></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Add a contact</h2>
+        <div class="actions"><input id="ct-code" type="text" placeholder="Paste the contact code you were given" autocomplete="off"><button id="ct-add" type="button">Add contact</button></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Contacts</h2>
+        <p id="ct-none" class="muted hidden">No contacts yet. Add one with their contact code.</p>
+        <ul id="ct-list" class="list"></ul>
+      </div>
+      <div class="card" id="ct-quarcard">
+        <h2 class="card-title">Waiting for your approval</h2>
+        <p class="muted small">Someone who is not in your contacts wrote to you. Nothing from them is shown as trusted until you accept it.</p>
+        <p id="ct-quarnone" class="muted hidden">Nothing is waiting.</p>
+        <ul id="ct-quar" class="list"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Write a letter</h2>
+        <label for="lt-to">To</label>
+        <select id="lt-to"></select>
+        <div class="actions" role="radiogroup">
+          <label><input type="radio" name="lt-format" value="plain" checked> Plain text</label>
+          <label><input type="radio" name="lt-format" value="rich"> Formatted text</label>
+        </div>
+        <textarea id="lt-plain" rows="5" placeholder="Write a letter"></textarea>
+        <div id="lt-richbox" class="hidden">
+          <div class="actions rich-bar">
+            <button type="button" class="secondary" data-cmd="bold">Bold</button>
+            <button type="button" class="secondary" data-cmd="italic">Italic</button>
+            <button type="button" class="secondary" data-cmd="formatBlock:H2">Heading</button>
+            <button type="button" class="secondary" data-cmd="insertUnorderedList">List</button>
+            <button type="button" class="secondary" data-cmd="formatBlock:BLOCKQUOTE">Quote</button>
+            <button type="button" class="secondary" data-cmd="createLink">Link</button>
+          </div>
+          <div id="lt-rich" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Write a letter"></div>
+        </div>
+        <div class="actions"><button id="lt-send" type="button">Send letter</button></div>
+        <p id="lt-note" class="muted small" role="status"></p>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Letters with contacts</h2>
+        <p id="lt-none" class="muted hidden">No letters with contacts yet.</p>
+        <ul id="lt-list" class="list"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Who can write to you</h2>
+        <select id="lt-policy" aria-label="Who can write to you">
+          <option value="contacts">Contacts only, and strangers wait for your approval</option>
+          <option value="quarantine">Everyone waits for your approval</option>
+          <option value="nobody">Nobody</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Peers -->
     <div class="page hidden" data-page="peers">
       <div class="card">
@@ -1227,6 +1294,7 @@
     <div class="page hidden" data-page="more">
       <div class="card more-card">
         <button type="button" class="more-item" data-nav="help"><svg class="icon"><use href="#i-help"/></svg><span>Help</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
+        <button type="button" class="more-item" data-nav="contacts"><svg class="icon"><use href="#i-peers"/></svg><span>Contacts</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="shared"><svg class="icon"><use href="#i-sharing"/></svg><span>Shared</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="backups"><svg class="icon"><use href="#i-backup"/></svg><span>Backups</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="viz"><svg class="icon"><use href="#i-viz"/></svg><span>Visualization</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>

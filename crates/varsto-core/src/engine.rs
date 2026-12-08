@@ -78,6 +78,7 @@ mod ledger3_ops;
 mod ledger_heads;
 mod ledger_recovery;
 mod ledger_upkeep;
+mod letters;
 mod local_blocks;
 mod local_names;
 mod mailbox;
