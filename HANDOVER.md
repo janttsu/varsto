@@ -4,6 +4,10 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Storage approval follow-ups (`fix/storage-approval-words`, 2026-12-07)
+
+The expected words of an incoming storage request never leave the engine: not in `storage.request` (id, device, storage, can_send, expires_utc only), not in the overview, not in approve/deny results. Incoming requests are keyed by (device, id): `GrantState::was_answered(device, id)`, `announced` and the new local `first_seen` use `<device>/<id>`; `find_incoming` takes `<id>`, a prefix, or `<device>/<id>` and refuses an id several devices published. A request counts as expired when its `created_utc` is outside [now - 24 h - 5 min, now + 10 min] or `first_seen + 24 h + 5 min` has passed (`first_seen` is local state in `storage-grants.json`, no record format change). Test hook `Engine::republish_own_requests_for_tests` plays a modified client. Not done: the request words do not cover `created_utc`/`expires_utc`, so a record format change (a signed or hashed lifetime) would be the stronger fix; left alone on purpose. `first_seen` is capped at 512 entries, oldest dropped, so a very old id could in theory get a fresh day after that.
+
 ## Branch `feat/share-storage` (2026-12-03)
 
 Phases 1 and 2 of `docs/plans/share-storage-to-devices.md` (the owner's

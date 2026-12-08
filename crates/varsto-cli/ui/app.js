@@ -793,8 +793,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }).catch(function () {});
   }
   // Giving a storage to another device. The device that wants it asks (or accepts an offer),
-  // both screens show the same six words, and the person at the device that has it confirms
-  // them: only then are the credentials sealed and sent. Never a secret on any screen.
+  // the asking device shows six words, and the person at the device that has it types them
+  // here: only then are the credentials sealed and sent. Never a secret on any screen.
   var shareTimer = null;
   function minsLeft(utc) { return Math.max(0, Math.ceil((utc - Date.now() / 1000) / 60)); }
   function shareWords(text) {
@@ -816,7 +816,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (!r.can_send) { d.appendChild(el("p", "notice small", "This storage cannot be sent: " + r.reason)); }
     d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
     var row = el("div", "buttons");
-    row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.id, approve: false }); }));
+    row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.device + "/" + r.id, approve: false }); }));
     if (r.can_send) {
       row.appendChild(shareButton("Type the words and send\u2026", null, function () {
         return dialog({
@@ -827,7 +827,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           ok: "Send"
         }).then(function (a) {
           if (!a) { return; }
-          return api("POST", "/api/storage/share/answer", { id: r.id, approve: true, words: a.values.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
+          return api("POST", "/api/storage/share/answer", { id: r.device + "/" + r.id, approve: true, words: a.values.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
         });
       }));
     }
@@ -839,7 +839,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     d.appendChild(el("div", "li-title", "Waiting for approval"));
     d.appendChild(el("div", "small", "You asked " + r.device_name + " for " + r.storage + "."));
     d.appendChild(shareWords(r.words));
-    d.appendChild(el("p", "small", "Open Varsto on " + r.device_name + " and approve the request there. Compare these six words on both screens."));
+    d.appendChild(el("p", "small", "Open Varsto on " + r.device_name + " and approve the request there: the person there must type these six words."));
     d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
     var row = el("div", "buttons");
     row.appendChild(shareButton("Cancel request", "secondary", function () { return api("POST", "/api/storage/share/request/cancel", { id: r.id }); }));
@@ -878,7 +878,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     var devs = k.devices; var one = devs.length === 1;
     dialog({
       title: one ? "Ask " + devs[0] + " for " + k.name + "?" : "Get from another device\u2026",
-      text: "The other device shows a request with six words. Compare them with the six words shown here, and approve there only if they match. Nothing is sent before.",
+      text: "Once you ask, this device shows six words. The other device sends the storage only when its person types them. Nothing is sent before.",
       fields: one ? [] : [{ name: "from", label: "Device", options: devs.map(function (n) { return [n, n]; }) }],
       ok: "Ask"
     }).then(function (r) {
@@ -891,7 +891,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (!names.length) { alertBox("No other device yet"); return; }
     dialog({
       title: "Send to another device\u2026",
-      text: "The other device is asked to accept, and you then approve its request here by comparing six words. Nothing is sent before.",
+      text: "The other device is asked to accept and shows six words, and you then approve its request here by typing them. Nothing is sent before.",
       fields: [{ name: "to", label: "Device", options: names.map(function (n) { return [n, n]; }) }],
       ok: "Offer"
     }).then(function (r) {
