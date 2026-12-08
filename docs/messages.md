@@ -1,6 +1,6 @@
 # Letters
 
-A letter is a short message from one device to one other device. It is sealed to the recipient's device key (X25519 and ML-KEM-768 together, the same hybrid encapsulation a folder grant uses) and signed by the sender's device key. The sealed record is written to a storage the two devices already use:
+A letter is a short message from one device to one other device. It is sealed to the recipient's device key (X25519 and ML-KEM-1024 together, the same hybrid encapsulation a folder grant uses) and signed by the sender's device key. The sealed record is written to a storage the two devices already use:
 
 - two devices of one vault use that vault's storages;
 - two people who share a folder use the storage the share already uses.

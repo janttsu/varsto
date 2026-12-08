@@ -82,7 +82,7 @@
     <h2>Проверка</h2>
     <p>Положите <a href="../../daily/latest/SHA256SUMS">SHA256SUMS</a> рядом со скачанными файлами (имена в таблице постоянные) и выполните</p>
     <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
-    <p>Не указывайте <code>--ignore-missing</code>, если скачали каждый файл. Список подписан отдельным ежедневным ключом (<a href="../../daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, формат minisign; ключ — <a href="../../daily-key.pub">daily-key.pub</a>), и именно его проверяет <code>varsto update --daily</code>. Подпись не только подтверждает, что загрузка полная и целая: она показывает, что список создан собственной сборкой проекта.</p>
+    <p>Не указывайте <code>--ignore-missing</code>, если скачали каждый файл. Список подписан отдельным ежедневным ключом (<a href="../../daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, формат minisign; ключ — <a href="../../daily-key.pub">daily-key.pub</a>) и второй подписью на основе хеш-функций SLH-DSA-SHAKE-256s (<a href="../../daily/latest/SHA256SUMS.slh">SHA256SUMS.slh</a>), и именно его проверяет <code>varsto update --daily</code>. Подпись не только подтверждает, что загрузка полная и целая: она показывает, что список создан собственной сборкой проекта.</p>
     <h2>Что внутри</h2>
     <ul id="daily-included" hidden><li>Основная ветка на коммите <a data-f="commit"></a>.</li><li>Запуск CI: <a data-f="ci_run"></a></li></ul>
     <h2>Известные пробелы</h2>

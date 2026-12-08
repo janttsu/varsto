@@ -12,7 +12,7 @@
 //!
 //! A letter is one `letter` record (`record::Kind::Letter`) at
 //! `vault/letters/<recipient>/<sender>/`. The body is sealed to the
-//! recipient's K8 (hybrid X25519 + ML-KEM-768, the `kem:` key of the
+//! recipient's K8 (hybrid X25519 + ML-KEM-1024, the `kem:` key of the
 //! record) and signed by the sender's device key. A storage, another
 //! device of the vault, and any other member of the folder can hold the
 //! object and still cannot open it. Nothing is given to a Varsto user who

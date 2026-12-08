@@ -1,9 +1,9 @@
 ---
 title: Was wir nach der NSA-Empfehlung und den Gitter-Arbeiten geändert haben
-date: 2026-12-03
+date: 2026-12-08
 summary: Was Anfang Dezember veröffentlicht wurde, was bestätigt ist und was nicht, welche Teile von Varsto sich nur auf klassische Kryptografie stützten und was die täglichen Builds jetzt enthalten.
 ---
-Die ersten Dezembertage 2026 brachten zwei Nachrichten zur Kryptografie. In [unserem früheren Beitrag](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) haben wir erklärt, warum Varsto Post-Quanten-Algorithmen nutzt. Dieser Beitrag handelt davon, was wir beim Blick auf den Rest des Systems gefunden haben und was wir geändert haben. Die Änderungen sind im täglichen Build 20261206 und in späteren enthalten. Noch kein Release mit Versions-Tag enthält sie. Das nächste Release mit Versions-Tag wird sie enthalten. Es ist eine Vorsichtsmaßnahme, keine Reaktion auf einen bekannten Bruch.
+Die ersten Dezembertage 2026 brachten zwei Nachrichten zur Kryptografie. In [unserem früheren Beitrag](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) haben wir erklärt, warum Varsto Post-Quanten-Algorithmen nutzt. Dieser Beitrag handelt davon, was wir beim Blick auf den Rest des Systems gefunden haben und was wir geändert haben. Die Änderungen sind im täglichen Build 20261208 und in späteren enthalten. Noch kein Release mit Versions-Tag enthält sie. Das nächste Release mit Versions-Tag wird sie enthalten. Es ist eine Vorsichtsmaßnahme, keine Reaktion auf einen bekannten Bruch.
 
 ## Was veröffentlicht wurde
 
@@ -37,15 +37,15 @@ Keine davon enthält gespeicherte Dateien. Sie entscheiden, ob du einem Update, 
 
 ## Was wir geändert haben
 
-Alles Folgende ist gemergt und im täglichen Build 20261206 und in späteren enthalten, sofern eine Zeile nichts anderes sagt. Nichts Altes ist lesbar. Tresore werden neu angelegt, und es gibt keine Migration aus einem früheren Format.
+Alles Folgende ist gemergt und im täglichen Build 20261208 und in späteren enthalten, sofern eine Zeile nichts anderes sagt. Nichts Altes ist lesbar. Tresore werden neu angelegt, und es gibt keine Migration aus einem früheren Format.
 
-- **Updates.** Die Prüfsummenliste jedes Releases und jedes täglichen Builds braucht zwei Signaturen: eine Ed25519-Signatur im minisign-Format und das hashbasierte SLH-DSA-SHAKE-256s. `varsto update` installiert nichts, solange nicht beide gegen die im Programm eingebauten Schlüssel geprüft werden können. Releases und tägliche Builds haben getrennte Schlüssel. Der Updater der Android-App prüft ebenfalls beide Signaturen. Er wurde nach Build 20261206 gemergt und kommt daher mit den Builds nach diesem. Ein Build, der älter ist als diese Änderungen, prüft weiterhin nur Ed25519. Das erste Update von einem solchen Build ist also durch eine Signatur geschützt.
+- **Updates.** Die Prüfsummenliste jedes Releases und jedes täglichen Builds braucht zwei Signaturen: eine Ed25519-Signatur im minisign-Format und das hashbasierte SLH-DSA-SHAKE-256s. `varsto update` installiert nichts, solange nicht beide gegen die im Programm eingebauten Schlüssel geprüft werden können. Releases und tägliche Builds haben getrennte Schlüssel. Der Updater der Android-App prüft ebenfalls beide Signaturen. Ein Build, der älter ist als diese Änderungen, prüft weiterhin nur Ed25519. Das erste Update von einem solchen Build ist also durch eine Signatur geschützt.
 - **Peer-to-Peer-Verbindungen.** Geräte sprechen nur mit einem hybriden Schlüsselaustausch aus X25519 und ML-KEM-1024 miteinander, in reinem Rust und ohne neue native Abhängigkeit. Es gibt keinen Rückfall auf einen klassischen Austausch. Jede Verbindung wird zudem an die Hybridschlüssel der Geräte gebunden: Jede Seite signiert einen Wert, der für die Verbindung einmalig ist, und nichts wird ausgeliefert, bevor die Signatur geprüft ist. Ein gestohlener Zertifikatsschlüssel allein reicht also nicht aus.
 - **Größere Parameter.** Format 4 nutzt ML-KEM-1024 und ML-DSA-87 anstelle von ML-KEM-768 und ML-DSA-65. Das folgt dem Rat, die höchste Sicherheitsstufe zu wählen.
 - **Algorithmus-Kennzeichen.** Jede Signatur und jeder versiegelte Schlüssel nennt seinen Algorithmus, und die Signatur deckt den Namen ab. Heute akzeptiert ein Leser genau einen Satz: Ed25519 mit ML-DSA-87 und X25519 mit ML-KEM-1024. Alles andere wird abgelehnt, auch rein klassische Algorithmen und der Satz von Format 3.
 - **Schlüsselrotation.** Ein Gerät kann seine Schlüssel ersetzen und seine Identität behalten. In einem Tresor mit weiteren Geräten zählt die Rotation erst, nachdem ein anderes Gerät sie bestätigt hat. Getestet ist nur die Rotation auf neue Schlüssel derselben Algorithmen. Wir behaupten nicht, dass ein künftiger Wechsel der Algorithmen ohne neues Einrichten der Geräte funktioniert.
 - **Koppeln.** Das Koppeln behält den codebasierten Austausch (SPAKE2) bei und fügt einen einmaligen Austausch aus X25519 und ML-KEM-1024 hinzu. Das beitretende Gerät zeigt sechs Wörter an. Du musst sie auf dem anbietenden Gerät eintippen, bevor es etwas sendet.
-- **Treffpunkt.** Ein Platz gehört einem Hybridschlüssel, Ed25519 mit ML-DSA-87. Schreiben und Löschen brauchen beide Signaturen. Das ist Rendezvous-Protokoll 2. Ältere Clients und Server funktionieren damit nicht.
+- **Treffpunkt.** Ein Platz gehört einem Hybridschlüssel, Ed25519 mit ML-DSA-87. Schreiben und Löschen brauchen beide Signaturen. Ältere Clients und Server funktionieren damit nicht.
 - **Erkennungssignale.** Sie tragen einen symmetrischen MAC (BLAKE3 mit Schlüssel) unter einem aus dem Tresorschlüssel abgeleiteten Schlüssel, statt einer Ed25519-Signatur.
 - **Passphrase.** Neue Schlüsseldateien auf Desktops und Servern nutzen Argon2id mit 256 MiB Speicher und drei Durchgängen. Telefone nutzen 64 MiB, das ist auch der niedrigste Wert, den Varsto akzeptiert.
 - **Abhängigkeiten.** `ed25519-dalek` ist jetzt Version 3 und `curve25519-dalek` Version 5.1. Damit ist die Sicherheitswarnung [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) behoben.
@@ -63,7 +63,7 @@ Alles Folgende ist gemergt und im täglichen Build 20261206 und in späteren ent
 
 ## Was du tun kannst
 
-1. Installiere den täglichen Build 20261206 oder einen späteren von der [Seite der täglichen Builds](../daily/index.html) oder warte auf das nächste Release mit Versions-Tag. Tägliche Builds sind Entwicklungs-Builds und nichts für Daten, die du nicht verlieren darfst.
+1. Installiere den täglichen Build 20261208 oder einen späteren von der [Seite der täglichen Builds](../daily/index.html) oder warte auf das nächste Release mit Versions-Tag. Tägliche Builds sind Entwicklungs-Builds und nichts für Daten, die du nicht verlieren darfst.
 2. Lege deinen Tresor neu an. Tresore eines früheren Formats können nicht gelesen werden und werden nicht migriert.
 3. Sag uns Bescheid, wenn du ein Problem findest. Gewöhnliche Fehler gehören auf die [Issues-Seite](https://github.com/janttsu/varsto/issues). Bei Sicherheitsproblemen folge bitte der [Sicherheitsrichtlinie](../../docs/security-policy.html) und eröffne kein öffentliches Issue.
 

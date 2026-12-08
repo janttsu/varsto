@@ -6,7 +6,7 @@
 //!   passphrase key; shared between devices as the "vault key" through
 //!   pairing (`pair`), the recovery kit (`recovery`) or an organization's
 //!   approval token (`org`), which is sealed through the hybrid KEM;
-//! - device signing key K6/K7 (Ed25519 + ML-DSA-65) per device, wrapped with
+//! - device signing key K6/K7 (Ed25519 + ML-DSA-87) per device, wrapped with
 //!   K3 locally;
 //! - derived from K3: ledger key, device-registry key, folder-record key,
 //!   local-keyring key;

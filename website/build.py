@@ -458,6 +458,9 @@ def rewrite_links(body: str, slug_by_name: dict[str, str], docs_prefix: str = ""
         target, frag = m.group(1), m.group(2) or ""
         if target.startswith(("http://", "https://", "mailto:")) or target.endswith((".html", ".xml")):
             return m.group(0)
+        if docs_prefix and (target.endswith("/") or target.startswith("/")):
+            # A post linking to a page of the site (../downloads/): not a repository file.
+            return m.group(0)
         name = os.path.basename(target)
         if target.startswith("data/"):
             # Raw data next to a document: the file in the repository.

@@ -1107,7 +1107,7 @@ enum ShareCmd {
         light: bool,
     },
     /// (Owner) Share a folder with another person's device, from its request code: the folder
-    /// key is sealed to the code's key (hybrid X25519 + ML-KEM-768) in a grant on your storage,
+    /// key is sealed to the code's key (hybrid X25519 + ML-KEM-1024) in a grant on your storage,
     /// and nothing secret travels otherwise. Before sharing, compare the code's six-word
     /// fingerprint with the requester (call them, or meet): it proves the code is theirs. Then
     /// tell them the storage and this device's six words, which they compare when they accept.

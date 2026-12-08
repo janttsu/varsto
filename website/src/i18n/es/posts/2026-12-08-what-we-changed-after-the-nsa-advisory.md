@@ -1,9 +1,9 @@
 ---
 title: Qué hemos cambiado tras el aviso de la NSA y los artículos sobre retículos
-date: 2026-12-03
+date: 2026-12-08
 summary: Qué se publicó a principios de diciembre, qué está confirmado y qué no, qué partes de Varsto dependían solo de criptografía clásica y qué contienen ahora las compilaciones diarias.
 ---
-Los primeros días de diciembre de 2026 trajeron dos conjuntos de noticias sobre criptografía. En [nuestra entrada anterior](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) explicamos por qué Varsto usa algoritmos poscuánticos. Esta entrada cuenta qué encontramos al revisar el resto del sistema y qué hemos cambiado. Los cambios están en la compilación diaria 20261206 y en las posteriores. Todavía no los contiene ninguna versión con etiqueta. La próxima versión con etiqueta sí los tendrá. Es una precaución, no una reacción a una ruptura conocida.
+Los primeros días de diciembre de 2026 trajeron dos conjuntos de noticias sobre criptografía. En [nuestra entrada anterior](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) explicamos por qué Varsto usa algoritmos poscuánticos. Esta entrada cuenta qué encontramos al revisar el resto del sistema y qué hemos cambiado. Los cambios están en la compilación diaria 20261208 y en las posteriores. Todavía no los contiene ninguna versión con etiqueta. La próxima versión con etiqueta sí los tendrá. Es una precaución, no una reacción a una ruptura conocida.
 
 ## Qué se publicó
 
@@ -37,15 +37,15 @@ Ninguno de ellos contiene datos de archivos almacenados. Deciden si puedes confi
 
 ## Qué hemos cambiado
 
-Todo lo que sigue está integrado y se encuentra en la compilación diaria 20261206 y en las posteriores, salvo que una línea diga otra cosa. Nada antiguo se puede leer. Las bóvedas se crean de nuevo y no hay migración desde un formato anterior.
+Todo lo que sigue está integrado y se encuentra en la compilación diaria 20261208 y en las posteriores, salvo que una línea diga otra cosa. Nada antiguo se puede leer. Las bóvedas se crean de nuevo y no hay migración desde un formato anterior.
 
-- **Actualizaciones.** La lista de sumas de verificación de cada versión y de cada compilación diaria necesita dos firmas: una firma Ed25519 en formato minisign y la firma basada en hashes SLH-DSA-SHAKE-256s. `varsto update` no instala nada si no se verifican ambas con claves incorporadas en el programa. Las versiones y las compilaciones diarias tienen claves distintas. El actualizador de la aplicación para Android también comprueba ambas firmas. Se integró después de la compilación 20261206, así que llega con las compilaciones posteriores a ella. Una compilación anterior a estos cambios sigue comprobando solo Ed25519, de modo que la primera actualización desde una compilación así está protegida por una sola firma.
+- **Actualizaciones.** La lista de sumas de verificación de cada versión y de cada compilación diaria necesita dos firmas: una firma Ed25519 en formato minisign y la firma basada en hashes SLH-DSA-SHAKE-256s. `varsto update` no instala nada si no se verifican ambas con claves incorporadas en el programa. Las versiones y las compilaciones diarias tienen claves distintas. El actualizador de la aplicación para Android también comprueba ambas firmas. Una compilación anterior a estos cambios sigue comprobando solo Ed25519, de modo que la primera actualización desde una compilación así está protegida por una sola firma.
 - **Conexiones entre pares.** Los dispositivos hablan entre sí solo con un intercambio de claves híbrido de X25519 y ML-KEM-1024, en Rust puro y sin una nueva dependencia nativa. No hay retroceso a un intercambio clásico. Además, cada conexión queda ligada a las claves híbridas de los dispositivos: cada parte firma un valor que es único para la conexión, y no se sirve nada hasta que la firma se verifica. Así, una clave de certificado robada no basta por sí sola.
 - **Parámetros mayores.** El formato 4 usa ML-KEM-1024 y ML-DSA-87 en lugar de ML-KEM-768 y ML-DSA-65. Esto sigue el consejo de elegir el nivel de seguridad más alto.
 - **Etiquetas de algoritmo.** Cada firma y cada clave sellada nombra su algoritmo, y la firma cubre ese nombre. Hoy un lector acepta exactamente un conjunto: Ed25519 con ML-DSA-87, y X25519 con ML-KEM-1024. Todo lo demás se rechaza, incluidos los algoritmos solo clásicos y el conjunto del formato 3.
 - **Rotación de claves.** Un dispositivo puede sustituir sus claves y conservar su identidad. En una bóveda con otros dispositivos, la rotación solo cuenta cuando otro dispositivo la ha avalado. Solo se prueba la rotación a claves nuevas de los mismos algoritmos. No afirmamos que un futuro cambio de algoritmo funcione sin volver a configurar los dispositivos.
 - **Emparejamiento.** El emparejamiento mantiene el intercambio basado en el código (SPAKE2) y añade un intercambio único de X25519 y ML-KEM-1024. El dispositivo que se une muestra seis palabras. Debes escribirlas en el dispositivo que ofrece el emparejamiento antes de que envíe nada.
-- **Punto de encuentro.** Un espacio pertenece a una clave híbrida, Ed25519 con ML-DSA-87. Escribir y borrar requieren ambas firmas. Es el protocolo 2 del punto de encuentro. Los clientes y servidores antiguos no funcionan con él.
+- **Punto de encuentro.** Un espacio pertenece a una clave híbrida, Ed25519 con ML-DSA-87. Escribir y borrar requieren ambas firmas. Los clientes y servidores antiguos no funcionan con él.
 - **Balizas de descubrimiento.** Llevan un MAC simétrico (BLAKE3 con clave) bajo una clave derivada de la clave de la bóveda, en lugar de una firma Ed25519.
 - **Frases de contraseña.** Los archivos de claves nuevos en escritorios y servidores usan Argon2id con 256 MiB de memoria y tres pasadas. Los teléfonos usan 64 MiB, que es también el valor más bajo que Varsto acepta.
 - **Dependencias.** `ed25519-dalek` es ahora la versión 3 y `curve25519-dalek` la 5.1. Con ello se resuelve el aviso [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html).
@@ -63,7 +63,7 @@ Todo lo que sigue está integrado y se encuentra en la compilación diaria 20261
 
 ## Qué puedes hacer
 
-1. Instala la compilación diaria 20261206 o una posterior desde la [página de compilaciones diarias](../daily/index.html), o espera a la próxima versión con etiqueta. Las compilaciones diarias son de desarrollo y no sirven para datos que no puedas permitirte perder.
+1. Instala la compilación diaria 20261208 o una posterior desde la [página de compilaciones diarias](../daily/index.html), o espera a la próxima versión con etiqueta. Las compilaciones diarias son de desarrollo y no sirven para datos que no puedas permitirte perder.
 2. Crea tu bóveda de nuevo. Las bóvedas de un formato anterior no se pueden leer y no se migran.
 3. Cuéntanos si encuentras algún problema. Los errores corrientes van a la [página de incidencias](https://github.com/janttsu/varsto/issues). Para un problema de seguridad, sigue la [política de seguridad](../../docs/security-policy.html) y no abras una incidencia pública.
 

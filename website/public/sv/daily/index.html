@@ -82,7 +82,7 @@
     <h2>Verifiera</h2>
     <p>Lägg <a href="../../daily/latest/SHA256SUMS">SHA256SUMS</a> bredvid filerna du laddade ned (filnamnen i tabellen är de fasta namnen) och kör</p>
     <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
-    <p>Utelämna <code>--ignore-missing</code> om du laddade ned alla filer. Listan är signerad med den separata dagliga nyckeln (<a href="../../daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-format; nyckeln är <a href="../../daily-key.pub">daily-key.pub</a>), och det är den som <code>varsto update --daily</code> kontrollerar. Förutom att en nedladdning är komplett och oskadd visar signaturen att listan kommer från projektets egen bygglinje.</p>
+    <p>Utelämna <code>--ignore-missing</code> om du laddade ned alla filer. Listan är signerad med den separata dagliga nyckeln (<a href="../../daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-format; nyckeln är <a href="../../daily-key.pub">daily-key.pub</a>) och med en andra, hashbaserad SLH-DSA-SHAKE-256s-signatur (<a href="../../daily/latest/SHA256SUMS.slh">SHA256SUMS.slh</a>), och det är den som <code>varsto update --daily</code> kontrollerar. Förutom att en nedladdning är komplett och oskadd visar signaturen att listan kommer från projektets egen bygglinje.</p>
     <h2>Vad som ingår</h2>
     <ul id="daily-included" hidden><li>Huvudgrenen vid commit <a data-f="commit"></a>.</li><li>CI-körning: <a data-f="ci_run"></a></li></ul>
     <h2>Kända brister</h2>

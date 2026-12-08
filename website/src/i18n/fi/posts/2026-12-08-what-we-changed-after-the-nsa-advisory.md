@@ -1,9 +1,9 @@
 ---
 title: Mitä muutimme NSA:n tiedotteen ja hilapaperien jälkeen
-date: 2026-12-03
+date: 2026-12-08
 summary: Mitä joulukuun alussa julkaistiin, mikä on vahvistettua ja mikä ei, mitkä Varston osat nojasivat vain klassiseen kryptografiaan ja mitä päivittäiset koosteet nyt sisältävät.
 ---
-Joulukuun 2026 ensimmäisinä päivinä kryptografiasta tuli kaksi uutiskokonaisuutta. [Aiemmassa kirjoituksessamme](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) kerroimme, miksi Varsto käyttää kvanttiturvallisia algoritmeja. Tämä kirjoitus kertoo, mitä löysimme tarkastellessamme muuta järjestelmää ja mitä muutimme. Muutokset ovat päivittäisessä koosteessa 20261206 ja sitä uudemmissa. Yksikään versiomerkitty julkaisu ei vielä sisällä niitä. Seuraava versiomerkitty julkaisu sisältää. Kyse on varotoimesta, ei reaktiosta tunnettuun murtoon.
+Joulukuun 2026 ensimmäisinä päivinä kryptografiasta tuli kaksi uutiskokonaisuutta. [Aiemmassa kirjoituksessamme](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) kerroimme, miksi Varsto käyttää kvanttiturvallisia algoritmeja. Tämä kirjoitus kertoo, mitä löysimme tarkastellessamme muuta järjestelmää ja mitä muutimme. Muutokset ovat päivittäisessä koosteessa 20261208 ja sitä uudemmissa. Yksikään versiomerkitty julkaisu ei vielä sisällä niitä. Seuraava versiomerkitty julkaisu sisältää. Kyse on varotoimesta, ei reaktiosta tunnettuun murtoon.
 
 ## Mitä julkaistiin
 
@@ -37,15 +37,15 @@ Mikään näistä ei sisällä tallennettuja tiedostoja. Ne ratkaisevat, voitko 
 
 ## Mitä muutimme
 
-Kaikki alla oleva on yhdistetty päähaaraan ja sisältyy päivittäiseen koosteeseen 20261206 ja sitä uudempiin, ellei rivillä toisin sanota. Mikään vanha ei ole luettavissa. Holvit luodaan uudelleen, eikä aiemmasta formaatista ole siirtoa.
+Kaikki alla oleva on yhdistetty päähaaraan ja sisältyy päivittäiseen koosteeseen 20261208 ja sitä uudempiin, ellei rivillä toisin sanota. Mikään vanha ei ole luettavissa. Holvit luodaan uudelleen, eikä aiemmasta formaatista ole siirtoa.
 
-- **Päivitykset.** Jokaisen julkaisun ja päivittäisen koosteen tarkistussummaluettelo vaatii kaksi allekirjoitusta: Ed25519-allekirjoituksen minisign-muodossa ja tiivistepohjaisen SLH-DSA-SHAKE-256s:n. `varsto update` ei asenna mitään, ellei molempia voida todentaa ohjelmaan sisäänrakennetuilla avaimilla. Julkaisuilla ja päivittäisillä koosteilla on eri avaimet. Android-sovelluksen päivittäjä tarkistaa myös molemmat allekirjoitukset. Se yhdistettiin koosteen 20261206 jälkeen, joten se tulee sitä uudempien koosteiden mukana. Näitä muutoksia vanhempi kooste tarkistaa yhä vain Ed25519:n, joten ensimmäistä päivitystä sellaisesta koosteesta suojaa yksi allekirjoitus.
+- **Päivitykset.** Jokaisen julkaisun ja päivittäisen koosteen tarkistussummaluettelo vaatii kaksi allekirjoitusta: Ed25519-allekirjoituksen minisign-muodossa ja tiivistepohjaisen SLH-DSA-SHAKE-256s:n. `varsto update` ei asenna mitään, ellei molempia voida todentaa ohjelmaan sisäänrakennetuilla avaimilla. Julkaisuilla ja päivittäisillä koosteilla on eri avaimet. Android-sovelluksen päivittäjä tarkistaa myös molemmat allekirjoitukset. Näitä muutoksia vanhempi kooste tarkistaa yhä vain Ed25519:n, joten ensimmäistä päivitystä sellaisesta koosteesta suojaa yksi allekirjoitus.
 - **Vertaisyhteydet.** Laitteet puhuvat keskenään vain hybridiavaimenvaihdolla X25519 ja ML-KEM-1024, puhtaalla Rustilla ja ilman uutta natiiviriippuvuutta. Paluuta klassiseen avaimenvaihtoon ei ole. Lisäksi jokainen yhteys sidotaan laitteiden hybridiavaimiin: kumpikin osapuoli allekirjoittaa arvon, joka on yksilöllinen yhteydelle, eikä mitään luovuteta ennen kuin allekirjoitus on todennettu. Varastettu varmenneavain ei siis yksin riitä.
 - **Suuremmat parametrit.** Formaatti 4 käyttää ML-KEM-1024:ää ja ML-DSA-87:ää ML-KEM-768:n ja ML-DSA-65:n sijaan. Tämä noudattaa neuvoa valita korkein turvallisuustaso.
 - **Algoritmimerkinnät.** Jokainen allekirjoitus ja jokainen sinetöity avain nimeää algoritminsa, ja allekirjoitus kattaa nimen. Nykyisin lukija hyväksyy täsmälleen yhden joukon: Ed25519 ja ML-DSA-87 sekä X25519 ja ML-KEM-1024. Kaikki muu hylätään, myös pelkästään klassiset algoritmit ja formaatin 3 joukko.
 - **Avainten uusiminen.** Laite voi uusia avaimensa ja säilyttää identiteettinsä. Holvissa, jossa on muita laitteita, uusiminen lasketaan vasta, kun toinen laite on vahvistanut sen. Testattu on vain uusiminen samojen algoritmien uusiin avaimiin. Emme väitä, että tuleva algoritmin vaihto toimisi ilman laitteiden asettamista uudelleen.
 - **Laiteparin muodostus.** Laiteparin muodostus säilyttää koodiin perustuvan avaintenvaihdon (SPAKE2) ja lisää kertaluonteisen X25519:n ja ML-KEM-1024:n avaintenvaihdon. Liittyvä laite näyttää kuusi sanaa. Ne on kirjoitettava tarjoavalla laitteella ennen kuin se lähettää mitään.
-- **Kohtaamispaikka.** Paikan omistaa hybridiavain, Ed25519 ja ML-DSA-87. Kirjoittaminen ja poistaminen vaativat molemmat allekirjoitukset. Tämä on kohtaamispaikan protokolla 2. Vanhemmat asiakkaat ja palvelimet eivät toimi sen kanssa.
+- **Kohtaamispaikka.** Paikan omistaa hybridiavain, Ed25519 ja ML-DSA-87. Kirjoittaminen ja poistaminen vaativat molemmat allekirjoitukset. Vanhemmat asiakkaat ja palvelimet eivät toimi sen kanssa.
 - **Löytämisviestit.** Niissä on symmetrinen MAC (avaimellinen BLAKE3) holviavaimesta johdetulla avaimella Ed25519-allekirjoituksen sijaan.
 - **Salasanalauseet.** Työpöytien ja palvelimien uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla ja kolmella kierroksella. Puhelimet käyttävät 64 MiB:ää, joka on myös pienin arvo, jonka Varsto hyväksyy.
 - **Riippuvuudet.** `ed25519-dalek` on nyt versio 3 ja `curve25519-dalek` versio 5.1. Tämä ratkaisee tietoturvatiedotteen [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html).
@@ -63,7 +63,7 @@ Kaikki alla oleva on yhdistetty päähaaraan ja sisältyy päivittäiseen kooste
 
 ## Mitä voit tehdä
 
-1. Asenna päivittäinen kooste 20261206 tai uudempi [päivittäisten koosteiden sivulta](../daily/index.html) tai odota seuraavaa versiomerkittyä julkaisua. Päivittäiset koosteet ovat kehitysversioita, eivätkä ne sovi tiedoille, joita et voi menettää.
+1. Asenna päivittäinen kooste 20261208 tai uudempi [päivittäisten koosteiden sivulta](../daily/index.html) tai odota seuraavaa versiomerkittyä julkaisua. Päivittäiset koosteet ovat kehitysversioita, eivätkä ne sovi tiedoille, joita et voi menettää.
 2. Luo holvisi uudelleen. Aiempien formaattien holveja ei voi lukea, eikä niitä siirretä.
 3. Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat [issues-sivulle](https://github.com/janttsu/varsto/issues). Tietoturvaongelmissa noudata [tietoturvakäytäntöä](../../docs/security-policy.html) äläkä avaa julkista issuea.
 

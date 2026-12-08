@@ -1,9 +1,9 @@
 ---
 title: Ce que nous avons changé après l’avis de la NSA et les articles sur les réseaux euclidiens
-date: 2026-12-03
+date: 2026-12-08
 summary: Ce qui a été publié début décembre, ce qui est confirmé et ce qui ne l’est pas, quelles parties de Varsto reposaient sur la seule cryptographie classique, et ce que contiennent désormais les builds quotidiens.
 ---
-Les premiers jours de décembre 2026 ont apporté deux séries de nouvelles sur la cryptographie. Dans [notre article précédent](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html), nous avons expliqué pourquoi Varsto utilise des algorithmes post-quantiques. Cet article raconte ce que nous avons trouvé en examinant le reste du système, et ce que nous avons changé. Les changements sont dans le build quotidien 20261206 et les suivants. Aucune version étiquetée ne les contient encore. La prochaine les contiendra. C’est une précaution, pas une réaction à une faille connue.
+Les premiers jours de décembre 2026 ont apporté deux séries de nouvelles sur la cryptographie. Dans [notre article précédent](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html), nous avons expliqué pourquoi Varsto utilise des algorithmes post-quantiques. Cet article raconte ce que nous avons trouvé en examinant le reste du système, et ce que nous avons changé. Les changements sont dans le build quotidien 20261208 et les suivants. Aucune version étiquetée ne les contient encore. La prochaine les contiendra. C’est une précaution, pas une réaction à une faille connue.
 
 ## Ce qui a été publié
 
@@ -37,15 +37,15 @@ Aucun ne contient de données de fichiers stockées. Ils décident si vous pouve
 
 ## Ce que nous avons changé
 
-Tout ce qui suit est fusionné et se trouve dans le build quotidien 20261206 et les suivants, sauf si une ligne dit le contraire. Rien d’ancien n’est lisible. Les coffres sont recréés, et il n’y a aucune migration depuis un format antérieur.
+Tout ce qui suit est fusionné et se trouve dans le build quotidien 20261208 et les suivants, sauf si une ligne dit le contraire. Rien d’ancien n’est lisible. Les coffres sont recréés, et il n’y a aucune migration depuis un format antérieur.
 
-- **Mises à jour.** La liste des sommes de contrôle de chaque version et de chaque build quotidien exige deux signatures : une signature Ed25519 au format minisign et SLH-DSA-SHAKE-256s, fondée sur le hachage. `varsto update` n’installe rien si les deux ne sont pas vérifiées avec des clés intégrées au programme. Les versions et les builds quotidiens ont des clés distinctes. Le programme de mise à jour de l’application Android vérifie lui aussi les deux signatures. Il a été fusionné après le build 20261206 et arrive donc avec les builds suivants. Un build antérieur à ces changements ne vérifie encore qu’Ed25519 ; la première mise à jour depuis un tel build n’est donc protégée que par une signature.
+- **Mises à jour.** La liste des sommes de contrôle de chaque version et de chaque build quotidien exige deux signatures : une signature Ed25519 au format minisign et SLH-DSA-SHAKE-256s, fondée sur le hachage. `varsto update` n’installe rien si les deux ne sont pas vérifiées avec des clés intégrées au programme. Les versions et les builds quotidiens ont des clés distinctes. Le programme de mise à jour de l’application Android vérifie lui aussi les deux signatures. Un build antérieur à ces changements ne vérifie encore qu’Ed25519 ; la première mise à jour depuis un tel build n’est donc protégée que par une signature.
 - **Connexions pair à pair.** Les appareils ne communiquent entre eux qu’avec un échange de clés hybride X25519 et ML-KEM-1024, en Rust pur et sans nouvelle dépendance native. Il n’y a aucun repli vers un échange classique. Chaque connexion est en outre liée aux clés hybrides des appareils : chaque côté signe une valeur propre à la connexion, et rien n’est servi avant que la signature soit vérifiée. Une clé de certificat volée ne suffit donc pas à elle seule.
 - **Paramètres plus grands.** Le format 4 utilise ML-KEM-1024 et ML-DSA-87 à la place de ML-KEM-768 et ML-DSA-65. Cela suit le conseil de choisir le niveau de sécurité le plus élevé.
 - **Étiquettes d’algorithme.** Chaque signature et chaque clé scellée nomme son algorithme, et la signature couvre ce nom. Aujourd’hui, un lecteur n’accepte qu’un seul ensemble : Ed25519 avec ML-DSA-87, et X25519 avec ML-KEM-1024. Tout le reste est refusé, y compris les algorithmes uniquement classiques et l’ensemble du format 3.
 - **Renouvellement des clés.** Un appareil peut remplacer ses clés et garder son identité. Dans un coffre qui compte d’autres appareils, le renouvellement ne compte qu’après avoir été approuvé par un autre appareil. Seul le renouvellement vers de nouvelles clés des mêmes algorithmes est testé. Nous ne prétendons pas qu’un futur changement d’algorithme fonctionnera sans reconfigurer les appareils.
 - **Appairage.** L’appairage garde l’échange fondé sur le code (SPAKE2) et ajoute un échange unique X25519 et ML-KEM-1024. L’appareil qui se joint affiche six mots. Vous devez les saisir sur l’appareil qui propose l’appairage avant qu’il envoie quoi que ce soit.
-- **Rendez-vous.** Un emplacement appartient à une clé hybride, Ed25519 avec ML-DSA-87. L’écriture et la suppression exigent les deux signatures. C’est le protocole de rendez-vous 2. Les anciens clients et serveurs ne fonctionnent pas avec lui.
+- **Rendez-vous.** Un emplacement appartient à une clé hybride, Ed25519 avec ML-DSA-87. L’écriture et la suppression exigent les deux signatures. Les anciens clients et serveurs ne fonctionnent pas avec lui.
 - **Balises de découverte.** Elles portent un MAC symétrique (BLAKE3 à clé) sous une clé dérivée de la clé du coffre, au lieu d’une signature Ed25519.
 - **Phrases secrètes.** Les nouveaux fichiers de clés sur ordinateur et sur serveur utilisent Argon2id avec 256 MiB de mémoire et trois passes. Les téléphones utilisent 64 MiB, qui est aussi la valeur la plus basse que Varsto accepte.
 - **Dépendances.** `ed25519-dalek` est désormais en version 3 et `curve25519-dalek` en version 5.1. Cela résout l’avis [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html).
@@ -63,7 +63,7 @@ Tout ce qui suit est fusionné et se trouve dans le build quotidien 20261206 et 
 
 ## Ce que vous pouvez faire
 
-1. Installez le build quotidien 20261206 ou un build plus récent depuis la [page des builds quotidiens](../daily/index.html), ou attendez la prochaine version étiquetée. Les builds quotidiens sont des versions de développement et ne conviennent pas à des données que vous ne pouvez pas vous permettre de perdre.
+1. Installez le build quotidien 20261208 ou un build plus récent depuis la [page des builds quotidiens](../daily/index.html), ou attendez la prochaine version étiquetée. Les builds quotidiens sont des versions de développement et ne conviennent pas à des données que vous ne pouvez pas vous permettre de perdre.
 2. Recréez votre coffre. Les coffres d’un format antérieur sont illisibles et ne sont pas migrés.
 3. Dites-nous si vous trouvez un problème. Les bogues ordinaires vont sur la [page des tickets](https://github.com/janttsu/varsto/issues). Pour un problème de sécurité, suivez la [politique de sécurité](../../docs/security-policy.html) et n’ouvrez pas de ticket public.
 

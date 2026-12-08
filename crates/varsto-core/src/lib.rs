@@ -8,7 +8,7 @@
 //! sync between devices that are never online at the same time.
 //!
 //! Everything here is **alpha**: formats may change without migration, and
-//! the cryptography (hybrid Ed25519 + ML-DSA-65 signatures, X25519 + ML-KEM-768
+//! the cryptography (hybrid Ed25519 + ML-DSA-87 signatures, X25519 + ML-KEM-1024
 //! key encapsulation, XChaCha20-Poly1305) has not been reviewed independently.
 //! Do not use it as the only copy of anything.
 

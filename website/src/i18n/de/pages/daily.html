@@ -21,7 +21,7 @@ description: Entwicklungs-Builds von Varsto aus der Hauptlinie, mit einer Prüfs
     <h2>Prüfen</h2>
     <p>Leg <a href="{{P}}daily/latest/SHA256SUMS">SHA256SUMS</a> neben die Dateien, die du heruntergeladen hast (die Dateinamen sind die festen Namen in der Tabelle), und führe aus</p>
     <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
-    <p>Lass <code>--ignore-missing</code> weg, wenn du jede Datei heruntergeladen hast. Die Liste ist mit dem eigenen Daily-Schlüssel signiert (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-Format; der Schlüssel ist <a href="{{P}}daily-key.pub">daily-key.pub</a>), und genau das prüft <code>varsto update --daily</code>. Neben der Aussage, dass ein Download vollständig und unversehrt ist, zeigt die Signatur, dass die Liste aus dem eigenen Build des Projekts stammt.</p>
+    <p>Lass <code>--ignore-missing</code> weg, wenn du jede Datei heruntergeladen hast. Die Liste ist mit dem eigenen Daily-Schlüssel signiert (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-Format; der Schlüssel ist <a href="{{P}}daily-key.pub">daily-key.pub</a>) und mit einer zweiten, hashbasierten SLH-DSA-SHAKE-256s-Signatur (<a href="{{P}}daily/latest/SHA256SUMS.slh">SHA256SUMS.slh</a>), und genau das prüft <code>varsto update --daily</code>. Neben der Aussage, dass ein Download vollständig und unversehrt ist, zeigt die Signatur, dass die Liste aus dem eigenen Build des Projekts stammt.</p>
     <h2>Was enthalten ist</h2>
     {{DAILY_INCLUDED}}
     <h2>Bekannte Lücken</h2>

@@ -1,9 +1,9 @@
 ---
 title: Vad vi ändrade efter NSA:s rådgivning och gitterartiklarna
-date: 2026-12-03
+date: 2026-12-08
 summary: Vad som publicerades i början av december, vad som är bekräftat och vad som inte är det, vilka delar av Varsto som bara förlitade sig på klassisk kryptografi och vad de dagliga byggena nu innehåller.
 ---
-De första dagarna i december 2026 kom två nyheter om kryptografi. I [vårt tidigare inlägg](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) förklarade vi varför Varsto använder kvantsäkra algoritmer. Det här inlägget handlar om vad vi hittade när vi gick igenom resten av systemet och vad vi ändrade. Ändringarna finns i det dagliga bygget 20261206 och senare. Ingen taggad version innehåller dem ännu. Nästa taggade version gör det. Det är en försiktighetsåtgärd, inte en reaktion på ett känt genombrott.
+De första dagarna i december 2026 kom två nyheter om kryptografi. I [vårt tidigare inlägg](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) förklarade vi varför Varsto använder kvantsäkra algoritmer. Det här inlägget handlar om vad vi hittade när vi gick igenom resten av systemet och vad vi ändrade. Ändringarna finns i det dagliga bygget 20261208 och senare. Ingen taggad version innehåller dem ännu. Nästa taggade version gör det. Det är en försiktighetsåtgärd, inte en reaktion på ett känt genombrott.
 
 ## Vad som publicerades
 
@@ -37,15 +37,15 @@ Inget av dem innehåller lagrade filer. De avgör om du kan lita på en uppdater
 
 ## Vad vi ändrade
 
-Allt nedan är infogat och finns i det dagliga bygget 20261206 och senare, om inte en rad säger något annat. Inget gammalt går att läsa. Valv skapas på nytt, och det finns ingen migrering från ett tidigare format.
+Allt nedan är infogat och finns i det dagliga bygget 20261208 och senare, om inte en rad säger något annat. Inget gammalt går att läsa. Valv skapas på nytt, och det finns ingen migrering från ett tidigare format.
 
-- **Uppdateringar.** Kontrollsummelistan för varje version och varje dagligt bygge kräver två signaturer: en Ed25519-signatur i minisign-format och den hashbaserade SLH-DSA-SHAKE-256s. `varsto update` installerar ingenting om inte båda kan verifieras mot nycklar som är inbyggda i programmet. Versioner och dagliga byggen har separata nycklar. Uppdateraren i Android-appen kontrollerar också båda signaturerna. Den infogades efter bygge 20261206 och följer därför med i byggena efter det. Ett bygge som är äldre än dessa ändringar kontrollerar fortfarande bara Ed25519, så den första uppdateringen från ett sådant bygge skyddas av en enda signatur.
+- **Uppdateringar.** Kontrollsummelistan för varje version och varje dagligt bygge kräver två signaturer: en Ed25519-signatur i minisign-format och den hashbaserade SLH-DSA-SHAKE-256s. `varsto update` installerar ingenting om inte båda kan verifieras mot nycklar som är inbyggda i programmet. Versioner och dagliga byggen har separata nycklar. Uppdateraren i Android-appen kontrollerar också båda signaturerna. Ett bygge som är äldre än dessa ändringar kontrollerar fortfarande bara Ed25519, så den första uppdateringen från ett sådant bygge skyddas av en enda signatur.
 - **Peer-to-peer-anslutningar.** Enheter talar med varandra bara med ett hybrid nyckelutbyte med X25519 och ML-KEM-1024, i ren Rust och utan nytt inbyggt beroende. Det finns ingen reservväg till ett klassiskt utbyte. Varje anslutning binds dessutom till enheternas hybridnycklar: vardera sidan signerar ett värde som är unikt för anslutningen, och ingenting levereras förrän signaturen har verifierats. En stulen certifikatnyckel räcker alltså inte ensam.
 - **Större parametrar.** Format 4 använder ML-KEM-1024 och ML-DSA-87 i stället för ML-KEM-768 och ML-DSA-65. Det följer rådet att välja den högsta säkerhetsnivån.
 - **Algoritmmärkning.** Varje signatur och varje förseglad nyckel anger sin algoritm, och signaturen omfattar namnet. I dag godtar en läsare exakt en uppsättning: Ed25519 med ML-DSA-87, och X25519 med ML-KEM-1024. Allt annat avvisas, även algoritmer som bara är klassiska och uppsättningen i format 3.
 - **Nyckelrotation.** En enhet kan byta sina nycklar och behålla sin identitet. I ett valv med andra enheter räknas rotationen först när en annan enhet har godkänt den. Bara rotation till nya nycklar med samma algoritmer är testad. Vi påstår inte att en framtida algoritmändring fungerar utan att enheterna sätts upp på nytt.
 - **Parkoppling.** Parkopplingen behåller det kodbaserade utbytet (SPAKE2) och lägger till ett engångsutbyte med X25519 och ML-KEM-1024. Den anslutande enheten visar sex ord. Du måste skriva in dem på den enhet som erbjuder parkopplingen innan den skickar något.
-- **Mötespunkt.** En plats ägs av en hybridnyckel, Ed25519 med ML-DSA-87. Skrivning och radering kräver båda signaturerna. Detta är mötespunktsprotokoll 2. Äldre klienter och servrar fungerar inte med det.
+- **Mötespunkt.** En plats ägs av en hybridnyckel, Ed25519 med ML-DSA-87. Skrivning och radering kräver båda signaturerna. Äldre klienter och servrar fungerar inte med det.
 - **Upptäcktssignaler.** De bär en symmetrisk MAC (nyckelad BLAKE3) under en nyckel som härleds från valvnyckeln, i stället för en Ed25519-signatur.
 - **Lösenfraser.** Nya nyckelfiler på skrivbord och servrar använder Argon2id med 256 MiB minne och tre pass. Telefoner använder 64 MiB, vilket också är det lägsta värde som Varsto godtar.
 - **Beroenden.** `ed25519-dalek` är nu version 3 och `curve25519-dalek` version 5.1. Detta åtgärdar rådgivningen [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html).
@@ -63,7 +63,7 @@ Allt nedan är infogat och finns i det dagliga bygget 20261206 och senare, om in
 
 ## Vad du kan göra
 
-1. Installera det dagliga bygget 20261206 eller ett senare från [sidan för dagliga byggen](../daily/index.html), eller vänta på nästa taggade version. Dagliga byggen är utvecklingsbyggen och är inte till för data du inte har råd att förlora.
+1. Installera det dagliga bygget 20261208 eller ett senare från [sidan för dagliga byggen](../daily/index.html), eller vänta på nästa taggade version. Dagliga byggen är utvecklingsbyggen och är inte till för data du inte har råd att förlora.
 2. Skapa ditt valv på nytt. Valv med ett tidigare format kan inte läsas och migreras inte.
 3. Berätta för oss om du hittar ett problem. Vanliga fel hör hemma på [issues-sidan](https://github.com/janttsu/varsto/issues). För säkerhetsproblem, följ [säkerhetspolicyn](../../docs/security-policy.html) och öppna inte ett offentligt ärende.
 

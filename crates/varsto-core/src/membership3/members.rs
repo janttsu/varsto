@@ -23,9 +23,9 @@ pub struct MemberDevice {
     pub device: Id16,
     pub folder: Id16,
     pub name: String,
-    /// K6 public key (Ed25519 + ML-DSA-65); its BLAKE3 prefix is `device`.
+    /// K6 public key (Ed25519 + ML-DSA-87); its BLAKE3 prefix is `device`.
     pub k6: Vec<u8>,
-    /// K8 public key (X25519 + ML-KEM-768): grants are sealed to it.
+    /// K8 public key (X25519 + ML-KEM-1024): grants are sealed to it.
     pub k8: Vec<u8>,
 }
 

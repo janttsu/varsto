@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! `grant` records (format 3 design, section 6): a folder key epoch sealed
-//! to one device's K8 (hybrid X25519 + ML-KEM-768, the `kem:` body of the
+//! to one device's K8 (hybrid X25519 + ML-KEM-1024, the `kem:` body of the
 //! record envelope), at `vault/grants/<folder>/<epoch 10>/<recipient>/
 //! <issuer>/`. Vault grants (scope zero, `vault/grants/vault/...`) carry a
 //! vault key K3ₑ instead (section 21's grants as signed records).

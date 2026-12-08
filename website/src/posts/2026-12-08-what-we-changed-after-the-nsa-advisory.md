@@ -1,9 +1,9 @@
 ---
 title: What we changed after the NSA advisory and the lattice papers
-date: 2026-12-03
+date: 2026-12-08
 summary: What was published at the start of December, what is confirmed and what is not, which parts of Varsto relied on classical cryptography alone, and what the daily builds now contain.
 ---
-The first days of December 2026 brought two sets of news about cryptography. In [our earlier post](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) we explained why Varsto uses post-quantum algorithms. This post is about what we found when we looked at the rest of the system, and what we changed. The changes are in the daily build 20261206 and later. No tagged release contains them yet. The next tagged release will. It is a precaution, not a reaction to a known break.
+The first days of December 2026 brought two sets of news about cryptography. In [our earlier post](https://varsto.net/blog/2026-12-01-post-quantum-encryption.html) we explained why Varsto uses post-quantum algorithms. This post is about what we found when we looked at the rest of the system, and what we changed. The changes are in the daily build 20261208 and later. No tagged release contains them yet. The next tagged release will. It is a precaution, not a reaction to a known break.
 
 ## What was published
 
@@ -37,15 +37,15 @@ None of these holds stored file data. They decide whether you can trust an updat
 
 ## What we changed
 
-Everything below is merged and is in the daily build 20261206 and later, unless a line says otherwise. Nothing old is readable. Vaults are created again, and there is no migration from an earlier format.
+Everything below is merged and is in the daily build 20261208 and later, unless a line says otherwise. Nothing old is readable. Vaults are created again, and there is no migration from an earlier format.
 
-- **Updates.** The checksum list of every release and daily build needs two signatures: an Ed25519 signature in minisign format and the hash-based SLH-DSA-SHAKE-256s. `varsto update` installs nothing unless both verify against keys built into the program. Releases and daily builds have separate keys. The updater of the Android app checks both signatures too. It was merged after build 20261206, so it comes with the builds after that one. A build older than these changes still checks Ed25519 alone, so the first update from such a build is protected by one signature.
+- **Updates.** The checksum list of every release and daily build needs two signatures: an Ed25519 signature in minisign format and the hash-based SLH-DSA-SHAKE-256s. `varsto update` installs nothing unless both verify against keys built into the program. Releases and daily builds have separate keys. The updater of the Android app checks both signatures too. A build older than these changes still checks Ed25519 alone, so the first update from such a build is protected by one signature.
 - **Peer-to-peer connections.** Devices talk to each other only with a hybrid key exchange of X25519 and ML-KEM-1024, in pure Rust with no new native dependency. There is no fallback to a classical exchange. Each connection is also bound to the devices' hybrid keys: each side signs a value that is unique to the connection, and nothing is served before the signature verifies. So a stolen certificate key alone is not enough.
 - **Larger parameters.** Format 4 uses ML-KEM-1024 and ML-DSA-87 in place of ML-KEM-768 and ML-DSA-65. This follows the advice to choose the highest security level.
 - **Algorithm tags.** Every signature and every sealed key names its algorithm, and the signature covers the name. Today a reader accepts exactly one set: Ed25519 with ML-DSA-87, and X25519 with ML-KEM-1024. Everything else is refused, including classical-only algorithms and the format 3 set.
 - **Key rotation.** A device can replace its keys and keep its identity. In a vault with other devices the rotation counts only after another device has endorsed it. Only rotation to new keys of the same algorithms is tested. We do not claim that a future change of algorithm will work without setting up devices again.
 - **Pairing.** Pairing keeps the exchange based on the code (SPAKE2) and adds a one-time exchange of X25519 and ML-KEM-1024. The joining device shows six words. You must type them on the offering device before it sends anything.
-- **Rendezvous.** A slot is owned by a hybrid key, Ed25519 with ML-DSA-87. Writing and deleting need both signatures. This is rendezvous protocol 2. Older clients and servers do not work with it.
+- **Rendezvous.** A slot is owned by a hybrid key, Ed25519 with ML-DSA-87. Writing and deleting need both signatures. Older clients and servers do not work with it.
 - **Discovery beacons.** They carry a symmetric MAC (keyed BLAKE3) under a key derived from the vault key, instead of an Ed25519 signature.
 - **Passphrases.** New key files on desktops and servers use Argon2id with 256 MiB of memory and three passes. Phones use 64 MiB, which is also the lowest value Varsto accepts.
 - **Dependencies.** `ed25519-dalek` is now version 3 and `curve25519-dalek` version 5.1. This resolves the advisory [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html).
@@ -63,7 +63,7 @@ Everything below is merged and is in the daily build 20261206 and later, unless 
 
 ## What you can do
 
-1. Install the daily build 20261206 or a later one from the [daily builds page](../daily/index.html), or wait for the next tagged release. Daily builds are development builds and are not for data you cannot afford to lose.
+1. Install the daily build 20261208 or a later one from the [daily builds page](../daily/index.html), or wait for the next tagged release. Daily builds are development builds and are not for data you cannot afford to lose.
 2. Create your vault again. Vaults of an earlier format cannot be read and are not migrated.
 3. Tell us if you find a problem. Ordinary bugs go to the [issues page](https://github.com/janttsu/varsto/issues). For a security problem, please follow the [security policy](../docs/security-policy.html) and do not open a public issue.
 
