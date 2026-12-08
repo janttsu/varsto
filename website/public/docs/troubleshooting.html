@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Troubleshooting: getting the logs when Varsto hangs</h1>
-<p class="note">From <code>docs/troubleshooting.md</code> in the repository, rendered 2026-12-06. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>docs/troubleshooting.md</code> in the repository, rendered 2026-12-08. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <h2 id="getting-the-logs-when-varsto-hangs">Getting the logs when Varsto hangs</h2>
 <p>The logs are plain files in the Varsto home, so they can be got out even when the service, the window or the whole page is stuck. None of the ways below needs the Varsto service to answer, the passphrase, or a working interface. What goes out is only log files (already scrubbed of keys, passphrases and tokens when they were written) and a small <code>about.json</code>; never keys, vault files or the configuration secrets. The logs do hold file and folder names and device and storage names, so look through them before you send them to anyone.</p>
 <h3 id="android">Android</h3>

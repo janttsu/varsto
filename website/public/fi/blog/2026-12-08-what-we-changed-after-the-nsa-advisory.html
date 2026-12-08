@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mitä muutimme NSA:n tiedotteen ja hilapaperien jälkeen: Varsto</title>
+<meta name="description" content="Mitä joulukuun alussa julkaistiin, mikä on vahvistettua ja mikä ei, mitkä Varston osat nojasivat vain klassiseen kryptografiaan ja mitä päivittäiset koosteet nyt sisältävät.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Mitä muutimme NSA:n tiedotteen ja hilapaperien jälkeen: Varsto">
+<meta property="og:description" content="Mitä joulukuun alussa julkaistiin, mikä on vahvistettua ja mikä ei, mitkä Varston osat nojasivat vain klassiseen kryptografiaan ja mitä päivittäiset koosteet nyt sisältävät.">
+<meta property="og:url" content="https://varsto.net/fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fi_FI">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Mitä muutimme NSA:n tiedotteen ja hilapaperien jälkeen","description":"Mitä joulukuun alussa julkaistiin, mikä on vahvistettua ja mikä ei, mitkä Varston osat nojasivat vain klassiseen kryptografiaan ja mitä päivittäiset koosteet nyt sisältävät.","datePublished":"2026-12-08","url":"https://varsto.net/fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fi/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=c2d24e0110">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Siirry sisältöön</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha-ohjelmisto, ei tuotantodatalle.</strong> Virheet voivat hävittää dataa, tallennusmuoto voi muuttua ilman siirtotyökalua, eikä salausta ole vielä auditoitu. Pidä omat varmuuskopiosi ja varmista, että voit palauttaa niistä.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../fi/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <nav class="main" aria-label="Päävalikko">
+      <a href="../../fi/features/">Ominaisuudet</a>
+      <a href="../../fi/how-it-works/">Miten se toimii</a>
+      <a href="../../fi/compare/">Vertailu</a>
+      <a href="../../docs/">Dokumentaatio (en)</a>
+      <a href="../../fi/blog/" aria-current="page">Blogi</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Kieli">FI</summary>
+        <nav class="pop-body langs" aria-label="Kieli"><a href="../../blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="fi" lang="fi" aria-current="true">Suomi</a><a href="../../sv/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../fi/downloads/">Lataa</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Valikko"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Valikko"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/compare/">Vertailu</a><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/downloads/">Lataukset</a><a href="../../fi/blog/" aria-current="page">Blogi</a><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Mitä muutimme NSA:n tiedotteen ja hilapaperien jälkeen</h1><p class="note"><time datetime="2026-12-08">2026-12-08</time></p>
+<p>Joulukuun 2026 ensimmäisinä päivinä kryptografiasta tuli kaksi uutiskokonaisuutta. <a href="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">Aiemmassa kirjoituksessamme</a> kerroimme, miksi Varsto käyttää kvanttiturvallisia algoritmeja. Tämä kirjoitus kertoo, mitä löysimme tarkastellessamme muuta järjestelmää ja mitä muutimme. Muutokset ovat päivittäisessä koosteessa 20261208 ja sitä uudemmissa. Yksikään versiomerkitty julkaisu ei vielä sisällä niitä. Seuraava versiomerkitty julkaisu sisältää. Kyse on varotoimesta, ei reaktiosta tunnettuun murtoon.</p>
+<h2 id="mitä-julkaistiin">Mitä julkaistiin</h2>
+<ul>
+<li>Anthropic julkaisi 30. marraskuuta 2026 <a href="https://github.com/anthropics/formal-math/tree/main/lattices">neljä artikkelia hilaongelmista</a>. Ensimmäinen niistä kuvaa kvanttialgoritmin joihinkin rakenteellisten hilojen ongelmiin. Artikkelin otsikko kutsuu algoritmia "galaktiseksi". Julkaisuarkiston mukaan tulokset ovat asymptoottisia, eivätkä algoritmit ole käytännöllisiä ML-KEM:n ja ML-DSA:n parametrijoukoilla.</li>
+<li>Samana päivänä Cryptography Incident Review Group julkaisi <a href="https://cirg.org/statements/1/">ensimmäisen arvionsa</a> näistä tuloksista. Sen mukaan Anthropic kertoi, ettei se löytänyt parannusta klassisiin hyökkäyksiin yleisiä hilakryptojärjestelmiä vastaan. Se suosittelee jatkamaan siirtymää kvanttiturvalliseen salaukseen, valitsemaan korkeimman turvallisuustason, jota kukin sovellus pystyy tukemaan, käyttämään hybridejä, jotka perustuvat eri matematiikkaan, ja suunnittelemaan järjestelmät niin, että yksi menetelmä voidaan vaihtaa nopeasti.</li>
+<li>Yhdysvaltain kyberturvallisuuden kansallinen johtaja (ONCD), NSA ja CISA antoivat 2. joulukuuta 2026 <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">yhteisen lausunnon</a>. Sen mukaan yhdysvaltalaiset tekoälyyritykset ovat julkistaneet löytöjä, jotka vaikuttavat joidenkin käytössä olevien salausmenetelmien turvallisuuteen, ja viranomaisten arvion mukaan ne eivät aiheuta välitöntä ja laaja-alaista uhkaa. Lausunto ei nimeä yhtäkään algoritmia.</li>
+<li>NSA julkaisi myös <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">tiedotteen</a>. Emme voineet lukea itse asiakirjaa. Se, mitä sanomme siitä, perustuu kohtiin, jotka Filippo Valsorda lainaa alla linkitetyssä kirjoituksessaan. Niiden mukaan NSA kehottaa kansallisen turvallisuuden järjestelmien omistajia, ylläpitäjiä ja toimittajia nopeuttamaan siirtymää kvanttiturvalliseen kryptografiaan välittömästi.</li>
+<li>Mikään lukemamme ei nimeä tiivistepohjaisia allekirjoituksia eikä symmetrisiä perusosia, kuten XChaCha20-Poly1305, BLAKE3 ja Argon2id. Artikkelit koskevat hiloja, ja alla kuvattu tulkinta koskee elliptisiä käyriä.</li>
+</ul>
+<h2 id="mikä-ei-ole-vahvistettua">Mikä ei ole vahvistettua</h2>
+<p>Kryptografi Filippo Valsorda <a href="https://words.filippo.io/nsa-advisory/">tulkitsee tiedotteen</a> sanovan, että 256-bittiset elliptiset käyrät (P-256, X25519 ja Ed25519) ovat todennäköisesti murrettuja tai merkittävästi oletettua heikompia. Tämä on hänen oma päätelmänsä. Hän sanoo lukevansa rivien välistä. Hän perustaa sen luetteloon, jonka hän lainaa tiedotteesta: algoritmeihin, joita ylläpitäjien tulee etsiä hyväksymättöminä, kuuluvat EdDSA ja muut elliptiset käyrät kuin P-384 ja P-521. Yhteinen lausunto ei nimeä yhtäkään algoritmia, emmekä tiedä yhtäkään viranomaista, joka olisi vahvistanut hänen tulkintansa. Emme tiedä, onko hän oikeassa. Mainitsemme asian, koska siksi emme halunneet minkään Varston osan nojaavan pelkästään näihin käyriin.</p>
+<p>OpenSSH muutti 3. joulukuuta 2026 kehityshaarassaan kahta oletusarvoa. <code>ssh-keygen</code> luo nyt oletuksena ECDSA P-384 -avaimia Ed25519-avainten sijaan (<a href="https://github.com/openssh/openssh-portable/commit/5b63da24">commit 5b63da24</a>). ML-DSA-44:n ja Ed25519:n hybridi on nyt allekirjoitusalgoritmien oletusjärjestyksessä ensimmäisenä, ja sitä seuraa ECDSA P-384 (<a href="https://github.com/openssh/openssh-portable/commit/0b47a8f6">commit 0b47a8f6</a>). Commit-viestit eivät kerro syytä. Viittaamme niihin vain oletusarvojen muutoksena.</p>
+<h2 id="mitä-varstolla-jo-oli">Mitä Varstolla jo oli</h2>
+<p>Tallennettu data ja allekirjoitettu tietuejono vaativat jo valmiiksi sekä klassisen että kvanttiturvallisen algoritmin: Ed25519:n ja ML-DSA-65:n yhdessä sekä X25519:n ja ML-KEM-768:n yhdessä. Hyökkääjän piti murtaa molemmat. Tiettävästi mikään tallennettu data ei siis ole vaarassa kummassakaan tapauksessa.</p>
+<h2 id="mitä-löysimme">Mitä löysimme</h2>
+<p>Kävimme järjestelmän läpi kysymyksellä "mikä nojaa yhä pelkkiin klassisiin käyriin" ja löysimme viisi kohtaa:</p>
+<ul>
+<li>päivitysten allekirjoitukset</li>
+<li>vertaisyhteyksien (peer-to-peer) siirtokerros</li>
+<li>laiteparin muodostuksen avaintenvaihto</li>
+<li>löytämisviestit (discovery beacon)</li>
+<li>kohtaamispaikan (rendezvous) paikkojen omistajuus</li>
+</ul>
+<p>Mikään näistä ei sisällä tallennettuja tiedostoja. Ne ratkaisevat, voitko luottaa päivitykseen, vertaiseen tai uuteen laitteeseen, ja se riittää syyksi kohdella niitä samoin.</p>
+<h2 id="mitä-muutimme">Mitä muutimme</h2>
+<p>Kaikki alla oleva on yhdistetty päähaaraan ja sisältyy päivittäiseen koosteeseen 20261208 ja sitä uudempiin, ellei rivillä toisin sanota. Mikään vanha ei ole luettavissa. Holvit luodaan uudelleen, eikä aiemmasta formaatista ole siirtoa.</p>
+<ul>
+<li><strong>Päivitykset.</strong> Jokaisen julkaisun ja päivittäisen koosteen tarkistussummaluettelo vaatii kaksi allekirjoitusta: Ed25519-allekirjoituksen minisign-muodossa ja tiivistepohjaisen SLH-DSA-SHAKE-256s:n. <code>varsto update</code> ei asenna mitään, ellei molempia voida todentaa ohjelmaan sisäänrakennetuilla avaimilla. Julkaisuilla ja päivittäisillä koosteilla on eri avaimet. Android-sovelluksen päivittäjä tarkistaa myös molemmat allekirjoitukset. Näitä muutoksia vanhempi kooste tarkistaa yhä vain Ed25519:n, joten ensimmäistä päivitystä sellaisesta koosteesta suojaa yksi allekirjoitus.</li>
+<li><strong>Vertaisyhteydet.</strong> Laitteet puhuvat keskenään vain hybridiavaimenvaihdolla X25519 ja ML-KEM-1024, puhtaalla Rustilla ja ilman uutta natiiviriippuvuutta. Paluuta klassiseen avaimenvaihtoon ei ole. Lisäksi jokainen yhteys sidotaan laitteiden hybridiavaimiin: kumpikin osapuoli allekirjoittaa arvon, joka on yksilöllinen yhteydelle, eikä mitään luovuteta ennen kuin allekirjoitus on todennettu. Varastettu varmenneavain ei siis yksin riitä.</li>
+<li><strong>Suuremmat parametrit.</strong> Formaatti 4 käyttää ML-KEM-1024:ää ja ML-DSA-87:ää ML-KEM-768:n ja ML-DSA-65:n sijaan. Tämä noudattaa neuvoa valita korkein turvallisuustaso.</li>
+<li><strong>Algoritmimerkinnät.</strong> Jokainen allekirjoitus ja jokainen sinetöity avain nimeää algoritminsa, ja allekirjoitus kattaa nimen. Nykyisin lukija hyväksyy täsmälleen yhden joukon: Ed25519 ja ML-DSA-87 sekä X25519 ja ML-KEM-1024. Kaikki muu hylätään, myös pelkästään klassiset algoritmit ja formaatin 3 joukko.</li>
+<li><strong>Avainten uusiminen.</strong> Laite voi uusia avaimensa ja säilyttää identiteettinsä. Holvissa, jossa on muita laitteita, uusiminen lasketaan vasta, kun toinen laite on vahvistanut sen. Testattu on vain uusiminen samojen algoritmien uusiin avaimiin. Emme väitä, että tuleva algoritmin vaihto toimisi ilman laitteiden asettamista uudelleen.</li>
+<li><strong>Laiteparin muodostus.</strong> Laiteparin muodostus säilyttää koodiin perustuvan avaintenvaihdon (SPAKE2) ja lisää kertaluonteisen X25519:n ja ML-KEM-1024:n avaintenvaihdon. Liittyvä laite näyttää kuusi sanaa. Ne on kirjoitettava tarjoavalla laitteella ennen kuin se lähettää mitään.</li>
+<li><strong>Kohtaamispaikka.</strong> Paikan omistaa hybridiavain, Ed25519 ja ML-DSA-87. Kirjoittaminen ja poistaminen vaativat molemmat allekirjoitukset. Vanhemmat asiakkaat ja palvelimet eivät toimi sen kanssa.</li>
+<li><strong>Löytämisviestit.</strong> Niissä on symmetrinen MAC (avaimellinen BLAKE3) holviavaimesta johdetulla avaimella Ed25519-allekirjoituksen sijaan.</li>
+<li><strong>Salasanalauseet.</strong> Työpöytien ja palvelimien uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla ja kolmella kierroksella. Puhelimet käyttävät 64 MiB:ää, joka on myös pienin arvo, jonka Varsto hyväksyy.</li>
+<li><strong>Riippuvuudet.</strong> <code>ed25519-dalek</code> on nyt versio 3 ja <code>curve25519-dalek</code> versio 5.1. Tämä ratkaisee tietoturvatiedotteen <a href="https://rustsec.org/advisories/RUSTSEC-2026-0620.html">RUSTSEC-2026-0620</a>.</li>
+</ul>
+<h2 id="rehelliset-rajat">Rehelliset rajat</h2>
+<ul>
+<li>Jos Valsorda on oikeassa, kunkin hybridin klassinen puoli lisää vain vähän. Suoja nojaa silloin kvanttiturvalliseen puoleen: ML-KEM-1024:ään, ML-DSA-87:ään ja päivityksissä SLH-DSA:han.</li>
+<li>Käyttämiämme kvanttiturvallisia kirjastoja ei ole auditoitu itsenäisesti: RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 ja <code>slh-dsa</code> 0.2.0-rc.5. Kaksi kryptografisista riippuvuuksistamme on esiversioita: <code>slh-dsa</code> 0.2.0-rc.5 ja <code>spake2</code> 0.5.0-pre.0, jota laiteparin muodostus käyttää.</li>
+<li>Varsto itse on alpha-ohjelmisto. Varstoa ei ole auditoinut ulkopuolinen taho.</li>
+<li>Symmetrinen kryptografia on ennallaan: XChaCha20-Poly1305, BLAKE3 ja Argon2id.</li>
+<li>Avainten uusiminen ei ole palautumista varastetusta avaimesta. Varas, jolla on nykyinen avain, voi uusia avaimet ensin. Korjaus on poistaa laite. Holvilla, jossa on vain yksi laite, ei ole toista laitetta vahvistamassa uusimista, joten vahvistus ei suojaa sitä.</li>
+<li>Vertaisyhteyksien avaimenvaihto käyttää yksityistä TLS-koodipistettä. Se ei ole standardiryhmä, ja vain Varston laitteet puhuvat sitä.</li>
+<li>HTTPS-yhteyksissä tallennuspalveluihin ja kohtaamispaikkapalveluun Varsto tarjoaa ensin standardia hybridiryhmää X25519MLKEM768. Jos palvelin ei tue sitä, yhteys palaa klassiseen avaimenvaihtoon. Tiedostojen sisältö salataan ennen kuin se poistuu laitteeltasi, mutta itse yhteys on vain niin vahva kuin palvelin sallii.</li>
+<li>Kukaan ei voi sanoa, mitä matematiikka löytää kymmenen vuoden päästä. Tämä muutos vähentää riippuvuuttamme yksittäisestä oletuksesta. Se ei ole takuu.</li>
+</ul>
+<h2 id="mitä-voit-tehdä">Mitä voit tehdä</h2>
+<ol type="1">
+<li>Asenna päivittäinen kooste 20261208 tai uudempi <a href="../daily/index.html">päivittäisten koosteiden sivulta</a> tai odota seuraavaa versiomerkittyä julkaisua. Päivittäiset koosteet ovat kehitysversioita, eivätkä ne sovi tiedoille, joita et voi menettää.</li>
+<li>Luo holvisi uudelleen. Aiempien formaattien holveja ei voi lukea, eikä niitä siirretä.</li>
+<li>Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat <a href="https://github.com/janttsu/varsto/issues">issues-sivulle</a>. Tietoturvaongelmissa noudata <a href="../../docs/security-policy.html">tietoturvakäytäntöä</a> äläkä avaa julkista issuea.</li>
+</ol>
+<p>Seuraamme jatkossakin tiedotetta, artikkelien arviointia ja NISTin suosituksia, ja kirjoitamme uudelleen, jos neuvo muuttuu.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
+    <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
+    <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
+    <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
+    <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
+    <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

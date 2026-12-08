@@ -21,7 +21,7 @@ description: Compilaciones de desarrollo de Varsto a partir de la rama principal
     <h2>Verifica</h2>
     <p>Pon <a href="{{P}}daily/latest/SHA256SUMS">SHA256SUMS</a> junto a los archivos que descargaste (los nombres de archivo son los estables de la tabla) y ejecuta</p>
     <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
-    <p>Omite <code>--ignore-missing</code> si descargaste todos los archivos. La lista está firmada con la clave diaria aparte (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, formato minisign; la clave es <a href="{{P}}daily-key.pub">daily-key.pub</a>), que es lo que comprueba <code>varsto update --daily</code>. Además de decirte que una descarga está completa e íntegra, la firma muestra que la lista salió de la compilación propia del proyecto.</p>
+    <p>Omite <code>--ignore-missing</code> si descargaste todos los archivos. La lista está firmada con la clave diaria aparte (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, formato minisign; la clave es <a href="{{P}}daily-key.pub">daily-key.pub</a>) y con una segunda firma basada en hashes, SLH-DSA-SHAKE-256s (<a href="{{P}}daily/latest/SHA256SUMS.slh">SHA256SUMS.slh</a>), que es lo que comprueba <code>varsto update --daily</code>. Además de decirte que una descarga está completa e íntegra, la firma muestra que la lista salió de la compilación propia del proyecto.</p>
     <h2>Qué incluye</h2>
     {{DAILY_INCLUDED}}
     <h2>Lagunas conocidas</h2>

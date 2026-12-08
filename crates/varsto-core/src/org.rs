@@ -85,7 +85,7 @@ pub fn seq_from_name(name: &str) -> Option<u32> {
 // ----- root key -----------------------------------------------------------------
 
 /// The organization's root signing key, derived from a 32-byte root secret
-/// (the 24 words): Ed25519 and ML-DSA-65 seeds, each from its own purpose.
+/// (the 24 words): Ed25519 and ML-DSA-87 seeds, each from its own purpose.
 pub fn root_signer(root: &SecretKey) -> SigningKey {
     let ed = root.derive("org-root-ed25519", &[]);
     let pq = root.derive("org-root-ml-dsa", &[]);
