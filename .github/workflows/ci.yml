@@ -101,6 +101,9 @@ jobs:
           file "$bin"; "$bin" --version
           echo "VARSTO_BIN=$bin" >> "$GITHUB_ENV"
       - name: Demo vault (invented user aino)
+        env:
+          # Debug lines (api requests, thumbnails not available now) for the demo services.
+          DEMO_SERVICE_LOG: debug
         run: |
           sudo mkdir -p /home/aino && sudo chown "$USER" /home/aino
           python3 -m pip install --quiet --break-system-packages playwright pillow
@@ -135,6 +138,12 @@ jobs:
             [ -f "$f" ] || continue
             echo "::group::$(basename "$f") (last 300 lines)"
             tail -n 300 "$f" || true
+            echo "::endgroup::"
+          done
+          for f in /home/aino/.varsto/logs/* /home/aino/.varsto-phone/logs/*; do
+            [ -f "$f" ] || continue
+            echo "::group::$f (last 400 lines)"
+            tail -n 400 "$f" || true
             echo "::endgroup::"
           done
       - name: Stop the demo
