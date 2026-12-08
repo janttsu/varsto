@@ -58,6 +58,20 @@ impl ScrubOptions {
     }
 }
 
+/// The service's run stops between batches when the conditions stop
+/// allowing checks (`conditions::CheckGate`): once, with the reason, in the
+/// report.
+fn stopped_by_conditions(report: &mut ScrubReport) -> bool {
+    let Some(why) = crate::conditions::check_stop_reason() else {
+        return false;
+    };
+    let note = format!("stopped ({}); the next run goes on", why.describe());
+    if !report.skipped.contains(&note) {
+        report.skipped.push(note);
+    }
+    true
+}
+
 /// What re-hashing one local file found.
 enum FileCheck {
     Intact(u64),
@@ -482,11 +496,15 @@ impl Engine {
         report.corrupt.extend(out.report.corrupt);
         report.skipped.extend(out.report.skipped);
         report.targets.extend(out.report.targets);
+        stopped_by_conditions(report);
         // Pools: each attached disk is a target of its own; a disk that is
         // away waits, and one not seen within the period is reported.
         // A disk holds packs (`crate::packs`): a pack is checked against its
         // id, and a bad pack no other disk holds goes to the repair queue.
         for spec in pools {
+            if stopped_by_conditions(report) {
+                break;
+            }
             let pool = match self.open_pool(&spec) {
                 Ok(p) => p,
                 Err(e) => {
@@ -498,6 +516,9 @@ impl Engine {
             };
             let pool_name = spec.name().to_string();
             for d in pool.statuses() {
+                if stopped_by_conditions(report) {
+                    break;
+                }
                 if !d.attached {
                     if d.objects > 0 {
                         report.offline += d.objects;
@@ -544,7 +565,7 @@ impl Engine {
                 let jobs = picks_to_jobs(&plan.picks, &items);
                 let mut failed: Option<anyhow::Error> = None;
                 let pool_ref = &pool;
-                parverify::run_ordered(
+                let handed = parverify::run_ordered(
                     &jobs,
                     &[lane],
                     |&i| pool_ref.read_on_disk(&d.disk_id, &items[i].0),
@@ -620,6 +641,8 @@ impl Engine {
                 if let Some(e) = failed {
                     return Err(e);
                 }
+                // Stopped before the end: the pass is not over.
+                done &= handed == jobs.len();
                 sweep.advance(now, last, tr.checked, done);
                 tr.pass_done = done;
                 tr.left_in_pass = plan.remaining - tr.checked;
@@ -647,6 +670,9 @@ impl Engine {
     ) -> Result<()> {
         let schedule = self.config.scrub.clone();
         for (rec, mount) in self.folders() {
+            if stopped_by_conditions(report) {
+                break;
+            }
             let Some(root) = mount else { continue };
             if self.mount_is_encrypted(&rec.folder_id) || !self.state_path(&rec.folder_id).exists()
             {
@@ -737,7 +763,7 @@ impl Engine {
             let rules = self.local_rules(&root);
             let names = state.local_names.clone();
             let names_ref = &names;
-            parverify::run_ordered(
+            let handed = parverify::run_ordered(
                 &jobs,
                 &[lane],
                 |(path, _, entry)| {
@@ -830,9 +856,11 @@ impl Engine {
             if changed {
                 self.save_state(&rec.folder_id, &state)?;
             }
+            // Stopped before the end: the pass is not over.
+            let finished = plan.finishes_pass && handed == jobs.len();
             let sweep = st.sweeps.entry(target).or_default();
-            sweep.advance(now, last.as_deref(), tr.checked, plan.finishes_pass);
-            tr.pass_done = plan.finishes_pass;
+            sweep.advance(now, last.as_deref(), tr.checked, finished);
+            tr.pass_done = finished;
             tr.left_in_pass = plan.remaining - tr.checked;
             report.files_checked += tr.checked;
             report.file_bytes += tr.bytes;
@@ -995,7 +1023,7 @@ impl Engine {
         );
         let jobs = picks_to_jobs(&plan.picks, &items);
         let root_ref = &root;
-        parverify::run_ordered(
+        let handed = parverify::run_ordered(
             &jobs,
             &[lane],
             |&i| {
@@ -1032,8 +1060,10 @@ impl Engine {
                 true
             },
         );
-        sweep.advance(now, last, tr.checked, plan.finishes_pass);
-        tr.pass_done = plan.finishes_pass;
+        // Stopped before the end: the pass is not over.
+        let finished = plan.finishes_pass && handed == jobs.len();
+        sweep.advance(now, last, tr.checked, finished);
+        tr.pass_done = finished;
         tr.left_in_pass = plan.remaining - tr.checked;
         report.cache_checked += tr.checked;
         report.object_bytes += tr.bytes;

@@ -320,7 +320,7 @@ impl Engine {
 
         // 1. Bring the folder up to date under its old key, every file here.
         let id = old_id.to_string();
-        self.pull(&id)?;
+        crate::yielding::holding(|| self.pull(&id))?;
         let new_bin = members3::bin(new_id)?;
         if self
             .f3
@@ -336,7 +336,7 @@ impl Engine {
                 rec.name
             );
         }
-        self.push(&id)?;
+        crate::yielding::holding(|| self.push(&id))?;
         let (rec, root) = self.resolve_folder(&id)?;
         let state = self.load_state(&old_id)?;
         if !state.pending_remote.is_empty() {
@@ -471,7 +471,7 @@ impl Engine {
             ),
         );
         let new_name = new_id.to_string();
-        let pushed = self.push(&new_name)?;
+        let pushed = crate::yielding::holding(|| self.push(&new_name))?;
         report.chunks_uploaded = pushed.chunks_uploaded;
         report.bytes_uploaded = pushed.bytes_uploaded;
         for p in &fetched {

@@ -49,6 +49,8 @@ pub struct ServiceState {
     /// Storage format 3: folder requests already announced to the page
     /// (`folder.request`), as `<folder>/<device>/<words>`.
     pub seen_requests: std::collections::BTreeSet<String>,
+    /// Storage requests (`varsto storage requests`) already notified.
+    pub seen_storage_requests: std::collections::BTreeSet<String>,
     /// When a push message about new files in a folder was sent last.
     pub files_new_pushed: std::collections::BTreeMap<String, Instant>,
     pub running: bool,
@@ -339,6 +341,33 @@ impl ServiceState {
                 self.seen_requests = now;
             }
             Err(e) => log::debug!("folder requests not checked: {e:#}"),
+        }
+    }
+
+    /// Tell a person about requests for a storage that wait for this
+    /// device (`storage.request` is published by the core at the sync; this
+    /// adds the notification). Only reads: approving needs the six words
+    /// confirmed at a page or at the command line.
+    pub fn watch_storage_requests(&mut self, engine: &mut Engine) {
+        match engine.storage_share_overview(false) {
+            Ok(o) => {
+                let mut now = std::collections::BTreeSet::new();
+                for r in o.requests.iter().filter(|r| r.direction == "incoming") {
+                    if !self.seen_storage_requests.contains(&r.id) {
+                        notify(
+                            Category::Requests,
+                            "Varsto storage request",
+                            &format!(
+                                "{} asks for the credentials of {}",
+                                r.device_name, r.storage
+                            ),
+                        );
+                    }
+                    now.insert(r.id.clone());
+                }
+                self.seen_storage_requests = now;
+            }
+            Err(e) => log::debug!("storage requests not checked: {e:#}"),
         }
     }
 
@@ -1568,7 +1597,13 @@ impl P2p {
         ));
         let republish = Arc::new(std::sync::atomic::AtomicBool::new(false));
         if let Some(node) = &quic {
-            Self::spawn_nat_thread(node.clone(), cfg.clone(), nat.clone(), stop.clone());
+            Self::spawn_nat_thread(
+                node.clone(),
+                cfg.clone(),
+                records.clone(),
+                nat.clone(),
+                stop.clone(),
+            );
             Self::spawn_relay_thread(
                 node.clone(),
                 records.clone(),
@@ -1943,10 +1978,13 @@ impl P2p {
     }
 
     /// STUN at start and every ten minutes, then ask our own public address
-    /// whether it leads back to us.
+    /// whether it leads back to us. Not when that address is one another
+    /// device of the vault announces (a full-tunnel VPN into its network):
+    /// the probe would only meet that device.
     fn spawn_nat_thread(
         node: Arc<varsto_core::p2p::quic::Node>,
         cfg: varsto_core::vault::P2pConfig,
+        records: Arc<Mutex<Vec<varsto_core::p2p::v3::PeerBody>>>,
         nat: Arc<Mutex<NatInfo>>,
         stop: Arc<std::sync::atomic::AtomicBool>,
     ) {
@@ -1956,8 +1994,17 @@ impl P2p {
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
                     let probe = node.stun(&cfg.stun, Duration::from_millis(1500));
                     let last_probe = Instant::now();
+                    let peers = records.lock().unwrap().clone();
                     let reachable = !cfg.public_addrs.is_empty()
-                        || probe.public_addrs().iter().any(|a| node.probe_self(*a));
+                        || probe.public_addrs().iter().any(|a| {
+                            if varsto_core::p2p::public_addr_is_a_peers(*a, &peers) {
+                                log::debug!(
+                                    "self-probe {a} skipped: another device of the vault announces that address (a VPN into its network)"
+                                );
+                                return false;
+                            }
+                            node.probe_self(*a)
+                        });
                     log::debug!(
                         "stun {:?} nat {} reachable {reachable}",
                         probe.mapped,
@@ -2003,7 +2050,20 @@ impl P2p {
                     varsto_core::ids::DeviceId,
                     (Instant, Duration),
                 > = Default::default();
+                // Relays warned about since their last success: one warning
+                // per relay per outage, debug lines between.
+                let mut warned: std::collections::BTreeSet<varsto_core::ids::DeviceId> =
+                    Default::default();
+                // Another local address means another network: demoted relay
+                // addresses and waits from the old one end.
+                let mut local = varsto_core::p2p::local_ipv4_addrs();
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let current = varsto_core::p2p::local_ipv4_addrs();
+                    if current != local {
+                        local = current;
+                        node.network_changed();
+                        backoff.clear();
+                    }
                     let info = nat.lock().unwrap().clone();
                     let relays: Vec<varsto_core::p2p::PeerInfo> = records
                         .lock()
@@ -2026,6 +2086,7 @@ impl P2p {
                                 Ok(()) => {
                                     println!("Varsto p2p: registered with relay {}", r.name);
                                     backoff.remove(&r.device);
+                                    warned.remove(&r.device);
                                     republish.store(true, std::sync::atomic::Ordering::Relaxed);
                                 }
                                 Err(e) => {
@@ -2033,11 +2094,23 @@ impl P2p {
                                         .get(&r.device)
                                         .map(|(_, w)| *w)
                                         .unwrap_or(RELAY_RETRY_MIN);
-                                    log::warn!(
-                                        "relay registration with {} failed: {e:#}; next try in {} s",
-                                        r.name,
-                                        wait.as_secs()
+                                    let text = format!("{e:#}");
+                                    let resting = text.contains(
+                                        varsto_core::p2p::quic::RELAY_ADDRS_RESTING,
                                     );
+                                    if !resting && warned.insert(r.device.clone()) {
+                                        log::warn!(
+                                            "relay registration with {} failed: {text}; next try in {} s",
+                                            r.name,
+                                            wait.as_secs()
+                                        );
+                                    } else {
+                                        log::debug!(
+                                            "relay registration with {} failed: {text}; next try in {} s",
+                                            r.name,
+                                            wait.as_secs()
+                                        );
+                                    }
                                     backoff.insert(
                                         r.device.clone(),
                                         (
@@ -2604,6 +2677,9 @@ pub fn run(opts: Options) -> Result<()> {
     if opts.open_browser {
         desktop::open_in_browser(&format!("{url}?boot={}", desktop::mint_boot_code()));
     }
+    // A long sync, push or pull lets a waiting request have the engine
+    // between files (`varsto_core::yielding`, `sync_handing_over`).
+    varsto_core::yielding::set_probe(Some(Arc::new(desktop::others_waiting)));
     let http_state = state.clone();
     let server = Arc::new(server);
     let http_server = server.clone();
@@ -2615,6 +2691,9 @@ pub fn run(opts: Options) -> Result<()> {
     // is the only way in.
     {
         let restart_state = state.clone();
+        if crate::apk_update::enabled() {
+            crate::apk_update::spawn_periodic(opts.home.clone());
+        }
         crate::update::spawn_auto_update(
             opts.home.clone(),
             |title: &str, body: &str| notify(Category::Updates, title, body),
@@ -2638,6 +2717,8 @@ pub fn run(opts: Options) -> Result<()> {
     // Torrent and YouTube jobs move on between syncs too, and pages hear
     // of every change of the import list.
     crate::import_jobs::spawn_driver(state.clone(), activity_stop.clone());
+    // Letters to other users: delivery and pickup on the rendezvous cycle.
+    crate::letters_service::spawn_worker(state.clone(), opts.home.clone(), activity_stop.clone());
 
     // File watcher: sends a signal on any change under an attached folder.
     let (tx, rx) = mpsc::channel::<PathBuf>();
@@ -2904,6 +2985,9 @@ pub fn run(opts: Options) -> Result<()> {
                 }
             }
         }
+        // A phone that stopped posting may have lost the network the service
+        // is bound to: let go of it (the posted conditions are stale then).
+        varsto_core::netbind::release_if_unheard(conditions.view().stale);
         if conditions.take_round_due() {
             state.lock().unwrap().service.sync_requested = true;
         }
@@ -3067,46 +3151,47 @@ pub fn run(opts: Options) -> Result<()> {
             };
             let started = Instant::now();
             varsto_core::events::publish("sync.started", json!({ "reason": why }));
-            let result = st.engine.as_mut().map(|e| {
-                // A file watcher names the folders that changed. An interval
-                // or an explicit request still syncs every folder.
-                let only_files = due_change && !requested && !due_timer;
-                if !only_files || dirty_paths.is_empty() {
-                    return e.sync(None);
-                }
-                let mounts: Vec<(String, PathBuf)> = e
-                    .folders()
-                    .into_iter()
-                    .filter_map(|(r, m)| m.map(|p| (r.name.clone(), p)))
-                    .collect();
-                let mut ids: Vec<String> = Vec::new();
-                for path in &dirty_paths {
-                    let mut best: Option<(usize, String)> = None;
-                    for (name, root) in &mounts {
-                        if path.starts_with(root) {
-                            let n = root.as_os_str().len();
-                            if best.as_ref().map(|(len, _)| n > *len).unwrap_or(true) {
-                                best = Some((n, name.clone()));
+            // The records the sync reads are kept until the upkeep after it
+            // is done (`round_records`): each is asked of a storage once.
+            if let Some(e) = st.engine.as_ref() {
+                e.begin_records_round();
+            }
+            // A file watcher names the folders that changed. An interval
+            // or an explicit request still syncs every folder.
+            let only_files = due_change && !requested && !due_timer;
+            let only: Option<Vec<String>> = match st.engine.as_ref() {
+                Some(e) if only_files && !dirty_paths.is_empty() => {
+                    let mounts: Vec<(String, PathBuf)> = e
+                        .folders()
+                        .into_iter()
+                        .filter_map(|(r, m)| m.map(|p| (r.name.clone(), p)))
+                        .collect();
+                    let mut ids: Vec<String> = Vec::new();
+                    for path in &dirty_paths {
+                        let mut best: Option<(usize, String)> = None;
+                        for (name, root) in &mounts {
+                            if path.starts_with(root) {
+                                let n = root.as_os_str().len();
+                                if best.as_ref().map(|(len, _)| n > *len).unwrap_or(true) {
+                                    best = Some((n, name.clone()));
+                                }
+                            }
+                        }
+                        if let Some((_, name)) = best {
+                            if !ids.iter().any(|id| id == &name) {
+                                ids.push(name);
                             }
                         }
                     }
-                    if let Some((_, name)) = best {
-                        if !ids.iter().any(|id| id == &name) {
-                            ids.push(name);
-                        }
-                    }
+                    dirty_paths.clear();
+                    (!ids.is_empty() && ids.len() != mounts.len()).then_some(ids)
                 }
-                dirty_paths.clear();
-                if ids.is_empty() || ids.len() == mounts.len() {
-                    e.sync(None)
-                } else {
-                    let mut all = Vec::new();
-                    for name in &ids {
-                        all.extend(e.sync(Some(name))?);
-                    }
-                    Ok(all)
-                }
-            });
+                _ => None,
+            };
+            // The sync lets waiting requests have the engine between its
+            // parts (`sync_handing_over`).
+            let (back, result) = sync_handing_over(st, only);
+            st = back;
             if let Some(Ok(reports)) = &result {
                 {
                     let (pulled, pushed) = reports.iter().fold((0, 0), |(a, b), (pl, ps)| {
@@ -3181,6 +3266,9 @@ pub fn run(opts: Options) -> Result<()> {
                     }
                 }
                 None => {}
+            }
+            if let Some(e) = st.engine.as_ref() {
+                e.end_records_round();
             }
             st.service.folders_changed = true; // folders may have arrived from other devices
             next_sync = Instant::now() + Duration::from_secs(interval);
@@ -3388,6 +3476,7 @@ const UPKEEP_STEPS: &[Upkeep] = &[
     always("import requests", |s, e| s.import_requests_if_due(e)),
     always("disk suggestions", |s, e| s.suggest_disks(e)),
     full("folder requests", |s, e| s.watch_folder_requests(e)),
+    full("storage requests", |s, e| s.watch_storage_requests(e)),
     full("device details", |s, e| {
         if let Err(err) = e.publish_device_details(s.last_sync_utc) {
             log::info!("device details not published: {err:#}");
@@ -3405,6 +3494,100 @@ fn upkeep_steps(failed: bool) -> impl Iterator<Item = &'static Upkeep> {
             u.after_sync
         }
     })
+}
+
+/// Every folder's pull and push report of a sync round.
+type RoundReports = Vec<(
+    varsto_core::engine::PullReport,
+    varsto_core::engine::PushReport,
+)>;
+
+/// Sync every folder (or the folders named in `only`) on the engine out of
+/// the state. When a request waits for the engine (a phone's upload, a
+/// file being opened, a button in the interface), the sync stops at its
+/// next safe point (`varsto_core::yielding`), the engine is handed back for
+/// a moment so the request gets it first ([`desktop::requeue`]), and the
+/// sync goes on where it stopped. The parts make one round: one result
+/// with every part's reports. `None` when the vault is locked.
+fn sync_handing_over(
+    mut st: desktop::Work<'_>,
+    only: Option<Vec<String>>,
+) -> (desktop::Work<'_>, Option<Result<RoundReports>>) {
+    let targets: Vec<Option<String>> = match only {
+        None => vec![None],
+        Some(names) => names.into_iter().map(Some).collect(),
+    };
+    let mut all = Vec::new();
+    let mut started = false;
+    let mut parts = 0u32;
+    for target in targets {
+        let mut cursor = varsto_core::engine::SyncCursor::default();
+        loop {
+            let Some(e) = st.engine.as_mut() else {
+                // Locked while a request had the engine: what was synced
+                // so far is the round.
+                return (st, started.then_some(Ok(all)));
+            };
+            started = true;
+            let part = e.sync_part(target.as_deref(), &mut cursor);
+            // This round goes on by itself; nothing more to ask for.
+            varsto_core::yielding::take_left_work();
+            match part {
+                Ok(part) => {
+                    add_part(&mut all, part.reports);
+                    if !part.more {
+                        break;
+                    }
+                }
+                // A later part failed as a whole (no storage, say): the
+                // parts before it still count, unless the device was
+                // removed (the caller wipes it).
+                Err(err)
+                    if !all.is_empty()
+                        && err
+                            .downcast_ref::<varsto_core::engine::DeviceRemoved>()
+                            .is_none() =>
+                {
+                    log::warn!("sync stopped after {} folders: {err:#}", all.len());
+                    st.service.last_error = Some(format!("{err:#}"));
+                    return (st, Some(Ok(all)));
+                }
+                Err(err) => return (st, Some(Err(err))),
+            }
+            parts += 1;
+            let handed = Instant::now();
+            st = desktop::requeue(st, "sync");
+            log::debug!(
+                part = parts,
+                ms = handed.elapsed().as_millis() as u64;
+                "sync handed the engine to a waiting request and goes on"
+            );
+            if st.service.paused {
+                // Paused meanwhile: the rest waits for the next round.
+                return (st, Some(Ok(all)));
+            }
+        }
+    }
+    (st, started.then_some(Ok(all)))
+}
+
+/// Add the reports of one part of a round. A folder that stopped early in
+/// an earlier part and is reported again counts what waits (held by the
+/// device's conditions) once, as of its latest report.
+fn add_part(all: &mut RoundReports, part: RoundReports) {
+    for (pl, ps) in &part {
+        for (old_pl, old_ps) in all.iter_mut() {
+            if old_pl.folder == pl.folder {
+                old_pl.held_by_conditions = 0;
+                old_pl.held_for = None;
+            }
+            if old_ps.folder == ps.folder {
+                old_ps.held_by_conditions = 0;
+                old_ps.held_for = None;
+            }
+        }
+    }
+    all.extend(part);
 }
 
 /// Run the upkeep steps on the engine out of the state; between them the
@@ -3428,7 +3611,16 @@ fn run_upkeep(mut st: desktop::Work<'_>, failed: bool) -> desktop::Work<'_> {
                 st.service.waiting.reason.get_or_insert(r);
                 continue;
             }
+            // Checks the service starts stop between batches when the charger
+            // goes or the network turns costly, not only at their start.
+            let _gate = (upkeep_class(step.name) == varsto_core::conditions::WorkClass::Check)
+                .then(|| e.conditions().gate_checks());
             (step.run)(&mut st.service, e);
+            // A push or pull of the step stopped early for a request
+            // (`varsto_core::yielding`): the next round finishes it.
+            if varsto_core::yielding::take_left_work() {
+                st.service.request_sync();
+            }
         }
     }
     desktop::requeue(st, "upkeep")

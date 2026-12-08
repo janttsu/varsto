@@ -71,6 +71,7 @@
     <button type="button" class="nav-item" data-nav="overview" aria-current="page"><svg class="icon"><use href="#i-overview"/></svg><span>Overview</span></button>
     <button type="button" class="nav-item" data-nav="files"><svg class="icon"><use href="#i-files"/></svg><span>Files</span></button>
     <button type="button" class="nav-item" data-nav="letters"><svg class="icon"><use href="#i-bell"/></svg><span>Letters</span><span class="nav-count hidden" data-letter-count data-no-i18n></span></button>
+    <button type="button" class="nav-item" data-nav="contacts"><svg class="icon"><use href="#i-peers"/></svg><span>Contacts</span><span class="nav-count hidden" data-contact-count data-no-i18n></span></button>
     <ul id="foldertree" class="tree" aria-label="Folders"></ul>
     <button type="button" class="nav-item tree-add" id="treeadd"><svg class="icon"><use href="#i-plus"/></svg><span>Add folder</span></button>
     <button type="button" class="nav-item" data-nav="shared"><svg class="icon"><use href="#i-sharing"/></svg><span>Shared</span></button>
@@ -533,9 +534,15 @@
 
     <!-- Storages -->
     <div class="page hidden" data-page="storages">
+      <div class="card hidden" id="sharecard">
+        <h2 class="card-title">Storage requests</h2>
+        <p class="muted small">A device that asks for a storage shows six words on its own screen. Send credentials only after reading those words there and typing them here; nothing is sent without that.</p>
+        <div id="sharelist"></div>
+      </div>
       <div class="card">
         <h2 class="card-title">Storages</h2>
         <p class="muted small">Encrypted objects are written to every storage. Varsto never sends a key anywhere; a storage sees only sealed blocks.</p>
+        <div id="rotatebanner" class="notice warn hidden">A removed device may still hold the credentials of the storages marked below. Replace them at the storage provider, then confirm here.</div>
         <ul id="storages" class="list"></ul>
         <div class="empty-state busy-placeholder" role="status"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">Varsto is busy</p><p class="muted">Varsto is busy fetching changes; the list appears in a moment.</p></div>
         <div id="storages-empty" class="empty-state hidden"><div class="empty-icon"><svg class="icon"><use href="#i-storages"/></svg></div><p class="empty-title">No storage yet</p><p class="muted">Add a folder, an S3 bucket, an rclone remote or a pool of removable disks below.</p></div>
@@ -737,6 +744,7 @@
           <details data-kinds="gopro" class="ij-advanced">
             <summary>Advanced</summary>
             <label>Camera address <input name="gopro_base_url" id="import-gopro-base" placeholder="http://10.5.5.9:8080" autocomplete="off"><span class="hint muted">only if the camera is not at its usual address</span></label>
+            <label class="ij-local-only">Folder with files already copied from this camera <input name="already_in" id="import-gopro-already" placeholder="/storage/emulated/0/Download/100GOPRO" autocomplete="off"><span class="hint muted">files in it that are the camera's files are used instead of downloaded again; the folder is only read</span></label>
             <label class="inline"><input type="checkbox" name="include_lrv"> Also copy the low-resolution videos (.LRV)</label>
             <label class="inline"><input type="checkbox" name="mobile_data"> Upload over mobile data for this import</label>
             <label class="inline"><input type="checkbox" name="delete_after"> Delete the files from the camera once everything is stored and checked</label>
@@ -919,6 +927,72 @@
             <p id="letternote" class="muted small" role="status"></p>
           </div>
         </section>
+      </div>
+    </div>
+
+    <!-- Contacts: people who share nothing with you, and letters to them (spec 93) -->
+    <div class="page hidden" data-page="contacts">
+      <div class="card">
+        <h2 class="card-title"><svg class="icon accent"><use href="#i-peers"/></svg>Your contact card</h2>
+        <p class="muted small">Give this code to someone who should be able to write to you, and read the six words out to them over a call or in person. They compare the words with what their Varsto shows.</p>
+        <label for="cc-name">Name on the card</label>
+        <div class="actions"><input id="cc-name" type="text" maxlength="64"><button id="cc-save" type="button" class="secondary">Save name</button></div>
+        <textarea id="cc-code" readonly rows="3" class="mono-box" data-no-i18n></textarea>
+        <p id="cc-words" class="pair-words" data-no-i18n></p>
+        <p id="cc-error" class="bad small hidden"></p>
+        <div id="cc-qr" class="qr-box hidden"></div>
+        <div class="actions"><button id="cc-copy" type="button">Copy code</button></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Add a contact</h2>
+        <div class="actions"><input id="ct-code" type="text" placeholder="Paste the contact code you were given" autocomplete="off"><button id="ct-add" type="button">Add contact</button></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Contacts</h2>
+        <p id="ct-none" class="muted hidden">No contacts yet. Add one with their contact code.</p>
+        <ul id="ct-list" class="list"></ul>
+      </div>
+      <div class="card" id="ct-quarcard">
+        <h2 class="card-title">Waiting for your approval</h2>
+        <p class="muted small">Someone who is not in your contacts wrote to you. Nothing from them is shown as trusted until you accept it.</p>
+        <p id="ct-quarnone" class="muted hidden">Nothing is waiting.</p>
+        <ul id="ct-quar" class="list"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Write a letter</h2>
+        <label for="lt-to">To</label>
+        <select id="lt-to"></select>
+        <div class="actions" role="radiogroup">
+          <label><input type="radio" name="lt-format" value="plain" checked> Plain text</label>
+          <label><input type="radio" name="lt-format" value="rich"> Formatted text</label>
+        </div>
+        <textarea id="lt-plain" rows="5" placeholder="Write a letter"></textarea>
+        <div id="lt-richbox" class="hidden">
+          <div class="actions rich-bar">
+            <button type="button" class="secondary" data-cmd="bold">Bold</button>
+            <button type="button" class="secondary" data-cmd="italic">Italic</button>
+            <button type="button" class="secondary" data-cmd="formatBlock:H2">Heading</button>
+            <button type="button" class="secondary" data-cmd="insertUnorderedList">List</button>
+            <button type="button" class="secondary" data-cmd="formatBlock:BLOCKQUOTE">Quote</button>
+            <button type="button" class="secondary" data-cmd="createLink">Link</button>
+          </div>
+          <div id="lt-rich" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Write a letter"></div>
+        </div>
+        <div class="actions"><button id="lt-send" type="button">Send letter</button></div>
+        <p id="lt-note" class="muted small" role="status"></p>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Letters with contacts</h2>
+        <p id="lt-none" class="muted hidden">No letters with contacts yet.</p>
+        <ul id="lt-list" class="list"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Who can write to you</h2>
+        <select id="lt-policy" aria-label="Who can write to you">
+          <option value="contacts">Contacts only, and strangers wait for your approval</option>
+          <option value="quarantine">Everyone waits for your approval</option>
+          <option value="nobody">Nobody</option>
+        </select>
       </div>
     </div>
 
@@ -1109,7 +1183,21 @@
         <div class="card">
           <h2 class="card-title">Service</h2>
           <p class="muted small">The background service watches your folders and serves this interface on this computer only. Quitting stops syncing until Varsto is started again.</p>
-          <label class="inline"><input id="auto-update" type="checkbox"> Check for updates every day</label>
+          <div id="update-android" class="hidden">
+            <h3 class="card-title">Updates</h3>
+            <label class="inline">Update channel
+              <select id="update-channel"><option value="release">Release</option><option value="daily">Daily</option></select>
+            </label>
+            <p class="muted small">Release: the tested versions, checked every six hours.</p>
+            <p class="muted small">Daily: the newest test builds, checked every half hour. They may be unstable.</p>
+            <dl class="small" id="update-lines"></dl>
+            <p class="small" id="update-state"></p>
+            <div class="actions">
+              <button id="update-check" type="button" class="secondary">Check now</button>
+              <button id="update-go" type="button" class="hidden">Install update</button>
+            </div>
+          </div>
+          <label class="inline"><input id="auto-update" type="checkbox"> <span id="auto-update-label">Check for updates every day</span></label>
           <p class="muted small" id="auto-update-note">Where Varsto can install a new version by itself (Windows) it does, after checking the Varsto release signature; elsewhere it tells you.</p>
           <div class="actions"><button id="quit" type="button" class="secondary danger"><svg class="icon"><use href="#i-power"/></svg>Quit Varsto</button></div>
         </div>
@@ -1206,6 +1294,7 @@
     <div class="page hidden" data-page="more">
       <div class="card more-card">
         <button type="button" class="more-item" data-nav="help"><svg class="icon"><use href="#i-help"/></svg><span>Help</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
+        <button type="button" class="more-item" data-nav="contacts"><svg class="icon"><use href="#i-peers"/></svg><span>Contacts</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="shared"><svg class="icon"><use href="#i-sharing"/></svg><span>Shared</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="backups"><svg class="icon"><use href="#i-backup"/></svg><span>Backups</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>
         <button type="button" class="more-item" data-nav="viz"><svg class="icon"><use href="#i-viz"/></svg><span>Visualization</span><svg class="icon chev"><use href="#i-chevron"/></svg></button>

@@ -60,7 +60,7 @@
   <div class="wrap">
     <h1>Så står sig Varsto</h1>
     <figure class="qpace" data-qpace>
-      <h2>Är kvantresistent kryptering långsam?</h2>
+      <h2>Är kvantsäker kryptering långsam?</h2>
       <p class="qpace-scene">Tio tusen små filer, omkring 330 MB, över en länk på 100 Mbit/s med 40 ms fördröjning, 1 % paketförlust och ett avbrott på 0,3 s var fjärde sekund. Varje stapel går i proportion till den uppmätta sluttiden.</p>
       <canvas width="720" height="150" role="img" aria-label="Varsto blir klar på 432 sekunder, Syncthing på 489 sekunder och Resilio Sync på 934 sekunder."></canvas>
       <ol class="qpace-lanes">
@@ -68,7 +68,7 @@
         <li data-lane="syncthing" data-sec="489"><i class="qpace-swatch" aria-hidden="true"></i><span>Syncthing</span><b>489 s</b><small>299 MB</small></li>
         <li data-lane="resilio" data-sec="934"><i class="qpace-swatch" aria-hidden="true"></i><span>Resilio Sync</span><b>934 s</b><small>328 MB</small></li>
       </ol>
-      <p class="qpace-answer">Varsto var först i mål, på 432 s. Syncthing tog 489 s och Resilio Sync 934 s. I den här körningen var det kvantresistenta verktyget snabbast.</p>
+      <p class="qpace-answer">Varsto var först i mål, på 432 s. Syncthing tog 489 s och Resilio Sync 934 s. I den här körningen var det kvantsäkra verktyget snabbast.</p>
       <button type="button" class="qpace-play" hidden>Spela upp igen</button>
     </figure>
     <p class="lead">Verktyg för att hålla filer synkroniserade delas in i tre grupper. Peer-to-peer-verktyg som Syncthing och Resilio Sync kopierar mappar mellan dina egna enheter. Krypterade moln som MEGA, Filen och Tresorit förvarar dina filer hos en enda leverantör. git-annex håller reda på stora filer på alla diskar och fjärrlagringar du äger. Varsto kombinerar delar av alla tre: end-to-end-krypterade filer på lagringsplatser du själv väljer, peer-to-peer-överföring mellan dina enheter och en förteckning över var varje kopia finns.</p>
@@ -83,7 +83,7 @@
       <tr><th scope="row">Vet var varje kopia finns (en fullständig förteckning finns samlad på ett ställe)</th><td class="win"><strong>Ja</strong></td><td class="cloud">Nej</td><td class="cloud">Nej</td><td class="win">En kopia hos leverantören</td><td class="win">En kopia hos leverantören</td><td class="win">En kopia hos leverantören</td><td class="win">Ja</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td class="win"><strong>Ja</strong></td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td class="win">Ja</td></tr>
       <tr><th scope="row">Säkerhetskopior</th><td class="win"><strong>Skrivskyddade ögonblicksbilder på dina lagringsplatser, sparas N dagar</strong></td><td>Versionshantering bara på mottagande enheter</td><td>Arkivmapp, 30 dagar som standard</td><td>Skrivskyddade säkerhetskopior i MEGA:s moln</td><td>Enkelriktat säkerhetskopieringsläge till Filens moln</td><td class="closed">Versionshistorik, inga separata säkerhetskopior</td><td>Kopior räknas, inga ögonblicksbilder eller lagringstid</td></tr>
-      <tr><th scope="row">Kvantresistent kryptering</th><td class="win"><strong>Ja, hybrid (inte granskad)</strong></td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td></tr>
+      <tr><th scope="row">Kvantsäker kryptering</th><td class="win"><strong>Ja, hybrid (inte granskad)</strong></td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td></tr>
       <tr><th scope="row">Licens</th><td class="win"><strong>Öppen källkod (AGPL-3.0)</strong></td><td class="win">Öppen källkod</td><td class="cloud">Proprietär</td><td class="closed">Klientens källkod publicerad</td><td class="closed">Klienter med öppen källkod</td><td class="closed">Proprietär</td><td class="cloud">Fri programvara</td></tr>
       <tr><th scope="row">Pris</th><td class="win"><strong>Gratis</strong></td><td class="win">Gratis</td><td class="plain">Gratisnivå</td><td class="plain">Gratis 20 GB; från 4,99 € i månaden, med överföringskvoter</td><td class="plain">Gratis 10 GB; från 1,99 € i månaden</td><td class="plain">Gratis 3 GB; från 5,99 € i månaden</td><td class="win">Gratis</td></tr>
       </tbody>
@@ -100,7 +100,7 @@
       <a class="card" href="../compare/git-annex/"><h3>Varsto och git-annex</h3><p>git-annex hanterar stora filer med git utan att lagra deras innehåll i git.</p></a>
       <a class="card" href="../compare/cryptomator/"><h3>Varsto och Cryptomator</h3><p>Cryptomator krypterar en valvmapp för vilket moln som helst; molnleverantörens egen klient bär den mellan enheterna.</p></a>
       <a class="card" href="../compare/rclone/"><h3>Varsto och rclone</h3><p>rclone kopierar och synkroniserar filer till och från fler än sjuttio lagringssystem, med en crypt-fjärrlagring som krypterar det som passerar.</p></a>
-      <a class="card" href="../compare/restic/"><h3>Varsto, restic och BorgBackup</h3><p>restic och borg tar krypterade, deduplicerade ögonblicksbilder till ett arkiv: säkerhetskopiering, inte synkronisering.</p></a>
+      <a class="card" href="../compare/restic/"><h3>Varsto, restic och BorgBackup</h3><p>restic och borg tar krypterade, deduplicerade ögonblicksbilder till ett repository: säkerhetskopiering, inte synkronisering.</p></a>
     </div>
     <p class="note">Varsto är alfaprogramvara: anförtro den inga data som du inte har någon annan kopia av, och dess kryptografi har inte granskats av någon oberoende part. De andra produkterna här är mogna. Uppgifterna om dem kontrollerades i deras egen dokumentation i november 2026; priser och abonnemang ändras ofta, så se deras egna sidor för aktuella siffror. Rättelser tas gärna emot som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">ärenden på GitHub</a>.</p>
 

@@ -19,7 +19,7 @@ La liste des sommes de contrôle de chaque version est maintenant signée avec l
 
 ## Pair à pair plus rapide
 
-Les téléchargements gardent jusqu’à huit blocs en vol (à l’époque), récupèrent à l’avance les petits fichiers d’un dossier et partagent une connexion par pair ; un appareil qui sert des blocs ne lance plus une synchronisation complète pour lui-même toutes les quelques secondes. Les [mesures](../benchmarks/) comparent Paris, Amsterdam et Varsovie, le pair à pair contre un bucket S3.
+Les téléchargements gardent jusqu’à huit blocs en parallèle (à l’époque), récupèrent à l’avance les petits fichiers d’un dossier et partagent une connexion par pair ; un appareil qui sert des blocs ne lance plus une synchronisation complète pour lui-même toutes les quelques secondes. Les [mesures](../benchmarks/) comparent Paris, Amsterdam et Varsovie, le pair à pair contre un bucket S3.
 
 ## Construit au grand jour
 

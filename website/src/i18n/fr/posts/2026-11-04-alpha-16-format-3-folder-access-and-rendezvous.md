@@ -1,11 +1,11 @@
 ---
 title: Alpha.16 : format de stockage 3, accès aux dossiers sur approbation, et un service de rendez-vous
 date: 2026-11-04
-summary: Un nouveau format de stockage avec un registre au niveau des paquets, des enregistrements signés et des mots de récupération, de sorte que les coffres existants doivent être recréés ; les dossiers s’ouvrent à un appareil sur l’approbation d’un propriétaire ; les appareils se trouvent par un service de rendez-vous facultatif ; rejoindre et changer les membres fonctionne hors ligne ; et des imports depuis des torrents et YouTube.
+summary: Un nouveau format de stockage avec un registre au niveau des paquets, des enregistrements signés et des mots de récupération, de sorte que les coffres existants doivent être recréés ; les dossiers s’ouvrent à un appareil sur l’approbation d’un propriétaire ; les appareils se trouvent par un service de rendez-vous facultatif ; rejoindre et modifier l’appartenance fonctionnent hors ligne ; et des imports depuis des torrents et YouTube.
 ---
 La version actuelle est [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Cette note décrit une version plus ancienne. Les [téléchargements](https://varsto.net/downloads/) servent alpha.17, et le code source est sur [GitHub](https://github.com/janttsu/varsto).
 
-Alpha.16 change de nouveau le format de stockage. C’est la chose principale à savoir avant de mettre à jour : les coffres faits par alpha.15 ou plus ancien ne peuvent pas être ouverts par cette version et doivent être recréés. Le reste de la version est une longue liste de changements dans la façon dont les appareils rejoignent, se trouvent et supportent un mauvais réseau, une nouvelle page Import, et un grand ensemble de corrections et de durcissement issus d’une relecture du nouveau format.
+Alpha.16 change de nouveau le format de stockage. C’est la chose principale à savoir avant de mettre à jour : les coffres faits par alpha.15 ou plus ancien ne peuvent pas être ouverts par cette version et doivent être recréés. Le reste de la version est une longue liste de changements dans la façon dont les appareils rejoignent, se trouvent et composent avec un mauvais réseau, une nouvelle page Import, et un grand ensemble de corrections et de durcissement issus d’une relecture du nouveau format.
 
 ## Recréer un coffre
 

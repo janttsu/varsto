@@ -480,7 +480,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("themetoggle2").onclick = toggleTheme;
 
   // Navigation between the pages of the app section.
-  var titles = { overview: "Overview", files: "Files", letters: "Letters", shared: "Shared", storages: "Storages", backups: "Backups", import: "Import", trash: "Trash", policies: "Policies", peers: "Peers", viz: "Visualization", organization: "Organization", settings: "Settings", recovery: "Recovery package", help: "Help", more: "More" };
+  var titles = { overview: "Overview", files: "Files", letters: "Letters", contacts: "Contacts", shared: "Shared", storages: "Storages", backups: "Backups", import: "Import", trash: "Trash", policies: "Policies", peers: "Peers", viz: "Visualization", organization: "Organization", settings: "Settings", recovery: "Recovery package", help: "Help", more: "More" };
   var legacyPages = { folders: "files", sharing: "shared" };
   function pageTitle(p) { return titles[p] || "Overview"; }
   var currentPage = (function () { try { var p = sessionStorage.getItem("varsto-page"); p = legacyPages[p] || p; return titles[p] ? p : "overview"; } catch (e) { return "overview"; } })();
@@ -496,11 +496,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     currentPage = page;
     try { sessionStorage.setItem("varsto-page", page); } catch (e) {}
     document.querySelectorAll(".page").forEach(function (d) { d.classList.toggle("hidden", d.dataset.page !== page); });
-    var tab = page === "help" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
+    var tab = page === "help" || page === "contacts" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
     document.querySelectorAll(".sidebar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === page) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     document.querySelectorAll(".tabbar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === tab) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     if (document.body.dataset.view === "app") { $("pagetitle").textContent = pageTitle(page); }
     if (page === "letters") { loadLetters(true); }
+    if (page === "contacts") { loadContacts(); }
     if (page === "peers") { loadP2p(); }
     if (page === "organization") { loadOrg(); }
     if (page === "backups") { loadBackups(); }
@@ -784,11 +785,120 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         var li = el("li"); li.dataset.known = "1"; var ic = el("span", "li-icon"); ic.appendChild(icon("storages")); li.appendChild(ic);
         var body = el("div", "li-body"); var title = el("div", "li-title", k.name); title.appendChild(pill("grey", "not set up here"));
         body.appendChild(title); body.appendChild(el("div", "li-sub", "On " + k.devices.join(", ") + ". Add its credentials here to use it on this device.")); li.appendChild(body);
-        var ra = el("div", "li-actions"); var ab = el("button", "secondary", "Add credentials\u2026"); ab.type = "button";
+        var ra = el("div", "li-actions");
+        if (!(lastStatus && lastStatus.member) && k.identity && k.devices.length) { var gb = el("button", null, "Get from another device\u2026"); gb.type = "button"; gb.onclick = function () { getFromDevice(k); }; ra.appendChild(gb); }
+        var ab = el("button", "secondary", "Add credentials\u2026"); ab.type = "button";
         ab.onclick = function () { var f = $("addstorage"); if (f) { f.querySelector("[name=name]").value = k.name; f.scrollIntoView(); f.querySelector("[name=name]").focus(); } };
         ra.appendChild(ab); li.appendChild(ra); ul.appendChild(li);
       });
     }).catch(function () {});
+  }
+  // Giving a storage to another device. The device that wants it asks (or accepts an offer),
+  // the asking device shows six words, and the person at the device that has it types them
+  // here: only then are the credentials sealed and sent. Never a secret on any screen.
+  var shareTimer = null;
+  function minsLeft(utc) { return Math.max(0, Math.ceil((utc - Date.now() / 1000) / 60)); }
+  function shareWords(text) {
+    var w = el("div", "share-words"); w.setAttribute("data-no-i18n", "");
+    text.split(" ").forEach(function (x) { w.appendChild(el("span", null, x)); });
+    return w;
+  }
+  function shareButton(label, cls, fn) {
+    var b = el("button", cls, label); b.type = "button";
+    b.onclick = function () { b.disabled = true; Promise.resolve(fn()).catch(function (e) { alertBox(e.message); }).then(function () { b.disabled = false; loadShare(); }); };
+    return b;
+  }
+  function incomingRequestCard(r) {
+    var d = el("div", "share-item"); d.dataset.request = r.id;
+    d.appendChild(el("div", "li-title", r.device_name + " asks for the credentials of " + r.storage));
+    // The words are never served to this side: the person types what the asking device shows.
+    d.appendChild(el("p", "small", "Approve only if you can read six words on the screen of " + r.device_name + " right now; you will type them."));
+    d.appendChild(el("p", "notice warn small", r.device_name + " will be able to read, write and delete on " + r.storage + " until you replace the credentials at the storage provider."));
+    if (!r.can_send) { d.appendChild(el("p", "notice small", "This storage cannot be sent: " + r.reason)); }
+    d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
+    var row = el("div", "buttons");
+    row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.device + "/" + r.id, approve: false }); }));
+    if (r.can_send) {
+      row.appendChild(shareButton("Type the words and send\u2026", null, function () {
+        return dialog({
+          title: "Send the storage?",
+          text: "Type the six words the asking device shows right now. Nothing is sent unless they are the same as the words this device worked out for the request.",
+          facts: [["Device", r.device_name], ["Storage", r.storage]],
+          fields: [{ name: "words", label: "Six words on the asking device", required: true }],
+          ok: "Send"
+        }).then(function (a) {
+          if (!a) { return; }
+          return api("POST", "/api/storage/share/answer", { id: r.device + "/" + r.id, approve: true, words: a.values.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
+        });
+      }));
+    }
+    d.appendChild(row);
+    return d;
+  }
+  function outgoingRequestCard(r) {
+    var d = el("div", "share-item"); d.dataset.request = r.id;
+    d.appendChild(el("div", "li-title", "Waiting for approval"));
+    d.appendChild(el("div", "small", "You asked " + r.device_name + " for " + r.storage + "."));
+    d.appendChild(shareWords(r.words));
+    d.appendChild(el("p", "small", "Open Varsto on " + r.device_name + " and approve the request there: the person there must type these six words."));
+    d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
+    var row = el("div", "buttons");
+    row.appendChild(shareButton("Cancel request", "secondary", function () { return api("POST", "/api/storage/share/request/cancel", { id: r.id }); }));
+    d.appendChild(row);
+    return d;
+  }
+  function inviteCard(i) {
+    var d = el("div", "share-item"); d.dataset.invite = i.id;
+    var row = el("div", "buttons");
+    if (i.direction === "incoming") {
+      d.appendChild(el("div", "li-title", i.device_name + " offers the storage " + i.storage + "."));
+      d.appendChild(el("div", "muted small", minsLeft(i.expires_utc) + " min left"));
+      row.appendChild(shareButton("Decline", "secondary", function () { return api("POST", "/api/storage/share/invite/decline", { id: i.id }); }));
+      row.appendChild(shareButton("Accept", null, function () { return api("POST", "/api/storage/share/invite/accept", { id: i.id }); }));
+    } else {
+      d.appendChild(el("div", "li-title", "You offered " + i.storage + " to " + i.device_name + "."));
+      d.appendChild(el("div", "muted small", minsLeft(i.expires_utc) + " min left"));
+      row.appendChild(shareButton("Withdraw offer", "secondary", function () { return api("POST", "/api/storage/share/invite/cancel", { id: i.id }); }));
+    }
+    d.appendChild(row);
+    return d;
+  }
+  function loadShare() {
+    var box = $("sharecard"); if (!box || (lastStatus && lastStatus.member)) { return; }
+    clearTimeout(shareTimer);
+    api("GET", "/api/storage/share").then(function (o) {
+      var list = $("sharelist"); list.innerHTML = "";
+      o.requests.forEach(function (r) { list.appendChild(r.direction === "incoming" ? incomingRequestCard(r) : outgoingRequestCard(r)); });
+      o.invites.forEach(function (i) { list.appendChild(inviteCard(i)); });
+      var any = o.requests.length + o.invites.length > 0;
+      box.classList.toggle("hidden", !any);
+      if (any) { shareTimer = setTimeout(function () { if (currentPage === "storages") { loadShare(); } }, 5000); }
+    }).catch(function () {});
+  }
+  function getFromDevice(k) {
+    var devs = k.devices; var one = devs.length === 1;
+    dialog({
+      title: one ? "Ask " + devs[0] + " for " + k.name + "?" : "Get from another device\u2026",
+      text: "Once you ask, this device shows six words. The other device sends the storage only when its person types them. Nothing is sent before.",
+      fields: one ? [] : [{ name: "from", label: "Device", options: devs.map(function (n) { return [n, n]; }) }],
+      ok: "Ask"
+    }).then(function (r) {
+      if (!r) { return; }
+      return api("POST", "/api/storage/share/request", { storage: k.name, from: one ? devs[0] : r.values.from }).then(function () { knownAt = 0; loadShare(); var c = $("sharecard"); if (c) { c.scrollIntoView(); } });
+    }).catch(function (e) { alertBox(e.message); });
+  }
+  function offerToDevice(name) {
+    var names = otherDeviceNames();
+    if (!names.length) { alertBox("No other device yet"); return; }
+    dialog({
+      title: "Send to another device\u2026",
+      text: "The other device is asked to accept and shows six words, and you then approve its request here by typing them. Nothing is sent before.",
+      fields: [{ name: "to", label: "Device", options: names.map(function (n) { return [n, n]; }) }],
+      ok: "Offer"
+    }).then(function (r) {
+      if (!r) { return; }
+      return api("POST", "/api/storage/share/invite", { storage: name, to: r.values.to }).then(function () { loadShare(); });
+    }).catch(function (e) { alertBox(e.message); });
   }
   // Folder placement: which storages a folder's blocks are written to (all
   // by default). Published like the policy, so every device writes it the same way.
@@ -1450,16 +1560,53 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     "send-only": "This device publishes its changes but never applies other devices' changes to its files (for a camera phone, say). Differences are listed; an override makes everyone match this device.",
     "receive-only": "This device applies other devices' changes but never publishes its own. Local changes are listed; a revert restores the vault's versions."
   };
-  // The choices of "Sync on" (blocks; records go on any network). A rule of
-  // chosen Wi-Fi networks, set elsewhere, stays a choice while it is set.
-  function networkOptions(current) {
-    var o = [["any", "Any network"], ["wifi", "Wi-Fi only"]];
-    if (current && current.indexOf("ssid:") === 0) { o.push([current, "Only on chosen Wi-Fi networks"]); }
-    return o;
+  // "Sync over mobile data" and "Wi-Fi networks" of a folder (blocks; records go on any
+  // network). The names are typed one per line, so that a comma in a name is no problem.
+  function ssidLines(text) {
+    var seen = {}, out = [];
+    String(text || "").split("\n").forEach(function (l) { var n = l.trim(); if (n && !seen[n]) { seen[n] = true; out.push(n); } });
+    return out;
+  }
+  function networkBody(folder, v) {
+    var wifi = v.wifi === "only" || v.wifi === "except" ? v.wifi : "any";
+    return { folder: folder, mobile: v.mobile === "yes", wifi: wifi, ssids: wifi === "any" ? [] : ssidLines(v.ssids) };
+  }
+  function networkSame(f, b) {
+    return !!f.network_mobile === b.mobile && (f.network_wifi || "any") === b.wifi && JSON.stringify(f.network_ssids || []) === JSON.stringify(b.ssids);
+  }
+  function addSsid(text, name) {
+    var l = ssidLines(text);
+    if (l.indexOf(name) < 0) { l.push(name); }
+    return l.join("\n");
+  }
+  // Under the list of names: the Wi-Fi the device is on now, to add with one tap, or why its name is not known
+  // (Android shows the name to an app only with the location permission, which is asked for here, with the reason).
+  function wifiNameRow(row, names) {
+    api("GET", "/api/device/conditions").catch(function () { return null; }).then(function (v) {
+      var c = (v && v.conditions) || {};
+      row.innerHTML = "";
+      if (c.network === "wifi" && c.ssid) {
+        row.appendChild(el("span", "", "Connected Wi-Fi:")); row.appendChild(document.createTextNode(" "));
+        var n = el("strong", null, c.ssid); n.setAttribute("data-no-i18n", ""); row.appendChild(n); row.appendChild(document.createTextNode(" "));
+        var add = el("button", "small", "Add to the list"); add.type = "button";
+        add.onclick = function () { names.value = addSsid(names.value, c.ssid); };
+        row.appendChild(add);
+        return;
+      }
+      if (droid && droid.hasWifiNameAccess && !droid.hasWifiNameAccess()) {
+        row.appendChild(el("p", "hint muted", "Android lets an app read the name of a Wi-Fi network only with the location permission. Varsto uses it for the name alone, never for your location."));
+        var ask = el("button", "small", "Allow reading the Wi-Fi name"); ask.type = "button";
+        ask.onclick = function () { window.varstoWifiNameAccess = function () { setTimeout(function () { wifiNameRow(row, names); }, 3000); }; droid.requestWifiNameAccess(); };
+        row.appendChild(ask);
+        return;
+      }
+      row.appendChild(el("span", "hint muted", c.network === "wifi" ? "The name of the connected Wi-Fi cannot be read now." : "Not connected to Wi-Fi now."));
+    });
   }
   function folderSettings(f) {
     folderAction(f, "pending").then(function (c) {
       var g = c.deletion_guard || {};
+      var wifiMode = f.network_wifi || "any";
       return dialog({
         title: "Sync settings of " + f.name,
         text: "These settings apply to this device only.",
@@ -1469,15 +1616,25 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           { name: "percent", label: "Share of the folder's files (%)", type: "number", value: g.percent },
           { name: "min_files", label: "and more than this many files", type: "number", value: g.min_files },
           { name: "max_files", label: "or more than this many files (0: no limit)", type: "number", value: g.max_files },
-          { name: "network", label: "Sync on", options: networkOptions(f.network), value: f.network || "any", hint: "File names and changes still sync on mobile data." }
+          { name: "mobile", label: "Sync over mobile data", options: [["yes", "Yes"], ["no", "No"]], value: f.network_mobile ? "yes" : "no", hint: "A metered Wi-Fi or a phone hotspot counts as mobile data. File names and changes still sync on mobile data." },
+          { name: "wifi", label: "Wi-Fi networks", options: [["any", "Any Wi-Fi network"], ["only", "Only these Wi-Fi networks"], ["except", "Every Wi-Fi network except these"]], value: wifiMode },
+          { name: "ssids", label: "Wi-Fi network names (one per line)", textarea: true, rows: 4, value: (f.network_ssids || []).join("\n"), hint: "Names must match exactly, capital letters included. While this device cannot read the name of its Wi-Fi, the folder waits." }
         ],
+        onopen: function (fs) {
+          var mode = fs.querySelector("select[name=wifi]"), names = fs.querySelector("textarea[name=ssids]");
+          var box = names.parentNode, row = el("div", "field-group"); box.parentNode.insertBefore(row, box.nextSibling);
+          var show = function () { var on = mode.value !== "any"; box.classList.toggle("hidden", !on); row.classList.toggle("hidden", !on); };
+          mode.onchange = show; show();
+          wifiNameRow(row, names);
+        },
         ok: "Save"
       }).then(function (r) {
         if (!r) { return; }
         var v = r.values;
         var guard = { enabled: v.guard !== "off", percent: Math.max(0, Math.floor(+v.percent) || 0), min_files: Math.max(0, Math.floor(+v.min_files) || 0), max_files: Math.max(0, Math.floor(+v.max_files) || 0) };
         var chain = Promise.resolve();
-        if (v.network && v.network !== (f.network || "any")) { chain = chain.then(function () { return api("POST", "/api/folder/network", { folder: f.name, network: v.network }); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
+        var net = networkBody(f.name, v);
+        if (!networkSame(f, net)) { chain = chain.then(function () { return api("POST", "/api/folder/network", net); }).then(function (x) { log(f.name + ": blocks move on " + x.text); }); }
         if (v.mode !== (c.mode || "normal")) { chain = chain.then(function () { return folderAction(f, "mode", { mode: v.mode }); }).then(function () { log(f.name + ": mode " + v.mode); }); }
         if (guard.enabled !== (g.enabled !== false) || guard.percent !== g.percent || guard.min_files !== g.min_files || guard.max_files !== g.max_files) {
           chain = chain.then(function () { return folderAction(f, "deletion-guard", { guard: guard }); }).then(function (x) { log(f.name + ": deletions are held when " + x.text); });
@@ -1666,14 +1823,19 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           if (cell) { var old = cell.querySelector(".pill"); if (old) { old.replaceWith(pill(cls, label)); } }
           var row = document.querySelector('[data-policy-row="' + r.folder + '"]');
           if (row) { var rp = row.querySelector(".pill"); if (rp) { rp.replaceWith(pill(cls, label)); } var sub = row.querySelector(".li-sub"); var extra = r.reasons.concat(r.warnings).join("; "); if (sub && extra) { sub.textContent = sub.textContent + " — " + extra; } }
-          if (r.state !== "ok") { lines.push(r.folder + ": " + label + ". " + r.reasons.concat(r.warnings).join("; ") + "."); }
+          if (r.state !== "ok") {
+            // Sentences end with one period, whatever the reasons end with.
+            var why = r.reasons.concat(r.warnings).map(function (x) { return String(x).replace(/[.\s]+$/, ""); }).filter(Boolean).join("; ");
+            lines.push(r.folder + ": " + label + "." + (why ? " " + why + "." : ""));
+          }
         });
-        $("policybanner").textContent = lines.join(" ");
+        $("policybanner").textContent = lines.join("\n");
         $("policybanner").classList.toggle("hidden", lines.length === 0);
       }).catch(function () {});
       loadAdvice(); loadAutoVerify(); loadRepair(); loadScrub();
       updateFilesHead();
       var ul = $("storages"); ul.innerHTML = "";
+      $("rotatebanner").classList.toggle("hidden", !(s.credentials_to_rotate || []).length || !!s.member);
       s.storages.forEach(function (st) {
         var where = st.kind === "s3" ? st.endpoint + " bucket " + st.bucket + (st.prefix ? "/" + st.prefix : "") + (st.storage_class ? ", class " + st.storage_class : "") : (st.kind === "rclone" ? st.remote : st.kind === "pool" ? (st.disks || []).length + " disk" + ((st.disks || []).length === 1 ? "" : "s") + ", " + (st.reserve_percent || 5) + " % kept free" : st.path);
         var li = el("li"); li.dataset.storage = st.name; var ic = el("span", "li-icon"); ic.appendChild(icon("storages")); li.appendChild(ic);
@@ -1683,11 +1845,15 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         if (st.cold) { title.appendChild(pill("grey", "cold")); } if (st.carrier) { title.appendChild(pill("grey", dest.length ? "transferrer for " + dest.join(", ") : "transferrer")); }
         if (st.place) { title.appendChild(pill("grey", st.place)); }
         if (st.kind === "local-dir") { where = (where || "") + " \u00b7 keeps " + (st.min_free ? (/%$/.test(st.min_free) ? st.min_free.replace("%", " %") : fmtBytes(+st.min_free)) : "5 %") + " free"; }
+        var rotate = (s.credentials_to_rotate || []).indexOf(st.name) >= 0;
+        if (rotate) { title.appendChild(pill("risk", "replace credentials")); }
         body.appendChild(title); body.appendChild(el("div", "li-sub", where || "")); li.appendChild(body);
         if (!s.member) {
           var ra = el("div", "li-actions");
+          if (rotate) { var xb = el("button", "secondary", "I have replaced them"); xb.type = "button"; xb.onclick = function () { api("POST", "/api/storage/mark-rotated", { name: st.name }).then(function () { return refreshStatus(); }).catch(function (e) { alertBox(e.message); }); }; ra.appendChild(xb); }
           if (st.kind === "local-dir") { var mb = el("button", "secondary", "Free space\u2026"); mb.type = "button"; mb.title = "Free space kept on this storage's disk"; mb.onclick = function () { editMinFree("storage", st.name, st.min_free); }; ra.appendChild(mb); }
           if (st.carrier) { var cb = el("button", "secondary", "Destination\u2026"); cb.type = "button"; cb.onclick = function () { carrierDestination(st.name, dest); }; ra.appendChild(cb); }
+          if (st.kind === "s3" && !st.carrier) { var sb = el("button", "secondary", "Send to another device\u2026"); sb.type = "button"; sb.onclick = function () { offerToDevice(st.name); }; ra.appendChild(sb); }
           if (!st.carrier) { var db = el("button", "secondary drain-btn", "Drain\u2026"); db.type = "button"; db.title = "Empty this storage onto the others, without weakening any policy"; db.onclick = function () { drainStorage(st.name); }; ra.appendChild(db); }
           var rb = el("button", "secondary", "Remove"); rb.type = "button"; rb.onclick = function () { removeStorage(st.name); }; ra.appendChild(rb); li.appendChild(ra);
         }
@@ -1695,6 +1861,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       });
       $("storages-empty").classList.toggle("hidden", s.storages.length > 0);
       loadKnownStorages();
+      loadShare();
       loadStorageCosts();
       loadStorageUsage();
       renderPools(s.storages);
@@ -1902,6 +2069,9 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           w.appendChild(el("span", null, "Drained so far"));
           w.appendChild(rawSpan(d.percent + " % · " + fmtBytes(d.bytes_left) + (d.eta_utc ? " · \u2248 " + new Date(d.eta_utc * 1000).toLocaleString() : "")));
           if (d.remove_when_empty) { w.appendChild(el("span", "muted", "removed when empty")); }
+          w.appendChild(el("span", null, "Packs dropped / downloaded"));
+          w.appendChild(rawSpan(d.packs_dropped + " / " + d.packs_downloaded + " (" + fmtBytes(d.bytes_downloaded) + ")"));
+          if (d.packs_waiting_upload > 0) { w.appendChild(el("span", null, "Waiting for devices to upload their blocks")); w.appendChild(rawSpan(d.packs_waiting_upload + " \u00d7 pack · " + d.blocks_waiting_upload)); }
         }
         (d.phase === "drained" ? [] : d.blocked).forEach(function (b) { w.appendChild(rawSpan(actTr(b), "usage-note risk")); });
         if (d.last_error) { w.appendChild(rawSpan(d.last_error, "usage-note bad")); }
@@ -1921,7 +2091,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var facts = [
         ["Blocks on this storage", p.blocks + " · " + fmtBytes(p.bytes)],
         ["Only deleted (enough copies elsewhere)", String(p.blocks_drop_only)],
-        ["Copied first, read back before deleting", p.blocks_to_copy + " · " + fmtBytes(p.bytes_to_copy) + (Object.keys(p.targets).length ? " \u2192 " + Object.keys(p.targets).map(function (t) { return t + " " + fmtBytes(p.targets[t]); }).join(", ") : "")],
+        ["Uploaded from the devices' own files first (no download)", p.blocks_upload_first + " · " + p.packs_upload_first + " \u00d7 pack"],
+        ["Downloaded and copied, read back before deleting", p.blocks_to_copy + " · " + fmtBytes(p.bytes_to_copy) + (Object.keys(p.targets).length ? " \u2192 " + Object.keys(p.targets).map(function (t) { return t + " " + fmtBytes(p.targets[t]); }).join(", ") : "")],
         ["Read from this storage", fmtBytes(p.bytes_read_here) + (money(p.egress_cost) ? " · \u2248 " + money(p.egress_cost) : "")]
       ];
       if (money(p.early_deletion_cost)) { facts.push(["Minimum storage duration still billed", "\u2248 " + money(p.early_deletion_cost)]); }
@@ -2383,6 +2554,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!d.gopro_ssid) { alertBox("Name the camera's Wi-Fi network (the GoPro name it shows)."); return; }
       body.ssid = d.gopro_ssid.trim(); importShared(body, d);
       body.include_lrv = !!d.include_lrv; body.delete_after = !!d.delete_after; body.mobile_data = !!d.mobile_data; body.base_url = (d.gopro_base_url || "").trim();
+      body.already_in = (d.already_in || "").trim();
       delete body.download_dir; if (d.download_dir) { body.download_dir = d.download_dir; }
       busy(true);
       var prep;
@@ -2420,7 +2592,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   var ijKinds = { dir: "Local folder", "git-annex": "git-annex", rclone: "Cloud drive", dropbox: "Dropbox", onedrive: "OneDrive", torrent: "Torrent", youtube: "YouTube", gopro: "GoPro", "import": "Command line" };
   var ijIcons = { dir: "folders", "git-annex": "annex", rclone: "cloud", dropbox: "cloud", onedrive: "cloud", torrent: "torrent", youtube: "video", gopro: "camera", "import": "download" };
   var ijStates = {
-    waiting: ["Waiting for the service", "grey"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
+    waiting: ["Waiting for the service", "grey"], waiting_unlock: ["Waiting for unlock", "risk"], running: ["Importing", "accent"], failed: ["Failed", "bad"], done: ["Finished", "ok"],
     adding: ["Adding", "accent"], metadata: ["Fetching the file list", "accent"], downloading: ["Downloading", "accent"], checking: ["Checking", "accent"],
     waiting_space: ["Waiting for space", "risk"], waiting_policy: ["Waiting for the policy", "risk"], waiting_retry: ["Waiting to try again", "risk"],
     paused: ["Paused", "grey"], complete: ["Complete", "ok"], listing: ["Listing the videos", "accent"], probing: ["Checking a video's size", "accent"], up_to_date: ["Up to date", "ok"],
@@ -2456,7 +2628,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (j.total > 0) { c.push(j.done + " of " + j.total + (j.unit === "videos" ? " videos" : " files")); }
     if (j.bytes_total > 0) { c.push(fmtBytes(j.bytes_done) + " of " + fmtBytes(j.bytes_total)); } else if (j.bytes_done > 0) { c.push(fmtBytes(j.bytes_done) + " stored"); }
     if (j.speed) { c.push(fmtBytes(j.speed) + "/s"); }
-    if (j.already_stored) { c.push(j.already_stored + (j.unit === "videos" ? " already in the vault" : " already in the folder")); }
+    if (j.gopro) { c.push(j.already_stored + " already in Varsto"); c.push(j.gopro.from_earlier + " taken from earlier downloads"); c.push(j.gopro.fetched + " downloaded"); }
+    else if (j.already_stored) { c.push(j.already_stored + (j.unit === "videos" ? " already in the vault" : " already in the folder")); }
     if (j.conflicts) { c.push(j.conflicts + " in conflict"); }
     if (c.length) { body.appendChild(el("div", "ij-counts", c.join(" · "))); }
     if (j.current && !j.finished) {
@@ -3345,7 +3518,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   // Work that waits for Wi-Fi, the charger or the battery (the device's
   // conditions): one line, each part translated on its own, and "Do it now".
-  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for one of the folder's Wi-Fi networks", camera: "Paused while connected to the camera" };
+  var CONDITION_WAIT = { wifi: "Waiting for Wi-Fi", charger: "Waiting for the charger", battery: "Waiting for more battery", hot: "Waiting for the device to cool down", ssid: "Waiting for a Wi-Fi network the folder allows", camera: "Paused while connected to the camera" };
   function renderConditions(w) {
     var b = $("condbanner"), t = $("condbanner-text"); if (!b || !t) { return; }
     t.innerHTML = "";
@@ -3435,6 +3608,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   var updateInfo = null;
   function checkUpdate() {
     if (!token) { return; }
+    if (androidUpdates) { refreshAndroidUpdate(); return; }
     api("GET", "/api/update/check").then(function (c) {
       updateInfo = c;
       var note = $("update-note"), btn = $("update");
@@ -3447,7 +3621,100 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   setTimeout(checkUpdate, 3000);
   setInterval(checkUpdate, 6 * 3600 * 1000);
+  // Android: the service downloads and verifies a package, the app installs it (Settings, Updates).
+  // The channel (Release or Daily) is the user's choice; see docs/user-guide.md.
+  var androidUpdates = false, androidUpd = null, installPoll = null;
+  function updLine(label, value) {
+    var dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = label; dd.textContent = value; dd.style.marginLeft = "0";
+    $("update-lines").appendChild(dt); $("update-lines").appendChild(dd);
+  }
+  function updBlocked(code) {
+    if (code === "older_version") { return "This package is older than the installed app and cannot be installed."; }
+    if (code === "other_certificate") { return "This package is signed with another certificate than the installed app and was refused."; }
+    return "This package cannot be installed.";
+  }
+  function installFailure(st) {
+    if (st === "needs_permission") { return "Allow Varsto to install updates first."; }
+    if (st === "sha256_mismatch") { return "The package changed after it was checked; it was not installed."; }
+    if (st === "busy") { return "A sync kept running; try again when it has finished."; }
+    if (st === "aborted") { return "The installation was cancelled."; }
+    if (st === "no_service" || st === "not_ready" || st === "no_file") { return "There is no verified package to install."; }
+    return "The installation failed.";
+  }
+  // The status line and buttons of Settings → Updates and the card on the overview.
+  function renderAndroidUpdate(s) {
+    var lines = $("update-lines"); lines.textContent = "";
+    var state = $("update-state"), go = $("update-go"), note = $("update-note"), btn = $("update");
+    var ins = s.install || {}, text = "", action = null;
+    updLine("Installed version", s.installed_version + (s.installed_build ? " (" + s.installed_build + ")" : ""));
+    if (s.available) { updLine("Available build", s.available.build + " (" + s.available.source + ")"); }
+    if (s.checked_utc) { updLine("Last checked", new Date(s.checked_utc * 1000).toLocaleString()); }
+    if (ins.state === "waiting") { text = "Waiting for the sync to finish, then installing."; }
+    else if (ins.state === "starting" || ins.state === "verifying" || ins.state === "installing") { text = "Installing…"; }
+    else if (ins.state === "confirm") { text = "Android is asking for your confirmation."; }
+    else if (ins.state === "done") { text = "Updated. Varsto restarts."; }
+    else if (s.running && s.state === "downloading") { text = "Downloading…"; }
+    else if (s.running) { text = "Checking…"; }
+    else if (s.newer && s.verified) {
+      if (s.blocked) { text = updBlocked(s.blocked); }
+      else if (!s.can_install) { text = "Downloaded and verified. Varsto needs your permission to install it."; action = "allow"; }
+      else { text = "Downloaded and verified."; action = "install"; }
+    } else if (s.newer) {
+      text = s.waiting_for_unmetered ? "An update is available. It waits for Wi-Fi; download it now if you like." : "An update is available.";
+      action = "download";
+    } else if (s.error) { text = "The last check failed."; }
+    else if (s.checked_utc) { text = "Up to date."; }
+    if (!s.running && ins.state && ["failed", "aborted", "sha256_mismatch", "busy", "needs_permission", "error", "no_service", "not_ready", "no_file", "older_version", "other_certificate"].indexOf(ins.state) >= 0 && !action) { text = installFailure(ins.state); }
+    state.textContent = text;
+    if (s.error && !s.newer) { var e = document.createElement("div"); e.className = "muted small"; e.textContent = s.error; state.appendChild(e); }
+    var label = action === "install" ? "Install update" : action === "allow" ? "Allow installing updates" : "Download update";
+    go.dataset.action = action || "";
+    go.textContent = label; go.classList.toggle("hidden", !action);
+    if (s.newer && action) { note.textContent = "A new Varsto build is available."; note.classList.remove("hidden"); btn.textContent = label; btn.classList.remove("hidden"); btn.dataset.action = action; }
+    else { note.classList.add("hidden"); btn.classList.add("hidden"); }
+    updateInfo = { newer: !!s.newer, latest: s.available ? s.available.build : s.installed_version, current: s.installed_version };
+    $("update-channel").value = s.channel;
+    var busyNow = s.running || ["starting", "verifying", "installing", "waiting", "confirm"].indexOf(ins.state) >= 0;
+    if (busyNow && !installPoll) { installPoll = setTimeout(function () { installPoll = null; refreshAndroidUpdate(); }, 2000); }
+  }
+  function refreshAndroidUpdate() {
+    if (!androidUpdates) { return; }
+    var s; try { s = JSON.parse(droid.updateStatus()); } catch (e) { return; }
+    if (!s.service) { return; }
+    androidUpd = s; renderAndroidUpdate(s);
+  }
+  function androidUpdateAction(action) {
+    if (action === "allow") { droid.updateAllowInstalls(); return; }
+    if (action === "install") {
+      confirmBox("Install the update now? Varsto restarts afterwards.", { title: "Update Varsto", ok: "Install" }).then(function (yes) {
+        if (!yes) { return; }
+        var r = {}; try { r = JSON.parse(droid.updateInstall()); } catch (e) {}
+        if (!r.ok) { $("update-state").textContent = installFailure(r.state); }
+        setTimeout(refreshAndroidUpdate, 500);
+      });
+      return;
+    }
+    api("POST", "/api/update", { action: "download" }).then(function () { setTimeout(refreshAndroidUpdate, 800); }).catch(function (e) { log("error: " + e.message); });
+  }
+  function startAndroidUpdates(on) {
+    if (!on) { return; }
+    androidUpdates = true;
+    $("update-android").classList.remove("hidden");
+    $("auto-update-label").textContent = "Check for updates automatically";
+    $("auto-update-note").textContent = "The service looks for updates in the background and downloads them on Wi-Fi or another unmetered network; you decide when to install.";
+    $("update-channel").onchange = function () {
+      api("POST", "/api/update/settings", { channel: $("update-channel").value }).then(function () { setTimeout(refreshAndroidUpdate, 1000); }).catch(function (e) { log("error: " + e.message); });
+    };
+    $("update-check").onclick = function () {
+      api("POST", "/api/update", { action: "check" }).then(function () { setTimeout(refreshAndroidUpdate, 600); }).catch(function (e) { log("error: " + e.message); });
+    };
+    $("update-go").onclick = function () { androidUpdateAction($("update-go").dataset.action); };
+    setInterval(refreshAndroidUpdate, 60000);
+    refreshAndroidUpdate();
+  }
   $("update").onclick = function () {
+    if (androidUpdates) { androidUpdateAction($("update").dataset.action); return; }
     var c = updateInfo; if (!c) { return; }
     if (!c.available) { window.open(c.download_page, "_blank", "noopener"); return; }
     confirmBox("Install Varsto " + c.latest + " now? Varsto restarts afterwards.", { title: "Update Varsto", ok: "Install" }).then(function (yes) {
@@ -3471,7 +3738,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }).catch(function (e) { log("update failed: " + e.message); busy(false); });
   };
   // Daily check and automatic installation (off: only the button above, when a version is out).
-  api("GET", "/api/update/settings").then(function (r) { $("auto-update").checked = !!r.auto; }).catch(function () {});
+  api("GET", "/api/update/settings").then(function (r) { $("auto-update").checked = !!r.auto; startAndroidUpdates(!!(r.android && droid && droid.updateStatus)); }).catch(function () {});
   $("auto-update").onchange = function () { api("POST", "/api/update/settings", { auto: $("auto-update").checked }).catch(function (e) { log("error: " + e.message); }); };
   $("quit").onclick = function () {
     confirmBox("Folders stop syncing until the service is started again.", { title: "Quit Varsto?", ok: "Quit", danger: true }).then(function (yes) {
@@ -4733,6 +5000,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (pull.stall) { meta.push(pull.stall); }
     else if (t.eta_utc) { meta.push(pull.files ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc))); }
     $("tb-meta").textContent = meta.join(" · ");
+    $("taskbar").title = text.textContent + (meta.length ? " · " + meta.join(" · ") : "");
     var b = $("tb-bar"); b.classList.toggle("indeterminate", !known); b.classList.toggle("stalled", !!pull.stall); b.firstChild.style.width = known ? t.percent + "%" : "";
     bar.classList.toggle("unknown", !known); bar.classList.remove("done", "hidden");
     if (known) { bar.setAttribute("aria-valuenow", String(t.percent)); } else { bar.removeAttribute("aria-valuenow"); }
@@ -4851,6 +5119,10 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     on("sync.started", function () { syncLive = true; statusSoon(); });
     ["move.waiting", "move.done", "policy.changed", "ledger.health", "backup", "trash", "files.new", "space.low", "space.ok", "storage.problem", "storage.ok", "folder.paused", "peer.connected", "peer.disconnected"].forEach(function (k) { on(k, function () { serviceSoon(); }); });
     on("config.changed", function () { serviceSoon(); statusSoon(); });
+    // Giving a storage to another device: a request waits for this device, an answer arrived, or one ended.
+    on("storage.request", function (d) { loadShare(); if (d.device) { log(d.device + " asks for the credentials of " + d.storage); } });
+    on("storage.granted", function (d) { knownAt = 0; statusSoon(); loadShare(); if (d.storage) { log(d.storage + " was added from " + d.device + "."); } });
+    ["storage.request.ended", "storage.sent"].forEach(function (k) { on(k, function () { loadShare(); }); });
     on("letters.arrived", function () {
       log("A new letter arrived");
       if (currentPage === "letters") { loadLetters(true); }
@@ -4861,6 +5133,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     on("folder.changed", function () { f3Reload(); });
     on("pair.ask", function () { pollPair(); });
     // A device joined, or the peers changed: the device list and the peers page follow at once.
+    on("letters.changed", function () { if (currentPage === "contacts") { loadContacts(); } else if (currentPage === "letters") { refreshLetterBadge(); } });
     ["devices.changed", "peers.changed"].forEach(function (k) { on(k, function () { serviceSoon(); statusSoon(); if (currentPage === "peers") { loadP2p(); } }); });
     on("notification", function (d) { if (d.title) { log(d.title + ": " + (d.body || "")); } });
   }
@@ -5013,17 +5286,17 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   };
   // The offering side of pairing asks its person before anything is sent.
   function f3PairAsk(s) {
-    if (!s.ask || f3Asked === s.ask.fingerprint) { return; }
-    f3Asked = s.ask.fingerprint;
+    if (!s.ask || f3Asked === s.ask.name) { return; }
+    f3Asked = s.ask.name;
     var folders = s.ask.folders || [];
     dialog({
       title: "Let this device join?",
-      text: "A device that knows the pairing code asks to join. Compare the six words with those on the joining device. Only tick folders you want it to open; by default it gets none and asks for them later.",
-      facts: [["Device", s.ask.name], ["Six words", s.ask.fingerprint]],
-      fields: [{ name: "folders", label: "Folders to give", checks: folders.map(function (f) { return [f.id, f.name, false, true]; }), empty: "This device owns no folder with keys to give." }],
+      text: "A device that knows the pairing code asks to join. Type the six words the joining device shows; nothing is sent unless they are the same as the words this device received. Only tick folders you want it to open; by default it gets none and asks for them later.",
+      facts: [["Device", s.ask.name]],
+      fields: [{ name: "words", label: "Six words on the joining device", required: true }, { name: "folders", label: "Folders to give", checks: folders.map(function (f) { return [f.id, f.name, false, true]; }), empty: "This device owns no folder with keys to give." }],
       ok: "Let it join", cancel: "Decline", danger: false
     }).then(function (r) {
-      var body = r ? { allow: true, fingerprint: s.ask.fingerprint, folders: r.values.folders ? r.values.folders.split(",") : [] } : { allow: false };
+      var body = r ? { allow: true, words: r.values.words, folders: r.values.folders ? r.values.folders.split(",") : [] } : { allow: false };
       return api("POST", "/api/pair/answer", body);
     }).catch(function (e) { f3Asked = ""; alertBox(e.message); }).then(function () { loadF3(); });
   }
@@ -6364,7 +6637,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     setTimeout(function () { a.focus(); try { a.setSelectionRange(pos, pos); } catch (e) { /* not every type has a selection */ } }, 60);
   }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { refocusNumberField(); } });
-  window.varstoResumed = function () { refocusNumberField(); refreshAllFiles(); if (document.body.dataset.view === "app") { refreshStatus(); } takeLink(); };
+  window.varstoResumed = function () { refreshAndroidUpdate(); refocusNumberField(); refreshAllFiles(); if (document.body.dataset.view === "app") { refreshStatus(); } takeLink(); };
   window.addEventListener("focus", function () { if (document.body.dataset.view && document.body.dataset.view !== "unlock") { takeLink(); } });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { refreshAllFiles(); } trafficWatch(); activityWatch(); });
 
@@ -6616,6 +6889,195 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       letterCount();
       $("letternote").textContent = "Letter sent";
       return loadLetters(true);
+    }).catch(function (e) { alertBox(e.message); });
+  };
+
+  // ---- Contacts and letters to people who share nothing with this vault
+  // (spec 93). The service does the work (/api/contacts, /api/letters); a
+  // formatted letter is shown only after a second allow-list pass here.
+  var ctState = { contacts: [], letters: [], quarantine: [], settings: {} };
+  var RICH_TAGS = { P: 1, BR: 1, B: 1, I: 1, U: 1, S: 1, H1: 1, H2: 1, H3: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, CODE: 1, PRE: 1, A: 1 };
+  var RICH_DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, IMG: 1, SVG: 1, VIDEO: 1, AUDIO: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, TEXTAREA: 1, BUTTON: 1, SELECT: 1 };
+  function richInto(src, dst) {
+    Array.prototype.slice.call(src.childNodes).forEach(function (n) {
+      if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1 || RICH_DROP[n.tagName]) { return; }
+      if (!RICH_TAGS[n.tagName]) { richInto(n, dst); return; }
+      var c = document.createElement(n.tagName.toLowerCase());
+      if (n.tagName === "A") {
+        var href = n.getAttribute("href") || "";
+        if (/^(https?:|mailto:)/i.test(href)) { c.setAttribute("href", href); c.setAttribute("rel", "noopener noreferrer nofollow"); c.setAttribute("target", "_blank"); }
+      }
+      richInto(n, c);
+      dst.appendChild(c);
+    });
+  }
+  function richNode(html) {
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    var box = el("div", "rich-body");
+    richInto(doc.body, box);
+    return box;
+  }
+  // Why a put of the card, a letter or a first letter waits (`last_error`
+  // of the API: the server's refusal code, or `unreachable`).
+  function ctWhy(e, card) {
+    if (!e) { return ""; }
+    if (card) {
+      return e === "full" ? "Your card could not be put on the server: it has no room right now. Varsto keeps trying."
+        : e === "rate_limited" ? "Your card could not be put on the server: it asked to slow down. Varsto keeps trying."
+        : e === "unreachable" ? "Your card could not be put on the server: it could not be reached. Varsto keeps trying."
+        : e === "broken_answer" ? "Your card could not be put on the server: its answer broke off. Varsto keeps trying."
+        : "Your card could not be put on the server: it refused the card. Varsto keeps trying.";
+    }
+    return e === "full" ? "Waiting: the server has no room right now. Varsto keeps trying."
+      : e === "rate_limited" ? "Waiting: the server asked to slow down. Varsto keeps trying."
+      : e === "unreachable" ? "Waiting: the server could not be reached. Varsto keeps trying."
+      : e === "broken_answer" ? "Waiting: the server's answer broke off. Varsto keeps trying."
+      : "Waiting: the server refused it. Varsto keeps trying.";
+  }
+  function ctWords(w) { var s = el("span", "pair-words", w); s.setAttribute("data-no-i18n", ""); return s; }
+  function loadContacts() {
+    return Promise.all([
+      api("GET", "/api/contacts/card"), api("GET", "/api/contacts"),
+      api("GET", "/api/letters?place=all"), api("GET", "/api/letters/quarantine"), api("GET", "/api/letters/settings")
+    ]).then(function (r) {
+      ctState = { card: r[0], contacts: r[1] || [], letters: r[2] || [], quarantine: r[3] || [], settings: r[4] || {} };
+      renderContacts2();
+    }).catch(function (e) { $("lt-note").textContent = e.message; });
+  }
+  function ctBadge() {
+    var n = ctState.quarantine.length + ctState.letters.filter(function (l) { return l.unread; }).length;
+    document.querySelectorAll("[data-contact-count]").forEach(function (node) { node.textContent = n ? String(n) : ""; node.classList.toggle("hidden", !n); });
+  }
+  function ctButton(label, cls, fn) { var b = el("button", cls, label); b.type = "button"; b.onclick = fn; return b; }
+  function ctAct(p) { return p.then(loadContacts).catch(function (e) { alertBox(e.message); }); }
+  function renderContacts2() {
+    var c = ctState.card;
+    if (document.activeElement !== $("cc-name")) { $("cc-name").value = c.name || ""; }
+    $("cc-code").value = c.code || "";
+    $("cc-words").textContent = c.words || "";
+    $("cc-error").textContent = ctWhy(c.last_error, true);
+    $("cc-error").classList.toggle("hidden", !c.last_error);
+    renderQr($("cc-qr"), c.link, true).catch(function () {});
+    var list = $("ct-list"); list.innerHTML = "";
+    $("ct-none").classList.toggle("hidden", ctState.contacts.length > 0);
+    ctState.contacts.forEach(function (p) {
+      var li = el("li", "list-item");
+      var name = el("strong", null, p.name); name.setAttribute("data-no-i18n", "");
+      li.appendChild(name);
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("span", p.state === "verified" ? "ok" : "muted small", p.state === "verified" ? "Verified" : "Unverified"));
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(ctWords(p.words));
+      if (p.card_changed) {
+        li.appendChild(el("p", "bad small", "Their card changed. Compare the new six words with them before you trust it."));
+        li.appendChild(ctWords(p.card_changed));
+      }
+      if (p.intro_error) { li.appendChild(el("p", "bad small", ctWhy(p.intro_error, false))); }
+      var row = el("div", "actions");
+      if (p.state !== "verified" || p.card_changed) {
+        row.appendChild(ctButton("The words match", "secondary", function () {
+          confirmBox("Did you compare these six words with the person, over a call or in person, and do they match?", { ok: "The words match" }).then(function (yes) {
+            if (yes) { return ctAct(api("POST", "/api/contacts/verify", { contact: p.id, confirmed: true })); }
+          });
+        }));
+      }
+      row.appendChild(ctButton("Remove contact", "secondary", function () {
+        confirmBox("Remove this contact? Letters you already hold stay.", { ok: "Remove contact", danger: true }).then(function (yes) {
+          if (yes) { return ctAct(api("POST", "/api/contacts/remove", { contact: p.id })); }
+        });
+      }));
+      li.appendChild(row);
+      list.appendChild(li);
+    });
+    var q = $("ct-quar"); q.innerHTML = "";
+    $("ct-quarnone").classList.toggle("hidden", ctState.quarantine.length > 0);
+    ctState.quarantine.forEach(function (e) {
+      var li = el("li", "list-item");
+      var name = el("strong", null, e.name || "?"); name.setAttribute("data-no-i18n", "");
+      li.appendChild(name);
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("span", "muted small", "Unverified name"));
+      if (e.text) { var t = el("p", "small", e.text); t.setAttribute("data-no-i18n", ""); li.appendChild(t); }
+      var row = el("div", "actions");
+      row.appendChild(ctButton("Accept", null, function () { ctAct(api("POST", "/api/letters/quarantine/accept", { id: e.id })); }));
+      row.appendChild(ctButton(e.kept ? "Do not keep" : "Keep", "secondary", function () { ctAct(api("POST", "/api/letters/quarantine/keep", { id: e.id, keep: !e.kept })); }));
+      row.appendChild(ctButton("Drop", "secondary", function () { ctAct(api("POST", "/api/letters/quarantine/drop", { id: e.id })); }));
+      li.appendChild(row);
+      q.appendChild(li);
+    });
+    var to = $("lt-to"), keep = to.value; to.innerHTML = "";
+    ctState.contacts.forEach(function (p) { var o = document.createElement("option"); o.value = p.id; o.textContent = p.name; o.setAttribute("data-no-i18n", ""); to.appendChild(o); });
+    if (keep) { to.value = keep; }
+    var ls = $("lt-list"); ls.innerHTML = "";
+    var shown = ctState.letters.filter(function (l) { return l.place !== "held"; });
+    $("lt-none").classList.toggle("hidden", shown.length > 0);
+    shown.forEach(function (l) {
+      var li = el("li", "list-item" + (l.unread ? " unread" : ""));
+      var who = el("strong", null, (l.place === "sent" ? "→ " : "← ") + l.contact_name); who.setAttribute("data-no-i18n", "");
+      li.appendChild(who);
+      li.appendChild(document.createTextNode(" "));
+      var when = el("span", "muted small", fmtWhen(l.sent_utc)); when.setAttribute("data-no-i18n", ""); li.appendChild(when);
+      if (l.unread) { li.appendChild(document.createTextNode(" ")); li.appendChild(el("span", null, "New")); }
+      if (l.last_error) { li.appendChild(el("p", "bad small", ctWhy(l.last_error, false))); }
+      var body;
+      if (l.format !== "text/plain" && l.body) { body = richNode(l.body); }
+      else { body = el("p", "letter-plain", l.text); }
+      body.setAttribute("data-no-i18n", "");
+      li.appendChild(body);
+      var row = el("div", "actions");
+      if (l.unread) { row.appendChild(ctButton("Mark as read", "secondary", function () { ctAct(api("POST", "/api/letters/read", { id: l.id })); })); }
+      row.appendChild(ctButton("Delete letter", "secondary", function () {
+        confirmBox("Delete this letter from this device?", { ok: "Delete letter", danger: true }).then(function (yes) {
+          if (yes) { return ctAct(api("POST", "/api/letters/delete", { id: l.id })); }
+        });
+      }));
+      li.appendChild(row);
+      ls.appendChild(li);
+    });
+    $("lt-policy").value = ctState.settings.accept || "contacts";
+    ctBadge();
+  }
+  function ltFormat() { var r = document.querySelector("input[name=lt-format]:checked"); return r ? r.value : "plain"; }
+  document.querySelectorAll("input[name=lt-format]").forEach(function (r) {
+    r.onchange = function () {
+      var rich = ltFormat() === "rich";
+      $("lt-plain").classList.toggle("hidden", rich);
+      $("lt-richbox").classList.toggle("hidden", !rich);
+    };
+  });
+  document.querySelectorAll("#lt-richbox [data-cmd]").forEach(function (b) {
+    b.onmousedown = function (ev) { ev.preventDefault(); };
+    b.onclick = function () {
+      var parts = b.dataset.cmd.split(":"), arg = parts[1] || null;
+      if (parts[0] === "createLink") {
+        dialog({ title: "Link", text: "Web address of the link", fields: [{ name: "url", label: "Address", value: "https://" }], ok: "OK" }).then(function (v) {
+          if (v && v.url) { $("lt-rich").focus(); document.execCommand("createLink", false, v.url); }
+        });
+        return;
+      }
+      $("lt-rich").focus();
+      document.execCommand(parts[0], false, arg);
+    };
+  });
+  $("cc-save").onclick = function () { ctAct(api("POST", "/api/contacts/card", { name: $("cc-name").value })); };
+  $("cc-copy").onclick = function () { copyText($("cc-code").value).then(function () { $("lt-note").textContent = "Code copied"; }, function () { $("cc-code").select(); }); };
+  $("ct-add").onclick = function () {
+    var code = $("ct-code").value.trim();
+    if (!code) { return; }
+    api("POST", "/api/contacts", { code: code }).then(function () { $("ct-code").value = ""; $("lt-note").textContent = "Contact added"; return loadContacts(); }).catch(function (e) { alertBox(e.message); });
+  };
+  $("lt-policy").onchange = function () { ctAct(api("POST", "/api/letters/settings", { accept: $("lt-policy").value })); };
+  $("lt-send").onclick = function () {
+    var rich = ltFormat() === "rich";
+    var text = rich ? $("lt-rich").innerHTML : $("lt-plain").value;
+    var empty = rich ? !$("lt-rich").textContent.trim() : !text.trim();
+    if (!$("lt-to").value) { alertBox("Choose who receives it"); return; }
+    if (empty) { alertBox("Write the letter first"); return; }
+    api("POST", "/api/letters", { to: $("lt-to").value, text: text, format: rich ? "rich" : "plain" }).then(function () {
+      $("lt-plain").value = ""; $("lt-rich").innerHTML = "";
+      $("lt-note").textContent = "Letter queued; it is delivered within a few minutes";
+      return loadContacts();
     }).catch(function (e) { alertBox(e.message); });
   };
 

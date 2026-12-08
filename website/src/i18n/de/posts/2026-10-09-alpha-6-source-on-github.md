@@ -11,14 +11,14 @@ Das Repository liegt bei [github.com/janttsu/varsto](https://github.com/janttsu/
 
 ## Jede Plattform wird von einem Rechner gebaut, den es eine Stunde zuvor nicht gab
 
-- **macOS und iOS** bauen auf GitHub Actions auf Apple-Silicon-Runnern: die Testsuite, das native Varsto.app mit eigenem Fenster, Eintrag in der Menüleiste und mitgelieferter Kommandozeile, und die iOS-Hülle für den Simulator, die dort gestartet und fotografiert wird. Eine markierte Veröffentlichung bekommt das macOS-Zip automatisch angehängt.
+- **macOS und iOS** bauen auf GitHub Actions auf Apple-Silicon-Runnern: die Testsuite, das native Varsto.app mit eigenem Fenster, Eintrag in der Menüleiste und mitgelieferter Kommandozeile, und die iOS-Hülle für den Simulator, die dort gestartet und fotografiert wird. Eine Veröffentlichung mit Tag bekommt das macOS-Zip automatisch angehängt.
 - **Linux, Windows und Android** bauen und testen auf kurzlebigen Cloud-Rechnern, die ein Skript anlegt, einmal benutzt und löscht: die volle Testsuite auf einem echten Ubuntu, das Windows-Zip installiert und auf einem echten Windows Server durchgespielt, die Android-APK mit dem SDK und dem NDK gebaut und dann in einem Emulator ausgeführt.
 
 Kein Build hängt mehr an einem Entwickler-Laptop, und das heißt auch, dass jedes Paket auf der Download-Seite aus einem dokumentierten, wiederholbaren Weg kommt.
 
 ## Zuerst eine Dateiansicht
 
-Die Oberfläche wurde neu gemacht: eine Seitenleiste mit einem Ordnerbaum, eine Ansicht „Dateien“ mit Brotkrumen, Zustandskästchen und einem Detailbereich, und ein Telefonmodus, in dem Tabellen zu Karten werden und die Navigation nach unten wandert. Auf einem Telefon wird ein Ordner nur über den Namen hinzugefügt; das Gerät wählt, wo er liegt, sodass du nie ein Verzeichnis tippst. In den Einstellungen gibt es für die Alpha außerdem ein abgesichertes „auf diesem Gerät neu anfangen“, und die Übersicht schlägt vor, wo ungenutzte Dateien günstiger liegen würden, aus Varstos eigener Aufzeichnung der letzten Nutzung und offenen Preisdaten.
+Die Oberfläche wurde neu gemacht: eine Seitenleiste mit einem Ordnerbaum, eine Ansicht „Dateien“ mit Brotkrumennavigation, Zustandskästchen und einem Detailbereich, und ein Telefonmodus, in dem Tabellen zu Karten werden und die Navigation nach unten wandert. Auf einem Telefon wird ein Ordner nur über den Namen hinzugefügt; das Gerät wählt, wo er liegt, sodass du nie ein Verzeichnis eingeben musst. In den Einstellungen gibt es für die Alpha außerdem ein abgesichertes „auf diesem Gerät neu anfangen“, und die Übersicht schlägt vor, wo ungenutzte Dateien günstiger liegen würden, aus Varstos eigener Aufzeichnung der letzten Nutzung und offenen Preisdaten.
 
 ## Immer noch Alpha
 

@@ -33,7 +33,7 @@ Le zip portable n’existe plus. Windows n’a plus qu’un téléchargement, `V
 ## Tout le reste depuis alpha.14
 
 - Une vue d’ensemble des dossiers avec un indicateur de sécurité par dossier : 100 % dans un stockage externe, 100 % sur vos propres disques seulement, partiellement protégé, ou seulement sur les appareils.
-- Une visualisation en direct des appareils, des stockages, des disques et du cloud, avec des flux animés, et un vrai plein écran dans le navigateur et dans les enveloppes Android, macOS et Windows (Échap en sort).
+- Une visualisation en direct des appareils, des stockages, des disques et du cloud, avec des flux animés, et un vrai plein écran dans le navigateur et dans les interfaces natives Android, macOS et Windows (Échap en sort).
 - Acheminement : un appareil attaché à un dossier, même en synchronisation sélective, peut porter les blocs d’autres appareils vers les stockages où il peut écrire, de sorte que les photos d’un téléphone atteignent un bucket pour lequel seul le portable a les identifiants. Le dialogue d’attachement demande maintenant la synchronisation complète ou sélective, et le sens.
 - L’appairage propose chaque adresse locale utilisable, la meilleure d’abord, et rejoindre se rabat de l’une à l’autre et sur une recherche du réseau local, avec une progression visible et une erreur qui nomme ce qui a été essayé.
 - Les données nouvelles ont un délai de grâce avant que la vérification signale un manquement : les blocs stockés depuis moins que la plus longue de la fenêtre de vérification et de 24 heures s’affichent comme « vérification en attente ».

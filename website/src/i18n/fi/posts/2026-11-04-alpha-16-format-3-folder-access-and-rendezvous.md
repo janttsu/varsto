@@ -45,7 +45,7 @@ Laitteet voivat löytää toisensa verkkojen yli valinnaisen kohtaamispalvelun k
 
 ## Tuonnit
 
-- Yksi Tuonti-sivu jokaiselle lähteelle (kansio tai levy, git-annex-tietovarasto, pilviasema rclonen kautta, torrent, YouTube), ja luettelo käynnissä olevista tuonneista.
+- Yksi Tuonti-sivu jokaiselle lähteelle (kansio tai levy, git-annex-repositorio, pilviasema rclonen kautta, torrent, YouTube), ja luettelo käynnissä olevista tuonneista.
 - `varsto import torrent` tuo levyä suurempia torrentteja erissä, jotka pitävät vapaan tilan varauksen; tiedosto lähtee latauslevyltä vasta, kun sen lohkot ovat tallennuspaikassa ja kansion säilytyssääntö täyttyy.
 - `varsto import youtube` arkistoi kanavat, soittolistat ja videot kansioihin yt-dlp:llä, kohteliain oletuksin ja vapaan tilan varauksella.
 

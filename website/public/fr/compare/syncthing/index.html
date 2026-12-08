@@ -120,7 +120,7 @@
       <div class="pace-top" role="tablist">
       <button type="button" role="tab" data-tab="files" aria-selected="true">10 000 petits fichiers</button>
       <button type="button" role="tab" data-tab="pair" aria-selected="false">Deux fichiers de 1 Gio</button>
-      <button type="button" role="tab" data-tab="text" aria-selected="false">Texte de journal</button>
+      <button type="button" role="tab" data-tab="text" aria-selected="false">Texte de log</button>
       <button type="button" role="tab" data-tab="dup" aria-selected="false">Moitié de copies</button>
       <button type="button" role="tab" data-tab="readers" aria-selected="false">Deux lecteurs à la fois</button>
       <button type="button" role="tab" data-tab="edit" aria-selected="false">Un petit changement</button>
@@ -136,7 +136,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Varsto a été plus rapide, 25 s contre 61 s. Les deux ont déplacé environ 280–290 Mo. Dix mille petits fichiers restent du travail par fichier. Sur ce chemin Syncthing a pris environ une minute et Varsto 25 s.</p>
+      <p class="pace-why">Varsto a été plus rapide, 25 s contre 61 s. Les deux ont déplacé environ 280–290 Mo. Dix mille petits fichiers, cela reste du travail par fichier. Sur ce trajet, Syncthing a pris environ une minute et Varsto 25 s.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="pair" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="pair" data-resilio="40 s · 2 177 Mo" data-varsto="44 s · 2 178 Mo">
@@ -151,7 +151,7 @@
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="text" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="text" data-resilio="7 s · 547 Mo" data-varsto="17 s · 169 Mo">
-      <h3>Texte de journal</h3>
+      <h3>Texte de log</h3>
       <canvas width="720" height="376" aria-hidden="true"></canvas>
       <div class="pace-readout" aria-hidden="true">
         <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 Mo</b></p>
@@ -191,7 +191,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Syncthing a fini en 6 s et a envoyé 12 Mo. Le seul essai compté de Varsto a envoyé 26 Mo en 12 s. Les deux ne déplacent que ce qui a changé. Le rédacteur de Varsto synchronise aussi chaque dossier qu’il tient, et le lecteur rehache les blocs qu’il a déjà.</p>
+      <p class="pace-why">Syncthing a fini en 7 s et a envoyé 12 Mo. Le seul essai compté de Varsto a envoyé 26 Mo en 12 s. Les deux ne déplacent que ce qui a changé. Le rédacteur de Varsto synchronise aussi chaque dossier qu’il tient, et le lecteur recalcule les empreintes des blocs qu’il a déjà.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Lecture" data-pace data-scene="rename" data-nofinish="1" data-resilio="— · 0,1 Mo" data-varsto="10 s · 0 Mo de données de fichier">
@@ -213,7 +213,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 Mo</b></p>
       </div>
     </figure>
-      <p class="pace-why">Le lien du lecteur était tenu à 100 Mbit/s, avec 40 ms de délai et 1 % de paquets perdus au hasard, et il était coupé exprès pendant 0,3 seconde toutes les 4 secondes. SSH n’a pas été touché. Les deux outils ont déplacé environ 300 Mo. Varsto a été plus rapide, 432 s contre 489 s, ce qui dépasse 10 %. Dans l’image les cubes qui atteignent la coupure pendant qu’elle dure rétrécissent et disparaissent, puis repartent.</p>
+      <p class="pace-why">Le lien du lecteur était tenu à 100 Mbit/s, avec 40 ms de délai et 1 % de paquets perdus au hasard, et il était coupé exprès pendant 0,3 seconde toutes les 4 secondes. SSH n’a pas été touché. Les deux outils ont déplacé environ 300 Mo. Varsto a été plus rapide, 432 s contre 489 s, ce qui dépasse 10 %. Dans l’image, les cubes qui atteignent le vide pendant la coupure rétrécissent et disparaissent, puis repartent.</p>
     </div>
     </div>
     <h2>Lequel choisir</h2>

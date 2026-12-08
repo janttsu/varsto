@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! Letters between devices that already share a vault or a folder.
+//! Letters. This file holds what both kinds of letter share: the body, its
+//! format and its limits.
+//!
+//! - Letters between devices that already share a vault or a folder (this
+//!   file and `engine/messages.rs`): described below.
+//! - Letters to any other Varsto user, who shares nothing with the sender
+//!   (spec 93): `contacts` (cards), `letterbox` (delivery through the
+//!   rendezvous service) and `sanitize` (formatted text).
+//!
+//! The first kind:
 //!
 //! A letter is one `letter` record (`record::Kind::Letter`) at
 //! `vault/letters/<recipient>/<sender>/`. The body is sealed to the
-//! recipient's K8 (hybrid X25519 + ML-KEM-768, the `kem:` key of the
+//! recipient's K8 (hybrid X25519 + ML-KEM-1024, the `kem:` key of the
 //! record) and signed by the sender's device key. A storage, another
 //! device of the vault, and any other member of the folder can hold the
 //! object and still cannot open it. Nothing is given to a Varsto user who
@@ -46,6 +55,26 @@ pub const OBJECT_MAX_READ: u64 = 128 * 1024;
 /// `state/letters.json`: letters this device could open, and letters it sent.
 pub const STATE_FILE: &str = "state/letters.json";
 
+/// The body format of plain text: shown as it is.
+pub const FORMAT_PLAIN: &str = "text/plain";
+/// The body format of formatted text: a small subset of HTML (bold,
+/// italic, underline, strike-through, headings 1-3, paragraphs, line
+/// breaks, lists, quotes, code and links), sanitised by the receiver
+/// ([`crate::sanitize`]); never trusted from the sender.
+pub const FORMAT_RICH: &str = "text/x-varsto-html";
+
+/// Whether `format` is one a letter body may carry.
+pub fn check_format(format: &str) -> Result<(), String> {
+    if format == FORMAT_PLAIN || format == FORMAT_RICH {
+        Ok(())
+    } else {
+        Err(format!(
+            "unknown letter format {:?} (use {FORMAT_PLAIN} or {FORMAT_RICH})",
+            format.chars().take(40).collect::<String>()
+        ))
+    }
+}
+
 /// The body of a `letter` record.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LetterBody {
@@ -53,6 +82,8 @@ pub struct LetterBody {
     pub sender: Id16,
     pub recipient: Id16,
     pub sent_utc: i64,
+    /// [`FORMAT_PLAIN`] or [`FORMAT_RICH`].
+    pub format: String,
     pub text: String,
 }
 
@@ -67,6 +98,7 @@ impl RecordBody for LetterBody {
         if meta.recipient != Some(self.recipient) || meta.key_id != KeyId::Kem(self.recipient) {
             return Err("recipient differs from the record's name".into());
         }
+        check_format(&self.format)?;
         check_text(&self.text)
     }
     fn max_decoded() -> u64 {

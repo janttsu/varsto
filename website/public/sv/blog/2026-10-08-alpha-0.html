@@ -66,16 +66,16 @@
 <h2 id="vad-alpha-0-gör">Vad alpha-0 gör</h2>
 <ul>
 <li>delar filer i innehållsdefinierade bitar och krypterar varje bit med en nyckel som härleds från bitens egen nyckelad hash, så samma innehåll blir samma objekt på varje enhet och dedupliceras utan samordning;</li>
-<li>skriver bitar, mappmanifest och liggarbatcher till en lokal katalog som lagringsplats, med skriv-om-saknas, en skrivare per sökväg och inga lås;</li>
+<li>skriver bitar, mappmanifest och liggarbatcher till en lokal katalog som lagringsplats, med put-if-absent-semantik, en skrivande enhet per sökväg och inga lås;</li>
 <li>slår ihop manifest med versionsvektorer; samtidiga redigeringar behåller båda versionerna som en konfliktkopia, en radering slår aldrig en samtidig redigering, och raderade filer hamnar i en lokal papperskorg;</li>
 <li>upptäcker en enhet som återställts från en gammal säkerhetskopia och vägrar låta den signera vidare;</li>
 <li><code>fsck --verify</code> hashar om varje objekt en mapp refererar till och rapporterar påståenden som lagringsplatsen inte kan styrka.</li>
 </ul>
 <p>Formatet är nedskrivet i <a href="../../docs/alpha-0-format.html">alpha-0-format.md</a>, inklusive varje känd begränsning.</p>
 <h2 id="vad-det-inte-gör">Vad det inte gör</h2>
-<p>Ingen delning med andra personer, ingen peer-to-peer-överföring, inget S3 eller rclone ännu, inga säkerhetsnycklar, inga mobilappar, och designens postkvant-hybrid finns inte i koden ännu (varje objekt bär en algoritmidentifierare så att den kan läggas till utan att data skrivs om). Ingenting har granskats. Använd bara testdata.</p>
+<p>Ingen delning med andra personer, ingen peer-to-peer-överföring, inget S3 eller rclone ännu, inga säkerhetsnycklar, inga mobilappar, och designens hybrid för kvantsäker kryptering finns inte i koden ännu (varje objekt bär en algoritmidentifierare så att den kan läggas till utan att data skrivs om). Ingenting har granskats. Använd bara testdata.</p>
 <h2 id="så-provar-du">Så provar du</h2>
-<p>Ladda ned Linux-binären, macOS-appen eller Windows-zipen från <a href="../../docs/./">nedladdningssidan</a>, verifiera kontrollsumman och följ snabbstarten. Två kataloger på en maskin räcker för att se liggaren och synkroniseringen fungera; två maskiner med en delad USB-disk eller en monterad nätverksresurs visar den riktiga lösningen.</p>
+<p>Ladda ned Linux-binären, macOS-appen eller Windows-zipen från <a href="../downloads/">nedladdningssidan</a>, verifiera kontrollsumman och följ snabbstarten. Två kataloger på en maskin räcker för att se liggaren och synkroniseringen fungera; två maskiner med en delad USB-disk eller en monterad nätverksresurs visar hur det fungerar på riktigt.</p>
 
 </article>
   </div>

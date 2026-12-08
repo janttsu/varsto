@@ -22,6 +22,13 @@
     <!-- GoPro import: join the camera's own Wi-Fi as a second network (WifiNetworkSpecifier). -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- The name of the connected Wi-Fi (Android shows it to an app only with the location
+         permission), for a folder's list of Wi-Fi networks. Asked for only when the user
+         taps "Allow reading the Wi-Fi name" in a folder's settings; the location itself is
+         never read. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Scanning QR invitations and pairing codes in the page (getUserMedia in the WebView);
          asked for only when the user opens the scanner. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -30,6 +37,10 @@
          My Files and the gallery see them; the alpha is sideloaded, so all files access
          is asked for only when a user picks that mode. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- In-app updates: the app hands a package its service has downloaded and verified to the
+         system installer (AppUpdater). Without the second permission Android always asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application
         android:label="Varsto"
         android:icon="@mipmap/ic_launcher"
@@ -51,6 +62,12 @@
             <!-- Long-press the icon: "Share logs" (works without the page or the service). -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <receiver android:name=".UpdateResultReceiver" android:exported="false" />
+        <receiver android:name=".PackageReplacedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Collects and shares the logs in a process of its own, so that it works when the
              page, the service shell or the service hang. No UI. -->
         <activity android:name=".ShareLogsActivity" android:exported="false" android:process=":logs"

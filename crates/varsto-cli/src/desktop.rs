@@ -226,9 +226,99 @@ impl std::error::Error for UploadBusy {}
 /// itself (held only briefly now: nothing waits on the network under it).
 const FREE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Threads waiting for the engine now; a job that hands it back between
-/// two steps lets them have it first ([`requeue`]).
+/// Threads waiting for the engine now (requests and the service's own
+/// jobs); a job that hands it back between two steps lets them have it
+/// first ([`requeue`]).
 static WAITERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Of those, requests that wait at least [`HANDOVER_MIN_WAIT`]
+/// ([`checkout_within`], [`lock_idle_within`]): a sync round stops for
+/// them. A shorter wait (a thumbnail) gives up before a round could stop.
+static REQUESTS_WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Of those, the service's own jobs.
+static SERVICE_WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Since when (milliseconds on [`clock_ms`]) each job of the service waits
+/// for the engine while a request holds it. After [`SERVICE_FIRST_AFTER`]
+/// the requests let the oldest go first, so a stream of requests never
+/// keeps a sync from going on.
+static SERVICE_WAITING_SINCE: std::sync::Mutex<Vec<(u64, u64)>> = std::sync::Mutex::new(Vec::new());
+/// See [`SERVICE_WAITING_SINCE`].
+const SERVICE_FIRST_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
+/// Who holds the engine out now: 0 nobody (or a short job under the lock),
+/// 1 a job of the service, 2 a request.
+static HOLDER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// Since when (milliseconds on [`clock_ms`], 0: not) a job of the service
+/// is stopping for waiting requests. A stop takes a moment (the packs
+/// being written finish): the requests waiting then wait up to
+/// [`HANDOVER_GRACE`] longer than they would, so the work is not given up
+/// for a request that has gone.
+static HANDOVER_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// See [`HANDOVER_SINCE`].
+const HANDOVER_GRACE: std::time::Duration = std::time::Duration::from_secs(180);
+/// See [`REQUESTS_WAITING`].
+const HANDOVER_MIN_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+thread_local! {
+    /// What this thread holds the engine for: `Some(true)` a job of the
+    /// service ([`checkout`]), `Some(false)` a request.
+    static HOLDING: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Milliseconds since the first call (never 0).
+fn clock_ms() -> u64 {
+    static BASE: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    BASE.get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
+        + 1
+}
+
+/// A job of the service has waited long enough (while requests held the
+/// engine): requests wait for it.
+fn service_goes_first() -> bool {
+    let oldest = SERVICE_WAITING_SINCE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|(_, since)| *since)
+        .min();
+    oldest.is_some_and(|since| {
+        clock_ms().saturating_sub(since) >= SERVICE_FIRST_AFTER.as_millis() as u64
+    })
+}
+
+/// A job of the service (a sync round) works at least this long before it
+/// lets a waiting request in; a request stops after
+/// `varsto_core::yielding::MIN_SLICE`.
+pub const SERVICE_SLICE: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// The probe of `varsto_core::yielding` for this process: whether a long
+/// push, pull or sync on this thread that has worked for `worked` (only
+/// where stopping is allowed: the service's round, an upload's push)
+/// should stop at its next safe point and let others have the engine. A
+/// job of the service stops for a waiting request after [`SERVICE_SLICE`];
+/// a request (an upload whose push would carry a whole folder) stops for
+/// another such request or the service.
+pub fn others_waiting(worked: std::time::Duration) -> bool {
+    use std::sync::atomic::Ordering;
+    match HOLDING.with(|h| h.get()) {
+        Some(true) => {
+            let stop = worked >= SERVICE_SLICE && REQUESTS_WAITING.load(Ordering::SeqCst) > 0;
+            if stop {
+                let _ = HANDOVER_SINCE.compare_exchange(
+                    0,
+                    clock_ms(),
+                    Ordering::SeqCst,
+                    Ordering::SeqCst,
+                );
+            }
+            stop
+        }
+        _ => {
+            REQUESTS_WAITING.load(Ordering::SeqCst) > 0
+                || SERVICE_WAITING.load(Ordering::SeqCst) > 0
+        }
+    }
+}
 
 /// The engine and the service's state, taken out of the shared state for
 /// work that may wait on the network. The shared lock is free meanwhile:
@@ -237,6 +327,26 @@ static WAITERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 pub struct Work<'a> {
     state: &'a Shared,
     held: Option<State>,
+}
+
+impl<'a> Work<'a> {
+    /// `held`, taken out by this thread for the service (`service`) or a
+    /// request.
+    fn new(state: &'a Shared, held: State, service: bool) -> Self {
+        HOLDING.with(|h| h.set(Some(service)));
+        HOLDER.store(
+            if service { 1 } else { 2 },
+            std::sync::atomic::Ordering::SeqCst,
+        );
+        if service {
+            // The service has the engine back: a stop for requests is over.
+            HANDOVER_SINCE.store(0, std::sync::atomic::Ordering::SeqCst);
+        }
+        Work {
+            state,
+            held: Some(held),
+        }
+    }
 }
 
 impl std::ops::Deref for Work<'_> {
@@ -258,7 +368,14 @@ impl std::ops::DerefMut for Work<'_> {
 
 impl Drop for Work<'_> {
     fn drop(&mut self) {
-        if let Some(w) = self.held.take() {
+        let request = HOLDING.with(|h| h.replace(None)) == Some(false);
+        HOLDER.store(0, std::sync::atomic::Ordering::SeqCst);
+        if let Some(mut w) = self.held.take() {
+            // A request's push or pull stopped early for another job
+            // (`varsto_core::yielding`): a sync round does the rest.
+            if request && varsto_core::yielding::take_left_work() {
+                w.service.request_sync();
+            }
             checkin(self.state, w);
         }
     }
@@ -340,6 +457,14 @@ fn checkin(state: &Shared, mut work: State) {
 
 /// The engine, unless a job has it out: never waits for the lock either.
 fn try_checkout<'a>(state: &'a Shared, why: &str) -> Option<Work<'a>> {
+    try_checkout_for(state, why, false)
+}
+
+/// [`try_checkout`] for the service (`service`) or a request.
+fn try_checkout_for<'a>(state: &'a Shared, why: &str, service: bool) -> Option<Work<'a>> {
+    if !service && service_goes_first() {
+        return None;
+    }
     let mut st = match state.try_lock() {
         Ok(g) => g,
         Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
@@ -350,10 +475,7 @@ fn try_checkout<'a>(state: &'a Shared, why: &str) -> Option<Work<'a>> {
     }
     let held = take_out(&mut st, why);
     drop(st);
-    Some(Work {
-        state,
-        held: Some(held),
-    })
+    Some(Work::new(state, held, service))
 }
 
 /// What has the engine out now, if anything.
@@ -364,28 +486,134 @@ pub fn busy_with(state: &Shared) -> Option<String> {
         .and_then(|st| st.busy.as_ref().map(|b| b.why.clone()))
 }
 
-/// Poll `take` until it gives something or `wait` (forever: `None`) is up.
-fn wait_for<T>(
-    wait: Option<std::time::Duration>,
-    mut take: impl FnMut() -> Option<T>,
-) -> Option<T> {
+/// Why the app should not install an update now: a job (a sync, a scrub) has
+/// the engine out, or the state is not free to ask. `None`: nothing in progress.
+fn apk_busy(state: &Shared) -> Option<String> {
+    match state.try_lock() {
+        Ok(st) => st.busy.as_ref().map(|b| b.why.clone()),
+        Err(std::sync::TryLockError::Poisoned(p)) => {
+            p.into_inner().busy.as_ref().map(|b| b.why.clone())
+        }
+        Err(std::sync::TryLockError::WouldBlock) => Some("service".to_string()),
+    }
+}
+
+/// Who waits in [`wait_for`].
+#[derive(Clone, Copy)]
+enum Wait {
+    /// A job of the service: as long as it takes.
+    Service,
+    /// A request for the engine, at most this long (longer while a job of
+    /// the service stops for it: [`HANDOVER_GRACE`]).
+    Request(std::time::Duration),
+    /// A route that needs only the state lock: not counted as waiting for
+    /// the engine.
+    Lock(std::time::Duration),
+}
+
+/// Counts a waiter in [`wait_for`] and takes it out again however the wait
+/// ends (also on a panic).
+struct Waiting {
+    kind: Wait,
+    long: bool,
+    id: u64,
+}
+
+impl Waiting {
+    fn start(kind: Wait) -> Self {
+        use std::sync::atomic::Ordering;
+        static IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let id = IDS.fetch_add(1, Ordering::Relaxed);
+        let mut long = false;
+        match kind {
+            Wait::Lock(_) => {}
+            Wait::Service => {
+                WAITERS.fetch_add(1, Ordering::SeqCst);
+                SERVICE_WAITING.fetch_add(1, Ordering::SeqCst);
+                SERVICE_WAITING_SINCE
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push((id, clock_ms()));
+            }
+            Wait::Request(w) => {
+                WAITERS.fetch_add(1, Ordering::SeqCst);
+                long = w >= HANDOVER_MIN_WAIT;
+                if long {
+                    REQUESTS_WAITING.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        }
+        Waiting { kind, long, id }
+    }
+
+    /// A job of the service waits only from when a request holds the
+    /// engine: the time another job of the service has it does not count.
+    fn tick(&self) {
+        if matches!(self.kind, Wait::Service)
+            && HOLDER.load(std::sync::atomic::Ordering::SeqCst) != 2
+        {
+            let now = clock_ms();
+            let mut list = SERVICE_WAITING_SINCE
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some(e) = list.iter_mut().find(|(id, _)| *id == self.id) {
+                e.1 = now;
+            }
+        }
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        use std::sync::atomic::Ordering;
+        match self.kind {
+            Wait::Lock(_) => {}
+            Wait::Service => {
+                SERVICE_WAITING_SINCE
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .retain(|(id, _)| *id != self.id);
+                SERVICE_WAITING.fetch_sub(1, Ordering::SeqCst);
+                WAITERS.fetch_sub(1, Ordering::SeqCst);
+            }
+            Wait::Request(_) => {
+                if self.long {
+                    REQUESTS_WAITING.fetch_sub(1, Ordering::SeqCst);
+                }
+                WAITERS.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+    }
+}
+
+/// Poll `take` until it gives something or the wait of `kind` is up.
+fn wait_for<T>(kind: Wait, mut take: impl FnMut() -> Option<T>) -> Option<T> {
     use std::sync::atomic::Ordering;
     if let Some(t) = take() {
         return Some(t);
     }
-    let until = wait.and_then(|w| std::time::Instant::now().checked_add(w));
-    WAITERS.fetch_add(1, Ordering::SeqCst);
-    let got = loop {
-        if let Some(t) = take() {
-            break Some(t);
-        }
-        if until.is_some_and(|u| std::time::Instant::now() >= u) {
-            break None;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+    let started = std::time::Instant::now();
+    let limit = match kind {
+        Wait::Service => None,
+        Wait::Request(w) | Wait::Lock(w) => Some(w),
     };
-    WAITERS.fetch_sub(1, Ordering::SeqCst);
-    got
+    let waiting = Waiting::start(kind);
+    loop {
+        if let Some(t) = take() {
+            return Some(t);
+        }
+        if let Some(limit) = limit {
+            let waited = started.elapsed();
+            // A job of the service is stopping for the requests: a long
+            // request waits for its turn (the stop takes a moment).
+            let grace = waiting.long && HANDOVER_SINCE.load(Ordering::SeqCst) != 0;
+            if waited >= limit && !(grace && waited < limit + HANDOVER_GRACE) {
+                return None;
+            }
+        }
+        waiting.tick();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }
 
 /// The engine for a job, waiting while another job has it out, at most
@@ -395,19 +623,26 @@ pub fn checkout_within<'a>(
     why: &str,
     wait: std::time::Duration,
 ) -> std::result::Result<Work<'a>, String> {
-    wait_for(Some(wait), || try_checkout(state, why))
+    wait_for(Wait::Request(wait), || try_checkout(state, why))
         .ok_or_else(|| busy_with(state).unwrap_or_else(|| "another task".into()))
 }
 
-/// The engine for a job of the service itself: waits as long as it takes.
+/// The engine for a job of the service itself: waits as long as it takes
+/// (after [`SERVICE_FIRST_AFTER`], ahead of the requests).
 pub fn checkout<'a>(state: &'a Shared, why: &str) -> Work<'a> {
-    wait_for(None, || try_checkout(state, why)).expect("waits until it has the engine")
+    wait_for(Wait::Service, || try_checkout_for(state, why, true))
+        .expect("waits until it has the engine")
 }
 
 /// Hand the engine back for a moment and take it again: a request waiting
 /// for it gets it first. Between the steps of a long job.
 pub fn requeue<'a>(work: Work<'a>, why: &str) -> Work<'a> {
     let state = work.state;
+    // Whoever gets the engine in the gap does not see the round's kept
+    // record reads, and adds none (`round_records`).
+    if let Some(e) = work.engine.as_ref() {
+        e.suspend_records_round(true);
+    }
     drop(work);
     let pause = if WAITERS.load(std::sync::atomic::Ordering::SeqCst) > 0 {
         20
@@ -415,7 +650,11 @@ pub fn requeue<'a>(work: Work<'a>, why: &str) -> Work<'a> {
         2
     };
     std::thread::sleep(std::time::Duration::from_millis(pause));
-    checkout(state, why)
+    let work = checkout(state, why);
+    if let Some(e) = work.engine.as_ref() {
+        e.suspend_records_round(false);
+    }
+    work
 }
 
 /// The shared state with the engine in it (no job has it out), waiting at
@@ -424,7 +663,10 @@ pub fn lock_idle_within(
     state: &Shared,
     wait: std::time::Duration,
 ) -> std::result::Result<std::sync::MutexGuard<'_, State>, String> {
-    wait_for(Some(wait), || {
+    wait_for(Wait::Request(wait), || {
+        if service_goes_first() {
+            return None;
+        }
         let st = state.lock().unwrap_or_else(|e| e.into_inner());
         st.busy.is_none().then_some(st)
     })
@@ -433,7 +675,7 @@ pub fn lock_idle_within(
 
 /// [`lock_idle_within`] without a limit (the service's own loop).
 pub fn lock_idle(state: &Shared) -> std::sync::MutexGuard<'_, State> {
-    wait_for(None, || {
+    wait_for(Wait::Service, || {
         let st = state.lock().unwrap_or_else(|e| e.into_inner());
         st.busy.is_none().then_some(st)
     })
@@ -446,7 +688,7 @@ fn lock_within(
     state: &Shared,
     wait: std::time::Duration,
 ) -> Option<std::sync::MutexGuard<'_, State>> {
-    wait_for(Some(wait), || match state.try_lock() {
+    wait_for(Wait::Lock(wait), || match state.try_lock() {
         Ok(g) => Some(g),
         Err(std::sync::TryLockError::Poisoned(p)) => Some(p.into_inner()),
         Err(std::sync::TryLockError::WouldBlock) => None,
@@ -709,6 +951,9 @@ fn handle_logged(fixed: &Fixed, request: Request) {
 /// The routes that need no engine (and no long hold of the state): each
 /// answered on a thread of its own, at once, also while a sync runs.
 pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
+    if crate::letters_service::is_route(path) {
+        return true;
+    }
     match method {
         Method::Get => matches!(
             path,
@@ -1708,12 +1953,54 @@ fn run_api(
     input: &Value,
 ) -> std::result::Result<Result<Value>, String> {
     let state = &fixed.state;
+    if crate::letters_service::is_route(path) {
+        return Ok(crate::letters_service::serve(
+            &fixed.home,
+            state,
+            method.as_str(),
+            path,
+            query,
+            input,
+        ));
+    }
     if engine_free(&method, path) {
         match (&method, path) {
+            (Method::Get, "/api/update/check") if crate::apk_update::enabled() => {
+                let mut s = crate::apk_update::status_now(&fixed.home);
+                s.busy = apk_busy(state);
+                return Ok(Ok(crate::apk_update::check_shaped(&s)));
+            }
             (Method::Get, "/api/update/check") => {
                 // Its own thread, without the state: offline it takes the
                 // connect timeout, and the answer is kept a while.
                 return Ok(crate::update::check_cached().and_then(|c| Ok(serde_json::to_value(c)?)));
+            }
+            (Method::Get, "/api/update/status") if crate::apk_update::enabled() => {
+                // The package is prepared, never installed here: the app
+                // installs it, and only while no sync has the engine out.
+                let mut s = crate::apk_update::status_now(&fixed.home);
+                s.busy = apk_busy(state);
+                return Ok(Ok(serde_json::to_value(s).unwrap_or(Value::Null)));
+            }
+            (Method::Post, "/api/update") if crate::apk_update::enabled() => {
+                let mode = match input.get("action").and_then(|a| a.as_str()) {
+                    Some("check") => crate::apk_update::Mode::Check,
+                    Some("resume") => crate::apk_update::Mode::Resume,
+                    None | Some("download") => crate::apk_update::Mode::Download,
+                    Some(other) => {
+                        return Ok(Err(anyhow!(
+                            "unknown update action {other:?} (check, download or resume)"
+                        )))
+                    }
+                };
+                return Ok(crate::apk_update::start(fixed.home.clone(), mode).map(|s| {
+                    json!({
+                        "ok": true,
+                        "started": true,
+                        "message": "looking for an update in the background; the package is only downloaded and verified here, the app installs it",
+                        "status": s,
+                    })
+                }));
             }
             (Method::Get, "/api/update/status") => {
                 return Ok(Ok(
@@ -1817,7 +2104,9 @@ fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -
                 .engine
                 .as_mut()
                 .ok_or_else(|| anyhow!("vault is locked"))?;
-            let push = e.commit_staged(&folder, &path, staged)?;
+            // Its push may stop early for the sync round or another
+            // request (`varsto_core::yielding`); the round does the rest.
+            let push = varsto_core::yielding::allowing(|| e.commit_staged(&folder, &path, staged))?;
             st.service.request_sync();
             push
         }
@@ -1838,7 +2127,9 @@ fn upload(state: &Shared, request: &mut Request, folder: String, path: String) -
                 .engine
                 .as_mut()
                 .ok_or_else(|| anyhow!("vault is locked"))?;
-            let push = e.write_from_reader_sized(&folder, &path, from, Some(size))?;
+            let push = varsto_core::yielding::allowing(|| {
+                e.write_from_reader_sized(&folder, &path, from, Some(size))
+            })?;
             st.service.request_sync();
             push
         }
@@ -1901,15 +2192,37 @@ fn device_conditions(method: &Method, input: &Value) -> Result<Value> {
     if *method == Method::Post {
         if input.get("clear").and_then(|v| v.as_bool()) == Some(true) {
             c.clear();
+            netbind_release();
         } else {
-            let posted: varsto_core::conditions::DeviceConditions =
+            let mut posted: varsto_core::conditions::DeviceConditions =
                 serde_json::from_value(input.clone()).context("device conditions")?;
+            // The phone pinned the service to the Wi-Fi it reports: bind first, and
+            // only a binding that holds lets the conditions say so (none made: the
+            // traffic may ride mobile data, which is what they then say).
+            if let Some(handle) = posted.net_handle {
+                if let Err(e) = varsto_core::netbind::apply(Some(handle)) {
+                    log::warn!("could not bind to the network the phone chose: {e}");
+                    posted = posted.pin_failed();
+                }
+            }
+            let pinned = posted.net_handle.is_some();
             freed = c.post(posted).freed;
+            // Let go after the new conditions are in force, not before.
+            if !pinned {
+                netbind_release();
+            }
         }
     }
     let mut v = serde_json::to_value(c.view())?;
     v["freed"] = json!(freed);
     Ok(v)
+}
+
+/// Let go of the network the service is bound to (`netbind`).
+fn netbind_release() {
+    if let Err(e) = varsto_core::netbind::apply(None) {
+        log::warn!("could not let go of the network binding: {e}");
+    }
 }
 
 /// What `pair_join` is doing now, for `GET /api/pair/join-status`.
@@ -2585,11 +2898,31 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
         (Method::Get, "/api/update/settings") => Ok(json!({
             "auto": crate::update::auto_update_enabled(&st.home),
             "installs": crate::update::can_install_by_itself(),
+            // Android: the user's channel, release or daily; the app installs.
+            "android": crate::apk_update::enabled(),
+            "channel": crate::apk_update::channel(&st.home).as_str(),
         })),
         (Method::Post, "/api/update/settings") => {
-            let on = input.get("auto").and_then(|b| b.as_bool()).unwrap_or(true);
-            crate::update::set_auto_update(&st.home, on)?;
-            Ok(json!({"ok": true, "auto": on}))
+            let mut out = json!({"ok": true});
+            if let Some(c) = input.get("channel").and_then(|c| c.as_str()) {
+                if !crate::apk_update::enabled() {
+                    bail!("the update channel is chosen on Android only");
+                }
+                let ch = crate::apk_update::Channel::parse(c)
+                    .ok_or_else(|| anyhow!("the update channel is release or daily"))?;
+                crate::apk_update::set_channel(&st.home, ch)?;
+                out["channel"] = json!(ch.as_str());
+                // The new channel is looked at now (a failure is shown in the status).
+                let _ = crate::apk_update::start(st.home.clone(), crate::apk_update::Mode::Check);
+            }
+            if let Some(on) = input.get("auto").and_then(|b| b.as_bool()) {
+                crate::update::set_auto_update(&st.home, on)?;
+                out["auto"] = json!(on);
+            } else if input.get("channel").is_none() {
+                crate::update::set_auto_update(&st.home, true)?;
+                out["auto"] = json!(true);
+            }
+            Ok(out)
         }
         // Phones make video frames with their own media framework.
         (Method::Get, "/api/thumbnails/wanted") => {
@@ -3201,6 +3534,13 @@ fn api_unlocked(
                 bail!("send {{\"confirm\": \"{name}\"}} to remove this device");
             }
             let report = engine.revoke_device(&device, wipe)?;
+            service.request_sync();
+            Ok(serde_json::to_value(report)?)
+        }
+        (Method::Post, "/api/device/rotate-keys") => {
+            // The passphrase seals the new key file: a wrong one is refused
+            // before anything is written.
+            let report = engine.rotate_device_keys(&s(input, "passphrase")?)?;
             service.request_sync();
             Ok(serde_json::to_value(report)?)
         }
@@ -4248,6 +4588,67 @@ fn api_unlocked(
         (Method::Get, "/api/storage/known") => {
             Ok(serde_json::to_value(engine.storage_directory()?)?)
         }
+        // Giving a storage to another device (`varsto storage share|request|approve`).
+        // Answers carry words and names, never a secret.
+        (Method::Get, "/api/storage/share") => Ok(serde_json::to_value(
+            engine.storage_share_overview(query_param(query, "all").is_some())?,
+        )?),
+        (Method::Post, "/api/storage/share/request") => Ok(serde_json::to_value(
+            engine.storage_request(
+                &s(input, "storage")?,
+                opt(input, "from").as_deref().filter(|f| !f.is_empty()),
+                input.get("valid_secs").and_then(|v| v.as_i64()),
+                input.get("refresh").and_then(|v| v.as_bool()).unwrap_or(false),
+            )?,
+        )?),
+        (Method::Post, "/api/storage/share/request/cancel") => {
+            Ok(serde_json::to_value(engine.storage_request_cancel(&s(input, "id")?)?)?)
+        }
+        // approve: true with the six words typed from the asking device; false declines.
+        (Method::Post, "/api/storage/share/answer") => {
+            let id = s(input, "id")?;
+            // Only a real boolean answers: a decline marks the request id answered
+            // for good, so a missing or mistyped field must never count as one.
+            let approve = match input.get("approve") {
+                Some(Value::Bool(b)) => *b,
+                _ => bail!("\"approve\" must be true (with the typed words) or false (decline)"),
+            };
+            if approve {
+                // The words the person typed from the asking device's screen; the
+                // engine compares them. The page is never given the expected words.
+                let words = opt(input, "words").unwrap_or_default();
+                if words.trim().is_empty() {
+                    bail!("type the six words the asking device shows");
+                }
+                Ok(serde_json::to_value(engine.storage_approve(&id, &words)?)?)
+            } else {
+                Ok(serde_json::to_value(engine.storage_deny(&id)?)?)
+            }
+        }
+        (Method::Post, "/api/storage/share/invite") => Ok(serde_json::to_value(
+            engine.storage_invite(
+                &s(input, "storage")?,
+                &s(input, "to")?,
+                input.get("valid_secs").and_then(|v| v.as_i64()),
+            )?,
+        )?),
+        (Method::Post, "/api/storage/share/invite/cancel") => {
+            engine.storage_invite_cancel(&s(input, "id")?)?;
+            Ok(json!({"ok": true}))
+        }
+        (Method::Post, "/api/storage/share/invite/accept") => {
+            Ok(serde_json::to_value(engine.storage_invite_accept(&s(input, "id")?)?)?)
+        }
+        (Method::Post, "/api/storage/share/invite/decline") => {
+            engine.storage_invite_decline(&s(input, "id")?)?;
+            Ok(json!({"ok": true}))
+        }
+        // The user replaced the credentials of a storage at the provider after a
+        // device was removed: clear its mark (`varsto storage mark-rotated`).
+        (Method::Post, "/api/storage/mark-rotated") => {
+            engine.mark_credentials_rotated(&s(input, "name")?)?;
+            Ok(json!({"ok": true, "credentials_to_rotate": engine.credentials_to_rotate()}))
+        }
         (Method::Get, "/api/storage/costs") => Ok(serde_json::to_value(engine.storage_estimates()?)?),
         (Method::Post, "/api/storage/price") => {
             let name = s(input, "name")?;
@@ -4489,13 +4890,41 @@ fn api_unlocked(
             Ok(out)
         }
         (Method::Post, "/api/folder/network") => {
-            let rule = match opt(input, "network").as_deref() {
-                None | Some("default") => None,
-                Some(r) => Some(varsto_core::conditions::FolderNetwork::parse_setting(r)?),
+            // Whole (`network`: "any", "wifi", "default", "ssid:<names>", ...) or in
+            // parts: `mobile` (bool), `wifi` ("any", "only", "except") and `ssids`
+            // (an array of names, so that no name needs escaping).
+            let folder = s(input, "folder")?;
+            let ssids = match input.get("ssids") {
+                None | Some(Value::Null) => None,
+                Some(Value::Array(a)) => Some(
+                    a.iter()
+                        .map(|n| {
+                            n.as_str()
+                                .map(str::to_string)
+                                .ok_or_else(|| anyhow!("ssids must be names (text)"))
+                        })
+                        .collect::<Result<Vec<_>>>()?,
+                ),
+                Some(_) => bail!("ssids must be a list of network names"),
             };
-            let now = engine.set_folder_network(&s(input, "folder")?, rule)?;
+            let edit = varsto_core::conditions::RuleEdit {
+                network: opt(input, "network"),
+                mobile: input.get("mobile").and_then(|v| v.as_bool()),
+                wifi: opt(input, "wifi"),
+                ssids,
+            };
+            let rule = edit.apply(&engine.folder_network_of(&folder)?)?;
+            let now = engine.set_folder_network(&folder, rule)?;
             service.request_sync();
-            Ok(json!({"ok": true, "network": now.setting(), "text": now.describe()}))
+            let (mode, names) = now.parts();
+            Ok(json!({
+                "ok": true,
+                "network": now.setting(),
+                "text": now.describe(),
+                "mobile": now.mobile,
+                "wifi": mode,
+                "ssids": names,
+            }))
         }
         (Method::Post, "/api/folder/min-free") => {
             let m = min_free_input(input)?;
@@ -4786,6 +5215,14 @@ mod f3_api {
             varsto_core::pair::Offer::start_v3_with(bundle, key, approve, rendezvous.as_deref())
         }
 
+        /// The words of the joining device that waits for an answer (tests).
+        #[cfg(test)]
+        pub fn pending_words() -> Option<String> {
+            let g = gate()?;
+            let st = g.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.ask.as_ref().map(|a| a.fingerprint.clone())
+        }
+
         /// What the pairing dialog shows: the joining device's name and
         /// words, and the folders this device owns (to tick).
         pub fn add_pair_ask(v: &mut Value, engine: Option<&mut Engine>) {
@@ -4806,7 +5243,9 @@ mod f3_api {
                 .filter(|f| f.your_role.as_deref() == Some("owner"))
                 .map(|f| json!({"id": f.folder_id, "name": f.folder}))
                 .collect();
-            v["ask"] = json!({"name": j.name, "fingerprint": j.fingerprint, "folders": folders});
+            // The words are not sent to the page: the person types the ones the
+            // joining device shows and `answer_pair` compares them.
+            v["ask"] = json!({"name": j.name, "folders": folders});
         }
 
         /// The person's answer: with `allow`, the grants for the ticked
@@ -4830,6 +5269,17 @@ mod f3_api {
             let allow = input.get("allow").and_then(|v| v.as_bool()) == Some(true);
             let mut granted = Vec::new();
             if allow {
+                // The person must have typed the words the joining device
+                // displays; they are compared here, not in the page.
+                let typed = opt(input, "words").unwrap_or_default();
+                if typed.trim().is_empty() {
+                    bail!(
+                        "type the six words the joining device shows; nothing is sent without them"
+                    );
+                }
+                if !varsto_core::pair::v3::words_match(&ask.fingerprint, &typed) {
+                    bail!("the words you typed are not the joining device's words; compare again");
+                }
                 let folders: Vec<String> = input
                     .get("folders")
                     .and_then(|f| f.as_array())
@@ -4840,14 +5290,6 @@ mod f3_api {
                     })
                     .unwrap_or_default();
                 if !folders.is_empty() {
-                    // The words the person saw must still be the joiner's.
-                    if let Some(seen) = opt(input, "fingerprint") {
-                        if seen.split_whitespace().collect::<Vec<_>>()
-                            != ask.fingerprint.split_whitespace().collect::<Vec<_>>()
-                        {
-                            bail!("the words you saw are not the joining device's words; compare again");
-                        }
-                    }
                     let role = opt(input, "role").unwrap_or_else(|| "editor".into());
                     engine.f3_pair_grants(
                         &ask.name,
@@ -5312,19 +5754,15 @@ mod tests {
         );
         holder.join().unwrap();
         // Once the state is free the action runs; this vault is locked, so it
-        // fails and the list says why.
+        // waits for the unlock (it is not a failure) and the list says so.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let v: Value =
                 serde_json::from_str(&raw(port, "GET", "/api/import/jobs", &h, "").2).unwrap();
-            let failed = v["jobs"].as_array().unwrap().iter().any(|j| {
-                j["id"].as_str().is_some_and(|i| i.starts_with("run:"))
-                    && j["state"] == "failed"
-                    && j["kind"] == "youtube"
-                    && j["last_error"]
-                        .as_str()
-                        .is_some_and(|e| e.contains("locked"))
-            });
+            // The action stays pending on its job's row; no run failed.
+            let jobs = v["jobs"].as_array().unwrap();
+            assert!(jobs.iter().all(|j| j["state"] != "failed"), "{v:#}");
+            let failed = jobs.iter().any(|j| j["pending"].is_string());
             if failed {
                 break;
             }
@@ -6553,15 +6991,71 @@ mod tests {
             &json!({"folder": "docs", "network": "cellular"})
         )
         .is_err());
-        let e = api(
+        // Rules by Wi-Fi network name: as text, or in parts (names as a list,
+        // so that a comma in a name is no problem).
+        let r = api(
             &mut st,
             Method::Post,
             "/api/folder/network",
             "",
-            &json!({"folder": "docs", "network": "ssid:home"}),
+            &json!({"folder": "docs", "network": "ssid:HomeNet"}),
         )
-        .unwrap_err();
-        assert!(format!("{e:#}").contains("not supported yet"), "{e:#}");
+        .unwrap();
+        assert_eq!(r["network"], "ssid:HomeNet");
+        assert_eq!(r["mobile"], false);
+        assert_eq!(r["wifi"], "only");
+        assert_eq!(r["ssids"], json!(["HomeNet"]));
+        let r = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "mobile": true, "wifi": "except", "ssids": ["Hotel, 2nd floor", "Cafe"]}),
+        )
+        .unwrap();
+        assert_eq!(r["mobile"], true);
+        assert_eq!(r["wifi"], "except");
+        assert_eq!(r["ssids"], json!(["Hotel, 2nd floor", "Cafe"]));
+        assert_eq!(r["network"], "any;except=Hotel\\, 2nd floor,Cafe");
+        let v = status(&mut st);
+        let f = &v["folders"][0];
+        assert_eq!(f["network"], "any;except=Hotel\\, 2nd floor,Cafe");
+        assert_eq!(f["network_mobile"], true);
+        assert_eq!(f["network_wifi"], "except");
+        assert_eq!(f["network_ssids"], json!(["Hotel, 2nd floor", "Cafe"]));
+        // Parts that are given replace those in force; the rest stays.
+        let r = api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "mobile": false}),
+        )
+        .unwrap();
+        assert_eq!(r["mobile"], false);
+        assert_eq!(r["wifi"], "except");
+        // Mistakes are refused and change nothing.
+        for bad in [
+            json!({"folder": "docs", "wifi": "only", "ssids": []}),
+            json!({"folder": "docs", "wifi": "some", "ssids": ["x"]}),
+            json!({"folder": "docs", "ssids": ["x"]}),
+            json!({"folder": "docs", "ssids": [1]}),
+            json!({"folder": "docs", "network": "any", "mobile": true}),
+        ] {
+            assert!(
+                api(&mut st, Method::Post, "/api/folder/network", "", &bad).is_err(),
+                "{bad}"
+            );
+        }
+        assert_eq!(status(&mut st)["folders"][0]["network_wifi"], "except");
+        api(
+            &mut st,
+            Method::Post,
+            "/api/folder/network",
+            "",
+            &json!({"folder": "docs", "network": "default"}),
+        )
+        .unwrap();
         std::fs::write(docs.join("b.bin"), vec![8u8; 50_000]).unwrap();
         let r = api(&mut st, Method::Post, "/api/sync", "", &json!({})).unwrap();
         assert_eq!(r[0]["push"]["held_by_conditions"], 1, "{r}");
@@ -6842,6 +7336,7 @@ mod tests {
         // number or a name).
         const SAME: &[&str] = &[
             "*.tmp",
+            "/storage/emulated/0/Download/100GOPRO",
             "https://varsto.net/rv",
             "Android",
             "App Store",
@@ -7541,6 +8036,89 @@ mod tests {
 
     /// The pairing question on the offering side: the joining device's name
     /// and words wait for the person; nothing is sent before the answer;
+    /// The storage approval route takes the six words the person typed: missing,
+    /// blank and echoed values are refused before the engine is asked.
+    #[test]
+    fn storage_approval_needs_typed_words() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, _b, _) = f3_pair(tmp.path());
+        let mut st = State {
+            home: tmp.path().join("a"),
+            engine: Some(a),
+            token: String::new(),
+            bound: "127.0.0.1:0".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        for body in [
+            json!({"id": "00000000", "approve": true}),
+            json!({"id": "00000000", "approve": true, "words": "  "}),
+            json!({"id": "00000000", "approve": true, "words": ""}),
+        ] {
+            let e = api(
+                &mut st,
+                Method::Post,
+                "/api/storage/share/answer",
+                "",
+                &body,
+            )
+            .unwrap_err();
+            assert!(format!("{e:#}").contains("six words"), "{e:#}");
+        }
+    }
+
+    /// `approve` must be a real boolean: a missing or mistyped field is refused,
+    /// never read as a decline (a decline marks the request answered for good).
+    #[test]
+    fn storage_answer_needs_a_boolean_approve() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, _b, _) = f3_pair(tmp.path());
+        let mut st = State {
+            home: tmp.path().join("a"),
+            engine: Some(a),
+            token: String::new(),
+            bound: "127.0.0.1:0".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        for body in [
+            json!({"id": "00000000"}),
+            json!({"id": "00000000", "words": "a b c d e f"}),
+            json!({"id": "00000000", "approve": null}),
+            json!({"id": "00000000", "approve": "true"}),
+            json!({"id": "00000000", "approve": 1}),
+        ] {
+            let e = api(
+                &mut st,
+                Method::Post,
+                "/api/storage/share/answer",
+                "",
+                &body,
+            )
+            .unwrap_err();
+            assert!(
+                format!("{e:#}").contains("\"approve\" must be"),
+                "{body}: {e:#}"
+            );
+        }
+        // A real boolean gets past the check (and fails later: there is no such request).
+        let e = api(
+            &mut st,
+            Method::Post,
+            "/api/storage/share/answer",
+            "",
+            &json!({"id": "00000000", "approve": false}),
+        )
+        .unwrap_err();
+        assert!(!format!("{e:#}").contains("must be"), "{e:#}");
+    }
+
     /// ticked folders are granted before the vault key goes out.
     #[test]
     fn pairing_asks_the_person_and_grants_only_ticked_folders() {
@@ -7576,7 +8154,12 @@ mod tests {
         let (h, device) = f3_joiner("phone", code.clone(), port);
         let ask = wait_ask(&mut st);
         assert_eq!(ask["name"], "phone");
-        assert_eq!(ask["fingerprint"].as_str().unwrap().split(' ').count(), 6);
+        assert!(
+            ask.get("fingerprint").is_none(),
+            "the words stay on the server"
+        );
+        let words = f3_api::pending_words().unwrap();
+        assert_eq!(words.split(' ').count(), 6);
         let mut names: Vec<&str> = ask["folders"]
             .as_array()
             .unwrap()
@@ -7592,18 +8175,29 @@ mod tests {
             Method::Post,
             "/api/pair/answer",
             "",
-            &json!({"allow": true, "folders": ["docs"], "fingerprint": "a b c d e f"}),
+            &json!({"allow": true, "folders": ["docs"], "words": "a b c d e f"}),
         )
         .unwrap_err();
         assert!(format!("{e:#}").contains("compare again"), "{e:#}");
         assert!(!h.is_finished());
+        // No words, empty words and the old echo of "fingerprint" admit nobody.
+        for body in [
+            json!({"allow": true, "folders": ["docs"]}),
+            json!({"allow": true, "words": "  "}),
+            json!({"allow": true, "fingerprint": words}),
+            json!({"allow": true}),
+        ] {
+            let e = api(&mut st, Method::Post, "/api/pair/answer", "", &body).unwrap_err();
+            assert!(format!("{e:#}").contains("six words"), "{e:#}");
+            assert!(!h.is_finished());
+        }
         // Ticking one folder grants it and no other.
         let done = api(
             &mut st,
             Method::Post,
             "/api/pair/answer",
             "",
-            &json!({"allow": true, "folders": ["docs"], "fingerprint": ask["fingerprint"]}),
+            &json!({"allow": true, "folders": ["docs"], "words": words.to_uppercase()}),
         )
         .unwrap();
         assert_eq!(done["granted"], json!(["docs"]));

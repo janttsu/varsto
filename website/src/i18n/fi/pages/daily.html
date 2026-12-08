@@ -8,7 +8,7 @@ description: Varston kehitysversiot päähaarasta, tarkistussummaluettelo alleki
     <div class="daily-warn" role="note">
       <p><strong>Nämä ovat kehitysversioita päähaarasta, eivät julkaisuja.</strong></p>
       <ul>
-        <li>Ne eivät ole julkaisuja, eikä niille ole tehty julkaisutestausta. Niillä ei ole julkaisuallekirjoitusta eikä Applen tai Microsoftin koodinallekirjoitusta. Älä käytä niitä tuotantodataan.</li>
+        <li>Ne eivät ole julkaisuja, eikä niille ole tehty julkaisutestausta. Niillä ei ole julkaisuallekirjoitusta eikä Applen tai Microsoftin koodiallekirjoitusta. Älä käytä niitä tuotantodataan.</li>
         <li>Tallennusmuoto voi muuttua versiosta toiseen ilman siirtotyökalua. Nämä versiot kirjoittavat tallennusmuotoa 3: version 0.0.1-alpha.15 tai sitä vanhemman tekemä holvi hylätään ja se on luotava uudelleen (<code>varsto reset --yes</code>, <code>varsto init</code>, sitten tiedostot synkronoidaan uudelleen), ja 0.0.1-alpha.15 hylkää muodon 3 holvin. Liittyvä laite pyytää jokaista kansiota erikseen ja omistaja hyväksyy pyynnön; <code>varsto init</code> tulostaa toisen 24 palautussanan joukon, jota <code>varsto folder add</code> kysyy.</li>
         <li><code>varsto update --daily</code> asentaa alustasi uusimman päivittäisen version (Linuxin ja Windowsin komentorivi-versiot; macOS-sovellus ja Android-APK asennetaan käsin). Pelkkä <code>varsto update</code> pysyy julkaisuissa eikä koskaan asenna päivittäistä versiota.</li>
         <li>Päivittäinen Android-versio on debug-APK (<code>varsto-daily-android-debug.apk</code>) ja julkaisu-APK on allekirjoitettu eri avaimella, joten kumpikaan ei päivity toisen päälle: poista toinen ennen toisen asennusta, mikä poistaa laitteen holvikopion.</li>
@@ -21,7 +21,7 @@ description: Varston kehitysversiot päähaarasta, tarkistussummaluettelo alleki
     <h2>Tarkista</h2>
     <p>Laita <a href="{{P}}daily/latest/SHA256SUMS">SHA256SUMS</a> lataamiesi tiedostojen viereen (taulukon tiedostonimet ovat vakionimiä) ja aja</p>
     <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
-    <p>Jätä <code>--ignore-missing</code> pois, jos latasit kaikki tiedostot. Luettelo on allekirjoitettu erillisellä päivittäisellä avaimella (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-muoto; avain on <a href="{{P}}daily-key.pub">daily-key.pub</a>), ja sen <code>varsto update --daily</code> tarkistaa. Sen lisäksi, että allekirjoitus kertoo latauksen olevan täydellinen ja ehjä, se osoittaa luettelon tulleen projektin omasta koontiketjusta.</p>
+    <p>Jätä <code>--ignore-missing</code> pois, jos latasit kaikki tiedostot. Luettelo on allekirjoitettu erillisellä päivittäisellä avaimella (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-muoto; avain on <a href="{{P}}daily-key.pub">daily-key.pub</a>) ja toisella, tiivistepohjaisella SLH-DSA-SHAKE-256s-allekirjoituksella (<a href="{{P}}daily/latest/SHA256SUMS.slh">SHA256SUMS.slh</a>), ja sen <code>varsto update --daily</code> tarkistaa. Sen lisäksi, että allekirjoitus kertoo latauksen olevan täydellinen ja ehjä, se osoittaa luettelon tulleen projektin omasta koontiketjusta.</p>
     <h2>Mitä mukana on</h2>
     {{DAILY_INCLUDED}}
     <h2>Tunnetut puutteet</h2>

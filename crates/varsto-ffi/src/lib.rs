@@ -24,6 +24,8 @@ use std::sync::Mutex;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+#[path = "../../varsto-cli/src/apk_update.rs"]
+mod apk_update;
 #[path = "../../varsto-cli/src/desktop.rs"]
 mod desktop;
 #[path = "../../varsto-cli/src/device_name.rs"]
@@ -37,6 +39,8 @@ mod filemanager;
 mod import_jobs;
 #[path = "../../varsto-cli/src/import_remote.rs"]
 mod import_remote;
+#[path = "../../varsto-cli/src/letters_service.rs"]
+mod letters_service;
 #[path = "../../varsto-cli/src/notify_api.rs"]
 mod notify_api;
 #[path = "../../varsto-cli/src/readcache.rs"]

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bidra: Varsto</title>
-<meta name="description" content="Hjälp till att bygga Varsto, ett totalsträckskrypterat verktyg för synkronisering och säkerhetskopiering skrivet i Rust: arkitektur, var hjälp behövs, hur man bygger och testar det och licensvillkoren.">
+<meta name="description" content="Hjälp till att bygga Varsto, ett end-to-end-krypterat verktyg för synkronisering och säkerhetskopiering skrivet i Rust: arkitektur, var hjälp behövs, hur man bygger och testar det och licensvillkoren.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/sv/contribute/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Bidra: Varsto">
-<meta property="og:description" content="Hjälp till att bygga Varsto, ett totalsträckskrypterat verktyg för synkronisering och säkerhetskopiering skrivet i Rust: arkitektur, var hjälp behövs, hur man bygger och testar det och licensvillkoren.">
+<meta property="og:description" content="Hjälp till att bygga Varsto, ett end-to-end-krypterat verktyg för synkronisering och säkerhetskopiering skrivet i Rust: arkitektur, var hjälp behövs, hur man bygger och testar det och licensvillkoren.">
 <meta property="og:url" content="https://varsto.net/sv/contribute/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -59,15 +59,15 @@
 <main id="main">
   <div class="wrap">
     <h1>Bygg Varsto med oss</h1>
-    <p class="lead">Varsto är ett totalsträckskrypterat verktyg för filsynkronisering och säkerhetskopiering till lagring du redan har: S3-buckets, NAS-resurser, rclone-fjärrmål, gamla diskar och dina egna enheter. Kärnan är skriven i Rust, källkoden är offentlig på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a> och lagringsformatet är specificerat i skrift. Det är en tidig alfa, och därför är det nu man kan påverka den mest.</p>
+    <p class="lead">Varsto är ett end-to-end-krypterat verktyg för filsynkronisering och säkerhetskopiering till lagring du redan har: S3-buckets, NAS-resurser, rclone-fjärrlagringar, gamla diskar och dina egna enheter. Kärnan är skriven i Rust, källkoden är offentlig på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a> och lagringsformatet är specificerat i skrift. Det är en tidig alfa, och därför är det nu man kan påverka den mest.</p>
     <p><a class="button" href="https://github.com/janttsu/varsto" rel="noopener">Källkoden på GitHub</a> <a class="button secondary" href="https://github.com/janttsu/varsto/issues" rel="noopener">Ärenden</a> <a class="button secondary" href="../../docs/contributing.html">Regler för bidrag (en)</a></p>
     <p>Ärendehanteraren är där arbetet listas. Etiketterna <code>help wanted</code> och <code>good first issue</code> markerar sådant en ny bidragsgivare kan ta. En felrapport eller en liten dokumentationsändring är välkommen när listan är tom.</p>
 
     <h2>Det här skulle du arbeta med</h2>
     <div class="grid">
-      <section class="card"><h3>En Rust-kärna med skriven specifikation</h3><p><code>varsto-core</code> innehåller motorn: innehållsdefinierad uppdelning i block, XChaCha20-Poly1305-kryptering, en signerad liggare med hybridsignaturer Ed25519 + ML-DSA-65, placering och regler, peer-to-peer-blockutbyte med NAT-traversering och lagringsbakändar för kataloger, S3 och rclone. Varje objekt i lagringen beskrivs i <a href="../../docs/alpha-0-format.html">specifikationen av lagringsformatet</a> (en).</p></section>
+      <section class="card"><h3>En Rust-kärna med skriven specifikation</h3><p><code>varsto-core</code> innehåller motorn: innehållsdefinierad uppdelning i block, XChaCha20-Poly1305-kryptering, en signerad liggare med hybridsignaturer Ed25519 + ML-DSA-65, placering och regler, peer-to-peer-blockutbyte med NAT-traversering och lagringsbackends för kataloger, S3 och rclone. Varje objekt i lagringen beskrivs i <a href="../../docs/alpha-0-format.html">specifikationen av lagringsformatet</a> (en).</p></section>
       <section class="card"><h3>Ett program, många skal</h3><p><code>varsto-cli</code> är kommandoraden, bakgrundstjänsten, ikonen i systemfältet och ett lokalt webbgränssnitt (ren HTML, CSS och JavaScript). Tunna inbyggda skal omsluter det via <code>varsto-ffi</code>: Swift för macOS och iOS, Kotlin för Android.</p></section>
-      <section class="card"><h3>Tester som kör hela nätverk</h3><p>Utöver enhets- och integrationstester finns ett labb med virtuella maskiner. De spelar bärbara datorer, stationära datorer och servrar bakom hemroutrar, symmetrisk NAT och ett publikt internet. Labbet har en S3-server, och lagringsavbrott, krascher och klockavvikelser kan slås på vid behov. Se <a href="../../docs/testing.html">Testing</a> (en).</p></section>
+      <section class="card"><h3>Tester som kör hela nätverk</h3><p>Utöver enhets- och integrationstester finns ett labb med virtuella maskiner. De spelar bärbara datorer, stationära datorer och servrar bakom hemroutrar, symmetrisk NAT och ett offentligt internet. Labbet har en S3-server, och lagringsavbrott, krascher och klockavvikelser kan slås på vid behov. Se <a href="../../docs/testing.html">Testing</a> (en).</p></section>
     </div>
 
     <h2>Här behövs hjälp</h2>
@@ -75,10 +75,10 @@
       <li><strong>Säkerhetsgranskning</strong> av <a href="../../docs/key-hierarchy.html">nyckelhierarkin</a>, <a href="../../docs/threat-model.html">hotmodellen</a> och formatspecifikationen. Fynd hanteras enligt <a href="../../docs/security-policy.html">säkerhetspolicyn</a>.</li>
       <li><strong>Plattformar:</strong> systemfältet och Utforskaren-integrationen i Windows, iOS-appen på riktiga enheter och Androids bakgrundsbeteende på telefoner från olika tillverkare.</li>
       <li><strong>Nätverk:</strong> peer-to-peer och NAT-traversering i andra nät än underhållarens egna, till exempel bakom operatörs-NAT, i nät med enbart IPv6 och bakom företagsbrandväggar.</li>
-      <li><strong>Lagring:</strong> tester mot fler S3-kompatibla leverantörer och rclone-bakändar och deras egenheter (delvisa läsningar, klockavvikelse, konsekvens i listningar).</li>
+      <li><strong>Lagring:</strong> tester mot fler S3-kompatibla leverantörer och rclone-backends och deras egenheter (intervallläsningar, klockavvikelse, konsekvens i listningar).</li>
       <li><strong>Paketering:</strong> Flatpak, Homebrew, AUR, winget och andra pakethanterare.</li>
       <li><strong>Översättningar:</strong> gränssnittet finns på engelska, finska, svenska, tyska, spanska och ryska, och den här webbplatsen på de språken och på franska. Fler språk och granskning av modersmålstalare är välkomna. Ordlistorna är JSON-filer i <code>crates/varsto-cli/ui/i18n/</code>.</li>
-      <li><strong>Dokumentation</strong> och felrapporter från verkliga uppsättningar: <a href="https://github.com/janttsu/varsto/issues" rel="noopener">ärendehanteringen</a> (ett forum är planerat).</li>
+      <li><strong>Dokumentation</strong> och felrapporter från verkliga uppsättningar: <a href="https://github.com/janttsu/varsto/issues" rel="noopener">ärendehanteringen</a> (frågor och idéer går också till GitHub-diskussionerna; ett eget forum för gemenskapen är planerat, se <a href="../../forum/">forumsidan</a> (en)).</li>
     </ul>
 
     <h2>Kom igång</h2>
@@ -89,7 +89,7 @@ cargo test --workspace</code></pre>
     <p>En stabil Rust-verktygskedja (1.85 eller nyare) räcker för kärnan och kommandoraden. <a href="../../docs/quick-start.html">Snabbstarten</a> (en) skapar ett valv i en lokal katalog på en minut, så du kan prova ändringar utan något molnkonto. Före en pull request ska <code>cargo fmt --all --check</code>, <code>cargo clippy --workspace --all-targets</code> och testerna gå igenom, och nytt beteende behöver tester. Öppna gärna ett ärende före stora ändringar.</p>
 
     <h2>Licens</h2>
-    <p>Varsto är öppen källkod under <a href="../../docs/licence.html">GNU Affero General Public License, endast version 3</a> (AGPL-3.0-only), med några <a href="../../docs/licence-additional-terms.html">tilläggsvillkor</a> (en): ändrade versioner behåller raden "Based on Varsto, https://github.com/janttsu/varsto", märks som ändrade, får publiceras i App Store och får inga rättigheter till namnet eller logotypen. Versioner från före den 30 november 2026 förblir under PolyForm Shield License 1.0.0. Bidrag tas emot under samma licens och <a href="../../docs/cla.html">licensavtalet för bidragsgivare</a> (en): du behåller din upphovsrätt; skriv "I agree to CLA.md" i din pull request. Detaljerna finns i <a href="../../docs/contributing.html">reglerna för bidrag</a> (en). Om du förbättrar Varsto i en fork, skicka gärna tillbaka ändringen. Allt i repot skrivs på engelska.</p>
+    <p>Varsto är öppen källkod under <a href="../../docs/licence.html">GNU Affero General Public License, endast version 3</a> (AGPL-3.0-only), med några <a href="../../docs/licence-additional-terms.html">tilläggsvillkor</a> (en): ändrade versioner behåller raden "Based on Varsto, https://github.com/janttsu/varsto", märks som ändrade, får publiceras i App Store och får inga rättigheter till namnet eller logotypen. Versioner från före den 30 november 2026 förblir under PolyForm Shield License 1.0.0. Bidrag tas emot under samma licens och <a href="../../docs/cla.html">licensavtalet för bidragsgivare</a> (en): du behåller din upphovsrätt; skriv "I agree to CLA.md" i din pull request. Detaljerna finns i <a href="../../docs/contributing.html">reglerna för bidrag</a> (en). Om du förbättrar Varsto i en fork, skicka gärna tillbaka ändringen. Allt i repositoryt skrivs på engelska.</p>
 
   </div>
 </main>

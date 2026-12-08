@@ -11,11 +11,13 @@
 # 3. uploads SHA256SUMS and SHA256SUMS.sig to the GitHub release (the
 #    updater's second channel) and, with --publish, takes it out of draft;
 # 4. puts the run's screenshots on the website (scripts/screenshots/update-site.sh),
-#    rebuilds and deploys the site (DEPLOY_HOST, default dedibox; DEPLOY_PATH,
-#    default sites/varsto/public).
+#    rebuilds and deploys the site (DEPLOY_HOST and DEPLOY_PATH are required
+#    and never committed; see website/README.md).
 # Needs gh (logged in), the release key (VARSTO_RELEASE_KEY), OpenSSL 3,
 # pandoc, rsync and SSH access to the site host.
 set -euo pipefail
+: "${DEPLOY_HOST:?set DEPLOY_HOST (ssh destination, user@host) before running this script}"
+: "${DEPLOY_PATH:?set DEPLOY_PATH (web root on that host) before running this script}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tag="${1:?usage: publish-ci-release.sh v<version> [--publish]}"
 publish="${2:-}"
@@ -70,15 +72,15 @@ PY
 (cd "$tmp/dl" && sha256sum -c SHA256SUMS)
 mkdir -p "$out"
 # The new set replaces the previous version's files.
-find "$out" -maxdepth 1 -type f \( -name 'varsto-*' -o -name 'Varsto-*' -o -name SHA256SUMS -o -name SHA256SUMS.sig -o -name manifest.json -o -name manifest.json.minisig \) -delete
+find "$out" -maxdepth 1 -type f \( -name 'varsto-*' -o -name 'Varsto-*' -o -name SHA256SUMS -o -name SHA256SUMS.sig -o -name SHA256SUMS.slh -o -name manifest.json -o -name manifest.json.minisig -o -name manifest.json.slh \) -delete
 cp "$tmp/dl"/* "$out/"
 "$root/scripts/sign-release.sh" "$out/SHA256SUMS"
 "$root/scripts/sign-release.sh" --verify "$out/SHA256SUMS"
-gh release upload "$tag" -R "$repo" "$out/SHA256SUMS" "$out/SHA256SUMS.sig" --clobber
+gh release upload "$tag" -R "$repo" "$out/SHA256SUMS" "$out/SHA256SUMS.sig" "$out/SHA256SUMS.slh" --clobber
 if [ "$publish" = "--publish" ]; then
   gh release edit "$tag" -R "$repo" --draft=false
   echo "GitHub release $tag published"
 fi
 "$root/scripts/screenshots/update-site.sh" "$id" || echo "!! screenshots not updated (see above)"
-DEPLOY_HOST="${DEPLOY_HOST:-dedibox}" DEPLOY_PATH="${DEPLOY_PATH:-sites/varsto/public}" "$root/website/deploy.sh" >/dev/null
+"$root/website/deploy.sh" >/dev/null
 echo "== published $version: https://varsto.net/downloads/"

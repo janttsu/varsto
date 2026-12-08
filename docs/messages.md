@@ -1,6 +1,6 @@
 # Letters
 
-A letter is a short message from one device to one other device. It is sealed to the recipient's device key (X25519 and ML-KEM-768 together, the same hybrid encapsulation a folder grant uses) and signed by the sender's device key. The sealed record is written to a storage the two devices already use:
+A letter is a short message from one device to one other device. It is sealed to the recipient's device key (X25519 and ML-KEM-1024 together, the same hybrid encapsulation a folder grant uses) and signed by the sender's device key. The sealed record is written to a storage the two devices already use:
 
 - two devices of one vault use that vault's storages;
 - two people who share a folder use the storage the share already uses.
@@ -31,4 +31,4 @@ The app shows Letters as a conversation: people on the left, the letters with on
 
 `phone` is the device name. `message contacts` also prints a 32-digit device id, which `--to` accepts. The same calls are `GET /api/messages/contacts`, `POST /api/messages` with `{"to","text"}`, `GET /api/messages`, `GET /api/messages?id=` and `POST /api/messages/delete` with `{"id"}`.
 
-Someone you have not shared a folder with, and who is not another device of your vault, is not a contact. There is no directory of all Varsto users and no relay through their devices.
+Someone you have not shared a folder with, and who is not another device of your vault, is not a contact of these letters. There is no directory of all Varsto users and no relay through their devices. To write to anyone who runs Varsto, with a contact code instead, see [api-letters.md](api-letters.md): those letters travel through a rendezvous server, can be plain or formatted text, and have their own command line and HTTP API. Letters of both kinds carry a `format` (`text/plain` here, unless a sender wrote formatted text).

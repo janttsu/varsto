@@ -66,9 +66,9 @@
     <ul>
       <li>Du wählst den Speicher und kannst ihn wechseln: ein Bucket bei einem beliebigen Anbieter, ein NAS, ein rclone-Remote, deine eigenen Platten.</li>
       <li>Kopien auf deinen eigenen Platten und bei mehreren Anbietern gleichzeitig, jede im Hauptbuch gezählt.</li>
-      <li>Aufbewahrungsregeln wie „mindestens eine Kopie außerhalb des Hauses“, anhand des Hauptbuchs geprüft, mit einer Warnung, bevor sie brechen.</li>
+      <li>Aufbewahrungsregeln wie „mindestens eine Kopie außerhalb des Hauses“, anhand des Hauptbuchs geprüft, mit einer Warnung, bevor eine Regel verletzt wird.</li>
       <li>Strongroom-Ordner, die sich nur mit einem Hardware-Sicherheitsschlüssel öffnen.</li>
-      <li>Ein Open-Source-Kern (AGPL-3.0, wie Filens Clients) mit einem aufgeschriebenen Speicherformat (Filens Tarife sind günstig; siehe unten).</li>
+      <li>Ein Open-Source-Kern (AGPL-3.0, wie Filens Clients) mit einem dokumentierten Speicherformat (Filens Tarife sind günstig; siehe unten).</li>
     </ul>
 
     <h2>So funktioniert Filen</h2>
@@ -81,7 +81,7 @@
       <tr><th scope="row">Wo deine Dateien liegen</th><td>In Filens Cloud in Deutschland; keine eigenen Backends.</td><td>Auf deinen eigenen Geräten und auf Speichern, die du wählst: S3-kompatible Buckets, jedes rclone-Remote, lokale oder Netzwerkverzeichnisse sowie Plattenpools aus Wechseldatenträgern.</td></tr>
       <tr><th scope="row">Konto oder zentraler Server</th><td>Konto erforderlich.</td><td>Keines von beiden. Es gibt keinen Varsto-Server; die Geräte finden einander über deine Speicher und im LAN.</td></tr>
       <tr><th scope="row">Verschlüsselung</th><td>Ende-zu-Ende, clientseitig (AES-256); Open-Source-Clients.</td><td>Ende-zu-Ende, clientseitig, bevor etwas das Gerät verlässt; hybride Post-Quanten-Verschlüsselung (ML-KEM zum Teilen der Schlüssel, Ed25519- und ML-DSA-65-Signaturen). Noch nicht unabhängig geprüft.</td></tr>
-      <tr><th scope="row">Geräte gleichzeitig online</th><td>Nicht nötig: die Cloud hält die Kopie.</td><td>Nicht nötig: Die Geräte synchronisieren sich über deine Speicher und direkt von Gegenstelle zu Gegenstelle, wenn sie einander erreichen.</td></tr>
+      <tr><th scope="row">Geräte gleichzeitig online</th><td>Nicht nötig: die Cloud hält die Kopie.</td><td>Nicht nötig: Die Geräte synchronisieren sich über deine Speicher und direkt per Peer-to-Peer, wenn sie einander erreichen.</td></tr>
       <tr><th scope="row">Weiß, wo jede Kopie liegt</th><td>Eine Kopie beim Anbieter; keine Erfassung über deine eigenen Medien hinweg.</td><td>Ja: Ein signiertes Hauptbuch hält fest, welcher Speicher und welches Gerät jeden Block hält; Aufbewahrungsregeln (standardmäßig 1 Kopie irgendwo, 1 externe und 1 auf deinen eigenen Platten, von einem anderen Gerät innerhalb von 30 Tagen geprüft) warnen, wenn eine Regel nicht erfüllt ist.</td></tr>
       <tr><th scope="row">Wechseldatenträger und Offline-Platten</th><td>Kein Ablauf für Wechselplatten.</td><td>Ja: Plattenpools werden gefüllt, geprüft und erkannt, wenn sie zurückkommen; Dateien auf einer Platte, die weg ist, verlangen genau diese Platte.</td></tr>
       <tr><th scope="row">Sicherungen</th><td>Die Desktop-App hat einen Synchronisierungsmodus „Local Backup“, der nur hochlädt und in Filens Cloud nie etwas löscht.</td><td>Ja: Wähle einen Ordner auf einem beliebigen Gerät. Varsto behält davon verschlüsselte, schreibgeschützte Schnappschüsse nur auf deinen externen Speichern, nie auf deinen Geräten, so viele Tage, wie du wählst (standardmäßig 90), und löscht danach die abgelaufenen. Stelle einen beliebigen Schnappschuss in ein Verzeichnis wieder her, das du nennst, aus der App oder von der Kommandozeile.</td></tr>
@@ -94,7 +94,7 @@
     <h2>Was zu dir passt</h2>
     <div class="grid two">
       <div class="card"><h3>Filen</h3><p>Wähle Filen, wenn du günstigen, in der EU gehosteten verschlüsselten Cloud-Speicher mit Open-Source-Clients willst und es dir recht ist, dass ein Anbieter deine Kopie außerhalb der eigenen Räume hält.</p></div>
-      <div class="card"><h3>Varsto</h3><p>Wähle Varsto, wenn der Speicher selbst dir gehören soll, zum Wählen und Wechseln, wenn du Kopien bei mehreren Anbietern und auf deinen eigenen Platten willst und wenn Regeln wie „mindestens eine Kopie außerhalb des Hauses“ für dich geprüft werden sollen.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Wähle Varsto, wenn du den Speicher selbst wählen und wechseln können willst, wenn du Kopien bei mehreren Anbietern und auf deinen eigenen Platten willst und wenn Regeln wie „mindestens eine Kopie außerhalb des Hauses“ für dich geprüft werden sollen.</p></div>
     </div>
     <p class="note">Varsto ist Alpha-Software: Vertraue ihm keine Daten an, von denen du keine weitere Kopie hast, und seine Kryptografie ist nicht unabhängig geprüft. Die anderen Produkte hier sind ausgereift. Angaben zu ihnen wurden im November 2026 anhand ihrer eigenen Dokumentation geprüft; Preise und Tarife ändern sich oft, sieh also auf ihren eigenen Seiten nach den aktuellen Zahlen. Korrekturen sind als <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-Issues</a> willkommen.</p>
 

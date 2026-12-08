@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qué hemos cambiado tras el aviso de la NSA y los artículos sobre retículos: Varsto</title>
+<meta name="description" content="Qué se publicó a principios de diciembre, qué está confirmado y qué no, qué partes de Varsto dependían solo de criptografía clásica y qué contienen ahora las compilaciones diarias.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Qué hemos cambiado tras el aviso de la NSA y los artículos sobre retículos: Varsto">
+<meta property="og:description" content="Qué se publicó a principios de diciembre, qué está confirmado y qué no, qué partes de Varsto dependían solo de criptografía clásica y qué contienen ahora las compilaciones diarias.">
+<meta property="og:url" content="https://varsto.net/es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Qué hemos cambiado tras el aviso de la NSA y los artículos sobre retículos","description":"Qué se publicó a principios de diciembre, qué está confirmado y qué no, qué partes de Varsto dependían solo de criptografía clásica y qué contienen ahora las compilaciones diarias.","datePublished":"2026-12-08","url":"https://varsto.net/es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html","inLanguage":"es","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../es/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Software alfa, no para datos de producción.</strong> Los errores pueden destruir datos, el formato de almacenamiento puede cambiar sin una herramienta de migración y el cifrado aún no se ha auditado. Conserva tus propias copias de seguridad y comprueba que puedes restaurar desde ellas.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../es/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../es/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <nav class="main" aria-label="Menú principal">
+      <a href="../../es/features/">Funciones</a>
+      <a href="../../es/how-it-works/">Cómo funciona</a>
+      <a href="../../es/compare/">Comparación</a>
+      <a href="../../docs/">Documentación (en)</a>
+      <a href="../../es/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Idioma">ES</summary>
+        <nav class="pop-body langs" aria-label="Idioma"><a href="../../blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="es" lang="es" aria-current="true">Español</a><a href="../../ru/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../es/downloads/">Descargar</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menú"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menú"><a href="../../es/">Proyecto</a><a href="../../es/features/">Funciones</a><a href="../../es/use-cases/">Casos de uso</a><a href="../../es/compare/">Comparación</a><a href="../../es/how-it-works/">Cómo funciona</a><a href="../../es/screenshots/">Capturas</a><a href="../../docs/">Documentación (en)</a><a href="../../es/downloads/">Descargas</a><a href="../../es/blog/" aria-current="page">Blog</a><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Qué hemos cambiado tras el aviso de la NSA y los artículos sobre retículos</h1><p class="note"><time datetime="2026-12-08">2026-12-08</time></p>
+<p>Los primeros días de diciembre de 2026 trajeron dos conjuntos de noticias sobre criptografía. En <a href="https://varsto.net/es/blog/2026-12-01-post-quantum-encryption.html">nuestra entrada anterior</a> explicamos por qué Varsto usa algoritmos poscuánticos. Esta entrada cuenta qué encontramos al revisar el resto del sistema y qué hemos cambiado. Los cambios están en la compilación diaria 20261208 y en las posteriores. Todavía no los contiene ninguna versión con etiqueta. La próxima versión con etiqueta sí los tendrá. Es una precaución, no una reacción a una ruptura conocida.</p>
+<h2 id="qué-se-publicó">Qué se publicó</h2>
+<ul>
+<li>El 30 de noviembre de 2026, Anthropic publicó <a href="https://github.com/anthropics/formal-math/tree/main/lattices">cuatro artículos sobre problemas de retículos</a>. El primero describe un algoritmo cuántico para algunos problemas de retículos estructurados. Su título llama «galáctico» al algoritmo. El repositorio dice que los resultados son asintóticos y que los algoritmos no son prácticos para los conjuntos de parámetros de ML-KEM y ML-DSA.</li>
+<li>Ese mismo día, el Cryptography Incident Review Group publicó <a href="https://cirg.org/statements/1/">su primera valoración</a> de estos resultados. Dice que Anthropic no comunicó ninguna mejora en los ataques clásicos contra los criptosistemas de retículos más extendidos. Recomienda continuar la transición poscuántica, elegir el nivel de seguridad más alto que cada aplicación pueda soportar, usar híbridos basados en matemáticas distintas y diseñar los sistemas de modo que se pueda reemplazar un esquema con rapidez.</li>
+<li>El 2 de diciembre de 2026, la Oficina del Director Nacional de Ciberseguridad (ONCD), la NSA y la CISA publicaron una <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">declaración conjunta</a>. Dice que empresas estadounidenses de IA han revelado descubrimientos que afectan a la seguridad de parte de la criptografía en uso y que, según la valoración de las agencias, no suponen una amenaza inmediata y generalizada. No nombra ningún algoritmo.</li>
+<li>La NSA publicó además <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">un aviso</a>. No pudimos leer el documento en sí. Lo que decimos sobre él se apoya en los pasajes que Filippo Valsorda cita en la entrada enlazada más abajo. Según ellos, la NSA aconseja a los propietarios, operadores y proveedores de sistemas de seguridad nacional que aceleren de inmediato el paso a la criptografía poscuántica.</li>
+<li>Nada de lo que leímos nombra las firmas basadas en hashes ni las primitivas simétricas como XChaCha20-Poly1305, BLAKE3 y Argon2id. Los artículos tratan de retículos, y la interpretación que se describe a continuación trata de curvas elípticas.</li>
+</ul>
+<h2 id="qué-no-está-confirmado">Qué no está confirmado</h2>
+<p>El criptógrafo Filippo Valsorda <a href="https://words.filippo.io/nsa-advisory/">interpreta el aviso</a> en el sentido de que las curvas elípticas de 256 bits (P-256, X25519 y Ed25519) probablemente están rotas o son considerablemente más débiles de lo que se creía. Es una deducción suya. La llama leer entre líneas. Se basa en una lista que cita del aviso: entre los algoritmos que, según el aviso, los operadores deben buscar por no estar aprobados figuran EdDSA y las curvas elípticas distintas de P-384 y P-521. La declaración conjunta no nombra ningún algoritmo y no conocemos ninguna agencia que haya confirmado su interpretación. No sabemos si tiene razón. La mencionamos porque es el motivo por el que no quisimos que ninguna parte de Varsto dependiera solo de esas curvas.</p>
+<p>El 3 de diciembre de 2026, OpenSSH cambió dos valores por defecto en su árbol de desarrollo. <code>ssh-keygen</code> ahora crea por defecto claves ECDSA P-384 en lugar de claves Ed25519 (<a href="https://github.com/openssh/openssh-portable/commit/5b63da24">commit 5b63da24</a>). El híbrido de ML-DSA-44 y Ed25519 pasa a ir primero en el orden por defecto de los algoritmos de firma, seguido de ECDSA P-384 (<a href="https://github.com/openssh/openssh-portable/commit/0b47a8f6">commit 0b47a8f6</a>). Los mensajes de los commits no dan ninguna razón. Los citamos solo como un cambio de valores por defecto.</p>
+<h2 id="qué-tenía-ya-varsto">Qué tenía ya Varsto</h2>
+<p>Los datos almacenados y la cadena de registros firmados ya exigían tanto un algoritmo clásico como uno poscuántico: Ed25519 junto con ML-DSA-65, y X25519 junto con ML-KEM-768. Un atacante tenía que romper ambos. Por lo tanto, no se sabe que haya datos almacenados en riesgo en ninguno de los dos casos.</p>
+<h2 id="qué-encontramos">Qué encontramos</h2>
+<p>Al revisar el sistema con la pregunta «qué depende todavía solo de curvas clásicas», encontramos cinco lugares:</p>
+<ul>
+<li>las firmas de las actualizaciones</li>
+<li>el transporte entre pares (peer-to-peer)</li>
+<li>el intercambio de emparejamiento</li>
+<li>las balizas de descubrimiento</li>
+<li>la propiedad de los espacios del punto de encuentro (rendezvous)</li>
+</ul>
+<p>Ninguno de ellos contiene datos de archivos almacenados. Deciden si puedes confiar en una actualización, en un par o en un dispositivo nuevo, y eso basta para tratarlos del mismo modo.</p>
+<h2 id="qué-hemos-cambiado">Qué hemos cambiado</h2>
+<p>Todo lo que sigue está integrado y se encuentra en la compilación diaria 20261208 y en las posteriores, salvo que una línea diga otra cosa. Nada antiguo se puede leer. Las bóvedas se crean de nuevo y no hay migración desde un formato anterior.</p>
+<ul>
+<li><strong>Actualizaciones.</strong> La lista de sumas de verificación de cada versión y de cada compilación diaria necesita dos firmas: una firma Ed25519 en formato minisign y la firma basada en hashes SLH-DSA-SHAKE-256s. <code>varsto update</code> no instala nada si no se verifican ambas con claves incorporadas en el programa. Las versiones y las compilaciones diarias tienen claves distintas. El actualizador de la aplicación para Android también comprueba ambas firmas. Una compilación anterior a estos cambios sigue comprobando solo Ed25519, de modo que la primera actualización desde una compilación así está protegida por una sola firma.</li>
+<li><strong>Conexiones entre pares.</strong> Los dispositivos hablan entre sí solo con un intercambio de claves híbrido de X25519 y ML-KEM-1024, en Rust puro y sin una nueva dependencia nativa. No hay retroceso a un intercambio clásico. Además, cada conexión queda ligada a las claves híbridas de los dispositivos: cada parte firma un valor que es único para la conexión, y no se sirve nada hasta que la firma se verifica. Así, una clave de certificado robada no basta por sí sola.</li>
+<li><strong>Parámetros mayores.</strong> El formato 4 usa ML-KEM-1024 y ML-DSA-87 en lugar de ML-KEM-768 y ML-DSA-65. Esto sigue el consejo de elegir el nivel de seguridad más alto.</li>
+<li><strong>Etiquetas de algoritmo.</strong> Cada firma y cada clave sellada nombra su algoritmo, y la firma cubre ese nombre. Hoy un lector acepta exactamente un conjunto: Ed25519 con ML-DSA-87, y X25519 con ML-KEM-1024. Todo lo demás se rechaza, incluidos los algoritmos solo clásicos y el conjunto del formato 3.</li>
+<li><strong>Rotación de claves.</strong> Un dispositivo puede sustituir sus claves y conservar su identidad. En una bóveda con otros dispositivos, la rotación solo cuenta cuando otro dispositivo la ha avalado. Solo se prueba la rotación a claves nuevas de los mismos algoritmos. No afirmamos que un futuro cambio de algoritmo funcione sin volver a configurar los dispositivos.</li>
+<li><strong>Emparejamiento.</strong> El emparejamiento mantiene el intercambio basado en el código (SPAKE2) y añade un intercambio único de X25519 y ML-KEM-1024. El dispositivo que se une muestra seis palabras. Debes escribirlas en el dispositivo que ofrece el emparejamiento antes de que envíe nada.</li>
+<li><strong>Punto de encuentro.</strong> Un espacio pertenece a una clave híbrida, Ed25519 con ML-DSA-87. Escribir y borrar requieren ambas firmas. Los clientes y servidores antiguos no funcionan con él.</li>
+<li><strong>Balizas de descubrimiento.</strong> Llevan un MAC simétrico (BLAKE3 con clave) bajo una clave derivada de la clave de la bóveda, en lugar de una firma Ed25519.</li>
+<li><strong>Frases de contraseña.</strong> Los archivos de claves nuevos en escritorios y servidores usan Argon2id con 256 MiB de memoria y tres pasadas. Los teléfonos usan 64 MiB, que es también el valor más bajo que Varsto acepta.</li>
+<li><strong>Dependencias.</strong> <code>ed25519-dalek</code> es ahora la versión 3 y <code>curve25519-dalek</code> la 5.1. Con ello se resuelve el aviso <a href="https://rustsec.org/advisories/RUSTSEC-2026-0620.html">RUSTSEC-2026-0620</a>.</li>
+</ul>
+<h2 id="límites-honestos">Límites honestos</h2>
+<ul>
+<li>Si Valsorda tiene razón, la mitad clásica de cada híbrido aporta poco. La protección descansa entonces en la mitad poscuántica: ML-KEM-1024, ML-DSA-87 y, para las actualizaciones, SLH-DSA.</li>
+<li>Las bibliotecas poscuánticas que usamos no han sido auditadas de forma independiente: RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 y <code>slh-dsa</code> 0.2.0-rc.5. Dos de nuestras dependencias criptográficas son versiones preliminares: <code>slh-dsa</code> 0.2.0-rc.5 y <code>spake2</code> 0.5.0-pre.0, que usa el emparejamiento.</li>
+<li>Varsto es software alfa. No existe ninguna auditoría externa de Varsto.</li>
+<li>La criptografía simétrica no cambia: XChaCha20-Poly1305, BLAKE3 y Argon2id.</li>
+<li>La rotación de claves no es una recuperación tras el robo de una clave. Un ladrón que tenga la clave actual puede rotarla primero. El remedio es retirar el dispositivo. Una bóveda con un solo dispositivo no tiene otro que avale una rotación, así que el aval no la protege.</li>
+<li>El intercambio de claves entre pares usa un code point TLS privado. No es un grupo estándar y solo lo hablan los dispositivos Varsto.</li>
+<li>En las conexiones HTTPS con los proveedores de almacenamiento y con el servicio de punto de encuentro, Varsto ofrece primero el grupo híbrido estándar X25519MLKEM768. Si el servidor no lo admite, la conexión retrocede a un intercambio de claves clásico. El contenido de los archivos se cifra antes de salir de tu dispositivo, pero la conexión en sí es tan fuerte como lo permita el servidor.</li>
+<li>Nadie puede decir qué encontrarán las matemáticas dentro de diez años. Este cambio reduce lo mucho que dependemos de una sola hipótesis. No es una garantía.</li>
+</ul>
+<h2 id="qué-puedes-hacer">Qué puedes hacer</h2>
+<ol type="1">
+<li>Instala la compilación diaria 20261208 o una posterior desde la <a href="../daily/index.html">página de compilaciones diarias</a>, o espera a la próxima versión con etiqueta. Las compilaciones diarias son de desarrollo y no sirven para datos que no puedas permitirte perder.</li>
+<li>Crea tu bóveda de nuevo. Las bóvedas de un formato anterior no se pueden leer y no se migran.</li>
+<li>Cuéntanos si encuentras algún problema. Los errores corrientes van a la <a href="https://github.com/janttsu/varsto/issues">página de incidencias</a>. Para un problema de seguridad, sigue la <a href="../../docs/security-policy.html">política de seguridad</a> y no abras una incidencia pública.</li>
+</ol>
+<p>Seguiremos el aviso, la revisión de los artículos y las recomendaciones del NIST, y volveremos a escribir si el consejo cambia.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../es/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Sincronización y copia de seguridad de archivos cifradas en tu propio almacenamiento.</p></div>
+    <div><h2>Producto</h2><nav aria-label="Producto"><a href="../../es/">Proyecto</a><a href="../../es/features/">Funciones</a><a href="../../es/use-cases/">Casos de uso</a><a href="../../es/screenshots/">Capturas</a><a href="../../es/downloads/">Descargas</a></nav></div>
+    <div><h2>Aprender</h2><nav aria-label="Aprender"><a href="../../es/how-it-works/">Cómo funciona</a><a href="../../es/compare/">Comparación</a><a href="../../docs/">Documentación (en)</a><a href="../../es/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Comunidad</h2><nav aria-label="Comunidad"><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.</span>
+    <span>Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.</span>
+    <span><a href="../../docs/security-policy.html">Política de seguridad</a> · <a href="../../docs/licence.html">Licencia</a> · <a href="../../docs/trademark.html">Marca</a> (en inglés)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

@@ -45,6 +45,12 @@ pub struct AddArgs {
     /// Also copy the low-resolution .LRV videos (thumbnails are never copied).
     #[arg(long)]
     lrv: bool,
+    /// A directory of files you copied from this camera earlier (for
+    /// example with wget): a file in it that is the camera's file (same name
+    /// and size, first and last MiB equal) is imported from there instead of
+    /// downloaded again. Files already in Varsto are never downloaded again.
+    #[arg(long, value_name = "DIR")]
+    already_in: Option<PathBuf>,
     /// Upload over mobile data for this import, even when the folder syncs
     /// on Wi-Fi only on this device.
     #[arg(long)]
@@ -176,6 +182,7 @@ pub fn add(cli: &Cli, home: &Path, a: &AddArgs) -> Result<()> {
         include_lrv: a.lrv,
         delete_after: a.delete_after_confirmed,
         mobile_data: a.mobile_data,
+        already_in: a.already_in.clone(),
     };
     let job = {
         let _pause = crate::drives::ServicePause::new(home);
@@ -220,15 +227,19 @@ pub(crate) fn describe_jobs(list: &[GoproJob], files: bool) -> String {
         out.push(j.line());
         let c = j.counts();
         out.push(format!(
-            "  {} listed: {} stored ({}), {} already in the vault, {} copied and waiting ({}), {} to copy",
+            "  {} listed: {} stored ({}), {} already in the vault, {} copied and waiting ({}), {} to copy\n  {}",
             c.listed,
             c.stored,
             fmt_bytes(c.stored_bytes),
             c.already_stored,
             c.downloaded,
             fmt_bytes(c.kept_bytes),
-            c.pending
+            c.pending,
+            j.reuse_summary()
         ));
+        for n in j.reuse_notes.iter().rev().take(3) {
+            out.push(format!("  note: {n}"));
+        }
         out.push(format!(
             "  camera {}, copies in {}",
             if j.base_url.as_deref().unwrap_or("").is_empty() {

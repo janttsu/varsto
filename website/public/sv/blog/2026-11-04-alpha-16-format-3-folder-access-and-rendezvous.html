@@ -76,7 +76,7 @@
 <ul>
 <li>Liggaren listar inte längre varje block. Den gör anspråk på paket av några fasta storlekar (256 KiB till 64 MiB, utfyllda), så en lagringsplats ser storleksklasser och inte hur många block eller filer det finns.</li>
 <li>Varje publicerat objekt utom ett paket är en signerad post som namnger nyckeln den är förseglad med. Fillistor, papperskorgslistor och ögonblicksbilder är en bas plus små deltan, och varje mapp har en signerad blockkarta per skrivande enhet.</li>
-<li>En mappnyckel når en enhet bara som en beviljad åtkomst som en ägare har godkänt. En enhet som ansluter med valvorden ser mappnamn och har inget innehåll; den ber med <code>varsto folder request</code>, en ägare jämför sex ord som visas på båda enheterna och godkänner med <code>varsto folder approve</code> (också <code>requests</code>, <code>deny</code>, <code>members</code>, <code>role</code>). Bakgrundstjänsten godkänner aldrig. Gränssnittet har kortet Åtkomst till mappar på sidan Filer.</li>
+<li>En mappnyckel når en enhet bara som ett beviljande som en ägare har godkänt. En enhet som ansluter med valvorden ser mappnamn och har inget innehåll; den ber med <code>varsto folder request</code>, en ägare jämför sex ord som visas på båda enheterna och godkänner med <code>varsto folder approve</code> (också <code>requests</code>, <code>deny</code>, <code>members</code>, <code>role</code>). Bakgrundstjänsten godkänner aldrig. Gränssnittet har kortet Åtkomst till mappar på sidan Filer.</li>
 <li>Varje epok av mappnyckeln har en återställningskopia under återställningsorden. <code>varsto folder add</code> gör den, <code>varsto recovery escrow</code> skriver en som saknas senare, och <code>varsto status</code> varnar tills dess. <code>varsto join --recovery-words</code> öppnar varje mapp som har en återställningskopia.</li>
 <li>Peers talar bara TLS, med token bundna till anslutningen, och jämför liggarens huvuden, så en lagringsplats som undanhåller eller rullar tillbaka batcher upptäcks, och sidan Hjälp och en avisering säger det.</li>
 <li>Att ta bort en enhet gäller nu på riktigt: en återkallad enhet får inte nästa mappnyckel, och dess poster slutar räknas vid borttagningen.</li>
@@ -94,8 +94,8 @@
 </ul>
 <h2 id="importer">Importer</h2>
 <ul>
-<li>En sida Import för varje källa (en mapp eller disk, ett git-annex-arkiv, en molnlagring via rclone, en torrent, YouTube), med en lista över importer som pågår.</li>
-<li><code>varsto import torrent</code> importerar torrentfiler som är större än disken i omgångar som håller en reserv för ledigt utrymme; en fil lämnar nedladdningsdisken först när dess block finns på en lagringsplats och mappens lagringsregel uppfylls.</li>
+<li>En sida Import för varje källa (en mapp eller disk, ett git-annex-repository, en molnlagring via rclone, en torrent, YouTube), med en lista över importer som pågår.</li>
+<li><code>varsto import torrent</code> importerar torrents som är större än disken i omgångar som håller en reserv för ledigt utrymme; en fil lämnar nedladdningsdisken först när dess block finns på en lagringsplats och mappens lagringsregel uppfylls.</li>
 <li><code>varsto import youtube</code> arkiverar kanaler, spellistor och videor till mappar med yt-dlp, med varsamma standardvärden och en reserv för ledigt utrymme.</li>
 </ul>
 <h2 id="diskar-och-servrar">Diskar och servrar</h2>
@@ -106,13 +106,13 @@
 </ul>
 <h2 id="fixar-och-härdning">Fixar och härdning</h2>
 <ul>
-<li>En hämtning skriver inte längre över en fil som redigerats efter avläsningen, och en trasig fil stoppar inte längre en mapps hämtning eller sändning. En oläsbar fil eller katalog räknas i stället för att få filerna under den att se raderade ut.</li>
+<li>En hämtning skriver inte längre över en fil som redigerats efter genomsökningen, och en trasig fil stoppar inte längre en mapps hämtning eller sändning. En oläsbar fil eller katalog räknas i stället för att få filerna under den att se raderade ut.</li>
 <li>Medlemskap: borttagning av en enhet gäller för den som ansluter senare och för mappar som inte nycklades om, och bara en administratörs epok, återkallelse eller raderingsorder antas.</li>
 <li>Tömning, borttagning av en lagringsplats och uppstädningen efter att en disk satts i behåller varje paket som kan vara den enda kopian. Reparation, sändning efter en saknad batch och anslutning efter frånkoppling är rättade.</li>
 <li>Intervalläsningar mot S3 får inte längre <code>fsck</code> att kalla varje paket för kort.</li>
 <li>Visualiseringen visar en notis om laddning eller en notis om tomt valv i stället för exempelscenen, och miniatyrer syns på sidan.</li>
-<li>TLS-handskakningar har en tidsgräns som håller, och en adress kan ha högst 64 oavslutade. En lokal klient som har fastnat kan inte längre frysa det lokala API:t. Mötestjänstens server har en gräns per förfrågningsklass och begränsat minne för uppslag. Sårbarhetsråd som <code>cargo audit</code> rapporterar är åtgärdade.</li>
-<li>GitHub-arbetsflödena körs med enbart läsrättigheter utom där de publicerar.</li>
+<li>TLS-handskakningar har en tidsgräns som håller, och en adress kan ha högst 64 oavslutade. En lokal klient som har fastnat kan inte längre frysa det lokala API:t. Mötestjänstens server har en gräns per förfrågningsklass och begränsat minne för uppslag. Säkerhetsvarningar för beroenden som <code>cargo audit</code> rapporterar är åtgärdade.</li>
+<li>GitHub-arbetsflödena körs med enbart läsbehörighet utom där de publicerar.</li>
 </ul>
 <h2 id="kompatibilitet">Kompatibilitet</h2>
 <p>Varje enhet i ett valv måste köra alpha.16. Alpha.15 kan inte läsa ett valv från alpha.16 och alpha.16 kan inte läsa ett valv från alpha.15. Uppdatera alla enheter tillsammans och skapa valvet på nytt som beskrivs ovan. Det här är fortfarande en alfa: inte för produktionsdata. Hela listan finns i ändringsloggen.</p>

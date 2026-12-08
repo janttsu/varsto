@@ -223,6 +223,7 @@ impl Engine {
             name: self.device_name(device),
             sign_pub: self.keys.signer.public().to_bytes(),
             kem_pub: kem,
+            enrol_sign_pub: self.keys.signer.public().to_bytes(),
             stamp: crate::membership3::Stamp {
                 lamport: self.clock.lamport + 1_000,
                 device: target,

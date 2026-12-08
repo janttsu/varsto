@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä: Varsto</title>
-<meta name="description" content="Tietovarasto on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.">
+<meta name="description" content="Repositorio on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/blog/2026-10-09-alpha-6-source-on-github.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä: Varsto">
-<meta property="og:description" content="Tietovarasto on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.">
+<meta property="og:description" content="Repositorio on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.">
 <meta property="og:url" content="https://varsto.net/fi/blog/2026-10-09-alpha-6-source-on-github.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-09-alpha-6-source-on-github.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-09-alpha-6-source-on-github.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä","description":"Tietovarasto on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.","datePublished":"2026-10-09","url":"https://varsto.net/fi/blog/2026-10-09-alpha-6-source-on-github.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä","description":"Repositorio on nyt julkinen GitHubissa PolyForm Shield -lisenssillä, natiivit macOS- ja iOS-sovellukset käännetään GitHub Actionsissa, Linux, Windows ja Android käännetään lyhytikäisillä pilvikoneilla, ja käyttöliittymä tehtiin uudelleen tiedostonäkymän ympärille.","datePublished":"2026-10-09","url":"https://varsto.net/fi/blog/2026-10-09-alpha-6-source-on-github.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fi/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -62,7 +62,7 @@
 <article class="prose"><h1>Alpha.6: lähdekoodi on julkinen, ja jokainen alusta käännetään pilvessä</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
 <p>Alpha-0:sta lähtien alfat ovat lisänneet suurimman osan siitä, mitä suunnitelma kutsuu ytimeksi: S3- ja rclone-tallennuspaikat, jakaminen toiselle ihmiselle sinetöidyllä avaimella, jälkikvanttiset hybridiallekirjoitukset ja avaimenvaihto, säilytyssäännöt, jotka varoittavat ajoissa, vertaissiirto omien laitteidesi välillä, pakkaus ennen salausta, Strongroom-kansiot FIDO2-turva-avaimen takana, tulostettava palautuspaketti ja MCP-palvelin, jotta avustaja voi lukea ja järjestellä täsmälleen ne kansiot, joihin annat sille oikeuden. Alpha.6 koskee projektia tuon koodin ympärillä.</p>
 <h2 id="lähdekoodi-on-julkinen">Lähdekoodi on julkinen</h2>
-<p>Tietovarasto on osoitteessa <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a> <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a> -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro ongelmaseurannassa mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.</p>
+<p>Repositorio on osoitteessa <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a> <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a> -lisenssillä: lähdekoodi on saatavilla, se ei ole avointa lähdekoodia. Lue se, käännä se, kerro issue-seurannassa, mikä hajoaa. Historia kirjoitettiin uudelleen ennen julkaisua, jotta siinä ei ole henkilökohtaisia polkuja eikä osoitteita; jos kloonasit aiemman yksityisen kopion, kloonaa uudelleen.</p>
 <h2 id="jokainen-alusta-käännetään-koneella-jota-ei-ollut-tuntia-aiemmin">Jokainen alusta käännetään koneella, jota ei ollut tuntia aiemmin</h2>
 <ul>
 <li><strong>macOS ja iOS</strong> käännetään GitHub Actionsissa Apple Silicon -ajokoneilla: testisarja, natiivi Varsto.app omalla ikkunallaan, valikkorivin kohteellaan ja mukana tulevalla komentorivillä, sekä iOS-kuori Simulatorille, joka käynnistetään siellä ja kuvataan. Merkitty julkaisu saa macOS-zipin liitteeksi automaattisesti.</li>

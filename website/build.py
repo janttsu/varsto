@@ -61,7 +61,7 @@ UI_I18N = {
     "fr": {"Menu": "Menu", "Language": "Langue", "Product": "Produit", "Learn": "Découvrir", "Community": "Communauté", "Download": "Télécharger", "Main": "Menu principal"},
     "de": {"Menu": "Menü", "Language": "Sprache", "Product": "Produkt", "Learn": "Mehr erfahren", "Community": "Community", "Download": "Herunterladen", "Main": "Hauptmenü"},
     "es": {"Menu": "Menú", "Language": "Idioma", "Product": "Producto", "Learn": "Aprender", "Community": "Comunidad", "Download": "Descargar", "Main": "Menú principal"},
-    "ru": {"Menu": "Меню", "Language": "Язык", "Product": "Продукт", "Learn": "Изучить", "Community": "Сообщество", "Download": "Скачать", "Main": "Главное меню"},
+    "ru": {"Menu": "Меню", "Language": "Язык", "Product": "Продукт", "Learn": "Подробнее", "Community": "Сообщество", "Download": "Скачать", "Main": "Главное меню"},
 }
 SVG_GH = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
 SVG_MOON = '<svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>'
@@ -212,7 +212,7 @@ ALPHA_I18N = {
     "fr": "<strong>Logiciel alpha, pas pour des données de production.</strong> Des erreurs peuvent entraîner une perte de données, le format de stockage peut changer sans outil de migration et le chiffrement n'a pas encore été audité. Conservez vos propres sauvegardes et vérifiez que vous pouvez en restaurer.",
     "de": "<strong>Alpha-Software, nicht für Produktionsdaten.</strong> Fehler können Daten zerstören, das Speicherformat kann sich ohne Migrationswerkzeug ändern, und die Verschlüsselung ist noch nicht geprüft. Behalte eigene Sicherungskopien und prüfe, dass du daraus wiederherstellen kannst.",
     "es": "<strong>Software alfa, no para datos de producción.</strong> Los errores pueden destruir datos, el formato de almacenamiento puede cambiar sin una herramienta de migración y el cifrado aún no se ha auditado. Conserva tus propias copias de seguridad y comprueba que puedes restaurar desde ellas.",
-    "ru": "<strong>Альфа-версия, не для рабочих данных.</strong> Ошибки могут уничтожить данные, формат хранения может измениться без средства переноса, а шифрование ещё не проверяли. Храните собственные резервные копии и убедитесь, что из них можно восстановиться.",
+    "ru": "<strong>Альфа-версия, не для рабочих данных.</strong> Ошибки могут привести к потере данных, формат хранения может измениться без миграции, а криптография не проходила независимого аудита. Храните собственные резервные копии и убедитесь, что из них можно восстановиться.",
 }
 FOOTER_I18N = {
     "fi": [
@@ -458,6 +458,9 @@ def rewrite_links(body: str, slug_by_name: dict[str, str], docs_prefix: str = ""
         target, frag = m.group(1), m.group(2) or ""
         if target.startswith(("http://", "https://", "mailto:")) or target.endswith((".html", ".xml")):
             return m.group(0)
+        if docs_prefix and (target.endswith("/") or target.startswith("/")):
+            # A post linking to a page of the site (../downloads/): not a repository file.
+            return m.group(0)
         name = os.path.basename(target)
         if target.startswith("data/"):
             # Raw data next to a document: the file in the repository.
@@ -509,7 +512,7 @@ GROUP_COPY = {
     "ru": {
         "desktop": ("Компьютер", "Служба, интерфейс и командная строка в одном пакете."),
         "mobile": ("Телефон и планшет", "Android ставится как APK. iOS — неподписанный IPA, который вы подписываете своим Apple ID."),
-        "source": ("Исходный код", "Отмеченный выпуск как git-архив. Репозиторий — то же дерево."),
+        "source": ("Исходный код", "Выпуск с тегом в виде git-архива. В репозитории то же самое дерево."),
     },
 }
 
@@ -886,12 +889,12 @@ DAILY_I18N = {
         "gaps": {
             "unsigned": "У сборок нет подписи выпуска и подписи кода Apple или Microsoft. Список контрольных сумм подписан отдельным ежедневным ключом (его проверяет varsto update --daily). Это показывает, что сборка пришла из CI проекта, а не то, что её тестировали.",
             "os-warnings": "macOS, Windows и iOS предупреждают о неподписанном ПО; на macOS это правый клик и «Открыть», на Windows — запрос SmartScreen.",
-            "windows-ci-only": "Установщик Windows прошёл только дымовой тест в CI (установка, обновление, восстановление, отказ понизить версию, удаление), не на настоящей машине.",
+            "windows-ci-only": "Установщик Windows прошёл смоук-тест только в CI (установка, обновление, исправление, отказ от понижения версии, удаление), а не на реальном компьютере.",
             "ios-untested": "IPA для iOS не запускали на настоящем устройстве. Установите его через AltStore, SideStore или Sideloadly.",
-            "ui-strings": "Часть строк интерфейса ещё не переведена; они пишутся в журнал.",
-            "format3": "Эти сборки пишут формат хранения 3. Хранилище, созданное версией 0.0.1-alpha.15 или старше, отклоняется, и его нужно создать заново (varsto reset --yes, varsto init, синхронизировать файлы снова); обновления нет. У присоединившегося устройства нет папок, пока владелец не примет запрос.",
-            "windows-ios-previous": "Windows и iOS всё ещё из предыдущей сборки 20261016-316c579; в этом круге их не пересобирали.",
-            "grace-default": "Срок, после которого отстающее хранилище данных бросают (пакет E), по умолчанию 30 дней.",
+            "ui-strings": "Часть строк интерфейса ещё не переведена; такие строки записываются в журнал.",
+            "format3": "Эти сборки пишут формат хранения 3. Хранилище, созданное версией 0.0.1-alpha.15 или старше, отклоняется, и его нужно создать заново (varsto reset --yes, varsto init, синхронизировать файлы снова); перенести его на новый формат нельзя. У присоединившегося устройства нет папок, пока владелец не примет запрос.",
+            "windows-ios-previous": "Windows и iOS всё ещё из предыдущей сборки 20261016-316c579; в этот раз их не пересобирали.",
+            "grace-default": "Льготный срок, после которого отставшее хранилище данных перестают ждать (этап E), по умолчанию составляет 30 дней.",
             "devices-unverified": "Полноэкранный код Kotlin, Swift и Windows и исправление сопряжения на настоящих устройствах не проверяли.",
             "first-daily-update": "Первое обновление через --daily требует программу, в которой эта возможность уже есть, поэтому установите эту сборку один раз вручную; дальше это делает varsto update --daily.",
         },
@@ -1156,6 +1159,10 @@ def main() -> None:
         shutil.copyfile(RELEASE_KEY, OUT / "release-key.pub")
     if DAILY_KEY.exists():
         shutil.copyfile(DAILY_KEY, OUT / "daily-key.pub")
+    # The SLH-DSA-SHAKE-256s halves of the two keys (release and daily; the updater needs both halves).
+    for name in ("release-key-slh.pub", "daily-key-slh.pub"):
+        if (ROOT / name).exists():
+            shutil.copyfile(ROOT / name, OUT / name)
     slugs = build_docs()
     build_blog(slugs)
     build_pages(slugs)

@@ -15,6 +15,7 @@ use varsto_core::Engine;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+mod apk_update;
 mod backup;
 mod desktop;
 mod device_name;
@@ -30,6 +31,8 @@ mod import;
 mod import_jobs;
 mod import_jobs_cmd;
 mod import_remote;
+mod letters_cmd;
+mod letters_service;
 mod logcmd;
 mod notifications;
 mod notify_api;
@@ -39,6 +42,7 @@ mod remember;
 mod restic;
 mod service;
 mod sse;
+mod storage_share;
 mod torrent;
 mod trash;
 mod tray;
@@ -442,9 +446,12 @@ enum Cmd {
         /// The checksum list (default: SHA256SUMS next to the file).
         #[arg(long)]
         sums: Option<PathBuf>,
-        /// Its signature (default: the checksum list's path + .sig).
+        /// Its Ed25519 (minisign) signature (default: the checksum list's path + .sig).
         #[arg(long)]
         sig: Option<PathBuf>,
+        /// Its SLH-DSA signature (default: the checksum list's path + .slh).
+        #[arg(long)]
+        slh_sig: Option<PathBuf>,
         /// Also compare with the checksum list of the GitHub release.
         #[arg(long)]
         github: bool,
@@ -524,6 +531,18 @@ enum Cmd {
         #[command(subcommand)]
         cmd: MessageCmd,
     },
+    /// People you can write to without sharing anything with them: your
+    /// contact card and code, adding, verifying and removing contacts.
+    Contact {
+        #[command(subcommand)]
+        cmd: letters_cmd::ContactCmd,
+    },
+    /// Letters to those contacts, through the rendezvous service: send,
+    /// read, wait for new ones, and decide who may reach your inbox.
+    Letter {
+        #[command(subcommand)]
+        cmd: letters_cmd::LetterCmd,
+    },
     /// Find files by their analysis, tags and path (every word must match).
     Search {
         /// Words to look for (case-insensitive).
@@ -596,6 +615,34 @@ enum DeviceCmd {
         #[arg(long)]
         yes: bool,
     },
+    /// Replace this device's signing key (K6) and key-exchange key (K8) with
+    /// new ones. The device keeps its id; the other devices take the new
+    /// keys from a record signed by both the old and the new key, and refuse
+    /// the old key for anything written after the rotation. A removed device
+    /// cannot rotate its keys. In a vault with other devices the rotation
+    /// is NOT in force until another device endorses it (`device
+    /// endorse-rotation`): until then the OLD key stays fully in force, and
+    /// this command says so and stops; run it again after the endorsement.
+    /// If the only other device was removed nobody can endorse: the current
+    /// key keeps working; enrol a new device and endorse from it.
+    RotateKeys {
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Counter-sign another device's pending key rotation. A rotation of a
+    /// device in a vault with other devices counts only once one of them
+    /// has done this: it is what tells the real rotation from one made with
+    /// a stolen retired key. Compare the fingerprint with the owner of the
+    /// device first. Key rotation does NOT recover from a stolen current
+    /// key (the thief can rotate first): remove the device instead.
+    EndorseRotation {
+        /// The device (name or id).
+        device: String,
+        /// The first hex digits of the BLAKE3 hash of its new signing key,
+        /// when several rotations are pending.
+        #[arg(long)]
+        fingerprint: Option<String>,
+    },
     /// Two devices wrote the same key epoch at once (each removing a
     /// device): keep the epoch of one of them. Until then this device signs
     /// nothing.
@@ -626,10 +673,11 @@ enum PairCmd {
         /// The role in those folders: editor or viewer.
         #[arg(long, default_value = "editor")]
         role: String,
-        /// Do not ask whether the six words match (scripts that compared
-        /// them another way).
+        /// The six words the new device shows (for scripts that read them
+        /// from it). Without this you type them when the device connects;
+        /// the offer never admits a device without comparing them.
         #[arg(long)]
-        yes: bool,
+        words: Option<String>,
     },
     /// On the new device: join the vault of the device showing the code.
     Join {
@@ -1059,7 +1107,7 @@ enum ShareCmd {
         light: bool,
     },
     /// (Owner) Share a folder with another person's device, from its request code: the folder
-    /// key is sealed to the code's key (hybrid X25519 + ML-KEM-768) in a grant on your storage,
+    /// key is sealed to the code's key (hybrid X25519 + ML-KEM-1024) in a grant on your storage,
     /// and nothing secret travels otherwise. Before sharing, compare the code's six-word
     /// fingerprint with the requester (call them, or meet): it proves the code is theirs. Then
     /// tell them the storage and this device's six words, which they compare when they accept.
@@ -1195,6 +1243,8 @@ enum ServiceCmd {
 
 #[derive(Subcommand)]
 enum StorageCmd {
+    #[command(flatten)]
+    Share(storage_share::ShareCmd),
     /// Add a local directory (local disk, removable disk or network mount).
     AddLocal {
         name: String,
@@ -1590,12 +1640,30 @@ enum FolderCmd {
         on: bool,
     },
     /// On which networks the folder's blocks move on this device: `any`,
-    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot), or
-    /// `default` (Wi-Fi only on a phone, any network elsewhere). File names
-    /// and changes sync on any network.
+    /// `wifi` (not on mobile data, a metered Wi-Fi or a hotspot), `default`
+    /// (Wi-Fi only on a phone, any network elsewhere) or `ssid:<names>`
+    /// (only these Wi-Fi networks, not on mobile data). Or by parts: `--mobile`
+    /// allows or forbids mobile data and metered networks, `--only` and
+    /// `--except` (once per network name) list the Wi-Fi networks to sync on
+    /// or never on; `--any-wifi` takes the list away. File names and
+    /// changes sync on any network.
     Network {
         folder: String,
-        rule: String,
+        /// `any`, `wifi`, `default`, `ssid:<names>`, `any;only=<names>`,
+        /// `wifi;except=<names>` (a comma or semicolon in a name: a backslash before it).
+        rule: Option<String>,
+        /// Sync on mobile data and metered networks (true or false).
+        #[arg(long, action = clap::ArgAction::Set, value_parser = clap::value_parser!(bool))]
+        mobile: Option<bool>,
+        /// Sync only on this Wi-Fi network (repeat for more).
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["except", "any_wifi"])]
+        only: Vec<String>,
+        /// Never sync on this Wi-Fi network (repeat for more).
+        #[arg(long, value_name = "NAME", conflicts_with_all = ["only", "any_wifi"])]
+        except: Vec<String>,
+        /// Sync on every Wi-Fi network (no list).
+        #[arg(long = "any-wifi")]
+        any_wifi: bool,
     },
     /// Download one placeholder file and keep it on this device.
     /// Give FOLDER PATH, or only the file's path on disk (the placeholder works too).
@@ -1771,14 +1839,29 @@ fn min_free_arg(v: &str) -> Result<Option<varsto_core::freespace::MinFree>> {
     Ok(Some(varsto_core::freespace::MinFree::parse(t)?))
 }
 
-/// A folder's network rule from the command line or the API (`default`
-/// or empty: none of its own).
-fn network_rule_arg(rule: &str) -> Result<Option<varsto_core::conditions::FolderNetwork>> {
-    match rule.trim() {
-        "" | "default" => Ok(None),
-        r => Ok(Some(varsto_core::conditions::FolderNetwork::parse_setting(
-            r,
-        )?)),
+/// A folder's network rule edit from the command line (`default` or empty
+/// text: none of its own).
+fn network_edit_arg(
+    rule: &Option<String>,
+    mobile: Option<bool>,
+    only: &[String],
+    except: &[String],
+    any_wifi: bool,
+) -> varsto_core::conditions::RuleEdit {
+    let (wifi, ssids) = if !only.is_empty() {
+        (Some("only".to_string()), Some(only.to_vec()))
+    } else if !except.is_empty() {
+        (Some("except".to_string()), Some(except.to_vec()))
+    } else if any_wifi {
+        (Some("any".to_string()), None)
+    } else {
+        (None, None)
+    };
+    varsto_core::conditions::RuleEdit {
+        network: rule.clone(),
+        mobile,
+        wifi,
+        ssids,
     }
 }
 
@@ -2027,16 +2110,14 @@ fn vault_key_from_text(text: &str) -> Result<zeroize::Zeroizing<String>> {
         .context("this is neither 64 hex digits nor 24 recovery words")
 }
 
-/// Ask a yes/no question on the terminal; without one the answer is no.
-/// Ask on standard error and read the answer from standard input, also
-/// when it is not a terminal (a script or a test answers through a pipe).
-fn ask_stdin(question: &str) -> Result<bool> {
+/// Read one line from the terminal after `prompt` (empty when none).
+pub(crate) fn ask_line(prompt: &str) -> Result<String> {
     use std::io::{BufRead, Write};
-    eprint!("{question} [y/N] ");
+    eprint!("{prompt}");
     std::io::stderr().flush()?;
     let mut line = String::new();
     std::io::stdin().lock().read_line(&mut line)?;
-    Ok(matches!(line.trim(), "y" | "Y" | "yes" | "Yes"))
+    Ok(line.trim().to_string())
 }
 
 fn confirm(question: &str) -> Result<bool> {
@@ -2584,7 +2665,7 @@ fn letters_text(letters: &[varsto_core::messages::Letter]) -> String {
                 m.place,
                 if m.unread { "new  " } else { "" },
                 backup::fmt_utc(m.sent_utc),
-                who,
+                letters_cmd::clean(who),
                 &m.id[..8.min(m.id.len())]
             )
         })
@@ -3552,6 +3633,9 @@ fn run(cli: &Cli) -> Result<()> {
             }
         }
         Cmd::Storage { cmd } => {
+            if let StorageCmd::Share(share) = cmd {
+                return storage_share::run(cli, &home, share);
+            }
             if let StorageCmd::Set { name, min_free } = cmd {
                 // Through the running service when there is one: its own
                 // copy of the configuration takes the change at once.
@@ -3743,7 +3827,7 @@ fn run(cli: &Cli) -> Result<()> {
                     *clear,
                     *measure,
                 )?,
-                StorageCmd::Set { .. } => unreachable!("handled above"),
+                StorageCmd::Set { .. } | StorageCmd::Share(_) => unreachable!("handled above"),
                 StorageCmd::MarkRotated { name } => {
                     engine.mark_credentials_rotated(name)?;
                     println!("{name}: credentials marked as replaced");
@@ -4254,8 +4338,17 @@ fn run(cli: &Cli) -> Result<()> {
                     }
                     println!("folder {} attached at {}", id.short(), path.display());
                 }
-                FolderCmd::Network { folder, rule } => {
-                    let r = engine.set_folder_network(folder, network_rule_arg(rule)?)?;
+                FolderCmd::Network {
+                    folder,
+                    rule,
+                    mobile,
+                    only,
+                    except,
+                    any_wifi,
+                } => {
+                    let edit = network_edit_arg(rule, *mobile, only, except, *any_wifi);
+                    let current = engine.folder_network_of(folder)?;
+                    let r = engine.set_folder_network(folder, edit.apply(&current)?)?;
                     if cli.json {
                         println!(
                             "{}",
@@ -5224,6 +5317,51 @@ fn run(cli: &Cli) -> Result<()> {
                     )
                 })?;
             }
+            DeviceCmd::EndorseRotation {
+                device,
+                fingerprint,
+            } => {
+                let pass = passphrase()?;
+                let mut engine = Engine::open(&home, &pass)?;
+                let fp = engine.endorse_device_rotation(device, fingerprint.as_deref())?;
+                print(cli, &fp, |f| {
+                    format!("endorsed the rotation to the key {f}")
+                })?;
+            }
+            DeviceCmd::RotateKeys { yes } => {
+                if !*yes {
+                    bail_usage::<()>(
+                        "this replaces this device's signing and key-exchange keys: the other devices accept the new ones from a record both keys sign and refuse the old signing key for anything written afterwards. Sync first. Run again with --yes",
+                    )?;
+                }
+                let report: varsto_core::engine::RotationReport =
+                    if let Some((sf, _)) = service::status(&home) {
+                        // The running service owns the keys file: let it do the change.
+                        let base = format!("http://127.0.0.1:{}", sf.port);
+                        let body = serde_json::json!({"passphrase": passphrase()?});
+                        let r = service::http_post(
+                            &format!("{base}/api/device/rotate-keys"),
+                            &sf.token,
+                            &body.to_string(),
+                        )?;
+                        serde_json::from_str(&r)
+                            .map_err(|_| anyhow!("unexpected answer from the service: {r}"))?
+                    } else {
+                        let pass = passphrase()?;
+                        let mut engine = Engine::open(&home, &pass)?;
+                        engine.rotate_device_keys(&pass)?
+                    };
+                print(cli, &report, |r| {
+                    format!(
+                        "rotated the keys of device {} (rotation {}); {} streams of the old key cut off, {} folders re-sealed, ledger re-anchored at batch {}",
+                        &r.device_id[..8],
+                        r.rotation,
+                        r.streams_cut,
+                        r.folders_resealed,
+                        r.ledger_checkpoint
+                    )
+                })?;
+            }
             DeviceCmd::List => {
                 let engine = open_engine(&home)?;
                 let list = engine.devices_list();
@@ -5322,7 +5460,7 @@ fn run(cli: &Cli) -> Result<()> {
                     qr,
                     folders,
                     role,
-                    yes,
+                    words,
                 } => {
                     use std::sync::mpsc;
                     use varsto_core::pair::v3::Joiner;
@@ -5391,9 +5529,16 @@ fn run(cli: &Cli) -> Result<()> {
                     );
                     loop {
                         if let Ok(j) = ask_rx.recv_timeout(std::time::Duration::from_millis(500)) {
-                            eprintln!("{} asks to join. Its six words: {}", j.name, j.fingerprint);
-                            eprintln!("The new device shows its own six words; compare them.");
-                            let mut allow = *yes || ask_stdin("Do the six words match?")?;
+                            eprintln!("{} asks to join.", j.name);
+                            let typed = match words {
+                                Some(w) => w.clone(),
+                                None => ask_line("Type the six words the new device shows: ")?,
+                            };
+                            let mut allow =
+                                varsto_core::pair::v3::words_match(&j.fingerprint, &typed);
+                            if !allow {
+                                eprintln!("those are not the words of {}", j.name);
+                            }
                             if allow && !folders.is_empty() {
                                 match engine.f3_pair_grants(
                                     &j.name,
@@ -5567,6 +5712,8 @@ fn run(cli: &Cli) -> Result<()> {
         Cmd::Org { cmd } => run_org(cli, &home, cmd)?,
         Cmd::Analysis { cmd } => run_analysis(cli, &home, cmd)?,
         Cmd::Message { cmd } => run_message(cli, &home, cmd)?,
+        Cmd::Contact { cmd } => letters_cmd::run_contact(cli, &home, cmd)?,
+        Cmd::Letter { cmd } => letters_cmd::run_letter(cli, &home, cmd)?,
         Cmd::Search {
             query,
             folder,
@@ -6079,17 +6226,26 @@ fn run(cli: &Cli) -> Result<()> {
             file,
             sums,
             sig,
+            slh_sig,
             github,
         } => {
-            let r = update::verify_release(file, sums.as_deref(), sig.as_deref(), *github)?;
+            let r = update::verify_release(
+                file,
+                sums.as_deref(),
+                sig.as_deref(),
+                slh_sig.as_deref(),
+                *github,
+            )?;
             print(cli, &r, |r| {
                 let what = match &r.sha256 {
                     Some(h) => format!("{} matches the signed checksum list (SHA-256 {h})", r.file),
                     None => format!("{} carries a valid signature", r.file),
                 };
                 format!(
-                    "OK: {what}\nsigned by the Varsto release key {} ({}){}",
+                    "OK: {what}\nsigned by the Varsto release keys {} (Ed25519) and {} ({}); {}{}",
                     r.key_id,
+                    r.slh_key_id,
+                    varsto_slhdsa::ALGORITHM,
                     r.signed.replace('\t', " "),
                     if r.github == Some(true) {
                         "\nthe GitHub release lists the same checksum"
@@ -7366,12 +7522,31 @@ fn folder_via_service(home: &std::path::Path, cmd: &FolderCmd) -> Result<Option<
                 serde_json::json!({"name": name, "purge": purge}),
             )
         }
-        FolderCmd::Network { folder, rule } => {
-            network_rule_arg(rule)?;
-            (
-                "/api/folder/network",
-                serde_json::json!({"folder": folder, "network": rule}),
-            )
+        FolderCmd::Network {
+            folder,
+            rule,
+            mobile,
+            only,
+            except,
+            any_wifi,
+        } => {
+            // Checked here, so that a mistake does not wait for the service.
+            let edit = network_edit_arg(rule, *mobile, only, except, *any_wifi);
+            edit.apply(&varsto_core::conditions::FolderNetwork::Any)?;
+            let mut body = serde_json::json!({"folder": folder});
+            if let Some(r) = &edit.network {
+                body["network"] = r.clone().into();
+            }
+            if let Some(m) = edit.mobile {
+                body["mobile"] = m.into();
+            }
+            if let Some(w) = &edit.wifi {
+                body["wifi"] = w.clone().into();
+            }
+            if let Some(n) = &edit.ssids {
+                body["ssids"] = n.clone().into();
+            }
+            ("/api/folder/network", body)
         }
         FolderCmd::Selective { name_or_id, on } => (
             "/api/selective",

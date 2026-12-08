@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Käyttötapaukset: Varsto</title>
-<meta name="description" content="Kolmetoista tilannetta, joita varten Varsto on suunniteltu, internetittömästä lentokoneesta tulipaloon, ja rehellinen huomautus siitä, mitä alfa jo tekee.">
+<meta name="description" content="Neljätoista tilannetta, joita varten Varsto on suunniteltu, internetittömästä lentokoneesta tulipaloon, ja rehellinen huomautus siitä, mitä alfa jo tekee.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/use-cases/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Käyttötapaukset: Varsto">
-<meta property="og:description" content="Kolmetoista tilannetta, joita varten Varsto on suunniteltu, internetittömästä lentokoneesta tulipaloon, ja rehellinen huomautus siitä, mitä alfa jo tekee.">
+<meta property="og:description" content="Neljätoista tilannetta, joita varten Varsto on suunniteltu, internetittömästä lentokoneesta tulipaloon, ja rehellinen huomautus siitä, mitä alfa jo tekee.">
 <meta property="og:url" content="https://varsto.net/fi/use-cases/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -140,7 +140,7 @@
       <picture class="theme-light"><source type="image/webp" srcset="../../assets/img/features/disks.webp?v=c0209b5984"><img src="../../assets/img/features/disks.png?v=96f3587910" alt="Kiintolevyjä hyllyllä tietokoneen ja USB-telakan vieressä." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="../../assets/img/features/disks-dark.webp?v=66444a5bc2"><img src="../../assets/img/features/disks-dark.png?v=aaa4d305bd" alt="Kiintolevyjä hyllyllä tietokoneen ja USB-telakan vieressä." width="640" height="320"></picture>
       <div>
         <p><strong>Tilanne.</strong> Hallinnoit valtavaa arkistoa vanhoilla kiintolevyillä USB-telakan kautta. Levyt ovat kaapissa; osa säilytetään muualla. Nyt pidät niistä kirjaa taulukkolaskennalla tai git-annexilla.</p>
-        <p><strong>Miten Varsto auttaa.</strong> Kytke levy ”data-01” ja käske sovellusta käyttämään sitä. Se täyttää levyn säilytyssääntösi mukaan, kertoo, milloin levyn voi irrottaa, ja kirjaa kirjanpitoon, mitä levyllä on, missä sitä säilytetään ja milloin se on viimeksi tarkistettu. Kun tarvitset kannettavalla suuren tiedoston ja pilvestä lataaminen kestäisi tunteja, sovellus ehdottaa: ”Kytke levy data-01 (shelf: home); noin 12 minuuttia pilven 9 tunnin sijaan”. Kansion voi pitää pelkästään levyillä, niin moneen kertaan kopioituna kuin haluat, ilman pilvikopiota.</p>
+        <p><strong>Miten Varsto auttaa.</strong> Kytke levy ”data-01” ja käske sovellusta käyttämään sitä. Se täyttää levyn säilytyssääntösi mukaan, kertoo, milloin levyn voi irrottaa, ja kirjaa kirjanpitoon, mitä levyllä on, missä sitä säilytetään ja milloin se on viimeksi tarkistettu. Kun tarvitset kannettavalla suuren tiedoston ja pilvestä lataaminen kestäisi tunteja, sovellus ehdottaa: ”Kytke levy data-01 (hylly: koti); noin 12 minuuttia pilven 9 tunnin sijaan”. Kansion voi pitää pelkästään levyillä, niin moneen kertaan kopioituna kuin haluat, ilman pilvikopiota.</p>
         <p class="note">Nyt: levyvarasto on tallennuspaikka; <code>varsto disk add</code> rekisteröi levyn, täyttää sen varauksen rajoissa ja muistaa, mitä sillä on, <code>disk check</code> tarkistaa levyn ja täydentää sen, kun se palaa, <code>disk eject</code> kertoo, milloin sen voi turvallisesti irrottaa, ja tiedostosta, jonka kopio on poissa olevalla levyllä, sanotaan sovelluksessa ja komentorivillä ”liitä levy data-01 (hylly)”. Säilytyssäännöt laskevat irrotetun levyn sen viimeisimmän tarkistuksen mukaan. Levyryhmät pitävät tietyn määrän kopioita eri paikoissa säilytettävillä levyillä (<code>varsto disk group shelf --copies 2</code>, jokaisella levyllä oma sijaintinsa), säilytyssäännöt laskevat jokaisen levykopion sen sijaintiin, ja vain levyvarastoon kirjoitetulla kansiolla (<code>varsto folder placement Archive --storage shelf</code>) ei ole pilvikopiota. Aika-arviot ehdotuksessa (hakusuunnitelmat) ja <code>varsto import git-annex</code> on rakennettu uusina versioon 0.0.1-alpha.14.</p>
       </div>
     </section>
@@ -159,7 +159,7 @@
       <h2>11. Kaksi ystävää säilyttää toistensa varmuuskopioita</h2>
       <picture class="theme-light"><source type="image/webp" srcset="../../assets/img/features/untrusted.webp?v=645633b6de"><img src="../../assets/img/features/untrusted.png?v=3c570f3f9f" alt="Sinä avaimineen, yhteinen tallennuspaikka ja ystävän NAS, joka säilyttää tarkistettuja salattuja kopioita, joita se ei pysty avaamaan." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="../../assets/img/features/untrusted-dark.webp?v=bd3aee3a9f"><img src="../../assets/img/features/untrusted-dark.png?v=ad7af5f67f" alt="Sinä avaimineen, yhteinen tallennuspaikka ja ystävän NAS, joka säilyttää tarkistettuja salattuja kopioita, joita se ei pysty avaamaan." width="640" height="320"></picture>
       <div>
-        <p>Annat ystävälle <em>replikatunnisteen</em>. Hänen laitteensa kopioi salatut objektisi tallennuspaikasta, johon te molemmat pääsette, omalle levylleen, tarkistaa jokaisen tiivisteen ja kirjoittaa oman allekirjoitetun raporttinsa kirjanpitoosi. Se ei koskaan saa avainta, joka avaisi mitään; se näkee objektien nimet ja koot, täsmälleen saman kuin pilvipalvelun tarjoaja. Sovelluksessasi kopiot näkyvät tarkistettuina. Ystäväsi tekee saman sinun NAS:llasi. Kumpikaan teistä ei pysty lukemaan toisen tiedostoja, ja kummallakin on ilmainen kopio muualla.</p>
+        <p>Annat ystävälle <em>replikatunnisteen</em>. Hänen laitteensa kopioi salatut objektisi tallennuspaikasta, johon te molemmat pääsette, omalle levylleen, tarkistaa jokaisen tiivisteen ja kirjoittaa oman allekirjoitetun raporttinsa kirjanpitoosi. Se ei koskaan saa avainta, joka avaisi mitään; se näkee objektien nimet ja koot, täsmälleen saman kuin pilvipalvelun tarjoaja. Sovelluksessasi kopiot näkyvät tarkistettuina. Ystäväsi tekee saman sinun NASillasi. Kumpikaan teistä ei pysty lukemaan toisen tiedostoja, ja kummallakin on ilmainen kopio muualla.</p>
         <p class="note"><code>varsto replica token</code> sinun puolellasi; <code>varsto replica init</code> ja <code>replica run</code> hänen puolellaan. Sama mekanismi sopii vuokrapalvelimelle, johon et luota.</p>
       </div>
     </section>

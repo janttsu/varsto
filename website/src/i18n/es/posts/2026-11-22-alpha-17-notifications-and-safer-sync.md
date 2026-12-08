@@ -3,9 +3,9 @@ title: Alpha.17: la bóveda se queda, los fallos silenciosos se van
 date: 2026-11-22
 summary: Ni un formato de almacenamiento nuevo ni palabras nuevas que anotar. Alpha.17 es la versión que impide que una sincronización fallida borre archivos, conserva la última copia de seguridad y avisa a tu teléfono cuando algo va mal de verdad.
 ---
-Puedes actualizar esta sin ceremonia. Alpha.17 abre una bóveda de alpha.16 tal como está. No hay un formato nuevo, ni un segundo conjunto de palabras, ni nada que crear de nuevo. Lo que cambia es la clase de error que antes ocurría mientras mirabas otra cosa.
+Puedes actualizar a esta versión sin ceremonias. Alpha.17 abre una bóveda de alpha.16 tal como está. No hay un formato nuevo, ni un segundo conjunto de palabras, ni nada que crear de nuevo. Lo que cambia es la clase de error que antes ocurría mientras mirabas otra cosa.
 
-Una descarga que no llegaba a terminar podía publicar igualmente borrados de archivos que este dispositivo no había leído. La instantánea más reciente de una copia de seguridad podía envejecer y llevarse la única copia que se podía restaurar. El primer encuentro con otro dispositivo podía quedarse ahí un cuarto de hora, con aspecto de muerto. Para eso es esta versión. Sigue siendo una alfa, y sigue sin ser para datos que no te puedas permitir perder. La lista larga está en el registro de cambios. Abajo está lo que sí vas a notar.
+Una descarga que no llegaba a terminar podía publicar igualmente borrados de archivos que este dispositivo no había leído. La instantánea más reciente de una copia de seguridad podía envejecer y llevarse la única copia que se podía restaurar. El primer encuentro con otro dispositivo podía quedarse ahí un cuarto de hora, con pinta de estar colgado. Para eso es esta versión. Sigue siendo una alfa, y sigue sin ser para datos que no te puedas permitir perder. La lista larga está en el registro de cambios. Abajo está lo que sí vas a notar.
 
 ## Tu teléfono se entera
 
@@ -29,7 +29,7 @@ Casi todo un archivo cambiado ya estaba aquí. Alpha.17 deja de volver a pedir e
 
 La otra mitad es el dispositivo que acaba de escribir el archivo. Sirve a los demás, al momento, cada archivo que ya ha dejado en su sitio, no solo cuando ha terminado su propia sincronización, y las peticiones se reparten entre los pares que de verdad tienen los bloques.
 
-La primera vez que este dispositivo se encuentra con otro, antes de que ese otro haya leído este certificado, el camino se muestra como conectando y se vuelve a intentar al momento. Un rechazo posterior espera unos segundos y se muestra como inalcanzable. Un dispositivo que no ha respondido nunca ya no se gasta un minuto, y luego hasta quince, antes del primer intento de verdad. Mientras esa primera sincronización sigue en marcha, una carpeta que aún no tiene archivos se muestra como obteniendo. No es una carpeta vacía que ya haya terminado.
+La primera vez que este dispositivo se encuentra con otro, antes de que ese otro haya leído este certificado, el camino se muestra como conectando y se vuelve a intentar al momento. Un rechazo posterior espera unos segundos y se muestra como inalcanzable. Un dispositivo que no ha respondido nunca ya no pierde un minuto, y luego hasta quince, antes del primer intento de verdad. Mientras esa primera sincronización sigue en marcha, una carpeta que aún no tiene archivos se muestra como obteniendo. No es una carpeta vacía que ya haya terminado.
 
 Un par que respondía y luego falla descansa un segundo, y el descanso se duplica, en lugar de un minuto fijo. Un bloque que no tiene nadie más se le pide a ese par una vez más. Si el par se reinicia, la siguiente sincronización, un registro de par más nuevo o una baliza de la LAN acaban el descanso, en lugar de informar de que todos los archivos no están disponibles. Los dispositivos que simplemente ya no están descansan más tiempo, y se pregunta hasta a ocho a la vez, así que cuestan un tiempo de espera, no ocho.
 
@@ -41,7 +41,7 @@ Si la versión de otro dispositivo gana un conflicto, el archivo de aquí se apa
 
 Los paquetes sin reclamar se borran a las 48 horas, o a las 24 cuando un almacenamiento local está por debajo del 10 % libre. Eran siete días. Una subida, una importación o una copia de seguridad cuyo registro de mapa no llegó a publicarse borra los paquetes que acaba de escribir, y lo mismo hace una reparación cuyo lote no se selló. Si el sello falla después de que el registro de mapa se publicó, los paquetes se quedan, porque la declaración ya está en el libro mayor. `varsto gc orphans` borra ahora los paquetes sin reclamar, si prefieres no esperar.
 
-El plazo de conservación de una copia de seguridad ya no se come la instantánea más reciente solo porque sea antigua. Un directorio de origen perdido, o un dispositivo que nunca tomó una más nueva, hacía caducar esa instantánea en su fecha y luego eliminaba sus bloques, y no quedaba nada que restaurar. Parar la copia de seguridad sigue dejando que caduque la última instantánea. Esa parte no cambia, y es la forma de decir que has terminado con ella.
+El plazo de conservación de una copia de seguridad ya no elimina la instantánea más reciente solo porque sea antigua. Un directorio de origen perdido, o un dispositivo que nunca tomó una más nueva, hacía caducar esa instantánea en su fecha y luego eliminaba sus bloques, y no quedaba nada que restaurar. Parar la copia de seguridad sigue dejando que caduque la última instantánea. Esa parte no cambia, y es la forma de decir que has terminado con ella.
 
 ## Relojes, nombres y una clave que sobrevivió al dispositivo
 
@@ -49,7 +49,7 @@ Dos procesos en una misma máquina, la línea de comandos y el servicio en segun
 
 Dos dispositivos que escriben el mismo número de época de la bóveda o de la carpeta ya no dejan de firmar hasta que una persona elige. El dispositivo que ve los dos registros se queda con el de mayor identificador de emisor. `varsto device resolve-epoch` y `varsto folder resolve-epoch` siguen sustituyendo esa elección cuando quieres otra.
 
-En un disco que ignora las mayúsculas, dos rutas que solo se diferencian en las mayúsculas o en la normalización Unicode reciben nombres locales distintos, llegue cual llegue primero. En un empate gana la grafía NFC. Después, la ruta original menor se queda el nombre llano, y la otra pasa a ser ` (2)`.
+En un disco que ignora las mayúsculas, dos rutas que solo se diferencian en las mayúsculas o en la normalización Unicode reciben nombres locales distintos, llegue cual llegue primero. En un empate gana la grafía NFC. Después, la ruta original menor se queda con el nombre sin sufijo, y la otra pasa a ser ` (2)`.
 
 Quitar un dispositivo no cambia, por sí solo, la contraseña en el proveedor de almacenamiento. Lo que hace ahora es negarse a olvidarlo. `varsto status` y `varsto device list` nombran cada almacenamiento cuyas credenciales ese dispositivo aún podría usar para borrar texto cifrado. Cuando las hayas sustituido en el proveedor, `varsto storage mark-rotated <name>` quita el aviso. Varsto no rota el secreto por ti.
 
@@ -59,7 +59,7 @@ Quitar un dispositivo no cambia, por sí solo, la contraseña en el proveedor de
 
 Una solicitud de uso compartido y una solicitud de organización guardaban sus claves privadas en un archivo JSON en claro. Una copia del directorio del dispositivo, tomada mientras la solicitud esperaba, podía leerlas y, una vez que el propietario aprobaba, abrir la carpeta sin ninguna frase de contraseña. Las claves van ahora selladas bajo la frase de contraseña del dispositivo. Mostrar el código de solicitud la pide, y aceptar la solicitud la pide otra vez. Una solicitud que alpha.16 dejó en claro se sella la próxima vez que un comando la lee.
 
-Los registros reciben el mismo trato en la forma en que la depuración escribe un valor opcional. Una línea como `password: Some("…")` se cortaba en la comilla y dejaba el secreto en el resto de la línea. La frase de contraseña se registra en el filtro que tapa los secretos en cada camino de desbloqueo, incluido el servicio al volver del llavero. Antes, ese servicio podía estar días en marcha sin nada registrado.
+Los registros reciben el mismo trato respecto a cómo escribe la salida de depuración un valor opcional. Una línea como `password: Some("…")` se cortaba en la comilla y dejaba el secreto en el resto de la línea. La frase de contraseña se registra en el filtro que tapa los secretos en cada camino de desbloqueo, incluido el servicio al volver del llavero. Antes, ese servicio podía estar días en marcha sin nada registrado.
 
 ## Una pausa que de verdad pausa
 
@@ -78,7 +78,7 @@ Un comando y el servicio en segundo plano toman el mismo bloqueo para obtener, l
 
 ## Un dispositivo quitado sigue quitado
 
-Los registros de carpeta, las concesiones y el depósito de un dispositivo quitado cuentan solo hasta el primer número de secuencia que dejó vacío. No puede volver más tarde y llenar ese hueco con un registro antedatado. Un miembro de otra bóveda aplica una retirada que lee en la época de la carpeta. Una carpeta a la que quien quitó el dispositivo no pudo cambiar la clave se vuelve a cifrar con clave nueva en la siguiente sincronización de un propietario que aún tiene la clave. Lo que el dispositivo quitado ya tiene en su propio disco, lo conserva. Eso siempre fue verdad, y lo sigue siendo.
+Los registros de carpeta, las concesiones y la custodia de recuperación de un dispositivo quitado cuentan solo hasta el primer número de secuencia que dejó vacío. No puede volver más tarde y llenar ese hueco con un registro antedatado. Un miembro de otra bóveda aplica una retirada que lee en la época de la carpeta. Una carpeta a la que quien quitó el dispositivo no pudo cambiar la clave se vuelve a cifrar con clave nueva en la siguiente sincronización de un propietario que aún tiene la clave. Lo que el dispositivo quitado ya tiene en su propio disco, lo conserva. Eso siempre fue verdad, y lo sigue siendo.
 
 Unirse lee el manifiesto de la organización y toma las épocas de la bóveda y las revocaciones solo de sus administradores. Una revocación escrita por un miembro ordinario de la lista ya no abre la bóveda para un dispositivo que se está uniendo.
 
@@ -90,4 +90,4 @@ Los identificadores de la aplicación son ahora `net.varsto.app` en Android y en
 
 ## Si estás en alpha.16
 
-Actualiza cuando quieras. Las dos versiones pueden compartir una bóveda mientras lo haces. Nada en esta publicación te pide que hagas un reset, que imprimas un kit nuevo ni que desinstales una compilación de Android que ya sea la firmada para la publicación de alpha.16. Si una solicitud de uso compartido o una de organización sigue en un archivo en claro de alpha.16, el siguiente comando que la lea la sella. Esto sigue siendo una alfa.
+Actualiza cuando quieras. Las dos versiones pueden compartir una bóveda mientras lo haces. Nada en esta publicación te pide que hagas un restablecimiento, que imprimas un kit nuevo ni que desinstales una compilación de Android que ya sea la firmada para la publicación de alpha.16. Si una solicitud de uso compartido o una de organización sigue en un archivo en claro de alpha.16, el siguiente comando que la lea la sella. Esto sigue siendo una alfa.

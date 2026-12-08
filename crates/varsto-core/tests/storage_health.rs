@@ -177,8 +177,8 @@ fn a_download_tries_the_next_storage() {
     );
 }
 
-/// With every storage down the sync of a folder still reports per folder
-/// and the device's membership stays as it was.
+/// With every storage down the sync goes on (each folder reports for
+/// itself) and the device's membership stays as it was.
 #[test]
 fn every_storage_down_keeps_the_membership() {
     let tmp = tempfile::tempdir().unwrap();
@@ -187,7 +187,11 @@ fn every_storage_down_keeps_the_membership() {
     let devices = a.status().unwrap().devices.len();
     a.set_storage_down_for_tests("one", true);
     a.set_storage_down_for_tests("two", true);
-    let _ = a.sync(None);
+    // The sync itself does not fail: it works from this device's copy.
+    let out = a.sync(None).expect("a sync with every storage down");
+    assert!(out[0].0.error.is_none(), "{:?}", out[0].0.error);
+    // Nor does the next one, while both storages rest.
+    a.sync(None).expect("a sync while every storage rests");
     assert_eq!(a.status().unwrap().devices.len(), devices);
     assert_eq!(a.folders().len(), 1);
     assert_eq!(a.storage_health().len(), 2);

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha.6: källkoden är offentlig, och varje plattform byggs i molnet: Varsto</title>
-<meta name="description" content="Kodförrådet är nu offentligt på GitHub under licensen PolyForm Shield, de inbyggda apparna för macOS och iOS byggs på GitHub Actions, Linux, Windows och Android byggs på kortlivade molnmaskiner, och gränssnittet gjordes om kring en filvy.">
+<meta name="description" content="Repositoryt är nu offentligt på GitHub under licensen PolyForm Shield, de inbyggda apparna för macOS och iOS byggs på GitHub Actions, Linux, Windows och Android byggs på kortlivade molnmaskiner, och gränssnittet gjordes om kring en filvy.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/sv/blog/2026-10-09-alpha-6-source-on-github.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Alpha.6: källkoden är offentlig, och varje plattform byggs i molnet: Varsto">
-<meta property="og:description" content="Kodförrådet är nu offentligt på GitHub under licensen PolyForm Shield, de inbyggda apparna för macOS och iOS byggs på GitHub Actions, Linux, Windows och Android byggs på kortlivade molnmaskiner, och gränssnittet gjordes om kring en filvy.">
+<meta property="og:description" content="Repositoryt är nu offentligt på GitHub under licensen PolyForm Shield, de inbyggda apparna för macOS och iOS byggs på GitHub Actions, Linux, Windows och Android byggs på kortlivade molnmaskiner, och gränssnittet gjordes om kring en filvy.">
 <meta property="og:url" content="https://varsto.net/sv/blog/2026-10-09-alpha-6-source-on-github.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-09-alpha-6-source-on-github.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-09-alpha-6-source-on-github.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-09-alpha-6-source-on-github.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.6: källkoden är offentlig, och varje plattform byggs i molnet","description":"Kodförrådet är nu offentligt på GitHub under licensen PolyForm Shield, de inbyggda apparna för macOS och iOS byggs på GitHub Actions, Linux, Windows och Android byggs på kortlivade molnmaskiner, och gränssnittet gjordes om kring en filvy.","datePublished":"2026-10-09","url":"https://varsto.net/sv/blog/2026-10-09-alpha-6-source-on-github.html","inLanguage":"sv","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.6: källkoden är offentlig, och varje plattform byggs i molnet","description":"Repositoryt är nu offentligt på GitHub under licensen PolyForm Shield, de inbyggda apparna för macOS och iOS byggs på GitHub Actions, Linux, Windows och Android byggs på kortlivade molnmaskiner, och gränssnittet gjordes om kring en filvy.","datePublished":"2026-10-09","url":"https://varsto.net/sv/blog/2026-10-09-alpha-6-source-on-github.html","inLanguage":"sv","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../sv/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -60,12 +60,12 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha.6: källkoden är offentlig, och varje plattform byggs i molnet</h1><p class="note"><time datetime="2026-10-09">2026-10-09</time></p>
-<p>Sedan alpha-0 har alfaversionerna lagt till det mesta av det planen kallar kärnan: lagringsplatser för S3 och rclone, delning med en annan användare via en förseglad nyckel, hybrida postkvantsignaturer och nyckelutbyte, lagringsregler som varnar i tid, peer-to-peer-överföring mellan dina egna enheter, komprimering före kryptering, Strongroom-mappar bakom en FIDO2-säkerhetsnyckel, ett utskrivbart återställningspaket och en MCP-server så att en assistent kan läsa och ordna om just de mappar du beviljar. Alpha.6 handlar om projektet runt den koden.</p>
+<p>Sedan alpha-0 har alfaversionerna lagt till det mesta av det planen kallar kärnan: lagringsplatser för S3 och rclone, delning med en annan användare via en förseglad nyckel, hybrida kvantsäkra signaturer och nyckelutbyte, lagringsregler som varnar i tid, peer-to-peer-överföring mellan dina egna enheter, komprimering före kryptering, Strongroom-mappar bakom en FIDO2-säkerhetsnyckel, ett utskrivbart återställningspaket och en MCP-server så att en assistent kan läsa och ordna om just de mappar du beviljar. Alpha.6 handlar om projektet runt den koden.</p>
 <h2 id="källkoden-är-offentlig">Källkoden är offentlig</h2>
-<p>Kodförrådet finns på <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a> under <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a>: källkoden är tillgänglig, det är inte öppen källkod. Läs den, bygg den, rapportera det som går sönder i ärendehanteraren. Historiken skrevs om före publiceringen så att den inte bär några personliga sökvägar eller adresser; om du klonade en tidigare privat kopia, klona igen.</p>
+<p>Repositoryt finns på <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a> under <a href="../../docs/licence.html">PolyForm Shield License 1.0.0</a>: källkoden är tillgänglig, det är inte öppen källkod. Läs den, bygg den, rapportera det som går sönder i ärendehanteraren. Historiken skrevs om före publiceringen så att den inte bär några personliga sökvägar eller adresser; om du klonade en tidigare privat kopia, klona igen.</p>
 <h2 id="varje-plattform-byggs-av-en-maskin-som-inte-fanns-en-timme-tidigare">Varje plattform byggs av en maskin som inte fanns en timme tidigare</h2>
 <ul>
-<li><strong>macOS och iOS</strong> byggs på GitHub Actions på Apple Silicon-runners: testsviten, den inbyggda Varsto.app med eget fönster, objekt i menyraden och medföljande kommandorad, och iOS-skalet för simulatorn, som startas där och fotograferas. En taggad release får macOS-zipen bifogad automatiskt.</li>
+<li><strong>macOS och iOS</strong> byggs på GitHub Actions på Apple Silicon-runners: testsviten, den inbyggda Varsto.app med eget fönster, ikon i menyraden och medföljande kommandorad, och iOS-skalet för simulatorn, som startas där och fotograferas. En taggad release får macOS-zipen bifogad automatiskt.</li>
 <li><strong>Linux, Windows och Android</strong> byggs och testas på kortlivade molnmaskiner som ett skript skapar, använder en gång och raderar: hela testsviten på en riktig Ubuntu, Windows-zipen installerad och körd på en riktig Windows Server, Android-APK:n byggd med SDK och NDK och sedan körd i en emulator.</li>
 </ul>
 <p>Inget bygge beror längre på en utvecklares bärbara dator, vilket också betyder att varje paket på nedladdningssidan kommer från en dokumenterad väg som går att upprepa.</p>

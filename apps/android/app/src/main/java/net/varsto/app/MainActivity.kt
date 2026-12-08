@@ -76,6 +76,15 @@ class MainActivity : AppCompatActivity() {
             if (granted) pokeCameraUpload()
         }
 
+    // A folder's list of Wi-Fi networks needs the name of the connected one: the page explained why before
+    // asking; it hears back whether Android allowed it.
+    private val askWifiName: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            AppLog.i("activity", "wifi name access: granted=$granted")
+            web.evaluateJavascript("window.varstoWifiNameAccess && window.varstoWifiNameAccess($granted)", null)
+            if (granted) VarstoService.conditionsChanged()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLog.init(this)
@@ -124,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         ServiceWatchdog.schedule(this)
         ServiceWatchdog.clearNotice(this)
         pendingLink = linkOf(intent)
+        if (intent?.action == AppUpdater.ACTION_INSTALL_UPDATE) AppUpdater.install(this)
         // Back goes through the page first: it closes a dialog or goes to the previous view and
         // answers false only from the start view (or when it is not loaded), then the app leaves.
         // (onBackPressed is no longer called on newer Android versions.)
@@ -164,6 +174,7 @@ class MainActivity : AppCompatActivity() {
     /** A varsto:// link opened while the app runs: straight to the page. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == AppUpdater.ACTION_INSTALL_UPDATE) AppUpdater.install(this)
         val link = linkOf(intent) ?: return
         if (pageLoaded) openLink(link) else pendingLink = link
     }
@@ -178,6 +189,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         AppLog.d("activity", "onResume")
+        // Back in front: look for an update (the service looks at most every five minutes).
+        AppUpdater.ask(this, "resume")
+        // Shown: the name of the Wi-Fi is readable now, so the conditions are posted with it (the service keeps it while the network stays).
+        VarstoService.conditionsChanged()
         // Back from the all-files-access settings screen: let the page re-check.
         if (::web.isInitialized) web.evaluateJavascript("window.varstoResumed && window.varstoResumed()", null)
     }
@@ -313,6 +328,16 @@ class MainActivity : AppCompatActivity() {
             pokeCameraUpload()
         }
 
+        /** The name of the connected Wi-Fi can be read (the location permission): a folder's Wi-Fi list needs it. */
+        @JavascriptInterface
+        fun hasWifiNameAccess(): Boolean = Conditions.hasWifiNameAccess(this@MainActivity)
+
+        @JavascriptInterface
+        fun requestWifiNameAccess() {
+            AppLog.i("activity", "asking for the Wi-Fi name")
+            handler.post { askWifiName.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+        }
+
         @JavascriptInterface
         fun hasMediaAccess(): Boolean = CameraUpload.hasPermission(this@MainActivity)
 
@@ -348,6 +373,28 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun shareFile(path: String) = handOff(path, true)
+
+        /** The service's update status plus the shell's checks (see AppUpdater.statusJson). */
+        @JavascriptInterface
+        fun updateStatus(): String = AppUpdater.statusJson(applicationContext)
+
+        /** Install the package the service has verified (see AppUpdater.install); progress is in updateStatus. */
+        @JavascriptInterface
+        fun updateInstall(): String = AppUpdater.install(this@MainActivity)
+
+        /** "Check now" / "Download": action is check or download. */
+        @JavascriptInterface
+        fun updateAsk(action: String) {
+            if (action == "check" || action == "download") AppUpdater.ask(applicationContext, action)
+        }
+
+        /** The system screen where the user lets Varsto install apps (needed once). */
+        @JavascriptInterface
+        fun updateAllowInstalls() {
+            handler.post {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            }
+        }
 
         /** GoPro import (see GoproLink): keep the camera network's password, sealed by the Keystore. */
         @JavascriptInterface

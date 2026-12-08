@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista</title>
+<title>Jälkikvanttisalaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista</title>
 <meta name="description" content="Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista">
+<meta property="og:title" content="Jälkikvanttisalaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista">
 <meta property="og:description" content="Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.">
 <meta property="og:url" content="https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
@@ -26,7 +26,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-01-post-quantum-encryption.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-01-post-quantum-encryption.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-01-post-quantum-encryption.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista","description":"Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.","datePublished":"2026-12-01","url":"https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Jälkikvanttisalaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista","description":"Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.","datePublished":"2026-12-01","url":"https://varsto.net/fi/blog/2026-12-01-post-quantum-encryption.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fi/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -59,10 +59,10 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista</h1><p class="note"><time datetime="2026-12-01">2026-12-01</time></p>
-<p>Anthropic julkaisi eilen neljä tutkimusartikkelia hilapohjaisesta kryptografiasta eli matematiikasta, johon uudet kvanttiturvalliset salausstandardit perustuvat. Yksi artikkeleista kuvaa kvanttialgoritmin tätä matematiikkaa vastaan. Varsto käyttää näitä standardeja, joten tänään on hyvä päivä selittää, mitä Varsto tekee, miksi, ja onko jokin muuttunut.</p>
+<article class="prose"><h1>Jälkikvanttisalaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista</h1><p class="note"><time datetime="2026-12-01">2026-12-01</time></p>
+<p>Anthropic julkaisi eilen neljä tutkimusartikkelia hilapohjaisesta kryptografiasta eli matematiikasta, johon uudet jälkikvanttiset salausstandardit perustuvat. Yksi artikkeleista kuvaa kvanttialgoritmin tätä matematiikkaa vastaan. Varsto käyttää näitä standardeja, joten tänään on hyvä päivä selittää, mitä Varsto tekee, miksi, ja onko jokin muuttunut.</p>
 <p>Lyhyt vastaus: tämänhetkisen tiedon mukaan Varstolla salattu data on turvassa, eikä Varsto nojaa pelkkiin hiloihin.</p>
-<h2 id="miksi-siirtyä-kvanttiturvalliseen-salaukseen-jo-nyt">Miksi siirtyä kvanttiturvalliseen salaukseen jo nyt</h2>
+<h2 id="miksi-siirtyä-jälkikvanttisalaukseen-jo-nyt">Miksi siirtyä jälkikvanttisalaukseen jo nyt</h2>
 <p>Riittävän suuri kvanttitietokone rikkoisi julkisen avaimen algoritmit, joita lähes kaikki käyttävät nykyään: RSA:n ja elliptiset käyrät, niiden joukossa X25519:n ja Ed25519:n. Tällaista konetta ei ole vielä kenelläkään, eikä kukaan tiedä, milloin sellainen on olemassa. Silti on kolme syytä olla odottamatta.</p>
 <ul>
 <li><strong>Kerää nyt, pura myöhemmin (harvest now, decrypt later).</strong> Salatun datan voi kopioida jo tänään ja säilyttää, kunnes sen saa avattua. Se, mitä tallennat jonkun toisen levylle tai pilveen, on juuri sellaista dataa, joka voidaan kopioida.</li>
@@ -77,7 +77,7 @@
 <li><strong>Toiselle laitteelle kulkevat avaimet</strong>, kun yhdistät uuden laitteen tai annat jollekulle pääsyn kansioon, sinetöidään X25519:n ja ML-KEM-768:n hybridillä. Molemmat tuottavat salaisuuden, ja kaksi salaisuutta tiivistetään yhteen käytettäväksi avaimeksi.</li>
 <li><strong>Allekirjoitukset</strong> laitetietueissa ja holvin allekirjoitetuissa tietueissa ovat Ed25519:n ja ML-DSA-65:n hybridi. Allekirjoitus hyväksytään vain, jos molemmat osat läpäisevät tarkistuksen.</li>
 </ul>
-<p>Hybridien syy on yksinkertainen. ML-KEM ja ML-DSA ovat uusia, ja X25519:ää ja Ed25519:ää on yritetty murtaa pitkään tuloksetta, mutta kvanttitietokone rikkoisi ne. Kun molemmat ovat mukana, hyökkääjän on murrettava molemmat: klassinen osa, johon tarvitaan suuri kvanttitietokone, ja kvanttiturvallinen osa, johon tarvitaan hiloihin kohdistuva hyökkäys, jota kenelläkään ei ole.</p>
+<p>Hybridien syy on yksinkertainen. ML-KEM ja ML-DSA ovat uusia, ja X25519:ää ja Ed25519:ää on yritetty murtaa pitkään tuloksetta, mutta kvanttitietokone rikkoisi ne. Kun molemmat ovat mukana, hyökkääjän on murrettava molemmat: klassinen osa, johon tarvitaan suuri kvanttitietokone, ja jälkikvanttinen osa, johon tarvitaan hiloihin kohdistuva hyökkäys, jota kenelläkään ei ole.</p>
 <p>Kaikki ei ole vielä hybridiä. Esimerkiksi laitteidesi väliset suorat yhteydet käyttävät TLS 1.3:a klassisella avaimenvaihdolla, ja julkaisulataukset allekirjoitetaan Ed25519:llä. Tiedostojen sisältö kulkee näissä yhteyksissä samoina salattuina lohkoina, jotka ovat tallennuspaikoissasi, joten tänään tallennettu yhteys ei paljasta tiedostojen sisältöä myöhemmin.</p>
 <h2 id="mitä-anthropic-julkaisi">Mitä Anthropic julkaisi</h2>
 <p>Uutisten (<a href="https://thenextweb.com/news/anthropic-claude-theoretical-attack-post-quantum-encryption">The Next Web</a>, <a href="https://pasqualepillitteri.it/en/news/38170/anthropic-lattice-attack-ml-kem">Pasquale Pillitteri</a>) mukaan yksi neljästä artikkelista esittää kvanttialgoritmin, joka ratkaisee tiettyjä rakenteellisten hilojen ongelmia, siis sellaisten, joihin ML-KEM ja ML-DSA perustuvat, nopeammin kuin mikään aiemmin tunnettu menetelmä. Muut kolme vahvistavat teoreettisia perusteita rakenteettomille hiloille.</p>
@@ -94,7 +94,7 @@
 <h2 id="mitä-teemme">Mitä teemme</h2>
 <p>Seuraamme artikkelien arviointia ja sitä, mitä NIST suosittaa. Jos neuvoksi tulee suuremmat parametrit tai muut perustat, kuten HQC, koodipohjainen avaimenvaihto, jonka NIST valitsi vuonna 2025, tai tiivistepohjainen SLH-DSA allekirjoituksiin, Varsto muuttuu.</p>
 <p>Tallennusmuoto on tehty tätä silmällä pitäen: jokaisella holvilla on formaattiversio, ja salatut objektit, allekirjoitukset ja sinetöidyt avaimet on sidottu käyttämiinsä algoritmeihin, joten myöhempi formaatti voi käyttää muita. Tällä hetkellä Varsto ei pysty vaihtamaan algoritmeja olemassa olevassa holvissa. Muutos tulisi uutena formaattiversiona, ja alpha-vaiheessa uusi formaattiversio on tarkoittanut holvin luomista uudelleen.</p>
-<p>Kryptografien neuvo on sama kuin ennen eilistä julkaisua: jatka siirtymistä kvanttiturvalliseen salaukseen, käytä hybridejä ja ole valmis vaihtamaan algoritmeja. Kvanttitietokone rikkoo RSA:n ja elliptiset käyrät paljon helpommin kuin hilat.</p>
+<p>Kryptografien neuvo on sama kuin ennen eilistä julkaisua: jatka siirtymistä jälkikvanttisalaukseen, käytä hybridejä ja ole valmis vaihtamaan algoritmeja. Kvanttitietokone rikkoo RSA:n ja elliptiset käyrät paljon helpommin kuin hilat.</p>
 
 </article>
   </div>

@@ -120,6 +120,8 @@ pub fn section9_allows(class: WriterClass, kind: Kind) -> bool {
                 | Mailbox
                 | Letter
                 | ImportRemote
+                | StorageRequest
+                | StorageGrant
         ),
         WriterClass::FullEditor => {
             matches!(

@@ -54,9 +54,6 @@ pub const TOKEN_PREFIX: &str = "vot1.";
 
 /// The local, non-secret request file of a device waiting for approval.
 pub const REQUEST_FILE: &str = "org-request.enc";
-/// The request as 0.0.1-alpha.16 and earlier wrote it, in clear: read once
-/// with the passphrase, sealed into `REQUEST_FILE` and removed.
-pub const LEGACY_REQUEST_FILE: &str = "org-request.json";
 /// The local cache of the organization as this device last verified it.
 pub const STATE_FILE: &str = "org-state.json";
 
@@ -88,7 +85,7 @@ pub fn seq_from_name(name: &str) -> Option<u32> {
 // ----- root key -----------------------------------------------------------------
 
 /// The organization's root signing key, derived from a 32-byte root secret
-/// (the 24 words): Ed25519 and ML-DSA-65 seeds, each from its own purpose.
+/// (the 24 words): Ed25519 and ML-DSA-87 seeds, each from its own purpose.
 pub fn root_signer(root: &SecretKey) -> SigningKey {
     let ed = root.derive("org-root-ed25519", &[]);
     let pq = root.derive("org-root-ml-dsa", &[]);
@@ -1009,9 +1006,9 @@ impl OrgRequest {
     fn path(home: &Path) -> std::path::PathBuf {
         home.join(REQUEST_FILE)
     }
-    /// Whether `home` holds a pending request (sealed or legacy).
+    /// Whether `home` holds a pending request.
     pub fn exists(home: &Path) -> bool {
-        Self::path(home).exists() || home.join(LEGACY_REQUEST_FILE).exists()
+        Self::path(home).exists()
     }
     /// Load or create the request of `home`; `name` (the device name) is
     /// bound to the code and so to the fingerprint. `passphrase` seals a new
@@ -1089,15 +1086,6 @@ impl OrgRequest {
                 anyhow!("the organization request did not open: wrong passphrase (the one given to `varsto org request`) or damaged file")
             })?);
             return Ok(Some(serde_json::from_slice(&plain)?));
-        }
-        let legacy = home.join(LEGACY_REQUEST_FILE);
-        if legacy.exists() {
-            let bytes = Zeroizing::new(std::fs::read(&legacy)?);
-            let r: OrgRequest = serde_json::from_slice(&bytes)?;
-            crypto::check_passphrase(passphrase)?;
-            r.save(home, passphrase)?;
-            std::fs::remove_file(&legacy)?;
-            return Ok(Some(r));
         }
         Ok(None)
     }
@@ -1193,7 +1181,6 @@ impl OrgRequest {
     }
     pub fn clear(home: &Path) {
         let _ = std::fs::remove_file(Self::path(home));
-        let _ = std::fs::remove_file(home.join(LEGACY_REQUEST_FILE));
     }
 }
 
@@ -1520,27 +1507,6 @@ mod tests {
             .err()
             .unwrap();
         assert!(format!("{e:#}").contains("wrong passphrase"), "{e:#}");
-        // A clear request of an earlier version is sealed by the first read.
-        let legacy = home.join("legacy");
-        std::fs::create_dir_all(&legacy).unwrap();
-        let r = OrgRequest {
-            kem_alg: crate::kem::KEM_ALG.to_string(),
-            kem_secret_hex: hex::encode(dk.to_bytes()),
-            signer_hex: hex::encode(signer.to_bytes()),
-            name: "desk".into(),
-            platform: this_platform(),
-        };
-        std::fs::write(
-            legacy.join(LEGACY_REQUEST_FILE),
-            serde_json::to_vec(&r).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            OrgRequest::fingerprint_for(&legacy, PASS).unwrap(),
-            OrgRequest::fingerprint_for(home, PASS).unwrap()
-        );
-        assert!(!legacy.join(LEGACY_REQUEST_FILE).exists());
-        assert!(legacy.join(REQUEST_FILE).exists());
         OrgRequest::clear(home);
         assert!(!OrgRequest::exists(home));
     }

@@ -6,8 +6,11 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -59,6 +62,13 @@ object GoproLink {
     private var relay: ServerSocket? = null
     private var ssid: String? = null
 
+    /** Keeps the Wi-Fi radio at full speed while the camera is copied (a screen-off phone slows it down). */
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    /** Joins again after a loss without the page asking, this many times in a row at most. */
+    private var rejoins = 0
+    private const val MAX_REJOINS = 20
+
     /** `idle`, `connecting`, `connected` or `failed`. */
     @Volatile private var state = "idle"
     @Volatile private var error: String? = null
@@ -101,7 +111,9 @@ object GoproLink {
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     AppLog.i("gopro", "joined the camera network")
+                    rejoins = 0
                     startRelay(network)
+                    holdWifi(context)
                 }
 
                 override fun onUnavailable() {
@@ -113,10 +125,22 @@ object GoproLink {
                     synchronized(lock) {
                         if (callback === this) {
                             stopRelay()
-                            // Asked for again by the page while a job needs the camera.
+                            releaseWifi()
+                            // Joined again at once, even when the page is in the background
+                            // (the copy carries on from its part file); the page asks too
+                            // while a job needs the camera.
                             state = "failed"
                             error = "The connection to the camera was lost"
                             changed()
+                            if (rejoins < MAX_REJOINS) {
+                                rejoins++
+                                val again = this
+                                Handler(Looper.getMainLooper()).postDelayed({
+                                    synchronized(lock) {
+                                        if (callback === again && state == "failed") connect(context, name)
+                                    }
+                                }, 3000)
+                            }
                         }
                     }
                 }
@@ -164,10 +188,31 @@ object GoproLink {
             }
         }
         stopRelay()
+        releaseWifi()
         ssid = null
         state = "idle"
         error = null
         changed()
+    }
+
+    private fun holdWifi(context: Context) {
+        synchronized(lock) {
+            if (wifiLock?.isHeld == true) return
+            try {
+                val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val l = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "varsto-gopro")
+                l.setReferenceCounted(false)
+                l.acquire()
+                wifiLock = l
+            } catch (e: Exception) {
+                AppLog.d("gopro", "wifi lock", e)
+            }
+        }
+    }
+
+    private fun releaseWifi() {
+        try { wifiLock?.let { if (it.isHeld) it.release() } } catch (e: Exception) { AppLog.d("gopro", "wifi unlock", e) }
+        wifiLock = null
     }
 
     private fun stopRelay() {

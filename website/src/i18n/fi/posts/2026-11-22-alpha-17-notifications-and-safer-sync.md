@@ -21,8 +21,8 @@ Merkittävät hälytykset ovat päällä, ellet sammuta niitä: ongelmissa oleva
 ## Haku, joka ei hae sitä, mitä jo on
 
 <figure class="shot">
-<picture class="theme-dark"><source type="image/webp" srcset="../assets/img/blog/reuse-dark.webp"><img src="../assets/img/blog/reuse-dark.png" alt="Salatekstillohkot pysyvät kannettavalla. Yksi yhteys vie lukittuun pilveen vain puuttuvat lohkot." width="640" height="320"></picture>
-<picture class="theme-light"><source type="image/webp" srcset="../assets/img/blog/reuse.webp"><img src="../assets/img/blog/reuse.png" alt="Salatekstillohkot pysyvät kannettavalla. Yksi yhteys vie lukittuun pilveen vain puuttuvat lohkot." width="640" height="320"></picture>
+<picture class="theme-dark"><source type="image/webp" srcset="../assets/img/blog/reuse-dark.webp"><img src="../assets/img/blog/reuse-dark.png" alt="Salatekstilohkot pysyvät kannettavalla. Yksi yhteys vie lukittuun pilveen vain puuttuvat lohkot." width="640" height="320"></picture>
+<picture class="theme-light"><source type="image/webp" srcset="../assets/img/blog/reuse.webp"><img src="../assets/img/blog/reuse.png" alt="Salatekstilohkot pysyvät kannettavalla. Yksi yhteys vie lukittuun pilveen vain puuttuvat lohkot." width="640" height="320"></picture>
 </figure>
 
 Suurin osa muuttuneesta tiedostosta oli jo täällä. Alpha.17 lakkaa hakemasta niitä lohkoja uudelleen. Muuttuneen tiedoston muuttumattomat osat tulevat levyllä olevasta edellisestä versiosta. Uudelleennimetty tai siirretty tiedosto saadaan vanhasta polusta tai roskakorista, jos se meni sinne. Saman tiedoston kaksi kopiota hakee kunkin eri lohkon vain kerran. Paikallisesti luettu data tarkistetaan palan tunnistetta vasten, ja jos lohko ei täsmää, se haetaan silti.

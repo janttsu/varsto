@@ -1,13 +1,13 @@
 ---
-title: Kvanttiturvallinen salaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista
+title: Jälkikvanttisalaus: miksi nyt, mitä Varsto käyttää ja onko se yhä turvallista
 date: 2026-12-01
 summary: Miksi vuosikymmeniä säilytettävät tiedostot kannattaa suojata kvanttitietokoneilta jo nyt, mitä algoritmeja Varsto käyttää ja mitä Anthropicin eilen julkaisemat hilatulokset niille merkitsevät.
 ---
-Anthropic julkaisi eilen neljä tutkimusartikkelia hilapohjaisesta kryptografiasta eli matematiikasta, johon uudet kvanttiturvalliset salausstandardit perustuvat. Yksi artikkeleista kuvaa kvanttialgoritmin tätä matematiikkaa vastaan. Varsto käyttää näitä standardeja, joten tänään on hyvä päivä selittää, mitä Varsto tekee, miksi, ja onko jokin muuttunut.
+Anthropic julkaisi eilen neljä tutkimusartikkelia hilapohjaisesta kryptografiasta eli matematiikasta, johon uudet jälkikvanttiset salausstandardit perustuvat. Yksi artikkeleista kuvaa kvanttialgoritmin tätä matematiikkaa vastaan. Varsto käyttää näitä standardeja, joten tänään on hyvä päivä selittää, mitä Varsto tekee, miksi, ja onko jokin muuttunut.
 
 Lyhyt vastaus: tämänhetkisen tiedon mukaan Varstolla salattu data on turvassa, eikä Varsto nojaa pelkkiin hiloihin.
 
-## Miksi siirtyä kvanttiturvalliseen salaukseen jo nyt
+## Miksi siirtyä jälkikvanttisalaukseen jo nyt
 
 Riittävän suuri kvanttitietokone rikkoisi julkisen avaimen algoritmit, joita lähes kaikki käyttävät nykyään: RSA:n ja elliptiset käyrät, niiden joukossa X25519:n ja Ed25519:n. Tällaista konetta ei ole vielä kenelläkään, eikä kukaan tiedä, milloin sellainen on olemassa. Silti on kolme syytä olla odottamatta.
 
@@ -25,7 +25,7 @@ Varstossa on kolme salauskerrosta. Yksityiskohdat ovat [tallennusmuodon määrit
 - **Toiselle laitteelle kulkevat avaimet**, kun yhdistät uuden laitteen tai annat jollekulle pääsyn kansioon, sinetöidään X25519:n ja ML-KEM-768:n hybridillä. Molemmat tuottavat salaisuuden, ja kaksi salaisuutta tiivistetään yhteen käytettäväksi avaimeksi.
 - **Allekirjoitukset** laitetietueissa ja holvin allekirjoitetuissa tietueissa ovat Ed25519:n ja ML-DSA-65:n hybridi. Allekirjoitus hyväksytään vain, jos molemmat osat läpäisevät tarkistuksen.
 
-Hybridien syy on yksinkertainen. ML-KEM ja ML-DSA ovat uusia, ja X25519:ää ja Ed25519:ää on yritetty murtaa pitkään tuloksetta, mutta kvanttitietokone rikkoisi ne. Kun molemmat ovat mukana, hyökkääjän on murrettava molemmat: klassinen osa, johon tarvitaan suuri kvanttitietokone, ja kvanttiturvallinen osa, johon tarvitaan hiloihin kohdistuva hyökkäys, jota kenelläkään ei ole.
+Hybridien syy on yksinkertainen. ML-KEM ja ML-DSA ovat uusia, ja X25519:ää ja Ed25519:ää on yritetty murtaa pitkään tuloksetta, mutta kvanttitietokone rikkoisi ne. Kun molemmat ovat mukana, hyökkääjän on murrettava molemmat: klassinen osa, johon tarvitaan suuri kvanttitietokone, ja jälkikvanttinen osa, johon tarvitaan hiloihin kohdistuva hyökkäys, jota kenelläkään ei ole.
 
 Kaikki ei ole vielä hybridiä. Esimerkiksi laitteidesi väliset suorat yhteydet käyttävät TLS 1.3:a klassisella avaimenvaihdolla, ja julkaisulataukset allekirjoitetaan Ed25519:llä. Tiedostojen sisältö kulkee näissä yhteyksissä samoina salattuina lohkoina, jotka ovat tallennuspaikoissasi, joten tänään tallennettu yhteys ei paljasta tiedostojen sisältöä myöhemmin.
 
@@ -53,4 +53,4 @@ Seuraamme artikkelien arviointia ja sitä, mitä NIST suosittaa. Jos neuvoksi tu
 
 Tallennusmuoto on tehty tätä silmällä pitäen: jokaisella holvilla on formaattiversio, ja salatut objektit, allekirjoitukset ja sinetöidyt avaimet on sidottu käyttämiinsä algoritmeihin, joten myöhempi formaatti voi käyttää muita. Tällä hetkellä Varsto ei pysty vaihtamaan algoritmeja olemassa olevassa holvissa. Muutos tulisi uutena formaattiversiona, ja alpha-vaiheessa uusi formaattiversio on tarkoittanut holvin luomista uudelleen.
 
-Kryptografien neuvo on sama kuin ennen eilistä julkaisua: jatka siirtymistä kvanttiturvalliseen salaukseen, käytä hybridejä ja ole valmis vaihtamaan algoritmeja. Kvanttitietokone rikkoo RSA:n ja elliptiset käyrät paljon helpommin kuin hilat.
+Kryptografien neuvo on sama kuin ennen eilistä julkaisua: jatka siirtymistä jälkikvanttisalaukseen, käytä hybridejä ja ole valmis vaihtamaan algoritmeja. Kvanttitietokone rikkoo RSA:n ja elliptiset käyrät paljon helpommin kuin hilat.

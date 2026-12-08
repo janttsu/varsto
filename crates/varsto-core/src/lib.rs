@@ -8,7 +8,7 @@
 //! sync between devices that are never online at the same time.
 //!
 //! Everything here is **alpha**: formats may change without migration, and
-//! the cryptography (hybrid Ed25519 + ML-DSA-65 signatures, X25519 + ML-KEM-768
+//! the cryptography (hybrid Ed25519 + ML-DSA-87 signatures, X25519 + ML-KEM-1024
 //! key encapsulation, XChaCha20-Poly1305) has not been reviewed independently.
 //! Do not use it as the only copy of anything.
 
@@ -22,6 +22,7 @@ pub mod changes;
 pub mod chunk_seal;
 pub mod chunking;
 pub mod conditions;
+pub mod contacts;
 pub mod crypto;
 pub mod diskconf;
 pub mod diskformat;
@@ -42,6 +43,8 @@ pub mod import_remote;
 pub mod kem;
 pub mod ledger;
 pub mod ledger3;
+pub mod letterapi;
+pub mod letterbox;
 pub mod logging;
 pub mod mailbox;
 pub mod manifest;
@@ -50,6 +53,7 @@ pub mod media;
 pub mod membership3;
 pub mod messages;
 pub mod names;
+pub mod netbind;
 pub mod netif;
 pub mod notify;
 pub mod org;
@@ -75,7 +79,9 @@ pub mod recovery_guide;
 pub mod rendezvous;
 pub mod replica;
 pub mod restic;
+pub mod round_records;
 pub mod s3;
+pub mod sanitize;
 pub mod scrub;
 pub mod scrub3;
 pub mod share;
@@ -83,6 +89,7 @@ pub mod snapshot3;
 pub mod staged_move;
 pub mod storage;
 pub mod storage_settings;
+pub mod storage_share;
 pub mod storages3;
 pub mod strongroom;
 pub mod thumbs;
@@ -91,6 +98,7 @@ pub mod trash3;
 pub mod util;
 pub mod vault;
 pub mod viz;
+pub mod yielding;
 pub mod youtube;
 
 /// Storage format version written into every object header. See

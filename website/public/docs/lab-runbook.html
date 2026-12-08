@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>VM lab runbook</h1>
-<p class="note">From <code>docs/testing/lab.md</code> in the repository, rendered 2026-12-03. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
+<p class="note">From <code>docs/testing/lab.md</code> in the repository, rendered 2026-12-08. These documents describe the main branch; the released version is 0.0.1-alpha.16. Sections marked 'after 0.0.1-alpha.16' are not in a release yet.</p>
 <p>The lab is a small internet made of virtual machines on one Linux host. It plays the multi-device scenarios that need real networks: pairing, peer-to-peer through NAT, storage outages, clock skew, scale and more. This page tells how to bring it up, run every scenario, read the results and tear it down, from nothing. It is written from <code>scripts/test/lab/lab.py</code> and <code>scripts/test/lab/scenarios.py</code>; if the two disagree with this page, the scripts are right and this page needs a fix.</p>
 <p>For the other test levels see <a href="testing.html">TESTING.md</a>. For building binaries see <a href="building.html">BUILDING.md</a>.</p>
 <p><strong>A release needs every scenario.</strong> Run the whole list (<code>scenarios.py</code> with no <code>--only</code>) against the exact binary that is to be released, not only the scenarios of the areas that changed. A change in one area breaks others in ways nobody predicts. <a href="./">HANDOVER.md</a> says when the last full run was done.</p>
@@ -147,17 +147,17 @@
 <li><p>The libvirt network <code>default</code> exists and is active. The routers get a temporary NIC on it to install nftables, and the build VM lives on it.</p></li>
 <li><p>Tools: <code>ssh</code>, <code>scp</code>, <code>ssh-keygen</code>, <code>rsync</code>, <code>curl</code>, <code>sha512sum</code>, <code>xorriso</code> (for the cloud-init seed), <code>python3</code>, and <code>rclone</code> (a current one: the host runs <code>rclone serve s3</code>).</p></li>
 <li><p>Free ports on the host's <code>198.51.100.1</code> address once the network exists: TCP 9900, UDP 3478, TCP 8790, UDP 3334.</p></li>
-<li><p>Disk: the lab directory (default <code>/mnt/ssd/varsto-lab</code>, set <code>VARSTO_LAB_DIR</code>) holds the base image, the VM disks, the S3 bucket data and built binaries. The scripts do not state how much space they need. The scale scenarios write 20 000 files and 1 GiB, so keep tens of GB free (an estimate, not a measurement). The build VM's cargo target directory lives inside the VM disk.</p></li>
+<li><p>Disk: the lab directory (default <code>~/varsto-lab</code>, set <code>VARSTO_LAB_DIR</code>) holds the base image, the VM disks, the S3 bucket data and built binaries. The scripts do not state how much space they need. The scale scenarios write 20 000 files and 1 GiB, so keep tens of GB free (an estimate, not a measurement). The build VM's cargo target directory lives inside the VM disk.</p></li>
 <li><p>Internet access on the host the first time (Debian cloud image) and for the build VM (Rust, crates, packages). The device VMs have no internet.</p></li>
 <li><p>A host build of the rendezvous service, copied to <code>&lt;lab dir&gt;/bin/varsto-rendezvous</code> (or elsewhere, with <code>VARSTO_LAB_RENDEZVOUS_BIN</code>). Without it <code>lab.py services</code> still starts, but the rendezvous scenarios fail:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> build <span class="at">--release</span> <span class="at">-p</span> varsto-rendezvous</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> /mnt/ssd/varsto-lab/bin</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> target/release/varsto-rendezvous /mnt/ssd/varsto-lab/bin/</span></code></pre></div></li>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/varsto-lab/bin</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> target/release/varsto-rendezvous ~/varsto-lab/bin/</span></code></pre></div></li>
 <li><p>Optional: for the <code>restic</code> scenario a static restic binary on the host (<code>VARSTO_LAB_RESTIC</code>, default <code>/usr/bin/restic</code>) is copied to the VM when the VM cannot install one.</p></li>
 <li><p>Optional: the <code>upgrade-from-alpha-15</code> scenario downloads the released alpha.15 Linux package from GitHub on the host (checked against that release's <code>SHA256SUMS</code>). It needs internet on the host.</p></li>
 </ul>
 <h2 id="where-things-live">Where things live</h2>
-<p>All under the lab directory <code>DIR</code> (<code>VARSTO_LAB_DIR</code>, default <code>/mnt/ssd/varsto-lab</code>):</p>
+<p>All under the lab directory <code>DIR</code> (<code>VARSTO_LAB_DIR</code>, default <code>~/varsto-lab</code>):</p>
 <table>
 <thead>
 <tr>
@@ -229,7 +229,7 @@
 <tr>
 <td><code>VARSTO_LAB_DIR</code></td>
 <td>lab.py</td>
-<td>lab directory, default <code>/mnt/ssd/varsto-lab</code></td>
+<td>lab directory, default <code>~/varsto-lab</code></td>
 </tr>
 <tr>
 <td><code>VARSTO_LAB_RENDEZVOUS_BIN</code></td>
@@ -344,7 +344,7 @@
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/test/lab/lab.py up</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/test/lab/lab.py build            <span class="co"># in the build VM, installs Rust the first time</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> build <span class="at">--release</span> <span class="at">-p</span> varsto-rendezvous       <span class="co"># on the host</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> /mnt/ssd/varsto-lab/bin <span class="kw">&amp;&amp;</span> <span class="fu">cp</span> target/release/varsto-rendezvous /mnt/ssd/varsto-lab/bin/</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/varsto-lab/bin <span class="kw">&amp;&amp;</span> <span class="fu">cp</span> target/release/varsto-rendezvous ~/varsto-lab/bin/</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Services and binary on the devices</span></span>
 <span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> scripts/test/lab/lab.py services</span>

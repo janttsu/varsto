@@ -29,7 +29,7 @@ Laboratorioajot löysivät ongelmia, jotka yksikkötestit olivat ohittaneet:
 
 ## Suomi ja ruotsi
 
-Työpöytäkäyttöliittymä, ilmaisinalue ja macOS:n valikkorivi, Android- ja iOS-kuoret sekä tämä sivusto ovat nyt saatavilla suomeksi ja ruotsiksi. Englanti pysyy oletuksena. Kieli valitaan käyttöliittymän asetuksista tai sivupalkin alareunasta, ja ilmaisinalue ja sovellukset seuraavat samaa valintaa. Komentorivi, dokumentaatio ja kaikki tietovarastossa pysyvät englanniksi.
+Työpöytäkäyttöliittymä, ilmaisinalue ja macOS:n valikkorivi, Android- ja iOS-kuoret sekä tämä sivusto ovat nyt saatavilla suomeksi ja ruotsiksi. Englanti pysyy oletuksena. Kieli valitaan käyttöliittymän asetuksista tai sivupalkin alareunasta, ja ilmaisinalue ja sovellukset seuraavat samaa valintaa. Komentorivi, dokumentaatio ja kaikki repositoriossa pysyvät englanniksi.
 
 Turvallisuuden kannalta kriittisten tekstien käännökset, kuten ne jotka koskevat poistamista, laitteen käyttöoikeuden poistamista ja palautussanoja, on merkitty äidinkielisten tarkistettaviksi. Korjaukset ovat tervetulleita.
 

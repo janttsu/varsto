@@ -60,7 +60,7 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha-0: ensimmäinen pystysuora siivu</h1><p class="note"><time datetime="2026-10-08">2026-10-08</time></p>
-<p>Alpha-0 on ensimmäinen, jonka voit ajaa. Se on tarkoituksella kapea: yksi tallennustausta (hakemisto), komentorivityökalu pienellä paikallisella työpöytäkäyttöliittymällä ja pienin joukko mekanismeja, jotka tekevät ydinajatuksesta totta.</p>
+<p>Alpha-0 on ensimmäinen, jonka voit ajaa. Se on tarkoituksella kapea: yksi tallennuspaikkatyyppi (hakemisto), komentorivityökalu pienellä paikallisella työpöytäkäyttöliittymällä ja pienin joukko mekanismeja, jotka tekevät ydinajatuksesta totta.</p>
 <h2 id="mikä-ydinajatus-on">Mikä ydinajatus on</h2>
 <p>Useimmissa salatuissa synkronointituotteissa on palvelin, joka näkee vähintään sen, kuka yhdistää ja milloin, ja joka yleensä myy myös tallennustilan. Varstolla ei ole palvelinta. Laitteesi kirjoittavat salattuja objekteja tallennuspaikkaan, jonka omistat, ja niiden viereen allekirjoitetun, salatun merkinnän siitä, mitä ne tekivät. Toinen laite, joka pääsee samaan tallennuspaikkaan, lukee merkinnän, tarkistaa allekirjoitukset ja tietää, mitä on olemassa, missä se on ja mitkä kopiot on tarkistettu. Kaksi laitetta, jotka eivät ole koskaan yhtä aikaa verkossa, päätyvät silti samoihin tiedostoihin.</p>
 <h2 id="mitä-alpha-0-tekee">Mitä alpha-0 tekee</h2>
@@ -75,7 +75,7 @@
 <h2 id="mitä-se-ei-tee">Mitä se ei tee</h2>
 <p>Ei jakamista muiden kanssa, ei vertaissiirtoa, ei vielä S3:a eikä rclonea, ei turva-avaimia, ei mobiilisovelluksia, eikä suunnitelman jälkikvanttinen hybridi ole vielä koodissa (jokaisessa objektissa on algoritmitunniste, jotta se voidaan lisätä kirjoittamatta dataa uudelleen). Mitään ei ole auditoitu. Käytä vain testidataa.</p>
 <h2 id="miten-kokeilet">Miten kokeilet</h2>
-<p>Lataa Linux-binääri, macOS-sovellus tai Windows-zip <a href="../../docs/./">lataussivulta</a>, tarkista tarkistussumma ja seuraa pika-aloitusta. Kaksi hakemistoa yhdellä koneella riittää, jotta näet kirjanpidon ja synkronoinnin toimivan; kaksi konetta, joilla on yhteinen USB-levy tai verkkolevy, näyttävät sen oikeasti.</p>
+<p>Lataa Linux-binääri, macOS-sovellus tai Windows-zip <a href="../downloads/">lataussivulta</a>, tarkista tarkistussumma ja seuraa pika-aloitusta. Kaksi hakemistoa yhdellä koneella riittää, jotta näet kirjanpidon ja synkronoinnin toimivan; kaksi konetta, joilla on yhteinen USB-levy tai verkkolevy, näyttävät sen oikeasti.</p>
 
 </article>
   </div>
