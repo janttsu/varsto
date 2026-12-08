@@ -48,12 +48,12 @@ pub enum RvError {
     /// something in front of it answered for it (a bare HTTP error).
     #[error("rendezvous not reached: {0:#}")]
     Transport(anyhow::Error),
-    /// The server began an answer that then stalled or broke off.
+    /// The server began an answer and then sent nothing for some seconds.
     #[error("rendezvous answer broke off: {0:#}")]
     Stalled(anyhow::Error),
-    /// A whole answer that is not what was asked for: it does not parse,
-    /// or is of another kind. It says nothing about the server's other
-    /// answers.
+    /// An answer that is not what was asked for (it does not parse, or is
+    /// of another kind), or that was still arriving when the call's time
+    /// was up. It says nothing about the server's other answers.
     #[error("rendezvous answer not understood: {0:#}")]
     Answer(anyhow::Error),
 }
@@ -313,16 +313,48 @@ impl RvClient {
     }
 }
 
+/// What a failed read of an answer's body is: with bytes that were still
+/// arriving (the last of them within [`HTTP_TIMEOUT`]) it is that answer's
+/// trouble, too large for the link and the call's time; with none, or none
+/// for that long, the server stalled.
+fn body_error(e: anyhow::Error, got: usize, since_last: Duration) -> RvError {
+    if got > 0 && since_last < HTTP_TIMEOUT {
+        RvError::Answer(e.context(format!(
+            "the answer was still arriving ({got} bytes) when the time was up"
+        )))
+    } else {
+        RvError::Stalled(e)
+    }
+}
+
 fn answer<A: serde::de::DeserializeOwned>(
     mut resp: ureq::http::Response<ureq::Body>,
 ) -> Result<A, RvError> {
     let status = resp.status().as_u16();
-    let bytes = resp
-        .body_mut()
-        .with_config()
-        .limit(proto::MAX_LOOKUP_ANSWER as u64)
-        .read_to_vec()
-        .map_err(|e| RvError::Stalled(e.into()))?;
+    // Read the body a piece at a time, to tell an answer that stopped
+    // coming (the server's fault) from one that was still coming when the
+    // call's time was up (a large answer over a slow link: the trouble of
+    // that one answer).
+    let mut bytes = Vec::new();
+    let mut last = Instant::now();
+    {
+        let mut body = resp
+            .body_mut()
+            .with_config()
+            .limit(proto::MAX_LOOKUP_ANSWER as u64)
+            .reader();
+        let mut buf = [0u8; 16 * 1024];
+        loop {
+            match body.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    bytes.extend_from_slice(&buf[..n]);
+                    last = Instant::now();
+                }
+                Err(e) => return Err(body_error(e.into(), bytes.len(), last.elapsed())),
+            }
+        }
+    }
     if status == 200 {
         return serde_json::from_slice(&bytes).map_err(|e| RvError::Answer(e.into()));
     }
@@ -704,6 +736,25 @@ impl Write for RelayStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_answer_is_told_from_a_stalled_one() {
+        let e = || anyhow!("timeout: global");
+        // Bytes were still arriving when the time was up: this answer's
+        // trouble, not the server's.
+        let slow = body_error(e(), 6 << 20, Duration::from_millis(40));
+        assert!(matches!(slow, RvError::Answer(_)) && !slow.server_fault());
+        // Nothing came at all, or nothing for a long while: the server
+        // stalled.
+        for (got, quiet) in [
+            (0, Duration::ZERO),
+            (1, HTTP_TIMEOUT),
+            (4096, HTTP_CALL_LIMIT),
+        ] {
+            let e = body_error(e(), got, quiet);
+            assert!(matches!(e, RvError::Stalled(_)) && e.server_fault());
+        }
+    }
 
     #[test]
     fn base_urls_parse_with_and_without_a_prefix() {

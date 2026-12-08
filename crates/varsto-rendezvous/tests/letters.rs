@@ -1139,7 +1139,9 @@ fn a_server_that_stalls_in_its_answers_costs_one_timeout_and_holds_up_nothing_el
     ann.lb
         .send(&ann.id, "Bea", "for Bea", FORMAT_PLAIN, t)
         .unwrap();
-    let before = ann.lb.card(&ann.id, t).unwrap();
+    let card_put = |p: &Person| state_json(p)["own"]["last_put"].as_i64().unwrap();
+    let before = card_put(&ann);
+    assert!(before > 0 && before < t - 6 * 3600);
     let started = std::time::Instant::now();
     let rep = ann.lb.cycle(&ann.id, t, false);
     let took = started.elapsed();
@@ -1156,13 +1158,13 @@ fn a_server_that_stalls_in_its_answers_costs_one_timeout_and_holds_up_nothing_el
     );
     let card = ann.lb.card(&ann.id, t).unwrap();
     assert!(card.published && card.last_error.is_empty());
-    assert!(before.published);
+    assert_eq!(card_put(&ann), t, "the card was put again in this cycle");
     assert!(rep.put >= 1, "{rep:?}");
     bea.lb.cycle(&bea.id, t, false);
     bea.lb.cycle(&bea.id, t, false);
     let inbox = bea.lb.letters(Some("inbox")).unwrap();
     assert!(inbox.iter().any(|l| l.body == "for Bea"), "{inbox:?}");
-    // The letters to Hos say why they wait: at most one put was tried
+    // The letters to Hos say why they wait: exactly one put was tried
     // and had a broken answer; the others were not sent at all.
     let sent = ann.lb.letters(Some("sent")).unwrap();
     let to_hos: Vec<_> = sent.iter().filter(|l| l.body != "for Bea").collect();
@@ -1175,7 +1177,13 @@ fn a_server_that_stalls_in_its_answers_costs_one_timeout_and_holds_up_nothing_el
         .iter()
         .filter(|l| l.last_error == "unreachable")
         .count();
-    assert!(broken <= 1 && broken + not_sent == 3, "{to_hos:?}");
+    // (The one put that was tried is a letter's or that of the intro
+    // to Hos, which is not confirmed yet and goes out with them.)
+    let contacts = ann.lb.contacts().unwrap();
+    let hos_view = contacts.iter().find(|c| c.name == "Hos").unwrap();
+    let intro_broken = usize::from(hos_view.intro_error == "broken_answer");
+    assert_eq!(broken + intro_broken, 1, "{to_hos:?} {hos_view:?}");
+    assert_eq!(broken + not_sent, 3, "{to_hos:?}");
     assert!(to_hos.iter().all(|l| l.next_try_utc == t + 180));
 
     // A little later no put there is due, but the receipt of the early

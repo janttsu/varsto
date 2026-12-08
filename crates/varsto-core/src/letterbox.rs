@@ -136,6 +136,9 @@ struct Stops {
     down: BTreeSet<String>,
     /// Still asks to slow down after a wait: no more lookups there.
     slow: BTreeSet<String>,
+    /// Tags asked in every pass (the own intro tag) whose lookup failed
+    /// in this cycle.
+    failed_fixed: BTreeSet<Tag>,
     /// No put of the outbox is started after this.
     put_deadline: Option<std::time::Instant>,
     /// No request at all is started after this.
@@ -220,10 +223,12 @@ fn asked(r: std::result::Result<Vec<SlotEntry>, RvError>) -> Ask {
     match r {
         Ok(e) => Ask::Got(e),
         Err(e) if e.code() == Some(proto::ErrorCode::RateLimited) => Ask::Slow,
-        // No answer, or one that stalled: the server is left alone.
+        // No answer, or one that stopped coming: the server is left
+        // alone.
         Err(e) if e.server_fault() => Ask::Unreachable(rv_err(&e)),
-        // A refusal, or a whole answer that is not understood: this tag's
-        // trouble.
+        // A refusal, an answer that is not understood, or one that was
+        // still arriving when its time was up (a full tag over a slow
+        // link): this tag's trouble, the server's other tags are asked.
         Err(e) => Ask::Refused(rv_err(&e)),
     }
 }
@@ -306,13 +311,20 @@ fn run_lookups(
         };
     let fixed = plan.lookups.len() - plan.turns;
     for l in &plan.lookups[..fixed] {
-        if stops.skip(&l.url) {
+        // One that failed is not asked again in the later passes of the
+        // cycle: an own intro tag too large for the link costs its
+        // timeout once a cycle.
+        if stops.skip(&l.url) || stops.failed_fixed.contains(&l.tag) {
             continue;
         }
         if stops.out_of_time() {
             break;
         }
+        let failed = out.failed.len();
         one(l, stops, rep, &mut out);
+        if out.failed.len() > failed {
+            stops.failed_fixed.insert(l.tag);
+        }
     }
     let mut by: BTreeMap<&str, Vec<&LookupJob>> = BTreeMap::new();
     for l in &plan.lookups[fixed..] {
@@ -2143,7 +2155,12 @@ impl Letterbox {
             if stops.down.contains(&d.url) || stops.out_of_time() {
                 continue;
             }
-            let _ = net.delete(&d.url, &d.del);
+            if net
+                .delete(&d.url, &d.del)
+                .is_err_and(|e| e.code().is_none())
+            {
+                stops.down.insert(d.url.clone());
+            }
         }
         Ok(())
     }
@@ -3030,10 +3047,8 @@ impl Net {
             .put(put)
             .map(|_| ())
     }
-    fn delete(&mut self, url: &str, del: &DeleteSlot) -> Result<()> {
-        self.client(url)?
-            .delete(del)
-            .map_err(|e| anyhow!("{}", rv_err(&e)))
+    fn delete(&mut self, url: &str, del: &DeleteSlot) -> std::result::Result<(), RvError> {
+        self.client(url).map_err(RvError::Transport)?.delete(del)
     }
     fn lookup(&mut self, url: &str, kind: proto::Kind, tag: &Tag) -> Ask {
         let client = match self.client(url) {
@@ -3802,6 +3817,50 @@ mod tests {
         let mut fails = 0;
         assert_eq!(wait_after(&mut fails, "broken_answer"), 180);
         assert_eq!(wait_after(&mut fails, "broken_answer"), 360);
+    }
+
+    #[test]
+    fn an_own_intro_tag_too_large_for_the_link_does_not_stop_the_own_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let lb = Letterbox::open(dir.path());
+        let me = Identity::generate("Me", OWN);
+        let now = 1_800_000_000;
+        // A stranger filled the own intro tag, and the link is slow: the
+        // answer is still arriving when the lookup's time is up. That is
+        // an answer that failed (`RvError::Answer`), not a server that
+        // does not answer.
+        let slow = asked(Err(RvError::Answer(anyhow!("still arriving"))));
+        assert!(matches!(slow, Ask::Refused(_)));
+        let mut book = Book::default();
+        for c in 0..6u8 {
+            book.contacts.push(contact(c, OWN, 1, false, now));
+        }
+        let mut stops = Stops::default();
+        let mut rep = CycleReport::default();
+        let (mut intros, mut others) = (0, 0);
+        // Three passes of one cycle.
+        for _ in 0..3 {
+            pass(&lb, &mut book, &me, now, &mut stops, &mut rep, |l| {
+                if matches!(l.what, What::Intros) {
+                    intros += 1;
+                    return Ask::Refused("still arriving".into());
+                }
+                others += 1;
+                Ask::Got(Vec::new())
+            });
+        }
+        // Every other tag on the own server was asked for in every pass,
+        // and the intro tag cost its time once in the cycle, not thrice.
+        assert_eq!(others, 3 * 6);
+        assert_eq!(intros, 1);
+        assert!(stops.down.is_empty() && stops.slow.is_empty());
+        // The next cycle asks for it again.
+        let mut stops = Stops::default();
+        pass(&lb, &mut book, &me, now, &mut stops, &mut rep, |l| {
+            intros += usize::from(matches!(l.what, What::Intros));
+            Ask::Got(Vec::new())
+        });
+        assert_eq!(intros, 2);
     }
 
     #[test]
