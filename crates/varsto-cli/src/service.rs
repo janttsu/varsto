@@ -2717,6 +2717,8 @@ pub fn run(opts: Options) -> Result<()> {
     // Torrent and YouTube jobs move on between syncs too, and pages hear
     // of every change of the import list.
     crate::import_jobs::spawn_driver(state.clone(), activity_stop.clone());
+    // Letters to other users: delivery and pickup on the rendezvous cycle.
+    crate::letters_service::spawn_worker(state.clone(), opts.home.clone(), activity_stop.clone());
 
     // File watcher: sends a signal on any change under an attached folder.
     let (tx, rx) = mpsc::channel::<PathBuf>();

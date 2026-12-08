@@ -38,8 +38,8 @@ pub struct RateConfig {
     pub relay_per_ip: u32,
     pub udp_per_ip: u32,
     pub meta_per_ip: u32,
+    /// Writes per tag, spent only by a put whose signature verified.
     pub put_per_tag: u32,
-    pub lookup_per_tag: u32,
     pub coordinate_per_tag: u32,
 }
 
@@ -54,7 +54,6 @@ impl Default for RateConfig {
             udp_per_ip: 600,
             meta_per_ip: 120,
             put_per_tag: 120,
-            lookup_per_tag: 240,
             coordinate_per_tag: 60,
         }
     }
@@ -75,7 +74,6 @@ impl RateConfig {
     fn per_tag(&self, c: Class) -> u32 {
         match c {
             Class::Put => self.put_per_tag,
-            Class::Lookup => self.lookup_per_tag,
             Class::Coordinate => self.coordinate_per_tag,
             _ => 0,
         }
@@ -91,7 +89,6 @@ impl RateConfig {
             udp_per_ip: 0,
             meta_per_ip: 0,
             put_per_tag: 0,
-            lookup_per_tag: 0,
             coordinate_per_tag: 0,
         }
     }
@@ -103,6 +100,18 @@ pub trait RateLimit: Send + Sync {
     fn allow_tag(&self, class: Class, tag: &Tag, now: Instant) -> bool;
     /// Forget buckets that are full again (called once a minute).
     fn prune(&self, _now: Instant) {}
+}
+
+/// The key of a tag's budgets: one per kind, like the registry's tags. A
+/// budget keyed by the tag alone could be spent through another kind (an
+/// intro may be written under any tag by anyone).
+pub fn tag_key(kind: crate::proto::Kind, tag: &Tag) -> Tag {
+    let mut h = blake3::Hasher::new_derive_key("varsto-rv/3 budget of a tag and kind");
+    h.update(&[kind as u8]);
+    h.update(tag);
+    let mut out = [0u8; 16];
+    out.copy_from_slice(&h.finalize().as_bytes()[..16]);
+    out
 }
 
 /// The key of an address: IPv4 as it is, IPv6 by its /64 (one household
@@ -402,20 +411,16 @@ mod tests {
             }
         }
         assert_eq!(n, 2);
-        // A tag keeps the allowance it was given, and a small per-address
-        // cap is unchanged (the burst is not an extra limit below it).
+        // A lookup needs no key, so it has no budget per tag (anyone could
+        // spend it for a tag they know); a small per-address cap is
+        // unchanged (the burst is not an extra limit below it).
         let tags = Buckets::new(RateConfig {
-            lookup_per_tag: 10,
             lookup_per_ip: 2,
             ..RateConfig::default()
         });
-        n = 0;
-        for _ in 0..10 {
-            if tags.allow_tag(Class::Lookup, &[3; 16], t0) {
-                n += 1;
-            }
+        for _ in 0..1000 {
+            assert!(tags.allow_tag(Class::Lookup, &[3; 16], t0));
         }
-        assert_eq!(n, 10);
         n = 0;
         for _ in 0..5 {
             if tags.allow_ip(Class::Lookup, ip, t0) {

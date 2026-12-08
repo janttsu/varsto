@@ -107,6 +107,7 @@ async fn relay_load(
             assert_eq!(a.hello(vec![(id(tag), s1, &k1)]).await.unwrap(), 1);
             assert_eq!(b.hello(vec![(id(tag), s2, &k2)]).await.unwrap(), 1);
             a.send(&ToServer::Relay {
+                kind: Kind::Peer,
                 id: 1,
                 tag: Hex(id(tag)),
                 slot: Hex(s2),
@@ -198,7 +199,7 @@ fn run(tags: u32, per_tag: u32, relays: u32, controls: u32, mem_bound_mib: u64) 
         );
         // Lookups of every tag.
         for t in (0..tags).step_by(7) {
-            let (_, body) = post(addr, proto::PATH_LOOKUP, &Lookup::new(id(t)))
+            let (_, body) = post(addr, proto::PATH_LOOKUP, &Lookup::new(Kind::Peer, id(t)))
                 .await
                 .unwrap();
             let l: LookupAnswer = serde_json::from_str(&body).unwrap();
