@@ -5,8 +5,10 @@
 //!
 //! - **The device that wants the storage starts**: [`Engine::storage_request`]
 //!   publishes a request naming one device and a one-time key; both screens
-//!   show six words computed from it; the person at the source confirms the
-//!   words ([`Engine::storage_approve`]) and only then is anything sealed.
+//!   show six words computed from it; the person at the source types the
+//!   words shown on the asking device ([`Engine::storage_approve`]), the engine
+//!   compares them with its own computation and only then is anything sealed.
+//!   The expected words never leave the engine on the approving side.
 //! - **The device that has the storage starts**: [`Engine::storage_invite`]
 //!   publishes an offer that carries nothing secret; the other device accepts
 //!   it ([`Engine::storage_invite_accept`]), which makes an ordinary request
@@ -45,6 +47,30 @@ static LOOPBACK_OK: AtomicBool = AtomicBool::new(false);
 #[doc(hidden)]
 pub fn allow_loopback_shares_for_tests(on: bool) {
     LOOPBACK_OK.store(on, Ordering::SeqCst);
+}
+
+impl Engine {
+    /// For tests only: what a modified client could do. Changes this
+    /// device's own open requests with `f(request, now)` and publishes them
+    /// again, with the same one-time key (`now` is this module's clock).
+    #[doc(hidden)]
+    #[cfg(feature = "software-key")]
+    pub fn republish_own_requests_for_tests(
+        &mut self,
+        f: impl Fn(&mut Request, i64),
+    ) -> Result<()> {
+        self.exclusive(|e| {
+            let mut own = e.load_own_requests()?;
+            for o in own.requests.iter_mut() {
+                f(&mut o.request, share_now());
+            }
+            e.save_own_requests(&own)?;
+            let mut state = e.share_state()?;
+            state.published_sig.clear();
+            state.save(&e.home)?;
+            e.share_publish()
+        })
+    }
 }
 
 static CLOCK_SKEW: AtomicI64 = AtomicI64::new(0);
@@ -316,8 +342,16 @@ impl Engine {
         for (d, body) in &bodies {
             for r in body.requests.iter().filter(|r| r.from == me) {
                 let id = hex_id(&r.id);
-                let answered = state.was_answered(&id);
-                let expired = !r.open_at(now);
+                let dev = hex_id(d);
+                let answered = state.was_answered(&dev, &id);
+                let first = state
+                    .first_seen
+                    .get(&GrantState::request_key(&dev, &id))
+                    .copied()
+                    .unwrap_or(now);
+                let expired = !r.open_at(now)
+                    || !r.created_plausible_at(now)
+                    || GrantState::lifetime_over(first, now);
                 if (answered || expired) && !all {
                     continue;
                 }
@@ -909,8 +943,7 @@ impl Engine {
         self.refresh_members()?;
         let now = share_now();
         let incoming = self.share_incoming(true)?;
-        let ids: Vec<String> = incoming.iter().map(|(v, _)| v.id.clone()).collect();
-        let (view, request) = incoming[find_id(&ids, id)?].clone();
+        let (view, request) = incoming[find_incoming(&incoming, id)?].clone();
         if view.state != "open" || !view.can_send {
             bail!(
                 "{} cannot be sent to {}: {}",
@@ -990,7 +1023,9 @@ impl Engine {
                 *top = (*top).max(p.seq);
             }
             Err(e) => {
-                state.answered.retain(|a| a.id != view.id);
+                state
+                    .answered
+                    .retain(|a| !(a.id == view.id && a.recipient == view.device));
                 state.save(&self.home)?;
                 return Err(e.context("the grant was not written"));
             }
@@ -1017,8 +1052,7 @@ impl Engine {
     pub fn storage_deny(&mut self, id: &str) -> Result<ShareRequestView> {
         self.exclusive(|e| {
             let incoming = e.share_incoming(false)?;
-            let ids: Vec<String> = incoming.iter().map(|(v, _)| v.id.clone()).collect();
-            let (view, request) = incoming[find_id(&ids, id)?].clone();
+            let (view, request) = incoming[find_incoming(&incoming, id)?].clone();
             let mut state = e.share_state()?;
             state.answered.push(Answered {
                 id: view.id.clone(),
@@ -1074,13 +1108,36 @@ impl Engine {
         }
         self.share_publish()?;
         self.pull_storage_grants()?;
+        // Remember when each request was first seen: its lifetime counts from
+        // there, however often the other device publishes it again.
+        {
+            let now = share_now();
+            let me = self.me3();
+            let mut state = self.share_state()?;
+            let mut added = false;
+            for (d, body) in &self.read_share_bodies()? {
+                for r in body.requests.iter().filter(|r| r.from == me) {
+                    let key = GrantState::request_key(&hex_id(d), &hex_id(&r.id));
+                    if let std::collections::btree_map::Entry::Vacant(v) =
+                        state.first_seen.entry(key)
+                    {
+                        v.insert(now);
+                        added = true;
+                    }
+                }
+            }
+            if added {
+                state.save(&self.home)?;
+            }
+        }
         // Requests waiting for a person at this device.
         let waiting = self.share_incoming(false)?;
         let mut state = self.share_state()?;
         let mut changed = false;
         for (v, _) in &waiting {
-            if !state.announced.contains(&v.id) {
-                state.announced.push(v.id.clone());
+            let key = GrantState::request_key(&v.device, &v.id);
+            if !state.announced.contains(&key) {
+                state.announced.push(key);
                 changed = true;
                 crate::events::publish(
                     "storage.request",
@@ -1088,7 +1145,6 @@ impl Engine {
                         "id": v.id,
                         "device": v.device_name,
                         "storage": v.storage,
-                        "words": v.words,
                         "can_send": v.can_send,
                         "expires_utc": v.expires_utc,
                     }),
@@ -1475,6 +1531,44 @@ fn find_id(ids: &[String], id: &str) -> Result<usize> {
         [i] => Ok(*i),
         [] => bail!("no open request or offer {id}"),
         _ => bail!("several start with {id}: give more digits"),
+    }
+}
+
+/// The incoming request `sel` names: `<id>`, a prefix of at least 4 digits,
+/// or `<device>/<id>` (both may be prefixes) when two devices published the
+/// same id. An id that more than one device published is never guessed.
+fn find_incoming(incoming: &[(ShareRequestView, Request)], sel: &str) -> Result<usize> {
+    let sel = sel.trim().to_lowercase();
+    let (dev, id) = match sel.split_once('/') {
+        Some((d, i)) => (Some(d), i),
+        None => (None, sel.as_str()),
+    };
+    let hits = |exact: bool| -> Vec<usize> {
+        incoming
+            .iter()
+            .enumerate()
+            .filter(|(_, (v, _))| {
+                dev.is_none_or(|d| !d.is_empty() && v.device.starts_with(d))
+                    && if exact {
+                        v.id == id
+                    } else {
+                        id.len() >= 4 && v.id.starts_with(id)
+                    }
+            })
+            .map(|(i, _)| i)
+            .collect()
+    };
+    let exact = hits(true);
+    let found = if exact.is_empty() { hits(false) } else { exact };
+    match found.as_slice() {
+        [i] => Ok(*i),
+        [] if id.len() < 4 => {
+            bail!("give at least 4 digits of the request id (see `varsto storage requests`)")
+        }
+        [] => bail!("no open request or offer {sel}"),
+        _ => bail!(
+            "several requests match {sel} (another device may use the same id): give <device>/<id>"
+        ),
     }
 }
 

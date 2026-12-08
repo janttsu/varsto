@@ -612,13 +612,13 @@ fn control_loop(s: &Arc<Shared>, asks: mpsc::Receiver<Ask>) {
 fn claims_for(s: &Shared, c: &Control) -> Vec<proto::Claim> {
     let published = s.record.lock().unwrap().published.is_some();
     if published {
-        vec![c.claim(s.vault.tag(), s.my_slot, &s.owner)]
+        vec![c.claim(proto::Kind::Peer, s.vault.tag(), s.my_slot, &s.owner)]
     } else {
         Vec::new()
     }
 }
 
-fn take_welcome(s: &Shared, udp_token: Token, claimed: &[(Tag, Slot)]) {
+fn take_welcome(s: &Shared, udp_token: Token, claimed: &[(proto::Kind, Tag, Slot)]) {
     let fresh = s.udp_token.lock().unwrap().replace(udp_token) != Some(udp_token);
     if fresh {
         // A new connection: tell the server where our socket is at once.
@@ -626,7 +626,7 @@ fn take_welcome(s: &Shared, udp_token: Token, claimed: &[(Tag, Slot)]) {
     }
     let ours = claimed
         .iter()
-        .any(|(t, sl)| *t == s.vault.tag() && *sl == s.my_slot);
+        .any(|(k, t, sl)| *k == proto::Kind::Peer && *t == s.vault.tag() && *sl == s.my_slot);
     s.claimed.store(ours, Ordering::Relaxed);
 }
 
@@ -662,10 +662,21 @@ fn run_control(s: &Arc<Shared>, asks: &mpsc::Receiver<Ask>) -> Result<()> {
         while let Ok(a) = asks.try_recv() {
             let id = ids.fetch_add(1, Ordering::Relaxed);
             let (tag, slot) = (Hex(a.tag), Hex(a.slot));
+            let kind = proto::Kind::Peer;
             let m = if a.relay {
-                ToServer::Relay { id, tag, slot }
+                ToServer::Relay {
+                    id,
+                    kind,
+                    tag,
+                    slot,
+                }
             } else {
-                ToServer::Punch { id, tag, slot }
+                ToServer::Punch {
+                    id,
+                    kind,
+                    tag,
+                    slot,
+                }
             };
             c.send(&m)?;
             pending.insert(id, (a.reply, Instant::now()));
@@ -681,8 +692,8 @@ fn run_control(s: &Arc<Shared>, asks: &mpsc::Receiver<Ask>) -> Result<()> {
         };
         match msg {
             ToClient::Welcome { udp_token, claimed } => {
-                let claimed: Vec<(Tag, Slot)> =
-                    claimed.into_iter().map(|(t, s)| (t.0, s.0)).collect();
+                let claimed: Vec<(proto::Kind, Tag, Slot)> =
+                    claimed.into_iter().map(|(k, t, s)| (k, t.0, s.0)).collect();
                 take_welcome(s, udp_token.0, &claimed);
             }
             ToClient::PunchGo { id: Some(n), .. } | ToClient::RelayReady { id: n, .. } => {
@@ -708,17 +719,23 @@ fn run_control(s: &Arc<Shared>, asks: &mpsc::Receiver<Ask>) -> Result<()> {
             } => log(&format!("said {error}")),
             ToClient::PunchGo {
                 id: None,
+                kind,
                 tag,
                 slot,
                 peer,
             } => {
-                if tag.0 != s.vault.tag() || slot.0 != s.my_slot {
+                if kind != proto::Kind::Peer || tag.0 != s.vault.tag() || slot.0 != s.my_slot {
                     continue;
                 }
                 punch_back(s, &peer);
             }
-            ToClient::RelayOffer { token, tag, slot } => {
-                if tag.0 != s.vault.tag() || slot.0 != s.my_slot {
+            ToClient::RelayOffer {
+                token,
+                kind,
+                tag,
+                slot,
+            } => {
+                if kind != proto::Kind::Peer || tag.0 != s.vault.tag() || slot.0 != s.my_slot {
                     continue;
                 }
                 serve_offer(s, token.0);

@@ -152,7 +152,13 @@ fn message_send_takes_a_full_size_letter_from_a_file_or_standard_input() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert_eq!(inbox(root, &phone), vec![full.clone(), piped.clone()]);
+    // The inbox is ordered by (sent_utc, id), so two letters sent within the
+    // same second may come back in either order.
+    let mut got = inbox(root, &phone);
+    got.sort();
+    let mut want = vec![full.clone(), piped.clone()];
+    want.sort();
+    assert_eq!(got, want);
 
     // One of the two is required, and only one.
     let (good, _, err) = run(root, &laptop, &["message", "send", "--to", "phone"]);
@@ -195,5 +201,10 @@ fn message_send_takes_a_full_size_letter_from_a_file_or_standard_input() {
     ok(root, &laptop, &send);
     let got = inbox(root, &phone);
     assert_eq!(got.len(), 3);
-    assert_eq!(got[2], exact);
+    // The inbox is listed by the second a letter was sent in, so letters sent
+    // within the same second may come in either order: look for the letter.
+    assert!(
+        got.contains(&exact),
+        "the full-size letter is not in the inbox"
+    );
 }

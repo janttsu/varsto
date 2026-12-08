@@ -6,6 +6,7 @@
 use std::io::{Read, Write};
 use std::time::Duration;
 use varsto_core::crypto::SecretKey;
+use varsto_core::rendezvous::proto::Kind;
 use varsto_core::rendezvous::{self, keys, proto, Control, RelayStream, RvClient, VaultKeys};
 use varsto_rendezvous::Server;
 
@@ -90,16 +91,16 @@ fn control_channels_coordinate_a_punch_and_relay_a_stream() {
 
     let wait = Duration::from_secs(5);
     let mut c1 = Control::open(rv.base()).unwrap();
-    let claim = c1.claim(tag, s1, &o1);
+    let claim = c1.claim(Kind::Peer, tag, s1, &o1);
     let w1 = c1.hello(vec![claim], wait).unwrap();
-    assert_eq!(w1.claimed, vec![(tag, s1)]);
+    assert_eq!(w1.claimed, vec![(Kind::Peer, tag, s1)]);
     let mut c2 = Control::open(rv.base()).unwrap();
-    let claim = c2.claim(tag, s2, &o2);
+    let claim = c2.claim(Kind::Peer, tag, s2, &o2);
     let w2 = c2.hello(vec![claim], wait).unwrap();
     assert_ne!(w1.udp_token, w2.udp_token);
     // A claim signed for another connection's challenge is not taken.
     let mut c3 = Control::open(rv.base()).unwrap();
-    let stolen = c1.claim(tag, s2, &o2);
+    let stolen = c1.claim(Kind::Peer, tag, s2, &o2);
     assert!(c3.hello(vec![stolen], wait).unwrap().claimed.is_empty());
 
     // Both observe from their UDP sockets with their tokens.
@@ -117,6 +118,7 @@ fn control_channels_coordinate_a_punch_and_relay_a_stream() {
         );
     }
     c1.send(&proto::ToServer::Punch {
+        kind: Kind::Peer,
         id: 1,
         tag: proto::Hex(tag),
         slot: proto::Hex(s2),
@@ -144,6 +146,7 @@ fn control_channels_coordinate_a_punch_and_relay_a_stream() {
     }
     // A stranger may not coordinate with a vault's device.
     c3.send(&proto::ToServer::Relay {
+        kind: Kind::Peer,
         id: 2,
         tag: proto::Hex(tag),
         slot: proto::Hex(s2),
@@ -159,6 +162,7 @@ fn control_channels_coordinate_a_punch_and_relay_a_stream() {
 
     // A relay session: the asker gets its token, the holder an offer.
     c1.send(&proto::ToServer::Relay {
+        kind: Kind::Peer,
         id: 3,
         tag: proto::Hex(tag),
         slot: proto::Hex(s2),

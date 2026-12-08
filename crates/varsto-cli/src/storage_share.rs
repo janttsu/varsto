@@ -31,7 +31,8 @@ pub enum ShareCmd {
     },
     /// Ask another device for the credentials of a storage this device lacks
     /// (listed as "not set up here"). The device you ask shows a request with
-    /// six words; compare them with the ones printed here and approve there.
+    /// six words, printed here and shown only on this device. Approve it on the
+    /// other device by typing them there.
     Request {
         name: String,
         /// The device to ask; needed only when several have the storage.
@@ -53,9 +54,9 @@ pub enum ShareCmd {
         #[arg(long)]
         all: bool,
     },
-    /// Send a storage's credentials to the device that asked: shows its six
-    /// words to compare with that device's screen, and asks you to type the
-    /// words shown there.
+    /// Send a storage's credentials to the device that asked: asks you to
+    /// type the six words that the asking device shows on its own screen. This
+    /// device never shows or prints them.
     Approve {
         /// The request id (or at least 4 digits of it) from `storage requests`.
         id: String,
@@ -258,7 +259,7 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ShareCmd) -> Result<()> {
                 };
             print(cli, &r, |r| {
                 format!(
-                    "Asked {} for the credentials of {} (valid {} minutes).\nApprove it on {} when it shows these words:\n  {}",
+                    "Asked {} for the credentials of {} (valid {} minutes).\nApprove it on {}, where its person must type these six words (shown only here):\n  {}",
                     r.device_name,
                     r.storage,
                     minutes_left(r.expires_utc),
@@ -370,7 +371,7 @@ pub fn run(cli: &Cli, home: &Path, cmd: &ShareCmd) -> Result<()> {
                 };
             print(cli, &r, |r| {
                 format!(
-                    "Asked {} for {}. Approve it on {} when it shows these words:\n  {}",
+                    "Asked {} for {}. Approve it on {}, where its person must type these six words (shown only here):\n  {}",
                     r.device_name, r.storage, r.device_name, r.words
                 )
             })?;

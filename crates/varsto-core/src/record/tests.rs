@@ -1434,6 +1434,7 @@ mod letter_limits {
             sender: w.a.id,
             recipient: w.b.id,
             sent_utc: 1_800_000_000,
+            format: crate::messages::FORMAT_PLAIN.into(),
             text,
         }
     }

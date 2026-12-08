@@ -49,11 +49,19 @@ pub struct Config {
     /// the connection comes from a loopback address (Caddy on the same
     /// host).
     pub trust_proxy: bool,
+    /// Reverse proxies that are not on loopback: a connection from one of
+    /// these addresses is read the same way. The quotas and rate limits
+    /// count by client address, so the server must see the real one.
+    pub trusted_proxies: Vec<std::net::IpAddr>,
     /// Whether relay sessions are offered.
     pub relay: bool,
-    /// Memory bounds of the registry.
+    /// Memory bounds of the peer and pairing slots.
     pub max_slots: usize,
     pub max_bytes: usize,
+    /// Memory of intros, letters and receipts, apart from the above.
+    pub max_letter_bytes: usize,
+    /// Memory of contact cards, apart from both.
+    pub max_card_bytes: usize,
     /// Most control connections at once, and per client address.
     pub max_controls: usize,
     pub max_controls_per_ip: usize,
@@ -76,6 +84,27 @@ pub struct Config {
     pub stats_every: std::time::Duration,
     /// How often expired slots, relay tokens and rate buckets are swept.
     pub sweep_every: std::time::Duration,
+    /// How long a lookup answer waits for its reader to take the next
+    /// chunk.
+    pub lookup_stall: std::time::Duration,
+    /// How long a whole lookup answer may take; what the reader has not
+    /// taken by then is not sent.
+    pub lookup_time: std::time::Duration,
+    /// Lookup answers that may be on their way to one source address
+    /// (a /64 for IPv6) at a time.
+    pub lookup_streams_per_ip: usize,
+    /// Blob bytes that all lookup answers on their way may hold together
+    /// (each holds a snapshot of its tag, which may outlive the slots in
+    /// the registry; a blob counts once however many answers hold it). A
+    /// lookup that would go over it takes the place of the answer longest
+    /// on its way, or is answered `rate_limited`.
+    pub lookup_held_bytes: usize,
+    /// How long an answer is on its way before it gives way to a new one
+    /// that would otherwise be refused for one of the two limits above.
+    pub lookup_fair_time: std::time::Duration,
+    /// Lookup answers on their way in all (answers without blobs, which
+    /// end at once, may be twice as many).
+    pub lookup_streams_max: usize,
 }
 
 impl Default for Config {
@@ -87,9 +116,12 @@ impl Default for Config {
             limits: proto::Limits::default(),
             rates: limits::RateConfig::default(),
             trust_proxy: true,
+            trusted_proxies: Vec::new(),
             relay: true,
             max_slots: 200_000,
-            max_bytes: 1 << 30,
+            max_bytes: 512 << 20,
+            max_letter_bytes: registry::DEFAULT_MAX_LETTER_BYTES,
+            max_card_bytes: registry::DEFAULT_MAX_CARD_BYTES,
             max_controls: 50_000,
             max_controls_per_ip: 32,
             max_relays: 1_000,
@@ -101,6 +133,12 @@ impl Default for Config {
             grace: std::time::Duration::from_secs(5),
             stats_every: std::time::Duration::from_secs(600),
             sweep_every: std::time::Duration::from_secs(30),
+            lookup_stall: std::time::Duration::from_secs(30),
+            lookup_time: std::time::Duration::from_secs(120),
+            lookup_streams_per_ip: 8,
+            lookup_held_bytes: 128 << 20,
+            lookup_fair_time: std::time::Duration::from_secs(10),
+            lookup_streams_max: 1024,
         }
     }
 }

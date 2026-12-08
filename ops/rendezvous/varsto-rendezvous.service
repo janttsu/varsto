@@ -26,6 +26,8 @@ ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LimitNOFILE=65536
+# The slots take at most MAX_BYTES + MAX_LETTER_BYTES + MAX_CARD_BYTES
+# (768 MiB at the defaults); raise this with them.
 MemoryMax=1536M
 
 [Install]

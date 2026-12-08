@@ -26,7 +26,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 /// Protocol version carried in every message (`v`). A server answers a
 /// higher version with [`ErrorCode::Version`]; a lower one than it supports
 /// likewise.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 /// The default service, used when `p2p.rendezvous` is not set.
 pub const DEFAULT_URL: &str = "https://varsto.net/rv";
 /// The default UDP port of a self-hosted server. Clients never assume it:
@@ -68,20 +68,54 @@ pub const PEER_TTL_MAX: u32 = 48 * 3600;
 pub const PAIR_TTL_MAX: u32 = 600;
 /// Most slots one peer tag may hold.
 pub const MAX_SLOTS_PER_TAG: usize = 64;
+/// Longest life of a contact card slot (the card is written again every
+/// six hours).
+pub const CARD_TTL_MAX: u32 = 48 * 3600;
+/// Longest life of a letter intro (a first contact, spec 93).
+pub const INTRO_TTL_MAX: u32 = 48 * 3600;
+/// Longest life of a pairwise letter or receipt slot.
+pub const LETTER_TTL_MAX: u32 = 7 * 24 * 3600;
+/// Largest blob of a card slot: up to eight devices with their keys.
+pub const CARD_BLOB_MAX: usize = 64 * 1024;
+/// Largest blob of an intro slot.
+pub const INTRO_BLOB_MAX: usize = 16 * 1024;
+/// Largest blob of a pairwise letter slot: one letter record in its 64 KiB
+/// size class, with its signature and the outer seal.
+pub const LETTER_BLOB_MAX: usize = 96 * 1024;
+/// Most slots one intro tag holds. A new intro takes the place of the
+/// oldest when the tag is full, so a flood of strangers cannot stop the
+/// next real intro, only push the oldest one out.
+pub const INTRO_SLOTS_MAX: usize = 32;
+/// Most slots one pairwise letter tag holds (letters and receipts are
+/// different tags).
+pub const LETTER_SLOTS_MAX: usize = 16;
 /// Most addresses in a pairing offer.
 pub const MAX_OFFER_ADDRS: usize = 16;
 /// The STUN attribute that carries the UDP binding token in an observe
 /// request (comprehension-optional range, so plain STUN servers ignore it).
 pub const UDP_TOKEN_ATTR: u16 = 0xC056;
 
-/// What a tag holds. Fixed by the first slot written under the tag.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// What a slot is. A tag is one tag per kind: the server keys everything by
+/// `(kind, tag)`, every request names its kind, and a slot of one kind can
+/// never be seen through, or stand in the way of, another kind under the
+/// same 16 bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// A device's sealed peer record (spec 75) under the vault tag.
     Peer,
     /// A pairing offer: one slot, short-lived.
     Pair,
+    /// A contact card (spec 93): one sealed slot under a tag that is the
+    /// hash of the slot owner's id, so only the owner can write it.
+    Card,
+    /// The first contact of a stranger: intros under the public tag
+    /// `H("letter-intro", mailbox id)`. Anyone may write one.
+    LetterIntro,
+    /// Letters, or receipts, between two people who exchanged an intro:
+    /// one owner key, and a tag that is the hash of the owner's id, so
+    /// nobody without the pair secret can write here, even knowing the tag.
+    Letter,
 }
 
 impl Kind {
@@ -89,6 +123,9 @@ impl Kind {
         match self {
             Kind::Peer => 1,
             Kind::Pair => 2,
+            Kind::Card => 3,
+            Kind::LetterIntro => 4,
+            Kind::Letter => 5,
         }
     }
     /// Longest TTL this kind allows.
@@ -96,15 +133,56 @@ impl Kind {
         match self {
             Kind::Peer => PEER_TTL_MAX,
             Kind::Pair => PAIR_TTL_MAX,
+            Kind::Card => CARD_TTL_MAX,
+            Kind::LetterIntro => INTRO_TTL_MAX,
+            Kind::Letter => LETTER_TTL_MAX,
         }
     }
     /// Most slots one tag of this kind holds.
     pub fn slots_max(self) -> usize {
         match self {
             Kind::Peer => MAX_SLOTS_PER_TAG,
-            Kind::Pair => 1,
+            Kind::Pair | Kind::Card => 1,
+            Kind::LetterIntro => INTRO_SLOTS_MAX,
+            Kind::Letter => LETTER_SLOTS_MAX,
         }
     }
+    /// Largest blob a slot of this kind holds.
+    pub fn blob_max(self) -> usize {
+        match self {
+            Kind::Peer | Kind::Pair => MAX_BLOB,
+            Kind::Card => CARD_BLOB_MAX,
+            Kind::LetterIntro => INTRO_BLOB_MAX,
+            Kind::Letter => LETTER_BLOB_MAX,
+        }
+    }
+    /// Whether the tag must be [`bound_tag`] of the writer's owner id.
+    pub fn binds_tag(self) -> bool {
+        matches!(self, Kind::Card | Kind::Letter)
+    }
+    /// The kinds that count against the registry's letter memory cap.
+    pub fn is_letter(self) -> bool {
+        matches!(self, Kind::Card | Kind::LetterIntro | Kind::Letter)
+    }
+    /// The kinds with a control channel (claims, punching, relay).
+    pub fn has_control(self) -> bool {
+        matches!(self, Kind::Peer | Kind::Pair)
+    }
+    /// A full tag of this kind makes room by dropping its oldest slot.
+    pub fn evicts_oldest(self) -> bool {
+        self == Kind::LetterIntro
+    }
+}
+
+/// The tag a slot of a [`Kind::binds_tag`] kind must live under: the first
+/// 16 bytes of `derive_key("varsto-rv/2 owner-bound tag", owner id)`.
+/// Whoever holds the owner key can compute it; nobody else can write under
+/// it, because a write must be signed by the key whose id it hashes from.
+pub fn bound_tag(owner: &[u8; 32]) -> Tag {
+    let h = blake3::derive_key("varsto-rv/2 owner-bound tag", owner);
+    let mut t = [0u8; ID_LEN];
+    t.copy_from_slice(&h[..ID_LEN]);
+    t
 }
 
 /// Why a request was refused. Carried in [`ErrorAnswer`] and
@@ -135,6 +213,9 @@ pub enum ErrorCode {
     NotObserved,
     /// The server is full or shutting down.
     Unavailable,
+    /// The memory for cards or letters is full and nobody holds more than
+    /// the writer would: nothing was stored and nothing was evicted.
+    Full,
 }
 
 impl ErrorCode {
@@ -150,6 +231,7 @@ impl ErrorCode {
             ErrorCode::RateLimited => 429,
             ErrorCode::NotFound | ErrorCode::NotObserved => 404,
             ErrorCode::Unavailable => 503,
+            ErrorCode::Full => 507,
         }
     }
     pub fn as_str(self) -> &'static str {
@@ -165,6 +247,7 @@ impl ErrorCode {
             ErrorCode::NotFound => "not_found",
             ErrorCode::NotObserved => "not_observed",
             ErrorCode::Unavailable => "unavailable",
+            ErrorCode::Full => "full",
         }
     }
 }
@@ -293,10 +376,18 @@ pub fn put_signed_bytes(
 }
 
 /// The bytes a [`DeleteSlot`] signs:
-/// `"varsto-rv/2 delete\0" | tag (16) | slot (16) | owner (32) | ts (u64 LE)`.
-pub fn delete_signed_bytes(tag: &Tag, slot: &Slot, owner: &[u8; 32], ts: u64) -> Vec<u8> {
-    let mut out = Vec::with_capacity(19 + 16 + 16 + 32 + 8);
-    out.extend_from_slice(b"varsto-rv/2 delete\0");
+/// `"varsto-rv/3 delete\0" | kind (1) | tag (16) | slot (16) | owner (32) |
+/// ts (u64 LE)`.
+pub fn delete_signed_bytes(
+    kind: Kind,
+    tag: &Tag,
+    slot: &Slot,
+    owner: &[u8; 32],
+    ts: u64,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(19 + 1 + 16 + 16 + 32 + 8);
+    out.extend_from_slice(b"varsto-rv/3 delete\0");
+    out.push(kind.byte());
     push_id(&mut out, tag);
     push_id(&mut out, slot);
     push_id(&mut out, owner);
@@ -305,16 +396,19 @@ pub fn delete_signed_bytes(tag: &Tag, slot: &Slot, owner: &[u8; 32], ts: u64) ->
 }
 
 /// The bytes a [`Claim`] signs:
-/// `"varsto-rv/2 claim\0" | challenge (32) | tag (16) | slot (16) | owner (32)`.
+/// `"varsto-rv/3 claim\0" | challenge (32) | kind (1) | tag (16) | slot (16) |
+/// owner (32)`.
 pub fn claim_signed_bytes(
     challenge: &[u8; 32],
+    kind: Kind,
     tag: &Tag,
     slot: &Slot,
     owner: &[u8; 32],
 ) -> Vec<u8> {
-    let mut out = Vec::with_capacity(18 + 32 + 16 + 16 + 32);
-    out.extend_from_slice(b"varsto-rv/2 claim\0");
+    let mut out = Vec::with_capacity(18 + 32 + 1 + 16 + 16 + 32);
+    out.extend_from_slice(b"varsto-rv/3 claim\0");
     push_id(&mut out, challenge);
+    out.push(kind.byte());
     push_id(&mut out, tag);
     push_id(&mut out, slot);
     push_id(&mut out, owner);
@@ -461,13 +555,16 @@ impl PutSlot {
     /// TTL cap, pairing slot, replay window, signature.
     pub fn verify(&self, now: u64) -> Result<(), ErrorCode> {
         check_version(self.v)?;
-        if self.blob.0.len() > MAX_BLOB {
+        if self.blob.0.len() > self.kind.blob_max() {
             return Err(ErrorCode::TooLarge);
+        }
+        if self.kind.binds_tag() && self.tag.0 != bound_tag(&self.owner.0) {
+            return Err(ErrorCode::BadRequest);
         }
         if self.ttl == 0 || self.ttl > self.kind.ttl_max() {
             return Err(ErrorCode::BadRequest);
         }
-        if self.kind == Kind::Pair && self.slot.0 != PAIR_SLOT {
+        if matches!(self.kind, Kind::Pair | Kind::Card) && self.slot.0 != PAIR_SLOT {
             return Err(ErrorCode::BadRequest);
         }
         if !within_window(self.ts, now) {
@@ -499,6 +596,8 @@ pub struct PutAnswer {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeleteSlot {
     pub v: u32,
+    /// The kind of the slot: a tag is one tag per kind.
+    pub kind: Kind,
     pub tag: Hex<16>,
     pub slot: Hex<16>,
     pub owner: Hex<32>,
@@ -509,12 +608,13 @@ pub struct DeleteSlot {
 }
 
 impl DeleteSlot {
-    pub fn sign(tag: Tag, slot: Slot, key: &SigningKey, ts: u64) -> DeleteSlot {
+    pub fn sign(kind: Kind, tag: Tag, slot: Slot, key: &SigningKey, ts: u64) -> DeleteSlot {
         let owner_key = owner_public(key);
         let owner = owner_id(&owner_key);
-        let sig = sign_owner(key, &delete_signed_bytes(&tag, &slot, &owner, ts));
+        let sig = sign_owner(key, &delete_signed_bytes(kind, &tag, &slot, &owner, ts));
         DeleteSlot {
             v: VERSION,
+            kind,
             tag: Hex(tag),
             slot: Hex(slot),
             owner: Hex(owner),
@@ -529,23 +629,27 @@ impl DeleteSlot {
         if !within_window(self.ts, now) {
             return Err(ErrorCode::Stale);
         }
-        let msg = delete_signed_bytes(&self.tag.0, &self.slot.0, &self.owner.0, self.ts);
+        let msg = delete_signed_bytes(self.kind, &self.tag.0, &self.slot.0, &self.owner.0, self.ts);
         verify_sig(&self.owner.0, &self.owner_key.0, &msg, &self.sig.0)
     }
 }
 
-/// `POST /v1/lookup`: every live slot of a tag. A POST rather than a GET
-/// so that the tag never appears in a URL or an access log.
+/// `POST /v1/lookup`: every live slot of one kind under a tag. The kind is
+/// part of the question: a tag is one tag per kind, and a slot of another
+/// kind under the same 16 bytes is never part of the answer. A POST rather
+/// than a GET so that the tag never appears in a URL or an access log.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lookup {
     pub v: u32,
+    pub kind: Kind,
     pub tag: Hex<16>,
 }
 
 impl Lookup {
-    pub fn new(tag: Tag) -> Lookup {
+    pub fn new(kind: Kind, tag: Tag) -> Lookup {
         Lookup {
             v: VERSION,
+            kind,
             tag: Hex(tag),
         }
     }
@@ -566,9 +670,10 @@ pub struct SlotEntry {
 
 /// The answer to a lookup (empty for an unknown tag: a lookup never says
 /// whether a tag existed).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LookupAnswer {
-    pub kind: Option<Kind>,
+    /// The kind that was asked for.
+    pub kind: Kind,
     pub slots: Vec<SlotEntry>,
 }
 
@@ -629,6 +734,8 @@ pub struct Info {
 /// the connection's challenge.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Claim {
+    /// `peer` or `pair`: the other kinds have no control channel.
+    pub kind: Kind,
     pub tag: Hex<16>,
     pub slot: Hex<16>,
     pub owner: Hex<32>,
@@ -638,11 +745,15 @@ pub struct Claim {
 }
 
 impl Claim {
-    pub fn sign(challenge: &[u8; 32], tag: Tag, slot: Slot, key: &SigningKey) -> Claim {
+    pub fn sign(challenge: &[u8; 32], kind: Kind, tag: Tag, slot: Slot, key: &SigningKey) -> Claim {
         let owner_key = owner_public(key);
         let owner = owner_id(&owner_key);
-        let sig = sign_owner(key, &claim_signed_bytes(challenge, &tag, &slot, &owner));
+        let sig = sign_owner(
+            key,
+            &claim_signed_bytes(challenge, kind, &tag, &slot, &owner),
+        );
         Claim {
+            kind,
             tag: Hex(tag),
             slot: Hex(slot),
             owner: Hex(owner),
@@ -654,7 +765,16 @@ impl Claim {
     /// The signature alone; the server then checks that `owner` owns the
     /// slot in its registry.
     pub fn verify(&self, challenge: &[u8; 32]) -> Result<(), ErrorCode> {
-        let msg = claim_signed_bytes(challenge, &self.tag.0, &self.slot.0, &self.owner.0);
+        if !self.kind.has_control() {
+            return Err(ErrorCode::BadRequest);
+        }
+        let msg = claim_signed_bytes(
+            challenge,
+            self.kind,
+            &self.tag.0,
+            &self.slot.0,
+            &self.owner.0,
+        );
         verify_sig(&self.owner.0, &self.owner_key.0, &msg, &self.sig.0)
     }
 }
@@ -668,18 +788,22 @@ pub enum ToServer {
     Hello { v: u32, claims: Vec<Claim> },
     /// More claims on the same connection (a pairing offer opened later).
     Claim { claims: Vec<Claim> },
-    /// Drop claims (a pairing offer closed).
-    Unclaim { slots: Vec<(Hex<16>, Hex<16>)> },
+    /// Drop claims (a pairing offer closed): `(kind, tag, slot)`.
+    Unclaim {
+        slots: Vec<(Kind, Hex<16>, Hex<16>)>,
+    },
     /// Ask the server to make the holder of (`tag`, `slot`) punch towards
     /// this connection's observed UDP address, and to tell us its own.
     Punch {
         id: u32,
+        kind: Kind,
         tag: Hex<16>,
         slot: Hex<16>,
     },
     /// Ask for a relay session with the holder of (`tag`, `slot`).
     Relay {
         id: u32,
+        kind: Kind,
         tag: Hex<16>,
         slot: Hex<16>,
     },
@@ -701,13 +825,14 @@ pub enum ToClient {
     /// (put it in every observe request) and the slots now claimed.
     Welcome {
         udp_token: Hex<16>,
-        claimed: Vec<(Hex<16>, Hex<16>)>,
+        claimed: Vec<(Kind, Hex<16>, Hex<16>)>,
     },
     /// Punch now towards `peer`. To the asker (`id` set): the target's
     /// observed UDP address; to the target (`id` none): the asker's, with
     /// the target's own claimed (`tag`, `slot`) it was asked for.
     PunchGo {
         id: Option<u32>,
+        kind: Kind,
         tag: Hex<16>,
         slot: Hex<16>,
         peer: String,
@@ -721,6 +846,7 @@ pub enum ToClient {
     /// `/v1/relay/<token>` within [`RELAY_JOIN_SECS`] to take it.
     RelayOffer {
         token: Hex<16>,
+        kind: Kind,
         tag: Hex<16>,
         slot: Hex<16>,
     },
@@ -1192,12 +1318,22 @@ mod tests {
         assert_eq!(&b[89..93], &6u32.to_le_bytes());
         assert_eq!(&b[93..], blake3::hash(b"x").as_bytes());
         assert_eq!(
-            delete_signed_bytes(&[1; 16], &[2; 16], &[3; 32], 5).len(),
-            19 + 72
+            delete_signed_bytes(Kind::Pair, &[1; 16], &[2; 16], &[3; 32], 5).len(),
+            19 + 1 + 72
         );
         assert_eq!(
-            claim_signed_bytes(&[0; 32], &[1; 16], &[2; 16], &[3; 32]).len(),
-            18 + 96
+            claim_signed_bytes(&[0; 32], Kind::Peer, &[1; 16], &[2; 16], &[3; 32]).len(),
+            18 + 1 + 96
+        );
+        // The kind is signed: the same request for another kind is another
+        // message.
+        assert_ne!(
+            delete_signed_bytes(Kind::Card, &[1; 16], &[2; 16], &[3; 32], 5),
+            delete_signed_bytes(Kind::LetterIntro, &[1; 16], &[2; 16], &[3; 32], 5)
+        );
+        assert_ne!(
+            claim_signed_bytes(&[0; 32], Kind::Peer, &[1; 16], &[2; 16], &[3; 32]),
+            claim_signed_bytes(&[0; 32], Kind::Pair, &[1; 16], &[2; 16], &[3; 32])
         );
     }
 
@@ -1260,10 +1396,10 @@ mod tests {
         swapped.owner_key = Blob(owner_public(&key(8)));
         assert_eq!(swapped.verify(NOW), Err(ErrorCode::BadSignature));
         // An Ed25519-only claim and delete are refused too.
-        let mut claim = Claim::sign(&[5; 32], [1; 16], [2; 16], &k);
+        let mut claim = Claim::sign(&[5; 32], Kind::Peer, [1; 16], [2; 16], &k);
         claim.sig.0.truncate(64);
         assert_eq!(claim.verify(&[5; 32]), Err(ErrorCode::BadSignature));
-        let mut del = DeleteSlot::sign([1; 16], [2; 16], &k, NOW);
+        let mut del = DeleteSlot::sign(Kind::Peer, [1; 16], [2; 16], &k, NOW);
         del.owner_key.0.truncate(32);
         assert_eq!(del.verify(NOW), Err(ErrorCode::BadSignature));
     }
@@ -1282,7 +1418,7 @@ mod tests {
 
     #[test]
     fn deletes_and_claims_verify_and_forgeries_do_not() {
-        let d = DeleteSlot::sign([1; 16], [2; 16], &key(3), NOW);
+        let d = DeleteSlot::sign(Kind::Peer, [1; 16], [2; 16], &key(3), NOW);
         let back: DeleteSlot = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         back.verify(NOW).unwrap();
         assert_eq!(back.verify(NOW + 1000), Err(ErrorCode::Stale));
@@ -1290,7 +1426,7 @@ mod tests {
         f.slot.0[0] ^= 1;
         assert_eq!(f.verify(NOW), Err(ErrorCode::BadSignature));
 
-        let c = Claim::sign(&[5; 32], [1; 16], [2; 16], &key(3));
+        let c = Claim::sign(&[5; 32], Kind::Peer, [1; 16], [2; 16], &key(3));
         c.verify(&[5; 32]).unwrap();
         assert_eq!(c.verify(&[6; 32]), Err(ErrorCode::BadSignature));
     }
@@ -1309,20 +1445,22 @@ mod tests {
         let msgs = vec![
             ToServer::Hello {
                 v: VERSION,
-                claims: vec![Claim::sign(&[1; 32], [2; 16], [3; 16], &key(1))],
+                claims: vec![Claim::sign(&[1; 32], Kind::Peer, [2; 16], [3; 16], &key(1))],
             },
             ToServer::Punch {
+                kind: Kind::Peer,
                 id: 7,
                 tag: Hex([1; 16]),
                 slot: Hex([2; 16]),
             },
             ToServer::Relay {
+                kind: Kind::Peer,
                 id: 8,
                 tag: Hex([1; 16]),
                 slot: Hex([2; 16]),
             },
             ToServer::Unclaim {
-                slots: vec![(Hex([1; 16]), Hex([0; 16]))],
+                slots: vec![(Kind::Pair, Hex([1; 16]), Hex([0; 16]))],
             },
             ToServer::Ping { id: 9 },
         ];
@@ -1337,6 +1475,7 @@ mod tests {
                 time: NOW,
             },
             ToClient::PunchGo {
+                kind: Kind::Peer,
                 id: None,
                 tag: Hex([1; 16]),
                 slot: Hex([2; 16]),
@@ -1358,14 +1497,14 @@ mod tests {
         );
         let many = ToServer::Claim {
             claims: (0..=MAX_CLAIMS)
-                .map(|_| Claim::sign(&[1; 32], [2; 16], [3; 16], &key(1)))
+                .map(|_| Claim::sign(&[1; 32], Kind::Peer, [2; 16], [3; 16], &key(1)))
                 .collect(),
         };
         assert_eq!(
             parse_to_server(&serde_json::to_string(&many).unwrap()),
             Err(ErrorCode::TooLarge)
         );
-        let v2 = r#"{"t":"hello","v":3,"claims":[]}"#;
+        let v2 = r#"{"t":"hello","v":2,"claims":[]}"#;
         assert_eq!(parse_to_server(v2), Err(ErrorCode::Version));
         assert_eq!(
             parse_to_server(r#"{"t":"nonsense"}"#),
