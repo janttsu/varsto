@@ -6926,11 +6926,13 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       return e === "full" ? "Your card could not be put on the server: it has no room right now. Varsto keeps trying."
         : e === "rate_limited" ? "Your card could not be put on the server: it asked to slow down. Varsto keeps trying."
         : e === "unreachable" ? "Your card could not be put on the server: it could not be reached. Varsto keeps trying."
+        : e === "broken_answer" ? "Your card could not be put on the server: its answer broke off. Varsto keeps trying."
         : "Your card could not be put on the server: it refused the card. Varsto keeps trying.";
     }
     return e === "full" ? "Waiting: the server has no room right now. Varsto keeps trying."
       : e === "rate_limited" ? "Waiting: the server asked to slow down. Varsto keeps trying."
       : e === "unreachable" ? "Waiting: the server could not be reached. Varsto keeps trying."
+      : e === "broken_answer" ? "Waiting: the server's answer broke off. Varsto keeps trying."
       : "Waiting: the server refused it. Varsto keeps trying.";
   }
   function ctWords(w) { var s = el("span", "pair-words", w); s.setAttribute("data-no-i18n", ""); return s; }
