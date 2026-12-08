@@ -61,7 +61,11 @@ pub use kinds::{KeyId, Kind, RecordName, StreamRef, MAX_KEY_ID};
 /// A binary vault, folder, device or backup id (16 bytes on the wire).
 pub type Id16 = [u8; 16];
 
-/// The storage format these records belong to.
+/// The version of the signed record format (spec section 88): hybrid
+/// signatures Ed25519 + ML-DSA-87 and hybrid KEM X25519 + ML-KEM-1024.
+/// Shown by `varsto status` as "records format". Not the storage layout
+/// number [`crate::FORMAT_VERSION`] (the `format_version` in `vault.json`),
+/// which stays as it is; see `docs/spec/format-versions.md`, "Two numbers".
 pub const FORMAT: u16 = 4;
 
 /// The 16 bytes of an id (`crate::ids::Id`), when it has exactly 16.

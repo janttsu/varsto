@@ -101,8 +101,12 @@ pub mod viz;
 pub mod yielding;
 pub mod youtube;
 
-/// Storage format version written into every object header. See
-/// `docs/spec/format-versions.md`.
+/// Storage layout version: the number in `vault.json` and `vault/meta.json`
+/// (`"format_version"`), mixed into the associated data of every encrypted
+/// object (`crypto.rs`) and shown by `varsto status` as "storage layout".
+/// Changing it breaks every existing vault. It is a different number from
+/// [`record::FORMAT`], the version of the signed records (algorithms and
+/// record grammar); see `docs/spec/format-versions.md`, "Two numbers".
 pub const FORMAT_VERSION: u16 = 3;
 
 /// Why a vault of storage format `found` cannot be opened by this build, in

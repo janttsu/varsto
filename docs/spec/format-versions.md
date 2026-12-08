@@ -13,6 +13,19 @@ During alpha development, storage formats may change without migration paths. On
 | 2 (blocks, packs and keyed chunker, alpha-0-format.md section 62) | 0.0.1-alpha.15 | 0.0.1-alpha.15 and later. Vaults of format 1 (0.0.1-alpha.14 and earlier) are not read: alpha.15 refuses them and says to recreate the vault | none yet (`varsto pull` and `varsto fsck` of the same version) | `v0.0.1-alpha.15` |
 | 3 (pack-level ledger, folder block maps, signed records, alpha-0-format.md section 77) | the daily channel (the first daily build after the format 3 switch was merged, 2026-10-19); no tagged release yet | every daily build from the switch on, and the first release after it. Read by nothing older: 0.0.1-alpha.15 and earlier refuse a format 3 vault ("newer than this version of Varsto reads"). Vaults of format 2 and earlier are not read by format 3 builds: they refuse them and say to recreate the vault | none yet (`varsto pull` and `varsto fsck` of the same version) | none yet: the tag of the first release that carries format 3 will be its archived tag |
 
+## Two numbers: storage layout and records format
+
+A vault carries two format numbers, and they are not the same thing.
+
+| Name in the text | Where it lives | Value today | What it covers |
+|---|---|---|---|
+| Storage layout (`format_version`) | `varsto_core::FORMAT_VERSION`; `"format_version"` in `vault.json` and `vault/meta.json`; part of the associated data of every encrypted object | 3 | How a storage is laid out and how objects are sealed: packs, pack-level ledger, folder block maps, the table above |
+| Records format | `varsto_core::record::FORMAT`; the `format` field of every signed record | 4 | The signed record layer (spec sections 77 and 88): the hybrid signature Ed25519 + ML-DSA-87 (`sig_alg` 2) and the hybrid KEM X25519 + ML-KEM-1024 |
+
+The rows of the table above number the storage layout. The records format moved from 3 to 4 with the post-quantum parameter sets (section 88) and the storage layout did not change, because nothing about where objects live or how they are named changed. A vault written before that change has layout 3 and records of format 3, so a current build does not read it: it refuses the records ("storage format 3, not 4") and the vault is created again. No migration exists.
+
+`varsto status` prints both: `storage layout 3 records format 4`. Changing the layout number is a breaking change of every existing vault (it feeds the associated data in `crypto.rs` and the check of `vault/meta.json`), so it is only changed together with a new row in the table above. The JSON key `format_version` keeps its name.
+
 ## Folder creation time in format 3 folder records (format version 3 unchanged)
 
 Alpha-0-format.md section 77.23. The creator's first `folder` record carries the setting `created_utc` (Unix seconds, decimal) in its opaque `settings` map; readers use it to decide which of two folders created under one name keeps the name. No field of the record changes; a record without the setting reads as created at 0. Format 3 is not released yet, so no released reader is affected.
