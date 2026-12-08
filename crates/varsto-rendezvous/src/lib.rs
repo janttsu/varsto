@@ -102,6 +102,9 @@ pub struct Config {
     /// How long an answer is on its way before it gives way to a new one
     /// that would otherwise be refused for one of the two limits above.
     pub lookup_fair_time: std::time::Duration,
+    /// Lookup answers on their way in all (answers without blobs, which
+    /// end at once, may be twice as many).
+    pub lookup_streams_max: usize,
 }
 
 impl Default for Config {
@@ -135,6 +138,7 @@ impl Default for Config {
             lookup_streams_per_ip: 8,
             lookup_held_bytes: 128 << 20,
             lookup_fair_time: std::time::Duration::from_secs(10),
+            lookup_streams_max: 1024,
         }
     }
 }
