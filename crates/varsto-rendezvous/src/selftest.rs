@@ -161,7 +161,7 @@ impl Ctl {
     pub async fn hello(&mut self, claims: Vec<(Tag, Slot, &SigningKey)>) -> Result<usize> {
         let claims = claims
             .into_iter()
-            .map(|(t, s, k)| Claim::sign(&self.challenge, t, s, k))
+            .map(|(t, s, k)| Claim::sign(&self.challenge, Kind::Peer, t, s, k))
             .collect();
         self.send(&ToServer::Hello {
             v: proto::VERSION,
@@ -253,7 +253,7 @@ async fn steps(http_addr: SocketAddr, udp: SocketAddr) -> Result<Vec<String>> {
         let (st, body) = post(http_addr, proto::PATH_PUT, &p).await?;
         ensure!(st == 200, "put answered {st}: {body}");
     }
-    let (st, body) = post(http_addr, proto::PATH_LOOKUP, &Lookup::new(tag)).await?;
+    let (st, body) = post(http_addr, proto::PATH_LOOKUP, &Lookup::new(Kind::Peer, tag)).await?;
     ensure!(st == 200, "lookup answered {st}");
     let l: LookupAnswer = serde_json::from_str(&body)?;
     ensure!(l.slots.len() == 2, "lookup found {} slots", l.slots.len());
@@ -299,6 +299,7 @@ async fn steps(http_addr: SocketAddr, udp: SocketAddr) -> Result<Vec<String>> {
     ensure!(b.hello(vec![(tag, s2, &k2)]).await? == 1, "claim refused");
     done.push("control and claims".to_string());
     a.send(&ToServer::Relay {
+        kind: Kind::Peer,
         id: 1,
         tag: Hex(tag),
         slot: Hex(s2),

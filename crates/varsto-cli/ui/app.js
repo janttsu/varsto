@@ -480,7 +480,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("themetoggle2").onclick = toggleTheme;
 
   // Navigation between the pages of the app section.
-  var titles = { overview: "Overview", files: "Files", letters: "Letters", shared: "Shared", storages: "Storages", backups: "Backups", import: "Import", trash: "Trash", policies: "Policies", peers: "Peers", viz: "Visualization", organization: "Organization", settings: "Settings", recovery: "Recovery package", help: "Help", more: "More" };
+  var titles = { overview: "Overview", files: "Files", letters: "Letters", contacts: "Contacts", shared: "Shared", storages: "Storages", backups: "Backups", import: "Import", trash: "Trash", policies: "Policies", peers: "Peers", viz: "Visualization", organization: "Organization", settings: "Settings", recovery: "Recovery package", help: "Help", more: "More" };
   var legacyPages = { folders: "files", sharing: "shared" };
   function pageTitle(p) { return titles[p] || "Overview"; }
   var currentPage = (function () { try { var p = sessionStorage.getItem("varsto-page"); p = legacyPages[p] || p; return titles[p] ? p : "overview"; } catch (e) { return "overview"; } })();
@@ -496,11 +496,12 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     currentPage = page;
     try { sessionStorage.setItem("varsto-page", page); } catch (e) {}
     document.querySelectorAll(".page").forEach(function (d) { d.classList.toggle("hidden", d.dataset.page !== page); });
-    var tab = page === "help" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
+    var tab = page === "help" || page === "contacts" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
     document.querySelectorAll(".sidebar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === page) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     document.querySelectorAll(".tabbar .nav-item[data-nav]").forEach(function (b) { if (b.dataset.nav === tab) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
     if (document.body.dataset.view === "app") { $("pagetitle").textContent = pageTitle(page); }
     if (page === "letters") { loadLetters(true); }
+    if (page === "contacts") { loadContacts(); }
     if (page === "peers") { loadP2p(); }
     if (page === "organization") { loadOrg(); }
     if (page === "backups") { loadBackups(); }
@@ -793,8 +794,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     }).catch(function () {});
   }
   // Giving a storage to another device. The device that wants it asks (or accepts an offer),
-  // both screens show the same six words, and the person at the device that has it confirms
-  // them: only then are the credentials sealed and sent. Never a secret on any screen.
+  // the asking device shows six words, and the person at the device that has it types them
+  // here: only then are the credentials sealed and sent. Never a secret on any screen.
   var shareTimer = null;
   function minsLeft(utc) { return Math.max(0, Math.ceil((utc - Date.now() / 1000) / 60)); }
   function shareWords(text) {
@@ -816,7 +817,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (!r.can_send) { d.appendChild(el("p", "notice small", "This storage cannot be sent: " + r.reason)); }
     d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
     var row = el("div", "buttons");
-    row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.id, approve: false }); }));
+    row.appendChild(shareButton("Do not send", "secondary", function () { return api("POST", "/api/storage/share/answer", { id: r.device + "/" + r.id, approve: false }); }));
     if (r.can_send) {
       row.appendChild(shareButton("Type the words and send\u2026", null, function () {
         return dialog({
@@ -827,7 +828,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
           ok: "Send"
         }).then(function (a) {
           if (!a) { return; }
-          return api("POST", "/api/storage/share/answer", { id: r.id, approve: true, words: a.values.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
+          return api("POST", "/api/storage/share/answer", { id: r.device + "/" + r.id, approve: true, words: a.values.words }).then(function () { log("Sent " + r.storage + " to " + r.device_name); });
         });
       }));
     }
@@ -839,7 +840,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     d.appendChild(el("div", "li-title", "Waiting for approval"));
     d.appendChild(el("div", "small", "You asked " + r.device_name + " for " + r.storage + "."));
     d.appendChild(shareWords(r.words));
-    d.appendChild(el("p", "small", "Open Varsto on " + r.device_name + " and approve the request there. Compare these six words on both screens."));
+    d.appendChild(el("p", "small", "Open Varsto on " + r.device_name + " and approve the request there: the person there must type these six words."));
     d.appendChild(el("div", "muted small", minsLeft(r.expires_utc) + " min left"));
     var row = el("div", "buttons");
     row.appendChild(shareButton("Cancel request", "secondary", function () { return api("POST", "/api/storage/share/request/cancel", { id: r.id }); }));
@@ -878,7 +879,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     var devs = k.devices; var one = devs.length === 1;
     dialog({
       title: one ? "Ask " + devs[0] + " for " + k.name + "?" : "Get from another device\u2026",
-      text: "The other device shows a request with six words. Compare them with the six words shown here, and approve there only if they match. Nothing is sent before.",
+      text: "Once you ask, this device shows six words. The other device sends the storage only when its person types them. Nothing is sent before.",
       fields: one ? [] : [{ name: "from", label: "Device", options: devs.map(function (n) { return [n, n]; }) }],
       ok: "Ask"
     }).then(function (r) {
@@ -891,7 +892,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (!names.length) { alertBox("No other device yet"); return; }
     dialog({
       title: "Send to another device\u2026",
-      text: "The other device is asked to accept, and you then approve its request here by comparing six words. Nothing is sent before.",
+      text: "The other device is asked to accept and shows six words, and you then approve its request here by typing them. Nothing is sent before.",
       fields: [{ name: "to", label: "Device", options: names.map(function (n) { return [n, n]; }) }],
       ok: "Offer"
     }).then(function (r) {
@@ -5132,6 +5133,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     on("folder.changed", function () { f3Reload(); });
     on("pair.ask", function () { pollPair(); });
     // A device joined, or the peers changed: the device list and the peers page follow at once.
+    on("letters.changed", function () { if (currentPage === "contacts") { loadContacts(); } else if (currentPage === "letters") { refreshLetterBadge(); } });
     ["devices.changed", "peers.changed"].forEach(function (k) { on(k, function () { serviceSoon(); statusSoon(); if (currentPage === "peers") { loadP2p(); } }); });
     on("notification", function (d) { if (d.title) { log(d.title + ": " + (d.body || "")); } });
   }
@@ -6887,6 +6889,195 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       letterCount();
       $("letternote").textContent = "Letter sent";
       return loadLetters(true);
+    }).catch(function (e) { alertBox(e.message); });
+  };
+
+  // ---- Contacts and letters to people who share nothing with this vault
+  // (spec 93). The service does the work (/api/contacts, /api/letters); a
+  // formatted letter is shown only after a second allow-list pass here.
+  var ctState = { contacts: [], letters: [], quarantine: [], settings: {} };
+  var RICH_TAGS = { P: 1, BR: 1, B: 1, I: 1, U: 1, S: 1, H1: 1, H2: 1, H3: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, CODE: 1, PRE: 1, A: 1 };
+  var RICH_DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, IMG: 1, SVG: 1, VIDEO: 1, AUDIO: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, TEXTAREA: 1, BUTTON: 1, SELECT: 1 };
+  function richInto(src, dst) {
+    Array.prototype.slice.call(src.childNodes).forEach(function (n) {
+      if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1 || RICH_DROP[n.tagName]) { return; }
+      if (!RICH_TAGS[n.tagName]) { richInto(n, dst); return; }
+      var c = document.createElement(n.tagName.toLowerCase());
+      if (n.tagName === "A") {
+        var href = n.getAttribute("href") || "";
+        if (/^(https?:|mailto:)/i.test(href)) { c.setAttribute("href", href); c.setAttribute("rel", "noopener noreferrer nofollow"); c.setAttribute("target", "_blank"); }
+      }
+      richInto(n, c);
+      dst.appendChild(c);
+    });
+  }
+  function richNode(html) {
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    var box = el("div", "rich-body");
+    richInto(doc.body, box);
+    return box;
+  }
+  // Why a put of the card, a letter or a first letter waits (`last_error`
+  // of the API: the server's refusal code, or `unreachable`).
+  function ctWhy(e, card) {
+    if (!e) { return ""; }
+    if (card) {
+      return e === "full" ? "Your card could not be put on the server: it has no room right now. Varsto keeps trying."
+        : e === "rate_limited" ? "Your card could not be put on the server: it asked to slow down. Varsto keeps trying."
+        : e === "unreachable" ? "Your card could not be put on the server: it could not be reached. Varsto keeps trying."
+        : e === "broken_answer" ? "Your card could not be put on the server: its answer broke off. Varsto keeps trying."
+        : "Your card could not be put on the server: it refused the card. Varsto keeps trying.";
+    }
+    return e === "full" ? "Waiting: the server has no room right now. Varsto keeps trying."
+      : e === "rate_limited" ? "Waiting: the server asked to slow down. Varsto keeps trying."
+      : e === "unreachable" ? "Waiting: the server could not be reached. Varsto keeps trying."
+      : e === "broken_answer" ? "Waiting: the server's answer broke off. Varsto keeps trying."
+      : "Waiting: the server refused it. Varsto keeps trying.";
+  }
+  function ctWords(w) { var s = el("span", "pair-words", w); s.setAttribute("data-no-i18n", ""); return s; }
+  function loadContacts() {
+    return Promise.all([
+      api("GET", "/api/contacts/card"), api("GET", "/api/contacts"),
+      api("GET", "/api/letters?place=all"), api("GET", "/api/letters/quarantine"), api("GET", "/api/letters/settings")
+    ]).then(function (r) {
+      ctState = { card: r[0], contacts: r[1] || [], letters: r[2] || [], quarantine: r[3] || [], settings: r[4] || {} };
+      renderContacts2();
+    }).catch(function (e) { $("lt-note").textContent = e.message; });
+  }
+  function ctBadge() {
+    var n = ctState.quarantine.length + ctState.letters.filter(function (l) { return l.unread; }).length;
+    document.querySelectorAll("[data-contact-count]").forEach(function (node) { node.textContent = n ? String(n) : ""; node.classList.toggle("hidden", !n); });
+  }
+  function ctButton(label, cls, fn) { var b = el("button", cls, label); b.type = "button"; b.onclick = fn; return b; }
+  function ctAct(p) { return p.then(loadContacts).catch(function (e) { alertBox(e.message); }); }
+  function renderContacts2() {
+    var c = ctState.card;
+    if (document.activeElement !== $("cc-name")) { $("cc-name").value = c.name || ""; }
+    $("cc-code").value = c.code || "";
+    $("cc-words").textContent = c.words || "";
+    $("cc-error").textContent = ctWhy(c.last_error, true);
+    $("cc-error").classList.toggle("hidden", !c.last_error);
+    renderQr($("cc-qr"), c.link, true).catch(function () {});
+    var list = $("ct-list"); list.innerHTML = "";
+    $("ct-none").classList.toggle("hidden", ctState.contacts.length > 0);
+    ctState.contacts.forEach(function (p) {
+      var li = el("li", "list-item");
+      var name = el("strong", null, p.name); name.setAttribute("data-no-i18n", "");
+      li.appendChild(name);
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("span", p.state === "verified" ? "ok" : "muted small", p.state === "verified" ? "Verified" : "Unverified"));
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(ctWords(p.words));
+      if (p.card_changed) {
+        li.appendChild(el("p", "bad small", "Their card changed. Compare the new six words with them before you trust it."));
+        li.appendChild(ctWords(p.card_changed));
+      }
+      if (p.intro_error) { li.appendChild(el("p", "bad small", ctWhy(p.intro_error, false))); }
+      var row = el("div", "actions");
+      if (p.state !== "verified" || p.card_changed) {
+        row.appendChild(ctButton("The words match", "secondary", function () {
+          confirmBox("Did you compare these six words with the person, over a call or in person, and do they match?", { ok: "The words match" }).then(function (yes) {
+            if (yes) { return ctAct(api("POST", "/api/contacts/verify", { contact: p.id, confirmed: true })); }
+          });
+        }));
+      }
+      row.appendChild(ctButton("Remove contact", "secondary", function () {
+        confirmBox("Remove this contact? Letters you already hold stay.", { ok: "Remove contact", danger: true }).then(function (yes) {
+          if (yes) { return ctAct(api("POST", "/api/contacts/remove", { contact: p.id })); }
+        });
+      }));
+      li.appendChild(row);
+      list.appendChild(li);
+    });
+    var q = $("ct-quar"); q.innerHTML = "";
+    $("ct-quarnone").classList.toggle("hidden", ctState.quarantine.length > 0);
+    ctState.quarantine.forEach(function (e) {
+      var li = el("li", "list-item");
+      var name = el("strong", null, e.name || "?"); name.setAttribute("data-no-i18n", "");
+      li.appendChild(name);
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("span", "muted small", "Unverified name"));
+      if (e.text) { var t = el("p", "small", e.text); t.setAttribute("data-no-i18n", ""); li.appendChild(t); }
+      var row = el("div", "actions");
+      row.appendChild(ctButton("Accept", null, function () { ctAct(api("POST", "/api/letters/quarantine/accept", { id: e.id })); }));
+      row.appendChild(ctButton(e.kept ? "Do not keep" : "Keep", "secondary", function () { ctAct(api("POST", "/api/letters/quarantine/keep", { id: e.id, keep: !e.kept })); }));
+      row.appendChild(ctButton("Drop", "secondary", function () { ctAct(api("POST", "/api/letters/quarantine/drop", { id: e.id })); }));
+      li.appendChild(row);
+      q.appendChild(li);
+    });
+    var to = $("lt-to"), keep = to.value; to.innerHTML = "";
+    ctState.contacts.forEach(function (p) { var o = document.createElement("option"); o.value = p.id; o.textContent = p.name; o.setAttribute("data-no-i18n", ""); to.appendChild(o); });
+    if (keep) { to.value = keep; }
+    var ls = $("lt-list"); ls.innerHTML = "";
+    var shown = ctState.letters.filter(function (l) { return l.place !== "held"; });
+    $("lt-none").classList.toggle("hidden", shown.length > 0);
+    shown.forEach(function (l) {
+      var li = el("li", "list-item" + (l.unread ? " unread" : ""));
+      var who = el("strong", null, (l.place === "sent" ? "→ " : "← ") + l.contact_name); who.setAttribute("data-no-i18n", "");
+      li.appendChild(who);
+      li.appendChild(document.createTextNode(" "));
+      var when = el("span", "muted small", fmtWhen(l.sent_utc)); when.setAttribute("data-no-i18n", ""); li.appendChild(when);
+      if (l.unread) { li.appendChild(document.createTextNode(" ")); li.appendChild(el("span", null, "New")); }
+      if (l.last_error) { li.appendChild(el("p", "bad small", ctWhy(l.last_error, false))); }
+      var body;
+      if (l.format !== "text/plain" && l.body) { body = richNode(l.body); }
+      else { body = el("p", "letter-plain", l.text); }
+      body.setAttribute("data-no-i18n", "");
+      li.appendChild(body);
+      var row = el("div", "actions");
+      if (l.unread) { row.appendChild(ctButton("Mark as read", "secondary", function () { ctAct(api("POST", "/api/letters/read", { id: l.id })); })); }
+      row.appendChild(ctButton("Delete letter", "secondary", function () {
+        confirmBox("Delete this letter from this device?", { ok: "Delete letter", danger: true }).then(function (yes) {
+          if (yes) { return ctAct(api("POST", "/api/letters/delete", { id: l.id })); }
+        });
+      }));
+      li.appendChild(row);
+      ls.appendChild(li);
+    });
+    $("lt-policy").value = ctState.settings.accept || "contacts";
+    ctBadge();
+  }
+  function ltFormat() { var r = document.querySelector("input[name=lt-format]:checked"); return r ? r.value : "plain"; }
+  document.querySelectorAll("input[name=lt-format]").forEach(function (r) {
+    r.onchange = function () {
+      var rich = ltFormat() === "rich";
+      $("lt-plain").classList.toggle("hidden", rich);
+      $("lt-richbox").classList.toggle("hidden", !rich);
+    };
+  });
+  document.querySelectorAll("#lt-richbox [data-cmd]").forEach(function (b) {
+    b.onmousedown = function (ev) { ev.preventDefault(); };
+    b.onclick = function () {
+      var parts = b.dataset.cmd.split(":"), arg = parts[1] || null;
+      if (parts[0] === "createLink") {
+        dialog({ title: "Link", text: "Web address of the link", fields: [{ name: "url", label: "Address", value: "https://" }], ok: "OK" }).then(function (v) {
+          if (v && v.url) { $("lt-rich").focus(); document.execCommand("createLink", false, v.url); }
+        });
+        return;
+      }
+      $("lt-rich").focus();
+      document.execCommand(parts[0], false, arg);
+    };
+  });
+  $("cc-save").onclick = function () { ctAct(api("POST", "/api/contacts/card", { name: $("cc-name").value })); };
+  $("cc-copy").onclick = function () { copyText($("cc-code").value).then(function () { $("lt-note").textContent = "Code copied"; }, function () { $("cc-code").select(); }); };
+  $("ct-add").onclick = function () {
+    var code = $("ct-code").value.trim();
+    if (!code) { return; }
+    api("POST", "/api/contacts", { code: code }).then(function () { $("ct-code").value = ""; $("lt-note").textContent = "Contact added"; return loadContacts(); }).catch(function (e) { alertBox(e.message); });
+  };
+  $("lt-policy").onchange = function () { ctAct(api("POST", "/api/letters/settings", { accept: $("lt-policy").value })); };
+  $("lt-send").onclick = function () {
+    var rich = ltFormat() === "rich";
+    var text = rich ? $("lt-rich").innerHTML : $("lt-plain").value;
+    var empty = rich ? !$("lt-rich").textContent.trim() : !text.trim();
+    if (!$("lt-to").value) { alertBox("Choose who receives it"); return; }
+    if (empty) { alertBox("Write the letter first"); return; }
+    api("POST", "/api/letters", { to: $("lt-to").value, text: text, format: rich ? "rich" : "plain" }).then(function () {
+      $("lt-plain").value = ""; $("lt-rich").innerHTML = "";
+      $("lt-note").textContent = "Letter queued; it is delivered within a few minutes";
+      return loadContacts();
     }).catch(function (e) { alertBox(e.message); });
   };
 

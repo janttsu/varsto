@@ -44,9 +44,22 @@ pub enum RvError {
     /// The server refused the request.
     #[error("rendezvous refused: {code}{}", if .message.is_empty() { String::new() } else { format!(" ({})", .message) })]
     Refused { code: ErrorCode, message: String },
-    /// No answer, a broken connection, an answer that does not parse.
+    /// No answer: the server was not reached, did not answer in time, or
+    /// something in front of it answered for it (a bare HTTP error).
     #[error("rendezvous not reached: {0:#}")]
     Transport(anyhow::Error),
+    /// The server began an answer and then sent nothing for some seconds.
+    #[error("rendezvous answer broke off: {0:#}")]
+    Stalled(anyhow::Error),
+    /// An answer that was still arriving when the call's time was up: a
+    /// large answer over a slow link, or a server that sends a little at
+    /// a time. One says little about the server; several in a row do.
+    #[error("rendezvous answer too slow: {0:#}")]
+    Slow(anyhow::Error),
+    /// An answer that is not what was asked for: it does not parse, or is
+    /// of another kind. It says nothing about the server's other answers.
+    #[error("rendezvous answer not understood: {0:#}")]
+    Answer(anyhow::Error),
 }
 
 impl RvError {
@@ -54,8 +67,16 @@ impl RvError {
     pub fn code(&self) -> Option<ErrorCode> {
         match self {
             RvError::Refused { code, .. } => Some(*code),
-            RvError::Transport(_) => None,
+            RvError::Transport(_) | RvError::Stalled(_) | RvError::Slow(_) | RvError::Answer(_) => {
+                None
+            }
         }
+    }
+    /// Whether the server gave no answer or stalled in one (each such
+    /// call may have cost a whole timeout), so that asking it more right
+    /// now is pointless.
+    pub fn server_fault(&self) -> bool {
+        matches!(self, RvError::Transport(_) | RvError::Stalled(_))
     }
 }
 
@@ -267,10 +288,16 @@ impl RvClient {
         Ok(())
     }
 
-    /// `POST /v1/lookup`: every live slot of `tag` (empty for an unknown
-    /// tag).
-    pub fn lookup(&self, tag: &Tag) -> Result<Vec<SlotEntry>, RvError> {
-        let a: LookupAnswer = self.post(proto::PATH_LOOKUP, &Lookup::new(*tag))?;
+    /// `POST /v1/lookup`: every live slot of `kind` under `tag` (empty for
+    /// an unknown tag). An answer of another kind than the one asked for
+    /// is refused.
+    pub fn lookup(&self, kind: proto::Kind, tag: &Tag) -> Result<Vec<SlotEntry>, RvError> {
+        let a: LookupAnswer = self.post(proto::PATH_LOOKUP, &Lookup::new(kind, *tag))?;
+        if a.kind != kind {
+            return Err(RvError::Answer(anyhow::anyhow!(
+                "the server answered a lookup with another kind of slot"
+            )));
+        }
         Ok(a.slots)
     }
 
@@ -292,18 +319,50 @@ impl RvClient {
     }
 }
 
+/// What a failed read of an answer's body is: with bytes that were still
+/// arriving (the last of them within [`HTTP_TIMEOUT`]) it is that answer's
+/// trouble, too large for the link and the call's time; with none, or none
+/// for that long, the server stalled.
+fn body_error(e: anyhow::Error, got: usize, since_last: Duration) -> RvError {
+    if got > 0 && since_last < HTTP_TIMEOUT {
+        RvError::Slow(e.context(format!(
+            "the answer was still arriving ({got} bytes) when the time was up"
+        )))
+    } else {
+        RvError::Stalled(e)
+    }
+}
+
 fn answer<A: serde::de::DeserializeOwned>(
     mut resp: ureq::http::Response<ureq::Body>,
 ) -> Result<A, RvError> {
     let status = resp.status().as_u16();
-    let bytes = resp
-        .body_mut()
-        .with_config()
-        .limit(proto::MAX_LOOKUP_ANSWER as u64)
-        .read_to_vec()
-        .map_err(|e| RvError::Transport(e.into()))?;
+    // Read the body a piece at a time, to tell an answer that stopped
+    // coming (the server's fault) from one that was still coming when the
+    // call's time was up (a large answer over a slow link: the trouble of
+    // that one answer).
+    let mut bytes = Vec::new();
+    let mut last = Instant::now();
+    {
+        let mut body = resp
+            .body_mut()
+            .with_config()
+            .limit(proto::MAX_LOOKUP_ANSWER as u64)
+            .reader();
+        let mut buf = [0u8; 16 * 1024];
+        loop {
+            match body.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    bytes.extend_from_slice(&buf[..n]);
+                    last = Instant::now();
+                }
+                Err(e) => return Err(body_error(e.into(), bytes.len(), last.elapsed())),
+            }
+        }
+    }
     if status == 200 {
-        return serde_json::from_slice(&bytes).map_err(|e| RvError::Transport(e.into()));
+        return serde_json::from_slice(&bytes).map_err(|e| RvError::Answer(e.into()));
     }
     match serde_json::from_slice::<ErrorAnswer>(&bytes) {
         Ok(e) => Err(RvError::Refused {
@@ -431,7 +490,7 @@ fn is_timeout(e: &tungstenite::Error) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Welcome {
     pub udp_token: Token,
-    pub claimed: Vec<(Tag, proto::Slot)>,
+    pub claimed: Vec<(proto::Kind, Tag, proto::Slot)>,
 }
 
 /// One control connection (`/v1/control`). Not thread-safe: the service
@@ -476,8 +535,14 @@ impl Control {
     }
 
     /// A claim of (`tag`, `slot`) with its owner key, for this connection.
-    pub fn claim(&self, tag: Tag, slot: proto::Slot, owner: &ed25519_dalek::SigningKey) -> Claim {
-        Claim::sign(&self.challenge, tag, slot, owner)
+    pub fn claim(
+        &self,
+        kind: proto::Kind,
+        tag: Tag,
+        slot: proto::Slot,
+        owner: &ed25519_dalek::SigningKey,
+    ) -> Claim {
+        Claim::sign(&self.challenge, kind, tag, slot, owner)
     }
 
     /// Send `hello` and wait (up to `timeout`) for `welcome`; messages of
@@ -503,7 +568,7 @@ impl Control {
                 Some(ToClient::Welcome { udp_token, claimed }) => {
                     return Ok(Welcome {
                         udp_token: udp_token.0,
-                        claimed: claimed.into_iter().map(|(t, s)| (t.0, s.0)).collect(),
+                        claimed: claimed.into_iter().map(|(k, t, s)| (k, t.0, s.0)).collect(),
                     })
                 }
                 Some(ToClient::Error { error, message, .. }) => {
@@ -677,6 +742,25 @@ impl Write for RelayStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_answer_is_told_from_a_stalled_one() {
+        let e = || anyhow!("timeout: global");
+        // Bytes were still arriving when the time was up: this answer's
+        // trouble, not the server's.
+        let slow = body_error(e(), 6 << 20, Duration::from_millis(40));
+        assert!(matches!(slow, RvError::Slow(_)) && !slow.server_fault());
+        // Nothing came at all, or nothing for a long while: the server
+        // stalled.
+        for (got, quiet) in [
+            (0, Duration::ZERO),
+            (1, HTTP_TIMEOUT),
+            (4096, HTTP_CALL_LIMIT),
+        ] {
+            let e = body_error(e(), got, quiet);
+            assert!(matches!(e, RvError::Stalled(_)) && e.server_fault());
+        }
+    }
 
     #[test]
     fn base_urls_parse_with_and_without_a_prefix() {

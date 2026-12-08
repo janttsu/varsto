@@ -118,7 +118,7 @@ pub fn fetch_peers(
 ) -> Result<(Vec<(Slot, Parts)>, usize), RvError> {
     let mut out = Vec::new();
     let mut bad = 0;
-    for e in rv.lookup(&vault.tag())? {
+    for e in rv.lookup(proto::Kind::Peer, &vault.tag())? {
         match vault.open_peer(&e.slot.0, &e.blob.0) {
             Ok(parts) => out.push((e.slot.0, parts)),
             Err(_) => bad += 1,
@@ -176,6 +176,7 @@ pub fn withdraw_pair_offer(
     }
     for tag in tags {
         rv.delete(&proto::DeleteSlot::sign(
+            proto::Kind::Pair,
             tag,
             proto::PAIR_SLOT,
             owner,
@@ -199,7 +200,7 @@ pub fn find_pair_offer(
     }
     candidates.push(keys::pair_code_keys(digits).map_err(RvError::Transport)?);
     for k in candidates {
-        for e in rv.lookup(&k.tag)? {
+        for e in rv.lookup(proto::Kind::Pair, &k.tag)? {
             if let Ok(offer) = k.open(&e.blob.0) {
                 if offer.expires >= now() {
                     return Ok(Some((k, offer)));

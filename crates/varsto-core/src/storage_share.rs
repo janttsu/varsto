@@ -18,9 +18,10 @@
 //!   one-time key was erased not even the recipient's later stolen key opens
 //!   a copy of the record.
 //!
-//! The person at the source device approves by confirming the six words that
-//! both devices compute from the public request ([`request_words`]); the
-//! source seals only after that. Nothing here reads a storage or an engine:
+//! The asking device shows six words computed from the public request
+//! ([`request_words`]); the person at the source device types them, the
+//! source computes them too and compares ([`crate::pair::v3::words_match`]),
+//! and seals only after they match. The source never shows or serves them. Nothing here reads a storage or an engine:
 //! the operations are in `engine::storage_share`.
 
 use crate::algs;
@@ -41,6 +42,8 @@ pub const MIN_VALID_SECS: i64 = 60;
 /// How far two devices' clocks may differ before a request looks expired
 /// on one of them.
 pub const CLOCK_TOLERANCE_SECS: i64 = 5 * 60;
+/// How far ahead of the receiver's clock a request's creation time may be.
+pub const MAX_FUTURE_SECS: i64 = 10 * 60;
 /// The most open requests, and invites, one device publishes.
 pub const MAX_REQUESTS: usize = 8;
 pub const MAX_INVITES: usize = 16;
@@ -87,6 +90,15 @@ impl Request {
     /// Whether the request is still open at `now`, with clock tolerance.
     pub fn open_at(&self, now: i64) -> bool {
         now <= self.expires_utc + CLOCK_TOLERANCE_SECS
+    }
+
+    /// Whether `created_utc` is believable on the receiver's clock: at most
+    /// a day in the past and a few minutes in the future. A request cannot
+    /// be kept alive by publishing it again with a later creation time:
+    /// see also [`GrantState::first_seen`].
+    pub fn created_plausible_at(&self, now: i64) -> bool {
+        self.created_utc >= now - MAX_VALID_SECS - CLOCK_TOLERANCE_SECS
+            && self.created_utc <= now + MAX_FUTURE_SECS
     }
 
     fn validate(&self, writer: &Id16) -> Result<(), String> {
@@ -537,6 +549,11 @@ pub struct GrantState {
     /// Invites (hex ids) this device was offered and turned down.
     #[serde(default)]
     pub dismissed: Vec<String>,
+    /// When this device first saw each incoming request (`<device>/<id>`,
+    /// hex, unix seconds). A request is never open longer than the maximum
+    /// lifetime from then, whatever its record later says.
+    #[serde(default)]
+    pub first_seen: std::collections::BTreeMap<String, i64>,
     /// The highest seq written per recipient (hex): a grant's name is never
     /// used twice.
     #[serde(default)]
@@ -556,6 +573,18 @@ impl GrantState {
         self.answered
             .retain(|a| now <= a.expires_utc + KEEP_AFTER_EXPIRY);
         self.invites.retain(|i| i.invite.open_at(now));
+        if self.first_seen.len() > 512 {
+            // Oldest first; the newest are the ones that can still be open.
+            let mut by_age: Vec<(i64, String)> = self
+                .first_seen
+                .iter()
+                .map(|(k, t)| (*t, k.clone()))
+                .collect();
+            by_age.sort();
+            for (_, k) in by_age.iter().take(self.first_seen.len() - 512) {
+                self.first_seen.remove(k);
+            }
+        }
         for list in [&mut self.announced, &mut self.dismissed] {
             if list.len() > 256 {
                 let drop = list.len() - 256;
@@ -563,8 +592,23 @@ impl GrantState {
             }
         }
     }
-    pub fn was_answered(&self, id: &str) -> bool {
-        self.answered.iter().any(|a| a.id == id)
+    /// Whether the request `id` of device `device` (both hex) was answered.
+    /// The device is part of the key: another device's request with the
+    /// same id is a different request.
+    pub fn was_answered(&self, device: &str, id: &str) -> bool {
+        self.answered
+            .iter()
+            .any(|a| a.id == id && a.recipient == device)
+    }
+
+    /// The key of an incoming request in `announced` and `first_seen`.
+    pub fn request_key(device: &str, id: &str) -> String {
+        format!("{device}/{id}")
+    }
+
+    /// Whether a request first seen at `first` has lived past the maximum.
+    pub fn lifetime_over(first: i64, now: i64) -> bool {
+        now > first + MAX_VALID_SECS + CLOCK_TOLERANCE_SECS
     }
 }
 
@@ -584,9 +628,10 @@ pub struct ShareRequestView {
     /// The storage, by this device's name when it has it, else the asker's.
     pub storage: String,
     pub storage_identity: String,
-    /// The six words both devices show. Not a secret. Outgoing requests only:
-    /// an incoming request carries none, the approving person types the words
-    /// the asking device shows.
+    /// The six words the ASKING device shows and the approving person types.
+    /// Outgoing requests only: an incoming request never carries them (the
+    /// engine compares typed words with them internally), so nothing on the
+    /// approving side can echo them back.
     pub words: String,
     /// What the storage is (`s3`) and where, for the person to recognise it.
     pub kind: String,

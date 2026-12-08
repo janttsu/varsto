@@ -524,7 +524,7 @@ fn rendezvous_offer(
     }
     let withdraw = |tags: &[crate::rendezvous::Tag]| {
         for t in tags {
-            let d = proto::DeleteSlot::sign(*t, proto::PAIR_SLOT, &owner, now());
+            let d = proto::DeleteSlot::sign(proto::Kind::Pair, *t, proto::PAIR_SLOT, &owner, now());
             if let Err(e) = rv.delete(&d) {
                 log::debug!("pairing: rendezvous offer not withdrawn: {e}");
             }
@@ -537,7 +537,7 @@ fn rendezvous_offer(
             let mut c = Control::open(rv.base())?;
             let claims = tags
                 .iter()
-                .map(|t| c.claim(*t, proto::PAIR_SLOT, &owner))
+                .map(|t| c.claim(proto::Kind::Pair, *t, proto::PAIR_SLOT, &owner))
                 .collect();
             let w = c.hello(claims, Duration::from_secs(5))?;
             if w.claimed.is_empty() {
@@ -877,6 +877,7 @@ impl Connector for Net {
         c.hello(Vec::new(), Duration::from_secs(5))?;
         c.send(&proto::ToServer::Relay {
             id: 1,
+            kind: proto::Kind::Pair,
             tag: proto::Hex(found.tag),
             slot: proto::Hex(proto::PAIR_SLOT),
         })?;

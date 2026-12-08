@@ -97,6 +97,32 @@ keeps nothing on disk, logs no tags or addresses, and has no accounts.
   it is down, devices that are already connected stay connected, and everything
   that worked without it still works.
 
+## Letters between users who share nothing
+
+The server also keeps three kinds of slot for letters ([api-letters.md](api-letters.md), spec section 93). Like everything here they are held in memory only (a restart empties it, and the senders put their slots again), and every slot runs out unless its owner writes it again:
+
+| Kind | What | Slots per tag, size | Lives | Who may write |
+| --- | --- | --- | --- | --- |
+| `peer` | a device of a vault | 64, 128 KiB | 48 h | anyone with a key (first writer owns the slot) |
+| `pair` | a pairing offer | 1, 128 KiB | 10 min | the same |
+| `card` | a person's contact card | 1, 64 KiB | 48 h (the owner renews it every 6 h) | only the key the tag is derived from |
+| `letter_intro` | a stranger's first contact, under a public tag | 32, 16 KiB | 48 h | anyone with a key |
+| `letter` | a letter or a receipt between two people | 16, 96 KiB | 7 days | only the key the tag is derived from |
+
+A tag is one tag per kind: every request names the kind it means, so a letter slot under some tag never hides or replaces a device's or a pairing's slot under the same tag, and never spends that tag's rate budgets.
+
+Letter slots have memory of their own, apart from the devices' slots and from each other: cards (`--max-card-bytes`, default 128 MiB, room for about 8000 cards) and intros, letters and receipts (`--max-letter-bytes`, default 128 MiB). A slot counts for at least 16 KiB (card) or 4 KiB (the others). Within a pool one key may hold 1/16, one client address (IPv6: one /64) 1/16, one IPv4 /24 or IPv6 /48 1/8 and one IPv6 /32 1/4.
+
+The rule when something is over: **a put never costs another key a slot.** A key over its share, or writing into a full pool, loses its own oldest slots; if it has none to give, or its address or network is over its share, the put is refused with `full` (HTTP 507), nothing changes, and the sender's Varsto shows that and tries again later (after 3 minutes, then twice as long each time, up to an hour). Order is always the order of arrival at the server, never the time a client states. One exception by design: a full intro tag (32 slots) gives the place of the intro that arrived first to a new one.
+
+What that rule costs, so you know what you run:
+
+- **A full pool refuses new people.** Someone who writes from enough addresses to hold a whole pool inside the shares (eight IPv4 /24s with two addresses each, or four IPv6 /32s) can fill it and keep it full by writing its slots again before they run out. Nobody who already has a card or a letter there loses it, and they can renew it; newcomers get `full`. The `stats` line in the log shows the pools (`cards=`, `card_bytes=held/cap`, `letters=held/cap`, `letter_bytes=held/cap`): a pool that sits at its cap while `refused` grows is the sign. What you can do: raise `--max-card-bytes` or `--max-letter-bytes` (room for more honest slots; the shares are fractions, so the squatter gets more too), block the networks at your reverse proxy, or restart the service (it forgets everything; honest clients put their slots again within minutes to hours).
+- **Neighbours share a quota.** People behind one address (a NAT, a VPN exit), in one IPv4 /24 or in one IPv6 /48 or /32 hold at most that group's share together. One of them who fills it gets the others refused `full` until its slots run out; it cannot make them lose what they have. Users of carrier-grade NAT and of popular VPNs are the ones this reaches.
+- **The card pool is a hard cap.** About 8000 cards at the default; then new cards are refused. Raise `--max-card-bytes` for a larger service (and `MemoryMax` with it, see [Memory and capacity](#memory-and-capacity)).
+
+These shares only mean something when the server sees real client addresses: read [Behind a reverse proxy](#behind-a-reverse-proxy) below.
+
 ## Pairing across networks
 
 `Add a device` (and `varsto pair offer`) registers the offer with the service
@@ -206,10 +232,11 @@ varsto-rendezvous --listen 127.0.0.1:8790 --udp 0.0.0.0:3334 \
     [--relay-tag-bytes 4294967296] [--relay-idle 300] [--relay-per-tag 4] \
     [--max-relays 1000] [--no-relay] \
     [--rate-put 60] [--rate-lookup 120] [--rate-coordinate 60] [--rate-udp 600] \
-    [--rate-control 20] [--rate-tag-put 120] [--rate-tag-lookup 240] \
+    [--rate-control 20] [--rate-tag-put 120] \
     [--max-controls 50000] [--max-controls-per-ip 32] \
-    [--max-slots 200000] [--max-bytes 1073741824] \
-    [--no-trust-proxy] [--grace 5] [--log info] [--stats-every 600]
+    [--max-slots 200000] [--max-bytes 536870912] \
+    [--max-letter-bytes 134217728] [--max-card-bytes 134217728] \
+    [--no-trust-proxy] [--trusted-proxy 192.0.2.10,2001:db8::10] [--grace 5] [--log info] [--stats-every 600]
 varsto-rendezvous --self-test
 ```
 
@@ -219,7 +246,7 @@ service and are far above what a household needs):
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--rate-put`, `--rate-lookup` | 60, 120 | writes and lookups per client address |
-| `--rate-tag-put`, `--rate-tag-lookup` | 120, 240 | the same per vault tag, so one vault cannot starve the rest |
+| `--rate-tag-put` | 120 | writes per tag and kind of slot, so one vault cannot starve the rest and a letter slot under a vault's tag does not spend the vault's budget; counted only for writes whose signature verified, so nobody without a key that may write there can spend the budget of a `card` or `letter` tag. A `peer`, `pair` or `letter_intro` tag takes writes from any key, so anyone who knows such a tag can spend its budget of that kind (for an intro tag: delay other people's first letters to that person, which their Varsto puts again later). Lookups have no budget per tag (they need no key), only per address |
 | `--rate-control` | 20 | control connections opened per address |
 | `--rate-coordinate` | 60 | punch and relay requests per address (and per tag) |
 | `--rate-udp` | 600 | observe datagrams per address |
@@ -229,7 +256,9 @@ service and are far above what a household needs):
 | `--relay-idle` | 300 s | a session that moves nothing either way ends |
 | `--relay-per-tag`, `--max-relays` | 4, 1000 | sessions at once per vault and in all |
 | `--max-controls`, `--max-controls-per-ip` | 50000, 32 | open control connections |
-| `--max-slots`, `--max-bytes` | 200000, 1 GiB | memory bounds of the registry; past them new slots are refused `unavailable` |
+| `--max-slots`, `--max-bytes` | 200000, 512 MiB | memory bounds of the devices' and pairing slots; past them new slots are refused `unavailable` |
+| `--max-letter-bytes`, `--max-card-bytes` | 128 MiB, 128 MiB | memory for intros, letters and receipts, and for contact cards; each apart from the slots above |
+| `--trusted-proxy` | none | addresses of reverse proxies on other hosts whose `X-Forwarded-For` is believed |
 
 IPv6 clients are counted by their /64. A refused request is answered `429`
 (`rate_limited`); clients wait and try again, and everything they need keeps
@@ -263,6 +292,8 @@ ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LimitNOFILE=65536
+# The slots take at most MAX_BYTES + MAX_LETTER_BYTES + MAX_CARD_BYTES
+# (768 MiB at the defaults); raise this with them.
 MemoryMax=1536M
 
 [Install]
@@ -316,11 +347,41 @@ rv.example.org {
 
 Clients then use `https://rv.example.org`.
 
+<a id="behind-a-reverse-proxy"></a>
+**The server must see the real client address.** Every rate limit and every
+share of the letter memory is counted per client address. If all clients
+appear to come from one address (the proxy's), one person can use up what is
+meant for everybody, and everybody is refused together.
+
 The server takes the client address from the last `X-Forwarded-For` entry
-only when the connection comes from loopback (the proxy on the same host);
-`--no-trust-proxy` turns that off. Behind a proxy on another host, either
-run the server on that proxy's host or accept that all clients share the
-proxy's address for rate limiting.
+(the one your proxy adds; the proxy must add or overwrite it, never pass a
+client's own header through as the last entry) only when the connection
+comes from loopback (the proxy on the same host) or from an address listed in
+`--trusted-proxy` (comma separated, for a proxy on another host, for example
+`--trusted-proxy 192.0.2.10`). `--no-trust-proxy` turns the loopback rule
+off, for a server that is reached directly.
+
+Three guards:
+
+- The server **refuses to start** when it listens on loopback with
+  `--no-trust-proxy` (every client would be 127.0.0.1). The message begins
+  `refusing to start: listening on loopback … with --no-trust-proxy`.
+  If the service does not come up after an upgrade, look for
+  `VARSTO_RV_NO_TRUST_PROXY` in `~/.config/varsto-rendezvous.env` (and for
+  `--no-trust-proxy` in the unit's `ExecStart`) and remove it:
+  `journalctl --user -u varsto-rendezvous -n 20` shows the message.
+  In the environment file the variable (like `VARSTO_RV_NO_RELAY`) is off
+  when it is empty or one of `0`, `n`, `no`, `f`, `false`, `off` (in any
+  case) and on for any other value; `deploy.sh` checks the file by the same
+  list before it copies anything.
+- It logs an error, once, when a request with `X-Forwarded-For` arrives
+  from a private address that is not a trusted proxy (a proxy you forgot to
+  name).
+- A trusted proxy whose last `X-Forwarded-For` entry is not an address
+  (some proxies write `unknown`) is logged once too, and those requests all
+  count as one client of their own, never as the proxy itself. The client
+  address is the last entry of the last `X-Forwarded-For` line: a proxy
+  that appends its own line after a client's is read correctly.
 
 ### Firewall
 
@@ -381,22 +442,35 @@ to them; the paragraph above is a good start.
 
 Everything is in memory with a hard bound:
 
-- a slot costs its sealed record (usually 1 to 2 kB, at most 64 kB) plus
+- a slot costs its sealed record (usually 1 to 2 kB, at most 128 KiB) plus
   about 200 bytes; `--max-slots` and `--max-bytes` stop growth (refused
   `unavailable`). A vault with 5 devices is 5 slots; peer records expire
   after 48 h without a refresh;
+- letter slots live in two pools beside that, `--max-card-bytes` and
+  `--max-letter-bytes` (128 MiB each), which also bound their number (a slot
+  counts for at least 16 KiB or 4 KiB); a full pool refuses with `full`,
+  see the letters section above;
+- so the blobs take at most `--max-bytes` + `--max-letter-bytes` +
+  `--max-card-bytes`: 768 MiB at the defaults. Keep the unit's `MemoryMax`
+  at twice that sum (1536M in the example unit for the defaults' 768 MiB);
+  the other half is for the slots' bookkeeping, the control connections and
+  the relay buffers of the next items, which at their own caps
+  (`--max-controls 50000`) can need more than that. If you
+  raise a pool, raise `MemoryMax` by the same amount: the kernel kills a
+  service that passes it, and everything it held is gone;
 - an open control connection costs a few tens of kB (socket buffers and a
   64-message queue); `--max-controls` bounds them. Each device holds one
   while its service runs;
 - a relay session buffers up to 128 kB per direction;
 - rate-limit buckets are capped at 200 000 per class of request and pruned every minute. A flood of UDP observe sources fills only the observe map; it cannot crowd out new TCP clients. An address's lookup bucket holds a few tokens at a time (it still refills to the per-minute rate), so one address cannot open a whole minute of lookups at once;
-- a lookup answer is written out in small pieces. One lookup does not hold the JSON of a full tag (about 11 MiB) in memory.
+- a lookup answer is written out in small pieces. One lookup does not hold the JSON of a full tag (about 11 MiB) in memory. While it is on its way it holds a snapshot of the tag's blobs, so it is limited in time and number: a reader that takes nothing for 30 seconds loses the answer, a whole answer has 120 seconds, at most 8 answers are on their way to one client address (IPv6: one /64) at a time, at most 1024 answers are on their way in all, and together they hold at most 128 MiB of blobs, each blob counted once however many answers hold it. A lookup over one of these limits takes the place of the answers that have been on their way longest (at most four), if they have had 10 seconds; otherwise it is answered `rate_limited` (HTTP 429). With the 768 MiB of slot memory that is at most 896 MiB under the unit's `MemoryMax=1536M`. Known limits: (1) eight slow lookups from one address make lookups fail for everyone behind the same NAT, carrier NAT or VPN exit for up to 10 seconds at a time, and longer while new slow lookups keep coming within that address's lookup budget (writes still work); (2) holding 16 different full tags open from at least two addresses, or 1024 small answers from 128 addresses, does the same to lookups of other non-empty tags for everybody; such tags are cheap to make with device slots, which have no share per address (one address can write 16 full tags with 1024 writes); in both cases an honest answer that takes longer than 10 seconds can be ended short; clients try again, and no slot is lost.
 
 Measured by the load test (`cargo test -p varsto-rendezvous --test load --
 --ignored`): 10 000 slots of 1 kB, 1 000 held control connections and 50
 concurrent relay sessions grew the resident memory of one process holding
 both the server and all the test clients by 83 MiB. A server for a few
-hundred vaults runs happily in 128 MiB; the 1.5 GiB in the unit is a
+hundred vaults runs happily in 128 MiB; the 1.5 GiB in the unit (the
+768 MiB the slots can take at the defaults, and as much again) is a
 ceiling, not an expectation.
 
 Bandwidth is the real cost, and only for relayed connections: the caps above
@@ -419,9 +493,11 @@ curl -s https://rv.example.org/info
 Connected devices reconnect within seconds (5 s, then up to 5 min if the
 service stays away) and republish their records; relayed sessions in
 flight are cut and the apps retry through the route list. The wire format is
-versioned (`v` in every message); a server answers an unknown version with
-`version`, and old and new apps keep working against a newer server because
-fields are only ever added. If you roll back, no data has to be migrated.
+versioned (`v` in every message) and a server answers another version with
+`version`. Version 3 (every request names its kind of slot) is not compatible
+with version 2 either way: update the server and the apps together; an app
+of the other version finds no devices through the service until then, and
+syncs through the local network and the storages meanwhile. If you roll back, no data has to be migrated.
 
 ## Troubleshooting
 

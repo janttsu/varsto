@@ -42,7 +42,10 @@ $sf = Get-Content "$home1\service.json" | ConvertFrom-Json
 $r = Invoke-RestMethod -Uri "http://127.0.0.1:$($sf.port)/api/state" -Headers @{ "X-Varsto-Token" = $sf.token; "Host" = "127.0.0.1:$($sf.port)" }
 Write-Host "== service API on Windows: has_vault=$($r.has_vault) unlocked=$($r.unlocked)"
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$($sf.port)/api/quit" -Headers @{ "X-Varsto-Token" = $sf.token } | Out-Null
-Start-Sleep -Seconds 2
+# The service answers the quit at once and ends when the round it is in is
+# over: wait for the process, a fixed sleep lets the next command reach a
+# service that is closing (os error 10054).
+if (-not $svc.WaitForExit(90000)) { throw "the service did not quit in 90 s" }
 & $exe --home $home1 update --check
 & $exe --home $home1 status --json | Out-File -Encoding utf8 C:\build\status.json
 
@@ -95,7 +98,10 @@ Write-Host "== Explorer verbs through the service: OK"
 $env:VARSTO_PASSPHRASE = "cloud-test-passphrase-123"
 $sf = Get-Content "$home1\service.json" | ConvertFrom-Json
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$($sf.port)/api/quit" -Headers @{ "X-Varsto-Token" = $sf.token } | Out-Null
-Start-Sleep -Seconds 2
+# The service answers the quit at once and ends when the round it is in is
+# over: wait for the process, a fixed sleep lets the next command reach a
+# service that is closing (os error 10054).
+if (-not $svc.WaitForExit(90000)) { throw "the service did not quit in 90 s" }
 & $exe --home $home1 uninstall
 if (Test-Path -LiteralPath "HKCU:\Software\Classes\*\shell\Varsto.Fetch") { throw "uninstall left the verb" }
 if (Test-Path -LiteralPath "HKCU:\Software\Classes\Varsto.Placeholder") { throw "uninstall left the association" }

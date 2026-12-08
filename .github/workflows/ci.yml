@@ -71,8 +71,11 @@ jobs:
         run: |
           for i in 1 2 3 4 5; do sudo apt-get update -qq -o Acquire::Retries=3 && break; echo "apt-get update failed (try $i), the mirror may be syncing"; sleep 30; done
           sudo apt-get install -y -qq musl-tools mingw-w64 ffmpeg libdbus-1-dev zip python3-pil >/dev/null
-          curl -fsS https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 || true
-          rclone version | head -1 || true
+          # The storage-sharing tests need `rclone serve s3` (1.65+): a failed install fails the job
+          # instead of letting those tests skip silently.
+          for i in 1 2 3; do curl -fsS https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 && break; echo "rclone install failed (try $i)"; sleep 10; done
+          rclone version | head -1
+          rclone serve s3 --help >/dev/null
       - uses: taiki-e/install-action@v2.87.28
         with:
           tool: cargo-audit,cargo-deny
@@ -101,6 +104,9 @@ jobs:
           file "$bin"; "$bin" --version
           echo "VARSTO_BIN=$bin" >> "$GITHUB_ENV"
       - name: Demo vault (invented user aino)
+        env:
+          # Debug lines (api requests, thumbnails not available now) for the demo services.
+          DEMO_SERVICE_LOG: debug
         run: |
           sudo mkdir -p /home/aino && sudo chown "$USER" /home/aino
           python3 -m pip install --quiet --break-system-packages playwright pillow
@@ -135,6 +141,12 @@ jobs:
             [ -f "$f" ] || continue
             echo "::group::$(basename "$f") (last 300 lines)"
             tail -n 300 "$f" || true
+            echo "::endgroup::"
+          done
+          for f in /home/aino/.varsto/logs/* /home/aino/.varsto-phone/logs/*; do
+            [ -f "$f" ] || continue
+            echo "::group::$f (last 400 lines)"
+            tail -n 400 "$f" || true
             echo "::endgroup::"
           done
       - name: Stop the demo

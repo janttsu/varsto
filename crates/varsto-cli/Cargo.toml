@@ -58,5 +58,6 @@ tray-icon = "0.21"
 windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_Console", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Threading", "Win32_Security"] }
 
 [dev-dependencies]
+varsto-rendezvous = { path = "../varsto-rendezvous" }
 serde_json.workspace = true
 image.workspace = true
