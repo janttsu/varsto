@@ -24,7 +24,7 @@ The host also holds .1 on the home and office bridges, used for SSH only:
 the devices' default route is their router. Routers get a temporary NIC on
 libvirt's "default" network to install nftables, removed before any test.
 
-Disks live in a libvirt pool on --dir (default /mnt/ssd/varsto-lab). Every
+Disks live in a libvirt pool on --dir (default ~/varsto-lab). Every
 name starts with "vl-"; `down` touches nothing else.
 """
 import argparse
@@ -40,7 +40,7 @@ import sys
 import time
 
 URI = os.environ.get("VARSTO_LIBVIRT_URI", "qemu:///system")
-DIR = pathlib.Path(os.environ.get("VARSTO_LAB_DIR", "/mnt/ssd/varsto-lab"))
+DIR = pathlib.Path(os.environ.get("VARSTO_LAB_DIR", "~/varsto-lab")).expanduser()
 POOL = "vl-pool"
 BASE_URL = "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2"
 SUMS_URL = "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS"
