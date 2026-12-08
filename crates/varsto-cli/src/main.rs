@@ -4732,14 +4732,13 @@ fn run(cli: &Cli) -> Result<()> {
                 l
             };
             print(cli, &s, |s| {
-                let mut out = format!(
-                    "vault {} device {} ({}) format {} lamport {} batches {}\n",
-                    s.vault_id,
-                    s.device_name,
+                let mut out = status_head(
+                    &s.vault_id,
+                    &s.device_name,
                     &s.device_id[..8],
-                    s.format_version,
+                    u64::from(s.format_version),
                     s.lamport,
-                    s.ledger_batches
+                    s.ledger_batches,
                 );
                 out += &format!(
                     "devices: {}\n",
@@ -6929,17 +6928,33 @@ fn describe_rebuild(r: &varsto_core::engine::LedgerRebuildReport) -> String {
     out
 }
 
+/// First line of `varsto status`. Two different numbers are shown: the
+/// storage layout (`format_version` of `vault.json`) and the version of the
+/// signed records (`record::FORMAT`); see `docs/spec/format-versions.md`.
+fn status_head(
+    vault_id: &str,
+    device_name: &str,
+    device_id8: &str,
+    layout: u64,
+    lamport: u64,
+    batches: u64,
+) -> String {
+    format!(
+        "vault {vault_id} device {device_name} ({device_id8}) storage layout {layout} records format {} lamport {lamport} batches {batches}\n",
+        varsto_core::record::FORMAT
+    )
+}
+
 fn status_from_value(v: &serde_json::Value) -> String {
     let st = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
     let num = |x: &serde_json::Value, k: &str| x.get(k).and_then(|n| n.as_u64()).unwrap_or(0);
-    let mut out = format!(
-        "vault {} device {} ({}) format {} lamport {} batches {}\n",
-        st("vault_id"),
-        st("device_name"),
-        st("device_id").chars().take(8).collect::<String>(),
+    let mut out = status_head(
+        &st("vault_id"),
+        &st("device_name"),
+        &st("device_id").chars().take(8).collect::<String>(),
         num(v, "format_version"),
         num(v, "lamport"),
-        num(v, "ledger_batches")
+        num(v, "ledger_batches"),
     );
     let devices: Vec<String> = v
         .get("devices")
@@ -8941,5 +8956,30 @@ mod activity_text_tests {
         let old: OldTask = serde_json::from_value(t).unwrap();
         assert_eq!((old.done, old.total, old.percent), (2_100, 6_900, Some(30)));
         drop(task);
+    }
+}
+
+#[cfg(test)]
+mod status_head_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn status_names_both_format_numbers() {
+        // The storage layout (vault.json format_version) and the record
+        // format are different numbers and the first line says which is which.
+        let head = status_head("v1", "laptop", "abcd1234", 3, 17, 5);
+        assert_eq!(
+            head,
+            "vault v1 device laptop (abcd1234) storage layout 3 records format 4 lamport 17 batches 5\n"
+        );
+        assert_eq!(varsto_core::FORMAT_VERSION, 3);
+        assert_eq!(varsto_core::record::FORMAT, 4);
+        // The text from the service's JSON status has the same shape.
+        let t = status_from_value(&json!({
+            "vault_id": "v1", "device_name": "laptop", "device_id": "abcd1234ef",
+            "format_version": 3, "lamport": 17, "ledger_batches": 5
+        }));
+        assert!(t.starts_with(&head), "{t}");
     }
 }
