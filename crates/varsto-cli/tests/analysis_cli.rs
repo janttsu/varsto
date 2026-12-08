@@ -133,20 +133,33 @@ fn analyses_from_the_command_line_and_the_local_api() {
     }
     let text_file = root.join("analysis.txt");
     fs::write(&text_file, "Train ticket to Lyon, December\n").unwrap();
-    ok(
-        root,
-        &home,
-        &[
-            "analysis",
-            "set",
-            "docs",
-            "trip.txt",
-            "--from-file",
-            text_file.to_str().unwrap(),
-            "--tag",
-            "travel",
-        ],
-    );
+    // A service that has just come up runs its first cycle and answers
+    // writes with 503 "busy: another task" until that is over: ask again.
+    let t1 = Instant::now();
+    loop {
+        let (good, _, err) = run(
+            root,
+            &home,
+            &[
+                "analysis",
+                "set",
+                "docs",
+                "trip.txt",
+                "--from-file",
+                text_file.to_str().unwrap(),
+                "--tag",
+                "travel",
+            ],
+        );
+        if good {
+            break;
+        }
+        assert!(
+            err.contains("busy") && t1.elapsed() < Duration::from_secs(60),
+            "analysis set failed: {err}"
+        );
+        std::thread::sleep(Duration::from_millis(500));
+    }
     let v: serde_json::Value = serde_json::from_str(&ok(
         root,
         &home,
