@@ -51,6 +51,8 @@ v "$laptop" sync
 v "$laptop" org create --name "Aino Design Oy" --user aino --json > /dev/null
 v "$phone" pull Photos
 : > "$work/pids"
+# DEMO_SERVICE_LOG=debug raises the services' log level (VARSTO_LOG) to explain a flaky run.
+[ -z "${DEMO_SERVICE_LOG:-}" ] || export VARSTO_LOG="$DEMO_SERVICE_LOG"
 "$bin" --home "$laptop" service run --port 0 --interval 300 > "$work/svc-laptop.log" 2>&1 &
 echo $! >> "$work/pids"
 VARSTO_MOBILE=1 VARSTO_FOLDER_ROOT="$H/phone" VARSTO_PLAIN_ROOT="$H/phone-plain" \
