@@ -5,7 +5,7 @@
 # throw-away VM; uses sudo for packages).
 #   scripts/screenshots/linux-desktop.sh <varsto binary> <demo work dir> <out dir>
 # The app window shows the demo laptop of demo-vault.sh; the tray runs on a
-# small vault of its own. Writes linux-tray.png and linux-app.png.
+# small vault of its own. Writes linux-tray-light/-dark.png and linux-app-light/-dark.png.
 set -euo pipefail
 bin="$(realpath "$1")"; work="$(realpath "$2")"; out="$(mkdir -p "$3" && realpath "$3")"
 raw="$out/raw"; mkdir -p "$raw"
@@ -21,8 +21,6 @@ eval "$(dbus-launch --sh-syntax)"
 # not stop at its first-run question.
 mkdir -p ~/.config/xfce4/panel ~/.config/xfce4/xfconf/xfce-perchannel-xml
 [ -f /etc/xdg/xfce4/panel/default.xml ] && cp /etc/xdg/xfce4/panel/default.xml ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
-xfce4-panel --disable-wm-check >/dev/null 2>&1 &
-sleep 4
 t="$work/tray"; mkdir -p "$t/files" "$t/storage"
 export VARSTO_PASSPHRASE=shots-passphrase-123
 init="$("$bin" --home "$t/home" init --name laptop --json)"
@@ -31,12 +29,20 @@ rw="$(echo "$init" | python3 -c 'import json,re,sys; k=json.load(sys.stdin)["kit
 VARSTO_RECOVERY_WORDS="$rw" "$bin" --home "$t/home" folder add Documents "$t/files" >/dev/null
 printf 'notes\n' > "$t/files/notes.md"
 "$bin" --home "$t/home" sync >/dev/null
-nohup "$bin" --home "$t/home" tray > "$work/tray.log" 2>&1 &
-echo $! >> "$work/pids"
-sleep 8
-import -window root "$raw/linux-desktop.png"
-# The Varsto icon is the right-most blue cluster in the top panel.
-pos="$(python3 - "$raw/linux-desktop.png" <<'PY'
+# The panel and its menu once per theme: GTK_THEME picks Adwaita's light or dark
+# variant for the panel and the tray menu. The tray program is started after the
+# panel each time so it registers its icon with that panel.
+tray_shot() {
+  scheme="$1"; gtk=Adwaita; [ "$scheme" = dark ] && gtk=Adwaita:dark
+  GTK_THEME="$gtk" xfce4-panel --disable-wm-check >/dev/null 2>&1 &
+  panel=$!
+  sleep 4
+  GTK_THEME="$gtk" nohup "$bin" --home "$t/home" tray > "$work/tray-$scheme.log" 2>&1 &
+  tray=$!
+  sleep 8
+  import -window root "$raw/linux-desktop-$scheme.png"
+  # The Varsto icon is the right-most blue cluster in the top panel.
+  pos="$(python3 - "$raw/linux-desktop-$scheme.png" <<'PY'
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB')
@@ -54,21 +60,31 @@ if xs:
     print((max(cluster) + min(cluster)) // 2, 13)
 PY
 )"
-if [ -n "$pos" ]; then
-  set -- $pos
-  xdotool mousemove "$1" "$2" click 3
-  sleep 2
-  import -window root "$raw/linux-tray-menu.png"
-  left=$(( $1 - 260 > 0 ? $1 - 260 : 0 ))
-  convert "$raw/linux-tray-menu.png" -crop 520x300+${left}+0 +repage "$out/linux-tray.png"
-  xdotool key Escape; sleep 1
-  # Off the icon, or its tooltip covers the app window's top bar later.
-  xdotool mousemove 120 620; sleep 1
-  echo "tray icon at $1 $2"
-else
-  echo "tray icon not found on the panel" >&2
-  tail -20 "$work/tray.log" >&2
-fi
+  if [ -n "$pos" ]; then
+    set -- $pos
+    xdotool mousemove "$1" "$2" click 3
+    sleep 2
+    import -window root "$raw/linux-tray-menu-$scheme.png"
+    left=$(( $1 - 260 > 0 ? $1 - 260 : 0 ))
+    convert "$raw/linux-tray-menu-$scheme.png" -crop 520x300+${left}+0 +repage "$out/linux-tray-$scheme.png"
+    xdotool key Escape; sleep 1
+    # Off the icon, or its tooltip covers the app window's top bar later.
+    xdotool mousemove 120 620; sleep 1
+    echo "tray icon ($scheme) at $1 $2"
+  else
+    echo "tray icon not found on the panel ($scheme)" >&2
+    tail -20 "$work/tray-$scheme.log" >&2
+  fi
+  if [ "$scheme" = light ]; then
+    # Stop this pair; the dark round starts its own. The last panel stays.
+    kill "$tray" "$panel" 2>/dev/null || true
+    sleep 2
+  else
+    echo "$tray" >> "$work/pids"
+  fi
+}
+tray_shot light
+tray_shot dark
 # The interface in its own window, on the demo laptop.
 openbox >/dev/null 2>&1 &
 sleep 1
@@ -81,9 +97,24 @@ token="$(python3 -c "import json;print(json.load(open('$work/laptop.json'))['tok
 boot="$(curl -fsS -X POST "http://127.0.0.1:$port/api/session/boot" -H "X-Varsto-Token: $token" -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["boot"])')"
 nohup "$chrome" --no-sandbox --disable-gpu --no-first-run --password-store=basic --disable-infobars \
   --test-type --user-data-dir="$work/chrome-profile" "--app=http://127.0.0.1:$port/?boot=$boot" \
+  --remote-debugging-port=9333 \
   --window-size=1280,772 --window-position=0,28 > "$work/app-window.log" 2>&1 &
 echo $! >> "$work/pids"
 sleep 15
-import -window root "$raw/linux-app-full.png"
-convert "$raw/linux-app-full.png" -crop 1280x772+0+28 +repage "$out/linux-app.png"
+# The app follows the colour scheme of the browser: emulate each one in the
+# open window over the DevTools port and capture it (no second start).
+for scheme in light dark; do
+  python3 - "$scheme" <<'PY'
+import json, sys, urllib.request
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.connect_over_cdp("http://127.0.0.1:9333")
+    for ctx in b.contexts:
+        for page in ctx.pages:
+            page.emulate_media(color_scheme=sys.argv[1])
+PY
+  sleep 3
+  import -window root "$raw/linux-app-full-$scheme.png"
+  convert "$raw/linux-app-full-$scheme.png" -crop 1280x772+0+28 +repage "$out/linux-app-$scheme.png"
+done
 ls -la "$out"

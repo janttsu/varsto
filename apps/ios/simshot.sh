@@ -21,7 +21,14 @@ xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch "$udid" net.varsto.app.ios
 sleep 20
-xcrun simctl io "$udid" screenshot "$out/ios-simulator.png"
+# The same running app in light and in dark appearance (the web view follows it).
+xcrun simctl ui "$udid" appearance light
+sleep 4
+xcrun simctl io "$udid" screenshot "$out/ios-simulator-light.png"
+xcrun simctl ui "$udid" appearance dark
+sleep 4
+xcrun simctl io "$udid" screenshot "$out/ios-simulator-dark.png"
+xcrun simctl ui "$udid" appearance light
 xcrun simctl spawn "$udid" log show --last 2m --predicate 'process == "Varsto"' > "$out/ios-simulator.log" 2>/dev/null || true
 xcrun simctl shutdown "$udid"
 # Crash reports of the app, if it died after launch.

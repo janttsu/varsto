@@ -31,13 +31,15 @@ WIDTHS = {
     "desktop-traffic-light": None, "desktop-traffic-dark": None,
     "desktop-rendezvous-light": None, "desktop-rendezvous-dark": None,
     "mobile-light": 824, "mobile-dark": 824,
-    "macos-app": 1024,
-    "linux-app": 1280, "linux-tray": None,
-    "windows-app": 1280, "windows-tray": None,
+    "macos-app-light": 1024, "macos-app-dark": 1024,
+    "linux-app-light": 1280, "linux-app-dark": 1280,
+    "linux-tray-light": None, "linux-tray-dark": None,
+    "windows-app-light": 1280, "windows-app-dark": 1280,
+    "windows-tray-light": None, "windows-tray-dark": None,
     "android-light": 540, "android-dark": 540,
     "android-overview-light": 540, "android-overview-dark": 540,
     "android-files-light": 540, "android-files-dark": 540,
-    "ios-simulator": 540,
+    "ios-simulator-light": 540, "ios-simulator-dark": 540,
 }
 
 # Website pictures of the localized interface and of the visualization. In a

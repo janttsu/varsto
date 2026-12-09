@@ -546,7 +546,27 @@ jobs:
           SWIFT
           wid="$(swift "$RUNNER_TEMP/winid.swift" | head -1)"
           echo "Varsto window: ${wid:-not found}"
-          if [ -n "$wid" ]; then screencapture -x -o -l "$wid" dist/shots/macos-app.png; else cp dist/shots/raw/macos-desktop.png dist/shots/macos-app.png; fi
+          shot() { # <light|dark>: the window alone, or the whole screen if it is not found
+            wid="$(swift "$RUNNER_TEMP/winid.swift" | head -1)"
+            if [ -n "$wid" ]; then screencapture -x -o -l "$wid" "dist/shots/macos-app-$1.png"; else screencapture -x "dist/shots/macos-app-$1.png"; fi
+          }
+          # The app follows the system appearance: capture it in light mode and
+          # then in dark mode (switched live through System Events; if that is
+          # refused, through the global preference and a restart of the app).
+          osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' || defaults delete -g AppleInterfaceStyle || true
+          sleep 3
+          shot light
+          if ! osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; then
+            echo "System Events refused; dark mode through the preference and an app restart"
+            defaults write -g AppleInterfaceStyle Dark
+            osascript -e 'tell application "Varsto" to quit' || true; sleep 5
+            open smoke/Varsto.app; sleep 12
+          fi
+          sleep 4
+          shot dark
+          cmp -s dist/shots/macos-app-light.png dist/shots/macos-app-dark.png && echo "WARNING: light and dark captures are identical"
+          osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' || true
+          defaults delete -g AppleInterfaceStyle 2>/dev/null || true
       - name: Finder - double-click a placeholder, Services menu entries
         run: |
           set -x
