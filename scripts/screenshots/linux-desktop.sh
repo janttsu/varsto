@@ -105,8 +105,10 @@ sleep 15
 import -window root "$raw/linux-app-full-light.png"
 convert "$raw/linux-app-full-light.png" -crop 1280x772+0+28 +repage "$out/linux-app-light.png"
 # ...then the same window with the dark scheme emulated over the DevTools port
-# (no second start). The page is reported in the log to see it is the app.
-python3 - <<'PY' || echo "dark emulation failed" >&2
+# (no second start). The emulation ends when the connection closes, so the
+# capture is taken while it is open.
+python3 - "$raw/linux-app-full-dark.png" <<'PY' || echo "dark emulation failed" >&2
+import subprocess, sys, time
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b = p.chromium.connect_over_cdp("http://127.0.0.1:9333")
@@ -114,8 +116,8 @@ with sync_playwright() as p:
         for page in ctx.pages:
             page.emulate_media(color_scheme="dark")
             print("page", page.url.split("?")[0], len(page.inner_text("body")), "chars")
+    time.sleep(3)
+    subprocess.run(["import", "-window", "root", sys.argv[1]], check=True)
 PY
-sleep 3
-import -window root "$raw/linux-app-full-dark.png"
 convert "$raw/linux-app-full-dark.png" -crop 1280x772+0+28 +repage "$out/linux-app-dark.png"
 ls -la "$out"
