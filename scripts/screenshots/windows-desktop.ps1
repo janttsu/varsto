@@ -71,13 +71,11 @@ Get-ChildItem "HKCU:\Control Panel\NotifyIconSettings" -ErrorAction SilentlyCont
 }
 Start-Sleep 4
 Shot "$Out\raw\windows-desktop.png" $screen
-# The taskbar corner with the notification area, in both modes.
+# The taskbar corner with the notification area. Windows Server keeps the taskbar
+# light whatever the mode, so one capture serves both themes (the dark file is a copy).
 $tw = [Math]::Min(840, $screen.Width); $th = 120
-foreach ($mode in "light", "dark") {
-  Set-WinTheme $mode
-  Shot "$Out\windows-tray-$mode.png" (New-Object System.Drawing.Rectangle ($screen.Width - $tw), ($screen.Height - $th), $tw, $th)
-}
-Set-WinTheme "light"
+Shot "$Out\windows-tray-light.png" (New-Object System.Drawing.Rectangle ($screen.Width - $tw), ($screen.Height - $th), $tw, $th)
+Copy-Item "$Out\windows-tray-light.png" "$Out\windows-tray-dark.png"
 
 # Also the overflow flyout, in case the icon stayed hidden.
 try {

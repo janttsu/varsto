@@ -101,20 +101,21 @@ nohup "$chrome" --no-sandbox --disable-gpu --no-first-run --password-store=basic
   --window-size=1280,772 --window-position=0,28 > "$work/app-window.log" 2>&1 &
 echo $! >> "$work/pids"
 sleep 15
-# The app follows the colour scheme of the browser: emulate each one in the
-# open window over the DevTools port and capture it (no second start).
-for scheme in light dark; do
-  python3 - "$scheme" <<'PY'
-import json, sys, urllib.request
+# Light first, as the window opens (the browser's default scheme)...
+import -window root "$raw/linux-app-full-light.png"
+convert "$raw/linux-app-full-light.png" -crop 1280x772+0+28 +repage "$out/linux-app-light.png"
+# ...then the same window with the dark scheme emulated over the DevTools port
+# (no second start). The page is reported in the log to see it is the app.
+python3 - <<'PY' || echo "dark emulation failed" >&2
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b = p.chromium.connect_over_cdp("http://127.0.0.1:9333")
     for ctx in b.contexts:
         for page in ctx.pages:
-            page.emulate_media(color_scheme=sys.argv[1])
+            page.emulate_media(color_scheme="dark")
+            print("page", page.url.split("?")[0], len(page.inner_text("body")), "chars")
 PY
-  sleep 3
-  import -window root "$raw/linux-app-full-$scheme.png"
-  convert "$raw/linux-app-full-$scheme.png" -crop 1280x772+0+28 +repage "$out/linux-app-$scheme.png"
-done
+sleep 3
+import -window root "$raw/linux-app-full-dark.png"
+convert "$raw/linux-app-full-dark.png" -crop 1280x772+0+28 +repage "$out/linux-app-dark.png"
 ls -la "$out"
