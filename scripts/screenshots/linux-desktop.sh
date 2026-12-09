@@ -116,7 +116,7 @@ with sync_playwright() as p:
         for page in ctx.pages:
             page.emulate_media(color_scheme="dark")
             print("page", page.url.split("?")[0], len(page.inner_text("body")), "chars")
-    time.sleep(3)
+    time.sleep(12)
     subprocess.run(["import", "-window", "root", sys.argv[1]], check=True)
 PY
 convert "$raw/linux-app-full-dark.png" -crop 1280x772+0+28 +repage "$out/linux-app-dark.png"
