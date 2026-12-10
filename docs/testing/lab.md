@@ -81,6 +81,8 @@ Constants in `lab.py`: S3 endpoint `http://198.51.100.1:9900` with the fixed lab
 | `VARSTO_LAB_DIR` | lab.py | lab directory, default `~/varsto-lab` |
 | `VARSTO_LAB_RENDEZVOUS_BIN` | lab.py | path of the rendezvous binary, default `<dir>/bin/varsto-rendezvous` |
 | `VARSTO_LOG` | scenarios.py | log level for every `varsto` run on the VMs, default `debug` (for example `trace`) |
+| `VARSTO_LAB_HOST_BIN` | scenarios.py | a `varsto` binary for the host-side scenarios (`letters-production-rendezvous` against https://varsto.net/rv, `update-daily-dual-signature` against the live daily mirror); both are skipped without it. They need internet on the host |
+| `VARSTO_LAB_TMP` | scenarios.py | directory for the throw-away homes of the host-side scenarios (default: the system temporary directory) |
 | `VARSTO_LAB_RESTIC` | scenarios.py | static restic binary for the `restic` scenario, default `/usr/bin/restic` |
 
 Scenarios give each `varsto` run on the VMs `VARSTO_PASSPHRASE`, `VARSTO_NO_INSTALL=1`, `VARSTO_LOG` and `VARSTO_S3_SECRET`, and `VARSTO_RENDEZVOUS=off` except in the rendezvous scenarios. Secrets travel in the environment, never on a command line. The lab passphrase and S3 credentials are fixed test values.

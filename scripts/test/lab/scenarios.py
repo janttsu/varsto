@@ -783,8 +783,9 @@ def api(vm, method, path, body=None, timeout=900):
         return {"_raw": out}
 
 
-def start_service(vm, env=""):
-    run(vm, f"{ENV} {env} nohup varsto service run --interval 15 > ~/svc.log 2>&1 < /dev/null &")
+def start_service(vm, env="", interval=15, append=False):
+    redirect = ">>" if append else ">"  # appended: the log of an earlier run of the service stays
+    run(vm, f"{ENV} {env} nohup varsto service run --interval {interval} {redirect} ~/svc.log 2>&1 < /dev/null &")
     for _ in range(60):
         if run(vm, "test -s ~/.local/share/varsto/service.json", check_rc=False).returncode == 0:
             try:
@@ -794,6 +795,17 @@ def start_service(vm, env=""):
                 pass
         time.sleep(1)
     raise Fail(f"{vm}: service did not start: " + run(vm, "tail -5 ~/svc.log").stdout)
+
+
+QUIET_INTERVAL = 86400
+
+
+def quiet_service(vm, env=""):
+    """Restart `vm`'s service so that it keeps serving peers but does not sync or repair on
+    its own for a day. (Pausing the service is no longer the way: since alpha.17 a paused
+    service stops peer-to-peer too and the pause survives a restart.)"""
+    kill_services(vm)
+    start_service(vm, env, interval=QUIET_INTERVAL, append=True)
 
 
 def drop_bucket_chunks():
@@ -837,18 +849,39 @@ def p2p_pull(vm, label):
     # The laptop keeps serving but stops syncing (its repair would put the
     # blocks back into the bucket); the bucket loses every block; only then
     # does the target attach the folder, so every block has to come from a peer.
-    api("vl-laptop", "POST", "/api/service/pause", {"paused": True})
-    api(vm, "POST", "/api/service/pause", {"paused": True})
+    env = RV_ENV if label.startswith("rv_") else ""
+    # The target's service must not pull the folder by itself either (its own timer would do
+    # it as soon as the folder is attached, and the pull would not be counted below).
+    vms = ("vl-laptop", vm)
+    for x in vms:
+        quiet_service(x, env)
+    time.sleep(20)  # the restarted services are announced to their peers again
+    try:
+        _p2p_pull(vm, label)
+    finally:
+        for x in vms:
+            kill_services(x)
+            start_service(x, env, append=True)
+
+
+def _p2p_pull(vm, label):
     drop_bucket_chunks()
     time.sleep(6)  # rclone serve s3 lists from a 5 s directory cache: let it notice that the packs are gone
     check(not bucket_packs(), "the bucket still holds packs")
     run(vm, "rm -rf ~/data/media")
-    api(vm, "POST", "/api/folder/attach", {"name_or_id": "media", "path": "/home/varsto/data/media", "plain": True})
+    # The counter is read before the attach: a running service starts pulling the new folder at
+    # once, and what it fetched from peers before the explicit sync below counts as well.
     before = api(vm, "GET", "/api/p2p").get("chunks_from_peers") or 0
+    api(vm, "POST", "/api/folder/attach", {"name_or_id": "media", "path": "/home/varsto/data/media", "plain": True})
     t0 = time.time()
     reports = api(vm, "POST", "/api/sync", {"folder": "media"})
     secs = time.time() - t0
-    got = run(vm, "sha256sum ~/data/media/big.bin 2>/dev/null || true").stdout.split()
+    # The service started pulling when the folder was attached: its pull may still be running.
+    for _ in range(45):
+        got = run(vm, "sha256sum ~/data/media/big.bin 2>/dev/null || true").stdout.split()
+        if got and got[0] == CTX["p2p_sha"]:
+            break
+        time.sleep(2)
     p = api(vm, "GET", "/api/p2p")
     # The service's counter and the pull's own report: blocks fetched from peers.
     pulls = [r.get("pull") or {} for r in reports] if isinstance(reports, list) else []
@@ -858,11 +891,11 @@ def p2p_pull(vm, label):
     CTX[f"p2p_{label}"] = {"seconds": round(secs, 1), "mb_s": round(P2P_MB / secs, 1), "chunks_from_peers": peers, "paths": paths,
                            "downloaded": sum(x.get("chunks_downloaded", 0) for x in pulls),
                            "bytes_from_peers": sum(x.get("bytes_from_peers", 0) for x in pulls),
-                           "packs_in_bucket_after": len(bucket_packs())}
+                           "packs_in_bucket_after": len(bucket_packs()),
+                           "rendezvous": {k: rv_status(vm).get(k) for k in ("state", "relayed_peers")}}
     check(got and got[0] == CTX["p2p_sha"], f"{vm}: file missing or different after pull ({CTX[f'p2p_{label}']})")
     check(peers > 0, f"{vm}: nothing came from peers ({CTX[f'p2p_{label}']})")
     api(vm, "POST", "/api/folder/detach", {"name": "media"})
-    api(vm, "POST", "/api/service/pause", {"paused": False})
 
 
 @scenario("p2p-lan")
@@ -976,7 +1009,8 @@ def s_rv_udp_blocked():
         p2p_pull("vl-work", "rv_udp_blocked")
         path = CTX["p2p_rv_udp_blocked"]["paths"].get("laptop", "")
         check(path == "relayed via rendezvous", f"work reached the laptop over {path!r}")
-        check(rv_status("vl-work").get("relayed_peers", 0) >= 1, f"no relayed peer: {rv_status('vl-work')}")
+        rv = CTX["p2p_rv_udp_blocked"]["rendezvous"]  # read before p2p_pull restarts the service
+        check((rv.get("relayed_peers") or 0) >= 1, f"no relayed peer: {rv}")
     finally:
         lab.ssh("vl-roffice", "sudo nft -f /etc/nftables.conf")
         start_service("vl-pub", RV_ENV)
@@ -2080,7 +2114,7 @@ def s_ledger_rollback():
     """Spec 74 / design section 8 with the writer reachable. The bucket's ledger of the laptop
     goes back to an older copy after the laptop pushed two more batches, while the desktop has
     not pulled them yet. Nothing signed in the bucket contradicts the old state, but the laptop
-    (its service is paused so that it does not push the batches back, and still answers peers)
+    (its service is restarted with a one-day interval so that it does not push the batches back, and still answers peers)
     proves its head over peer-to-peer and hands the withheld batches over: the desktop's head
     for the laptop reaches the laptop's, the two new files arrive, the desktop does not write the
     laptop's batches back to the bucket (only their writer does), and no gap is left. When the
@@ -2108,7 +2142,8 @@ def s_ledger_rollback():
         run("vl-laptop", f"echo rollback-{i} > ~/data/docs/rollback-{i}.txt")
         api("vl-laptop", "POST", "/api/sync", {})
     wait_peer_record(lap, before)
-    api("vl-laptop", "POST", "/api/service/pause", {"paused": True})
+    quiet_service("vl-laptop")  # keeps serving peers, does not push the batches back
+    time.sleep(20)
     laptop_head = ledger_head("vl-laptop", lap)
     check(laptop_head > old_top, f"the laptop wrote no new batch (head {laptop_head}, old copy {old_top})")
     shutil.move(str(ledger_dir), newer)
@@ -2130,7 +2165,8 @@ def s_ledger_rollback():
     finally:
         shutil.rmtree(ledger_dir, ignore_errors=True)
         shutil.move(str(newer), ledger_dir)
-        api("vl-laptop", "POST", "/api/service/pause", {"paused": False})
+        kill_services("vl-laptop")
+        start_service("vl-laptop")
     time.sleep(6)
     v("vl-desktop", "sync")
     health, texts = rollback_texts("vl-desktop")
@@ -2577,7 +2613,10 @@ def s_pair_fallback():
 
 def kill_services(*vms):
     for vm in vms:
-        run(vm, "pkill -x varsto; sleep 1; true", check_rc=False)
+        # Wait until the service has really gone (it closes its connections first): a new one
+        # refuses to start while the old one still holds the home.
+        run(vm, "pkill -x varsto; for i in $(seq 30); do pgrep -x varsto >/dev/null || break; sleep 0.5; done; sleep 1; true",
+            check_rc=False)
 
 
 def gen_sized(vm, root, stage, n, lo, hi, seed):
@@ -3734,6 +3773,346 @@ def s_offline_approve():
               "after the approval was flushed")
 
 
+# ----- format 4: letters to any user, key rotation, storage sharing --------------------------
+
+def letters_flow(cmd, label, ann, bob, eve):
+    """Letters between people who share nothing (spec 93, docs/api-letters.md). `cmd(who, args)`
+    runs `varsto --json <args>` as that person and returns the parsed JSON; every person has a
+    vault of their own. Ann and Bob swap codes and compare words; a plain and a rich letter go
+    both ways; Eve, a stranger, writes first and waits in quarantine until Ann accepts."""
+    cards = {}
+    for who, name in ((ann, "Ann"), (bob, "Bob"), (eve, "Eve")):
+        cards[who] = cmd(who, f"contact card --name {name}")
+        check(cards[who]["code"].startswith("vcc1.") and len(cards[who]["words"].split()) == 6,
+              f"{label}: odd card of {name}: {cards[who]}")
+    cmd(ann, "letter sync")
+    cmd(bob, "letter sync")
+    cmd(eve, "letter sync")
+    added = cmd(bob, f"contact add {shlex.quote(cards[ann]['code'])}")
+    check(added["state"] == "unverified", f"{label}: a new contact must start unverified: {added}")
+    cmd(ann, f"contact add {shlex.quote(cards[bob]['code'])}")
+    # The wrong words are refused, the right ones verify.
+    wrong = cmd(bob, "contact verify Ann --words 'one two three four five six'", )
+    check(isinstance(wrong, dict) and (wrong.get("_failed") or wrong.get("state") != "verified"),
+          f"{label}: wrong words verified the contact: {wrong}")
+    ok = cmd(bob, f"contact verify Ann --words {shlex.quote(cards[ann]['words'])}")
+    check(ok["state"] == "verified", f"{label}: the right words did not verify: {ok}")
+    # Bob -> Ann, plain.
+    token = f"hello-{label}-{int(time.time())}"
+    sent = cmd(bob, f"letter send --to Ann --text {shlex.quote(token)}")
+    check(sent["status"] in ("queued", "delivered"), f"{label}: {sent}")
+    got = None
+    for _ in range(10):
+        cmd(bob, "letter sync")
+        cmd(ann, "letter sync")
+        inbox = cmd(ann, "letter list --inbox")
+        got = [m for m in inbox if m["text"] == token]
+        if got:
+            break
+        time.sleep(3)
+    check(got, f"{label}: Ann never got Bob's letter: {inbox}")
+    check(got[0]["contact_name"] == "Bob" and got[0]["format"] == "text/plain", f"{label}: {got[0]}")
+    # Ann -> Bob, rich: the receiver sanitises again.
+    html = "<p>See <b>the plan</b></p><script>alert(1)</script><img src=x onerror=alert(2)>"
+    cmd(ann, f"letter send --to Bob --format rich --text {shlex.quote(html)}")
+    rich = None
+    for _ in range(10):
+        cmd(ann, "letter sync")
+        cmd(bob, "letter sync")
+        rich = [m for m in cmd(bob, "letter list --inbox") if m["format"] == "text/x-varsto-html"]
+        if rich:
+            break
+        time.sleep(3)
+    check(rich, f"{label}: Bob never got the rich letter")
+    body = rich[0]["body"].lower()
+    check("<b>the plan</b>" in body and "<script" not in body and "onerror" not in body and "<img" not in body,
+          f"{label}: the rich letter was not sanitised: {rich[0]['body']}")
+    # Ann has the delivery confirmed for what she sent.
+    sent_list = cmd(ann, "letter list --sent")
+    check(sent_list and all(m["status"] in ("queued", "delivered") for m in sent_list), f"{label}: {sent_list}")
+    # Eve, unknown to Ann, writes: the intro waits in quarantine, a letter is not in the inbox.
+    cmd(eve, f"contact add {shlex.quote(cards[ann]['code'])}")
+    cmd(eve, "letter send --to Ann --text 'let me in'")
+    held = []
+    for _ in range(10):
+        cmd(eve, "letter sync")
+        cmd(ann, "letter sync")
+        held = cmd(ann, "letter quarantine list")
+        if held:
+            break
+        time.sleep(3)
+    check(held, f"{label}: a stranger's first contact did not wait in quarantine")
+    check(not [m for m in cmd(ann, "letter list --inbox") if m["text"] == "let me in"],
+          f"{label}: a stranger's letter reached the inbox")
+    cmd(ann, f"letter quarantine accept {held[0]['id']}")
+    for _ in range(10):
+        cmd(eve, "letter sync")
+        cmd(ann, "letter sync")
+        if [m for m in cmd(ann, "letter list --inbox") if m["text"] == "let me in"]:
+            break
+        time.sleep(3)
+    else:
+        raise Fail(f"{label}: Eve's letter did not arrive after Ann accepted her")
+    # Policy nobody: Bob's letter is not delivered while Ann takes nobody; it stays queued on
+    # Bob's side and is put again (the retry) once Ann takes her contacts again.
+    cmd(ann, "letter policy nobody")
+    check(cmd(ann, "letter policy").get("accept") == "nobody", f"{label}: policy did not change")
+    late = f"late-{label}-{int(time.time())}"
+    cmd(bob, f"letter send --to Ann --text {shlex.quote(late)}")
+    for _ in range(3):
+        cmd(bob, "letter sync")
+        cmd(ann, "letter sync")
+        time.sleep(2)
+    check(not [m for m in cmd(ann, "letter list --inbox") if m["text"] == late],
+          f"{label}: a letter reached Ann who takes nobody")
+    check(not [m for m in cmd(ann, "letter quarantine list") if late in str(m)],
+          f"{label}: a letter of a contact sits in quarantine under policy nobody")
+    cmd(ann, "letter policy contacts")
+    for _ in range(12):
+        cmd(bob, "letter sync --force")
+        cmd(ann, "letter sync")
+        if [m for m in cmd(ann, "letter list --inbox") if m["text"] == late]:
+            break
+        time.sleep(3)
+    else:
+        raise Fail(f"{label}: the letter held back by policy nobody never arrived after the policy changed back")
+
+
+@scenario("letters-any-user")
+def s_letters_any_user():
+    """Format 4, spec section 93: three devices with three separate vaults (no shared storage,
+    folder or key) write letters through the lab's rendezvous service: contact codes and cards,
+    six-word verification, plain and rich letters both ways, a stranger in quarantine."""
+    check(lab.RENDEZVOUS_BIN.exists(), f"no rendezvous binary at {lab.RENDEZVOUS_BIN}")
+    s_reset()
+    lab.cmd_services(None)
+    for vm, name in (("vl-laptop", "ann"), ("vl-work", "bob"), ("vl-desktop", "eve")):
+        init_vault(vm, name, remember=False)
+    letters_flow(lambda vm, args: v(vm, args, env=RV_ENV, check_rc=False), "lab", "vl-laptop", "vl-work", "vl-desktop")
+
+
+@scenario("letters-production-rendezvous")
+def s_letters_production():
+    """Format 4 against the production rendezvous service (https://varsto.net/rv, protocol 3):
+    the same letter flow as `letters-any-user`, with three throw-away vaults on this host, so
+    the host's binary and the live server are what is tested. Needs internet on the host and
+    the binary in VARSTO_LAB_HOST_BIN (for example the Linux package of the daily build);
+    without the variable the scenario is skipped. It leaves a few sealed blobs on the live
+    server, which forgets them within days."""
+    binary = os.environ.get("VARSTO_LAB_HOST_BIN")
+    if not binary:
+        print("      skipped: VARSTO_LAB_HOST_BIN is not set", flush=True)
+        CTX["letters_production"] = "skipped"
+        return
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="varsto-lab-prod-", dir=os.environ.get("VARSTO_LAB_TMP")) as root:
+        env = {"PATH": os.environ["PATH"], "VARSTO_PASSPHRASE": PASS_, "VARSTO_NO_INSTALL": "1",
+               "VARSTO_NO_PORT_MAPPING": "1", "VARSTO_CONDITIONS": "off", "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+
+        def cmd(who, args):
+            e = dict(env, HOME=f"{root}/{who}-h", XDG_DATA_HOME=f"{root}/{who}-h/d", XDG_CONFIG_HOME=f"{root}/{who}-h/c")
+            os.makedirs(e["HOME"], exist_ok=True)
+            r = subprocess.run(["sh", "-c", f"{shlex.quote(binary)} --home {shlex.quote(f'{root}/{who}')} --json {args}"],
+                               env=e, capture_output=True, text=True, timeout=180)
+            try:
+                out = json.loads(r.stdout) if r.stdout.strip() else {}
+            except json.JSONDecodeError:
+                out = {"_out": r.stdout}
+            if r.returncode != 0:
+                return {"_failed": True, "_rc": r.returncode, "_err": r.stderr.strip()[-300:], "_out": out}
+            return out
+
+        for who, name in (("ann", "ann"), ("bob", "bob"), ("eve", "eve")):
+            r = cmd(who, f"init --name {name}")
+            check("vault_key" in r, f"init failed: {str(r)[:200]}")
+        letters_flow(cmd, "production", "ann", "bob", "eve")
+
+
+@scenario("key-rotation")
+def s_key_rotation():
+    """Format 4 key rotation: a device replaces its signing and key-exchange keys; the rotation
+    is not in force until another device endorses it. Afterwards both devices still read each
+    other's changes, the device keeps its id, and fsck is clean."""
+    fresh_pair()
+    desk = v("vl-desktop", "status")["device_id"]
+    # The first run publishes the rotation and stops: it is not in force until another device
+    # endorses it (a retired key alone cannot rotate).
+    out = v("vl-desktop", "device rotate-keys --yes", json_out=False, check_rc=False)
+    check(isinstance(out, dict) and out.get("_failed") and "NOT in force" in out.get("_err", ""),
+          f"rotate-keys must say the rotation waits for an endorsement: {str(out)[:400]}")
+    check(v("vl-desktop", "status")["device_id"] == desk, "the device id changed with the rotation")
+    # Until the laptop endorses it, the old key stays in force and sync still works both ways.
+    run("vl-desktop", "echo before-endorse > ~/data/docs/rot-1.txt")
+    v("vl-desktop", "sync")
+    wait_file("vl-laptop", "~/data/docs/rot-1.txt", "before-endorse")
+    v("vl-laptop", "sync")
+    end = v("vl-laptop", f"device endorse-rotation {desk}", json_out=False, check_rc=False)
+    check(not (isinstance(end, dict) and end.get("_failed")), f"endorse-rotation failed: {str(end)[:400]}")
+    v("vl-laptop", "sync")
+    # After the endorsement the second run puts the new keys in force.
+    v("vl-desktop", "sync")
+    v("vl-desktop", "device rotate-keys --yes", json_out=False)
+    check(v("vl-desktop", "status")["device_id"] == desk, "the device id changed with the rotation")
+    run("vl-desktop", "echo after-rotation > ~/data/docs/rot-2.txt")
+    v("vl-desktop", "sync")
+    wait_file("vl-laptop", "~/data/docs/rot-2.txt", "after-rotation")
+    run("vl-laptop", "echo from-laptop > ~/data/docs/rot-3.txt")
+    v("vl-laptop", "sync")
+    wait_file("vl-desktop", "~/data/docs/rot-3.txt", "from-laptop")
+    devs = v("vl-laptop", "device list")
+    check(any(d.get("device_id", d.get("id")) == desk for d in (devs if isinstance(devs, list) else devs.get("devices", []))),
+          f"the rotated device is gone from the device list: {str(devs)[:300]}")
+    same_tree(tree_hashes("vl-laptop", "/home/varsto/data/docs"), tree_hashes("vl-desktop", "/home/varsto/data/docs"),
+              "after the key rotation")
+    fsck_clean("vl-laptop", "after the key rotation")
+    fsck_clean("vl-desktop", "after the key rotation")
+    # The session bind of peer-to-peer uses the new keys (a refreshed binder): the rotated
+    # desktop and the laptop reach each other over the LAN and the laptop catches up with
+    # what the desktop wrote after the rotation without the bucket's help for the blocks.
+    stun = " ".join(f"--stun {x}" for x in lab.STUN)
+    for vm in ("vl-laptop", "vl-desktop"):
+        v(vm, f"p2p enable {stun}", json_out=False)
+        start_service(vm)
+    try:
+        run("vl-desktop", "head -c 3000000 /dev/urandom > ~/data/docs/rot-p2p.bin")
+        sha = run("vl-desktop", "sha256sum ~/data/docs/rot-p2p.bin").stdout.split()[0]
+        api("vl-desktop", "POST", "/api/sync", {})
+        direct = False
+        for _ in range(40):
+            paths = {x.get("name"): x.get("path") for x in (api("vl-laptop", "GET", "/api/p2p").get("paths") or [])}
+            if str(paths.get("desktop", "")).startswith("direct"):
+                direct = True
+                break
+            time.sleep(3)
+        check(direct, f"the laptop never reached the rotated desktop over p2p: {paths}")
+        api("vl-laptop", "POST", "/api/sync", {})
+        got = ""
+        for _ in range(20):
+            got = (run("vl-laptop", "sha256sum ~/data/docs/rot-p2p.bin 2>/dev/null || true").stdout.split() or [""])[0]
+            if got == sha:
+                break
+            time.sleep(3)
+        check(got == sha, "the file written after the rotation did not arrive on the laptop")
+    finally:
+        kill_services("vl-laptop", "vl-desktop")
+
+
+def add_spare_storage(vm, name, bucket):
+    """A second storage of the vault in a bucket of its own (a grant is only accepted for a
+    storage that holds this vault, so a prefix of the first bucket would not do)."""
+    (lab.DIR / "s3" / bucket).mkdir(parents=True, exist_ok=True)
+    v(vm, f"storage add-s3 {name} --insecure-http --endpoint {lab.S3['endpoint']} --region us-east-1 --bucket {bucket} "
+          f"--access-key-id {lab.S3['key']} --place cloud", json_out=False)
+
+
+def grant_storage(owner, asker, name, start, label):
+    """One storage asked by `asker` from `owner` through a request or an accepted offer:
+    `start` is the asker's command (`storage request ... --wait` or `storage accept ... --wait`).
+    The asker prints six words only on its own screen; the owner approves with them. Wrong
+    words are refused."""
+    run(asker, "rm -f ~/grant.out")
+    run(asker, f"nohup sh -c {shlex.quote(f'{ENV} varsto --json {start}; echo __rc=$?')} > ~/grant.out 2>&1 &")
+    words = None
+    for _ in range(40):
+        out = run(asker, "cat ~/grant.out", check_rc=False).stdout
+        m = re.search(r'"words":\s*"([a-z ]+)"', out)
+        if m and m.group(1).strip():
+            words = m.group(1).strip()
+            break
+        time.sleep(1)
+    check(words and len(words.split()) == 6, f"{label}: the asker showed no six words: {out[-400:]}")
+    rid = None
+    for _ in range(20):
+        v(owner, "sync", check_rc=False)
+        reqs = v(owner, "storage requests", check_rc=False)
+        inc = [r for r in (reqs.get("requests") or []) if r["direction"] == "incoming" and r["storage"] == name] \
+            if isinstance(reqs, dict) else []
+        if inc:
+            rid = inc[0]["id"]
+            check("words" not in inc[0] or not inc[0]["words"], f"{label}: the owner is shown the words: {inc[0]}")
+            break
+        time.sleep(3)
+    check(rid, f"{label}: the owner never saw the request for {name}")
+    bad = v(owner, f"storage approve {rid[:8]} --words 'wrong words are not the real six'", json_out=False, check_rc=False)
+    check(isinstance(bad, dict) and bad.get("_failed"), f"{label}: wrong words were accepted: {str(bad)[:300]}")
+    v(owner, f"storage approve {rid[:8]} --words {shlex.quote(words)}", json_out=False)
+    for _ in range(60):
+        out = run(asker, "cat ~/grant.out", check_rc=False).stdout
+        if "__rc=" in out:
+            break
+        time.sleep(2)
+    # The lab's S3 server speaks plain http, and a received storage never inherits the sender's
+    # "allow plain http": the grant is opened and checked, then refused, the request ends and the
+    # storage is not added. (A TLS endpoint in the lab would let it complete.)
+    check("__rc=1" in out and "ended without" in out, f"{label}: the request did not end as a refusal: {out[-500:]}")
+    lst = v(asker, "storage list")
+    check(not any(x["name"] == name for x in lst), f"{label}: {name} was added over plain http: {[x['name'] for x in lst]}")
+    left = v(asker, "storage requests")
+    check(not [r for r in left.get("requests") or [] if r["storage"] == name], f"{label}: the answered request is still open: {left}")
+
+
+@scenario("storage-sharing")
+def s_storage_sharing():
+    """Format 4: a storage's credentials go from one device to another without being typed:
+    the asking device shows six words only on its own screen, the owner approves by typing
+    them (wrong words are refused), and the credentials travel sealed to the asker's key. Once
+    as a request from the asker, once as an offer from the owner that the asker accepts. The
+    lab's S3 server has no TLS and a received storage is never allowed plain http, so both
+    end with the asker refusing the grant (see `grant_storage`); what is tested is the request,
+    the words, the approval (wrong words refused) and the sealed answer."""
+    fresh_pair()
+    for b in ("vault-share-a", "vault-share-b"):
+        (lab.DIR / "s3" / b).mkdir(parents=True, exist_ok=True)
+    time.sleep(6)  # rclone serve s3 lists its buckets from a 5 s directory cache
+    add_spare_storage("vl-laptop", "spare", "vault-share-a")
+    add_spare_storage("vl-laptop", "spare2", "vault-share-b")
+    v("vl-laptop", "sync")
+    time.sleep(6)  # rclone serve s3 lists from a 5 s directory cache
+    v("vl-desktop", "sync")
+    txt = v("vl-desktop", "storage list", json_out=False)
+    check("spare" in txt and "not configured here" in txt, f"the desktop does not list the storage it lacks: {txt}")
+    grant_storage("vl-laptop", "vl-desktop", "spare", "storage request spare --from laptop --wait", "request")
+    offer = v("vl-laptop", "storage share spare2 --to desktop")
+    check(offer.get("state") == "open", f"the offer is not open: {offer}")
+    inv = []
+    for _ in range(20):
+        v("vl-desktop", "sync", check_rc=False)
+        reqs = v("vl-desktop", "storage requests")
+        inv = [i for i in reqs.get("invites") or [] if i["storage"] == "spare2"]
+        if inv:
+            break
+        time.sleep(3)
+    check(inv, "the desktop never saw the offer")
+    grant_storage("vl-laptop", "vl-desktop", "spare2", f"storage accept {inv[0]['id'][:8]} --wait", "offer")
+    fsck_clean("vl-laptop", "after the storage sharing")
+    fsck_clean("vl-desktop", "after the storage sharing")
+    for b in ("vault-share-a", "vault-share-b"):
+        shutil.rmtree(lab.DIR / "s3" / b, ignore_errors=True)
+
+
+@scenario("update-daily-dual-signature")
+def s_update_daily():
+    """Format 4 updater: `varsto update --daily --check` against the live daily mirror verifies
+    the Ed25519 and the SLH-DSA signature of the daily list before it trusts it. Runs on the host
+    (the lab VMs have no internet) with the binary in VARSTO_LAB_HOST_BIN; skipped without it."""
+    binary = os.environ.get("VARSTO_LAB_HOST_BIN")
+    if not binary:
+        print("      skipped: VARSTO_LAB_HOST_BIN is not set", flush=True)
+        CTX["update_daily"] = "skipped"
+        return
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="varsto-lab-upd-", dir=os.environ.get("VARSTO_LAB_TMP")) as root:
+        env = {"PATH": os.environ["PATH"], "VARSTO_NO_INSTALL": "1", "HOME": root, "XDG_DATA_HOME": root + "/d",
+               "XDG_CONFIG_HOME": root + "/c"}
+        r = subprocess.run([binary, "--home", root + "/h", "--json", "update", "--daily", "--check"], env=env,
+                           capture_output=True, text=True, timeout=180)
+        check(r.returncode == 0, f"update --daily --check failed: {(r.stderr or r.stdout)[-400:]}")
+        out = json.loads(r.stdout)
+        check(out.get("channel") == "daily" and out.get("latest_build") and out.get("signed_at"),
+              f"no signed daily list: {out}")
+        CTX["update_daily"] = {"latest_build": out["latest_build"], "newer": out.get("newer")}
+
+
 SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, s_repair, s_policy,
              s_strongroom, s_org, s_remove_user, s_revoke,
              s_approval_flow, s_recovery_escrow, s_member_removal,
@@ -3743,7 +4122,8 @@ SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, 
              s_backup, s_gc_settling, s_activity, s_disk_init, s_disk_fetch_plan, s_staged_move, s_mailbox_offline_disk,
              s_scrub, s_restic, s_ledger_loss, s_ledger_withhold, s_ledger_rollback, s_rollback_warning,
              s_upgrade, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
-             s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve]
+             s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve,
+             s_letters_any_user, s_letters_production, s_key_rotation, s_storage_sharing, s_update_daily]
 
 # What a run must contain (the format 3 switch): the old scenarios, updated, and the new ones.
 REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second-device", "join-with-recovery-words",
@@ -3765,7 +4145,9 @@ REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second
             "offline-approve-then-flush",
             # the rendezvous service (spec 83)
             "rendezvous-setup", "rendezvous-symmetric-nat-without-peer-relay", "rendezvous-relay-when-udp-is-blocked",
-            "rendezvous-pair-across-networks", "rendezvous-pair-link", "rendezvous-down"}
+            "rendezvous-pair-across-networks", "rendezvous-pair-link", "rendezvous-down",
+            # format 4
+            "letters-any-user", "letters-production-rendezvous", "key-rotation", "storage-sharing", "update-daily-dual-signature"}
 
 
 def self_check():
