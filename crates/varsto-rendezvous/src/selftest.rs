@@ -39,9 +39,22 @@ pub async fn http(
     path: &str,
     body: &[u8],
 ) -> Result<(u16, String)> {
+    http_from(addr, method, path, body, None).await
+}
+
+/// [`http`] as a proxy on loopback sends it for `client` (its
+/// `X-Forwarded-For`): the server counts it against that address.
+pub async fn http_from(
+    addr: SocketAddr,
+    method: &str,
+    path: &str,
+    body: &[u8],
+    client: Option<std::net::IpAddr>,
+) -> Result<(u16, String)> {
     let mut s = TcpStream::connect(addr).await?;
+    let forwarded = client.map_or(String::new(), |c| format!("X-Forwarded-For: {c}\r\n"));
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: application/json\r\n{forwarded}Content-Length: {}\r\n\r\n",
         body.len()
     );
     s.write_all(head.as_bytes()).await?;
@@ -108,6 +121,16 @@ pub async fn post<T: serde::Serialize>(
     v: &T,
 ) -> Result<(u16, String)> {
     http(addr, "POST", path, &serde_json::to_vec(v)?).await
+}
+
+/// [`post`] for `client` ([`http_from`]).
+pub async fn post_from<T: serde::Serialize>(
+    addr: SocketAddr,
+    path: &str,
+    v: &T,
+    client: std::net::IpAddr,
+) -> Result<(u16, String)> {
+    http_from(addr, "POST", path, &serde_json::to_vec(v)?, Some(client)).await
 }
 
 /// A control connection speaking the protocol.

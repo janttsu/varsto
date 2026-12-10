@@ -212,3 +212,127 @@ fn control_channels_coordinate_a_punch_and_relay_a_stream() {
     c3.close();
     h.stop();
 }
+
+/// Ask for a tag and read only the status of the answer, through a small
+/// receive buffer: the rest of a large answer stays with the server, and
+/// the answer holds its place there.
+fn lookup_and_stop_reading(
+    addr: std::net::SocketAddr,
+    tag: [u8; 16],
+) -> (std::net::TcpStream, u16) {
+    let sock = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+    sock.set_recv_buffer_size(4096).unwrap();
+    sock.connect(&addr.into()).unwrap();
+    let mut s: std::net::TcpStream = sock.into();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let req = serde_json::to_vec(&proto::Lookup::new(Kind::Peer, tag)).unwrap();
+    let head = format!(
+        "POST /v1/lookup HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        req.len()
+    );
+    s.write_all(head.as_bytes()).unwrap();
+    s.write_all(&req).unwrap();
+    let mut line = [0u8; 12];
+    s.read_exact(&mut line).unwrap();
+    let status = std::str::from_utf8(&line[9..12]).unwrap().parse().unwrap();
+    (s, status)
+}
+
+fn wait_for(what: &str, limit: Duration, mut f: impl FnMut() -> bool) {
+    let until = std::time::Instant::now() + limit;
+    while !f() {
+        assert!(
+            std::time::Instant::now() < until,
+            "timed out waiting for {what}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_refused_peer_lookup_keeps_what_was_found_and_is_answered_when_tried_again() {
+    // One answer at a time for an address, three seconds for each, and
+    // none gives way to a newer one: a slow reader makes the next lookup
+    // from the same address be refused.
+    let (url, _udp, h) = Server::spawn_for_tests_with(|c| {
+        c.lookup_streams_per_ip = 1;
+        c.lookup_time = Duration::from_secs(3);
+        c.lookup_fair_time = Duration::from_secs(3600);
+    });
+    let rv = RvClient::new(&url).unwrap();
+    let vault = || VaultKeys::new(&SecretKey([7; 32]), "vault-retry");
+    let (d1, d2) = ([1u8; 16], [2u8; 16]);
+    let o2 = keys::owner_key(&[2; 32], &vault().tag());
+    let parts2 = vec![("vault/peers/b/1.rec".to_string(), vec![2u8; 700])];
+    rendezvous::publish_peer(&rv, &vault(), &o2, &d2, &parts2).unwrap();
+    // A full tag of someone else's, for the slow reader.
+    let big = [0x61u8; 16];
+    let k = varsto_core::rendezvous::keys::ephemeral_owner();
+    for i in 0..proto::MAX_SLOTS_PER_TAG as u8 {
+        let p = proto::PutSlot::sign(
+            Kind::Peer,
+            big,
+            [i; 16],
+            &k,
+            rendezvous::now(),
+            3600,
+            vec![i; proto::MAX_BLOB],
+        );
+        rv.put(&p).unwrap();
+    }
+
+    // The device's runtime finds the other device's record.
+    let rt = varsto_core::p2p::rendezvous::Rendezvous::start(varsto_core::p2p::rendezvous::Setup {
+        url: url.clone(),
+        vault: vault(),
+        owner: keys::owner_key(&[1; 32], &vault().tag()),
+        me: d1,
+        quic: None,
+        serve: None,
+    })
+    .unwrap();
+    wait_for("the first lookup", Duration::from_secs(20), || {
+        rt.status().slots_seen == 1
+    });
+
+    // A slow reader holds the address's one place: a lookup is refused.
+    let (held, status) = lookup_and_stop_reading(h.http, big);
+    assert_eq!(status, 200);
+    let refused = rendezvous::fetch_peers(&rv, &vault()).unwrap_err();
+    assert_eq!(refused.code(), Some(proto::ErrorCode::RateLimited));
+    // The runtime's lookup is refused too, and what it found before is
+    // still there to hand over.
+    rt.fetch_soon();
+    wait_for("the refused lookup", Duration::from_secs(20), || {
+        rt.status()
+            .last_error
+            .is_some_and(|e| e.starts_with("lookup") && e.contains("rate_limited"))
+    });
+    let found = rt.take_found().expect("the last result is kept");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].1, parts2);
+
+    // When the slow answer's time is up the place is free: tried again,
+    // the lookup is answered, by the client and by the runtime.
+    wait_for("the place to be free", Duration::from_secs(20), || {
+        rendezvous::fetch_peers(&rv, &vault()).is_ok()
+    });
+    let (again, bad) = rendezvous::fetch_peers(&rv, &vault()).unwrap();
+    assert_eq!(bad, 0);
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].1, parts2);
+    rt.fetch_soon();
+    let mut found = None;
+    wait_for(
+        "the runtime's lookup again",
+        Duration::from_secs(20),
+        || {
+            found = rt.take_found();
+            found.is_some()
+        },
+    );
+    assert_eq!(found.unwrap()[0].1, parts2);
+    drop(held);
+    rt.stop();
+    h.stop();
+}

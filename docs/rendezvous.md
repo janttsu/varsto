@@ -442,10 +442,11 @@ to them; the paragraph above is a good start.
 
 Everything is in memory with a hard bound:
 
-- a slot costs its sealed record (usually 1 to 2 kB, at most 128 KiB) plus
-  about 200 bytes; `--max-slots` and `--max-bytes` stop growth (refused
-  `unavailable`). A vault with 5 devices is 5 slots; peer records expire
-  after 48 h without a refresh;
+- a slot costs its sealed record (a peer record is one padded size class,
+  70 448 bytes; at most 128 KiB) plus about 200 bytes; `--max-slots` and
+  `--max-bytes` stop growth (refused `unavailable`), and each address group
+  writes up to its share (refused `full`, table below). A vault with 5
+  devices is 5 slots; peer records expire after 48 h without a refresh;
 - letter slots live in two pools beside that, `--max-card-bytes` and
   `--max-letter-bytes` (128 MiB each), which also bound their number (a slot
   counts for at least 16 KiB or 4 KiB); a full pool refuses with `full`,
@@ -463,7 +464,31 @@ Everything is in memory with a hard bound:
   while its service runs;
 - a relay session buffers up to 128 kB per direction;
 - rate-limit buckets are capped at 200 000 per class of request and pruned every minute. A flood of UDP observe sources fills only the observe map; it cannot crowd out new TCP clients. An address's lookup bucket holds a few tokens at a time (it still refills to the per-minute rate), so one address cannot open a whole minute of lookups at once;
-- a lookup answer is written out in small pieces. One lookup does not hold the JSON of a full tag (about 11 MiB) in memory. While it is on its way it holds a snapshot of the tag's blobs, so it is limited in time and number: a reader that takes nothing for 30 seconds loses the answer, a whole answer has 120 seconds, at most 8 answers are on their way to one client address (IPv6: one /64) at a time, at most 1024 answers are on their way in all, and together they hold at most 128 MiB of blobs, each blob counted once however many answers hold it. A lookup over one of these limits takes the place of the answers that have been on their way longest (at most four), if they have had 10 seconds; otherwise it is answered `rate_limited` (HTTP 429). With the 768 MiB of slot memory that is at most 896 MiB under the unit's `MemoryMax=1536M`. Known limits: (1) eight slow lookups from one address make lookups fail for everyone behind the same NAT, carrier NAT or VPN exit for up to 10 seconds at a time, and longer while new slow lookups keep coming within that address's lookup budget (writes still work); (2) holding 16 different full tags open from at least two addresses, or 1024 small answers from 128 addresses, does the same to lookups of other non-empty tags for everybody; such tags are cheap to make with device slots, which have no share per address (one address can write 16 full tags with 1024 writes); in both cases an honest answer that takes longer than 10 seconds can be ended short; clients try again, and no slot is lost.
+- a lookup answer is written out in small pieces. One lookup does not hold the JSON of a full tag (about 11 MiB) in memory. While it is on its way it holds a snapshot of the tag's blobs, so it is limited in time and number: a reader that takes nothing for 30 seconds loses the answer, a whole answer has 120 seconds, at most 8 answers are on their way to one client address (IPv6: one /64) at a time, at most 1024 answers are on their way in all, and together they hold at most 128 MiB of blobs, each blob counted once however many answers hold it. When all 1024 places are taken, a lookup whose IPv4 /24 or IPv6 /48 would, with it, still hold fewer answers than the largest such group takes the place of that group's oldest answer at once; inside its own group the same holds between addresses. Otherwise a lookup over one of these limits takes the place of the answers that have been on their way longest (at most four), if they have had 10 seconds, or is answered `rate_limited` (HTTP 429). With the 768 MiB of slot memory that is at most 896 MiB under the unit's `MemoryMax=1536M`. Known limits: (1) eight slow lookups from one address make lookups fail for everyone behind the same NAT, carrier NAT or VPN exit for up to 10 seconds at a time, and longer while new slow lookups keep coming within that address's lookup budget (writes still work). (2) Answers that keep coming from a few addresses or groups no longer keep other askers out of the 1024 places: a smaller group gets one at once. What remains: someone who holds the places spread one or two to a group, over about a thousand IPv4 /24s or IPv6 /48s, keeps newcomers waiting for the 10 seconds as before, and a newcomer can end an honest answer of a large group (a carrier NAT's /24) short at once. (3) The 128 MiB of blobs has no such rule: 16 different full tags held open from at least two addresses make lookups of other non-empty tags wait for the 10 seconds for everybody. Writing those tags now takes slots from at least two addresses: device slots have a share per address group (one address writes ten full tags at most, see the table below). In all cases an honest answer that takes longer than 10 seconds can be ended short; clients try again (a device keeps what its last lookup found), and no slot is lost.
+
+
+#### Fixed limits (no option)
+
+These are built in; the options above do not change them. The full table,
+with what a client does on each refusal, is in the format spec (section
+93.10).
+
+| Limit | Value | Past it |
+|---|---|---|
+| lookups at once per address (`LOOKUP_IP_BURST`) | 4, refilled at `--rate-lookup` | `rate_limited` (429) |
+| answers on their way per address or IPv6 /64 | 8 | `rate_limited`, or the address's oldest gives way after 10 s |
+| answers on their way in all | 1024 (2048 with empty ones) | a smaller /24 or /48 (or a smaller address inside the asker's own group) takes the largest one's oldest at once; otherwise as below |
+| blobs held by all answers | 128 MiB, a blob counted once | the oldest answers give way after 10 s (at most 4 for one lookup), else `rate_limited` |
+| fair time of an answer | 10 s | |
+| one answer | 30 s without a chunk taken, 120 s in all | ended short |
+| peer and pairing slot, counted against shares | at least 80 KiB | |
+| peer and pairing share of an address or IPv6 /64 | 80 MiB (1024 devices with real records) | `full` (507) for a new slot |
+| peer and pairing share of an IPv4 /24 or IPv6 /48 | 160 MiB | `full` |
+| peer and pairing share of an IPv6 /32 | 320 MiB | `full` |
+
+A device writing its own slot again at the same size or smaller is never
+refused for a share; from an address without room it stays counted where
+it was. Keep `--max-bytes` well above one share, or one address can fill it.
 
 Measured by the load test (`cargo test -p varsto-rendezvous --test load --
 --ignored`): 10 000 slots of 1 kB, 1 000 held control connections and 50

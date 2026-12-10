@@ -94,15 +94,82 @@ struct StreamState {
     blobs: HashMap<usize, (usize, usize)>,
     /// The sum of the lengths in `blobs`.
     bytes: usize,
-    /// The open answers of each address, by age.
-    by_key: HashMap<[u8; 16], std::collections::BTreeSet<u64>>,
+    /// The open answers of each address (an IPv6 /64), by age, and the
+    /// addresses by how many they hold.
+    by_key: Holders<[u8; 16]>,
+    /// The same for each wider group (an IPv4 /24, an IPv6 /48:
+    /// `registry::Source`), and for each group its addresses by how many
+    /// they hold.
+    by_group: Holders<u64>,
+    addrs_of_group: HashMap<u64, std::collections::BTreeSet<(usize, [u8; 16])>>,
     /// Blobs looked at by `make_way` so far (what a request costs under
     /// the lock; the tests bound it).
     steps: u64,
 }
 
+/// Open answers per holder (an address or a group of addresses), each
+/// holder's by age, and the holders ordered by how many they hold: kept
+/// up to date as answers open and close, so the largest holder is found
+/// without looking at the others.
+struct Holders<K> {
+    ids: HashMap<K, std::collections::BTreeSet<u64>>,
+    by_count: std::collections::BTreeSet<(usize, K)>,
+}
+
+impl<K> Default for Holders<K> {
+    fn default() -> Self {
+        Holders {
+            ids: HashMap::new(),
+            by_count: std::collections::BTreeSet::new(),
+        }
+    }
+}
+
+impl<K: Copy + Ord + std::hash::Hash> Holders<K> {
+    fn count(&self, k: &K) -> usize {
+        self.ids.get(k).map_or(0, |ids| ids.len())
+    }
+    /// Add `id` to `k`; the count of `k` before and after.
+    fn add(&mut self, k: K, id: u64) -> (usize, usize) {
+        let ids = self.ids.entry(k).or_default();
+        let n = ids.len();
+        ids.insert(id);
+        self.by_count.remove(&(n, k));
+        self.by_count.insert((n + 1, k));
+        (n, n + 1)
+    }
+    /// Take `id` from `k`; the count of `k` before and after.
+    fn remove(&mut self, k: K, id: u64) -> (usize, usize) {
+        let Some(ids) = self.ids.get_mut(&k) else {
+            return (0, 0);
+        };
+        let n = ids.len();
+        if !ids.remove(&id) {
+            return (n, n);
+        }
+        self.by_count.remove(&(n, k));
+        if n == 1 {
+            self.ids.remove(&k);
+        } else {
+            self.by_count.insert((n - 1, k));
+        }
+        (n, n - 1)
+    }
+    #[cfg(test)]
+    fn is_empty(&self) -> bool {
+        self.ids.is_empty()
+    }
+}
+
+/// The wider group of an address key (`limits::ip_key`): its IPv4 /24 or
+/// IPv6 /48, as the registry counts writes (`registry::Source`).
+fn group_of(key: [u8; 16]) -> u64 {
+    Source::of(IpAddr::V6(std::net::Ipv6Addr::from(key))).groups[1]
+}
+
 struct OpenAnswer {
     key: [u8; 16],
+    group: u64,
     since: Instant,
     /// The blobs themselves: while they are held here their addresses
     /// name them.
@@ -142,14 +209,28 @@ fn blob_addr(b: &Arc<[u8]>) -> usize {
 }
 
 impl StreamState {
+    /// Count answer `id` of `key` in `group` in the holder indexes.
+    fn hold(&mut self, key: [u8; 16], group: u64, id: u64) {
+        let (was, now) = self.by_key.add(key, id);
+        self.by_group.add(group, id);
+        let addrs = self.addrs_of_group.entry(group).or_default();
+        addrs.remove(&(was, key));
+        addrs.insert((now, key));
+    }
+
     fn close(&mut self, id: u64) {
         let Some(a) = self.open.remove(&id) else {
             return;
         };
-        if let Some(ids) = self.by_key.get_mut(&a.key) {
-            ids.remove(&id);
-            if ids.is_empty() {
-                self.by_key.remove(&a.key);
+        let (was, now) = self.by_key.remove(a.key, id);
+        self.by_group.remove(a.group, id);
+        if let Some(addrs) = self.addrs_of_group.get_mut(&a.group) {
+            addrs.remove(&(was, a.key));
+            if now > 0 {
+                addrs.insert((now, a.key));
+            }
+            if addrs.is_empty() {
+                self.addrs_of_group.remove(&a.group);
             }
         }
         for b in &a.blobs {
@@ -163,11 +244,72 @@ impl StreamState {
             }
         }
     }
+
+    /// When every place is taken: the answer that a new one of `key` may
+    /// end at once, without the fair time, because the new one's holder
+    /// would still hold fewer than the largest. The wider groups first:
+    /// a group that, with the new answer, holds fewer than the largest
+    /// group takes the oldest answer of that group. Otherwise the
+    /// addresses inside the new one's own group, alike (what one of them
+    /// gives up leaves the group as large as it was). Equal holders: none (the
+    /// fair time decides, as between any answers). `gone` are answers
+    /// already given up for the new one: they no longer count.
+    ///
+    /// The work is bounded by `gone` (at most [`GIVE_WAY_MAX`]): only a
+    /// holder that lost one of them can count less than it is ordered
+    /// by, so the largest is found after at most that many others.
+    fn preempt(&self, key: [u8; 16], group: u64, gone: &[u64]) -> Option<u64> {
+        let gone_of = |f: &dyn Fn(&OpenAnswer) -> bool| -> usize {
+            gone.iter()
+                .filter(|id| self.open.get(id).is_some_and(f))
+                .count()
+        };
+        // The largest of `order` (descending), less what `gone` took.
+        fn largest<K: Copy>(
+            order: impl Iterator<Item = (usize, K)>,
+            less: impl Fn(&K) -> usize,
+        ) -> Option<(usize, K)> {
+            let mut best: Option<(usize, K)> = None;
+            for (n, k) in order {
+                if best.is_some_and(|(b, _)| n <= b) {
+                    break;
+                }
+                let left = n - less(&k);
+                if best.is_none_or(|(b, _)| left > b) {
+                    best = Some((left, k));
+                }
+            }
+            best
+        }
+        let oldest = |ids: Option<&std::collections::BTreeSet<u64>>| -> Option<u64> {
+            ids?.iter().copied().find(|id| !gone.contains(id))
+        };
+        let mine = self.by_group.count(&group) - gone_of(&|a| a.group == group);
+        let (most, big) = largest(self.by_group.by_count.iter().rev().copied(), |g| {
+            gone_of(&|a| a.group == *g)
+        })?;
+        if mine + 1 < most {
+            return oldest(self.by_group.ids.get(&big));
+        }
+        // Otherwise the addresses of the new one's own group: what one
+        // of them gives up leaves the group as large as it was.
+        let addrs = self.addrs_of_group.get(&group)?;
+        let mine = self.by_key.count(&key) - gone_of(&|a| a.key == key);
+        let (most, big) = largest(addrs.iter().rev().copied(), |k| gone_of(&|a| a.key == *k))?;
+        if mine + 1 < most {
+            return oldest(self.by_key.ids.get(&big));
+        }
+        None
+    }
+
     /// Which answers must give way for one more of `key` with `blobs`:
     /// the longest on their way first (of the address when it is the
     /// address that is full), only such as have had their fair time, at
     /// most [`GIVE_WAY_MAX`], and none unless that makes room. `None`:
-    /// there is no room.
+    /// there is no room. When every place is taken, an answer of a
+    /// larger holder gives way at once ([`StreamState::preempt`]), so
+    /// answers that keep coming from a few addresses or groups cannot
+    /// keep everybody else out.
     ///
     /// The work is bounded by the blobs of the new answer and of the few
     /// answers that give way, whatever the number of open answers: what
@@ -206,44 +348,58 @@ impl StreamState {
         // How many holders of a blob are among `gone`.
         let mut less: HashMap<usize, usize> = HashMap::new();
         let steps = std::cell::Cell::new(0u64);
-        let mut give_up = |this: &StreamState, id: u64, gone: &mut Vec<u64>, held: &mut usize| {
-            let Some(a) = this.open.get(&id) else {
-                return false;
-            };
-            if now.saturating_duration_since(a.since) < lim.fair || gone.len() >= GIVE_WAY_MAX {
-                return false;
-            }
-            gone.push(id);
-            steps.set(steps.get() + a.blobs.len() as u64);
-            for b in &a.blobs {
-                let addr = blob_addr(b);
-                let n = less.entry(addr).or_insert(0);
-                *n += 1;
-                // Its last holder: the bytes are free, unless the new
-                // answer holds the blob too.
-                if this.blobs.get(&addr).is_some_and(|e| e.0 == *n) && !new.contains_key(&addr) {
-                    *held = held.saturating_sub(b.len());
+        let mut give_up =
+            |this: &StreamState, id: u64, fair: bool, gone: &mut Vec<u64>, held: &mut usize| {
+                let Some(a) = this.open.get(&id) else {
+                    return false;
+                };
+                if gone.len() >= GIVE_WAY_MAX
+                    || (fair && now.saturating_duration_since(a.since) < lim.fair)
+                {
+                    return false;
                 }
-            }
-            true
-        };
+                gone.push(id);
+                steps.set(steps.get() + a.blobs.len() as u64);
+                for b in &a.blobs {
+                    let addr = blob_addr(b);
+                    let n = less.entry(addr).or_insert(0);
+                    *n += 1;
+                    // Its last holder: the bytes are free, unless the new
+                    // answer holds the blob too.
+                    if this.blobs.get(&addr).is_some_and(|e| e.0 == *n) && !new.contains_key(&addr)
+                    {
+                        *held = held.saturating_sub(b.len());
+                    }
+                }
+                true
+            };
         // The address is full: its oldest answer.
-        let of_key = self.by_key.get(&key);
+        let of_key = self.by_key.ids.get(&key);
         if of_key.map_or(0, |ids| ids.len()) >= lim.per_ip {
             let oldest = *of_key?.iter().next()?;
-            if !give_up(self, oldest, &mut gone, &mut held) {
+            if !give_up(self, oldest, true, &mut gone, &mut held) {
                 return None;
             }
         }
-        // Too many answers, or too many bytes: the oldest of all.
+        // Too many answers: one of a larger holder at once. Too many
+        // answers still, or too many bytes: the oldest of all.
+        let group = group_of(key);
         let mut by_age = self.open.keys().copied();
         loop {
             let count = self.open.len() - gone.len();
             if empty || (count < lim.open && held <= lim.bytes) {
                 break;
             }
+            if count >= lim.open {
+                if let Some(id) = self.preempt(key, group, &gone) {
+                    if !give_up(self, id, false, &mut gone, &mut held) {
+                        return None;
+                    }
+                    continue;
+                }
+            }
             let next = by_age.find(|id| !gone.contains(id))?;
-            if !give_up(self, next, &mut gone, &mut held) {
+            if !give_up(self, next, true, &mut gone, &mut held) {
                 return None;
             }
         }
@@ -259,8 +415,11 @@ impl Streams {
     /// `bytes`, the answers that have been on their way longest (of that
     /// address, or of all) are given up for it if they have had their
     /// fair time and that makes room; otherwise the new one is refused
-    /// and nothing is given up. A blob that another answer already holds
-    /// adds nothing.
+    /// and nothing is given up. When there are `open` answers in all and
+    /// the new one's group (IPv4 /24, IPv6 /48), or its address inside
+    /// its group, would still hold fewer than the largest, the oldest
+    /// answer of the largest gives way at once, fair time or not. A blob
+    /// that another answer already holds adds nothing.
     fn open(
         self: &Arc<Self>,
         key: [u8; 16],
@@ -285,11 +444,13 @@ impl Streams {
         m.next += 1;
         let id = m.next;
         let stop = Arc::new(tokio::sync::Notify::new());
-        m.by_key.entry(key).or_default().insert(id);
+        let group = group_of(key);
+        m.hold(key, group, id);
         m.open.insert(
             id,
             OpenAnswer {
                 key,
+                group,
                 since: now,
                 blobs,
                 stop: stop.clone(),
@@ -1440,6 +1601,8 @@ mod tests {
             drop((held, new, three));
             assert_eq!(s.0.lock().unwrap().bytes, 0);
             assert!(s.0.lock().unwrap().by_key.is_empty());
+            assert!(s.0.lock().unwrap().by_group.is_empty());
+            assert!(s.0.lock().unwrap().addrs_of_group.is_empty());
             (refused, given)
         };
         let small = cost(500);
@@ -1447,6 +1610,161 @@ mod tests {
         assert_eq!(small, large);
         // The new tag's 64 blobs, and those of the one answer looked at.
         assert!(large.0 <= 64 && large.1 <= 2 * 64, "{large:?}");
+    }
+
+    /// The holder indexes against the open answers themselves.
+    fn check_holders(s: &Arc<Streams>) {
+        let m = s.0.lock().unwrap();
+        let mut keys: HashMap<[u8; 16], usize> = HashMap::new();
+        let mut groups: HashMap<u64, usize> = HashMap::new();
+        for a in m.open.values() {
+            *keys.entry(a.key).or_default() += 1;
+            *groups.entry(a.group).or_default() += 1;
+        }
+        let by_count = |h: &Holders<[u8; 16]>| -> HashMap<[u8; 16], usize> {
+            h.by_count.iter().map(|(n, k)| (*k, *n)).collect()
+        };
+        assert_eq!(by_count(&m.by_key), keys);
+        let g: HashMap<u64, usize> = m.by_group.by_count.iter().map(|(n, k)| (*k, *n)).collect();
+        assert_eq!(g, groups);
+        let mut in_groups: HashMap<[u8; 16], usize> = HashMap::new();
+        for (g, addrs) in &m.addrs_of_group {
+            assert_eq!(addrs.iter().map(|(n, _)| n).sum::<usize>(), groups[g]);
+            in_groups.extend(addrs.iter().map(|(n, k)| (*k, *n)));
+        }
+        assert_eq!(in_groups, keys);
+    }
+
+    fn v4_key(s: &str) -> [u8; 16] {
+        crate::limits::ip_key(s.parse().unwrap())
+    }
+
+    #[test]
+    fn a_new_address_is_answered_when_a_few_hold_every_place() {
+        // 128 addresses of one /24 hold eight young answers each: every
+        // place (1024) is taken, nobody has had the fair time.
+        let blob: Arc<[u8]> = Arc::from(vec![0u8; 10]);
+        let lim = StreamLimits {
+            per_ip: 8,
+            bytes: 1 << 30,
+            fair: Duration::from_secs(10),
+            open: 1024,
+        };
+        let t0 = Instant::now();
+        let fill = |s: &Arc<Streams>, addr: &dyn Fn(usize) -> [u8; 16]| -> Vec<StreamGuard> {
+            (0..1024)
+                .map(|i| s.open(addr(i / 8), vec![blob.clone()], lim, t0).unwrap())
+                .collect()
+        };
+        let s = Arc::new(Streams::default());
+        let held = fill(&s, &|a| v4_key(&format!("198.51.100.{a}")));
+        check_holders(&s);
+        // A new address of the same /24 takes the oldest answer of one of
+        // the largest addresses there, at once.
+        let new = s
+            .open(v4_key("198.51.100.200"), vec![blob.clone()], lim, t0)
+            .unwrap();
+        assert_eq!(s.0.lock().unwrap().open.len(), 1024);
+        let gone: Vec<usize> = (0..held.len())
+            .filter(|i| !s.0.lock().unwrap().open.contains_key(&held[*i].id))
+            .collect();
+        assert!(gone.len() == 1 && gone[0] % 8 == 0, "{gone:?}");
+        check_holders(&s);
+        // One from another /24 takes one of the /24 that holds them all.
+        let other = s
+            .open(v4_key("203.0.113.9"), vec![blob.clone()], lim, t0)
+            .unwrap();
+        assert_eq!(s.0.lock().unwrap().open.len(), 1024);
+        check_holders(&s);
+        // 128 addresses in /24s of their own, eight each. A new /24 is
+        // answered while it holds fewer than the largest with its new
+        // answer, and refused once it would be no smaller.
+        let s2 = Arc::new(Streams::default());
+        let held2 = fill(&s2, &|a| v4_key(&format!("192.0.{a}.1")));
+        let seven: Vec<StreamGuard> = (0..7)
+            .map(|_| {
+                // Each of these takes an answer of a larger /24 (a fresh
+                // one while it holds fewer than eight).
+                s2.open(v4_key("203.0.113.1"), vec![blob.clone()], lim, t0)
+                    .unwrap()
+            })
+            .collect();
+        assert!(s2
+            .open(v4_key("203.0.113.1"), vec![blob.clone()], lim, t0)
+            .is_none());
+        // Another new /24 is answered at once.
+        let fresh = s2
+            .open(v4_key("203.0.114.1"), vec![blob.clone()], lim, t0)
+            .unwrap();
+        check_holders(&s2);
+        drop((held, new, other, held2, seven, fresh));
+        for s in [&s, &s2] {
+            let m = s.0.lock().unwrap();
+            assert!(m.open.is_empty() && m.by_key.is_empty() && m.by_group.is_empty());
+            assert!(m.addrs_of_group.is_empty() && m.by_key.by_count.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_new_ipv6_group_is_answered_when_one_48_holds_every_place() {
+        let blob: Arc<[u8]> = Arc::from(vec![0u8; 10]);
+        let lim = StreamLimits {
+            per_ip: 8,
+            bytes: 1 << 30,
+            fair: Duration::from_secs(10),
+            open: 1024,
+        };
+        let t0 = Instant::now();
+        let key = |s: String| crate::limits::ip_key(s.parse().unwrap());
+        let s = Arc::new(Streams::default());
+        // 1024 /64s of one /48, one young answer each.
+        let held: Vec<StreamGuard> = (0..1024)
+            .map(|i| {
+                s.open(
+                    key(format!("2001:db8:7:{i:x}::1")),
+                    vec![blob.clone()],
+                    lim,
+                    t0,
+                )
+                .unwrap()
+            })
+            .collect();
+        // Another /64 of the same /48 holds as much as each of them:
+        // equal holders, refused until the fair time.
+        assert!(s
+            .open(
+                key("2001:db8:7:ffff::1".into()),
+                vec![blob.clone()],
+                lim,
+                t0
+            )
+            .is_none());
+        // Another /48 is answered at once, in the place of the /48's
+        // oldest answer.
+        let new = s
+            .open(key("2001:db8:8::1".into()), vec![blob.clone()], lim, t0)
+            .unwrap();
+        assert!(!s.0.lock().unwrap().open.contains_key(&held[0].id));
+        assert_eq!(s.0.lock().unwrap().open.len(), 1024);
+        check_holders(&s);
+        // And equal holders in groups of their own: nobody gives way
+        // before the fair time.
+        let s2 = Arc::new(Streams::default());
+        let one_each: Vec<StreamGuard> = (0..1024)
+            .map(|i| {
+                s2.open(
+                    key(format!("2001:db8:{i:x}::1")),
+                    vec![blob.clone()],
+                    lim,
+                    t0,
+                )
+                .unwrap()
+            })
+            .collect();
+        assert!(s2
+            .open(key("2001:db9::1".into()), vec![blob.clone()], lim, t0)
+            .is_none());
+        drop((held, new, one_each));
     }
 
     #[test]
