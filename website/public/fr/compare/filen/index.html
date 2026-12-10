@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../../../fr/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../../../fr/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../../../fr/blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Menu principal">
       <a href="../../../fr/features/">Fonctionnalités</a>
       <a href="../../../fr/how-it-works/">Fonctionnement</a>
@@ -80,7 +80,7 @@
       <tbody>
       <tr><th scope="row">Où vivent vos fichiers</th><td>Dans le cloud de Filen en Allemagne ; pas de backends personnels.</td><td>Sur vos propres appareils et sur les stockages que vous choisissez : buckets compatibles S3, n’importe quelle destination rclone, répertoires locaux ou réseau, et pools de disques amovibles.</td></tr>
       <tr><th scope="row">Compte ou serveur central</th><td>Compte obligatoire.</td><td>Aucun. Il n’y a pas de serveur Varsto ; les appareils se trouvent via vos stockages et sur le réseau local.</td></tr>
-      <tr><th scope="row">Chiffrement</th><td>De bout en bout, côté client (AES-256) ; clients open source.</td><td>De bout en bout, côté client, avant que quoi que ce soit ne quitte l’appareil ; hybride post-quantique (ML-KEM pour les clés de partage, signatures Ed25519 + ML-DSA-65). Pas encore audité de façon indépendante.</td></tr>
+      <tr><th scope="row">Chiffrement</th><td>De bout en bout, côté client (AES-256) ; clients open source.</td><td>De bout en bout, côté client, avant que quoi que ce soit ne quitte l’appareil ; hybride post-quantique (ML-KEM pour les clés de partage, signatures Ed25519 + ML-DSA-87). Pas encore audité de façon indépendante.</td></tr>
       <tr><th scope="row">Appareils en ligne en même temps</th><td>Inutile : le cloud détient la copie.</td><td>Inutile : les appareils se synchronisent via vos stockages, et directement en pair à pair lorsqu’ils peuvent se joindre.</td></tr>
       <tr><th scope="row">Sait où se trouve chaque copie</th><td>Une copie chez le fournisseur ; aucun suivi à travers vos propres supports.</td><td>Oui : un registre signé enregistre quel stockage et quel appareil détient chaque bloc ; des politiques de durabilité (par défaut 1 copie n’importe où, 1 externe, 1 sur vos propres disques, vérifiée par un autre appareil sous 30 jours) avertissent lorsqu’une règle n’est pas respectée.</td></tr>
       <tr><th scope="row">Disques amovibles et hors ligne</th><td>Pas de processus pour les disques amovibles.</td><td>Oui : les pools de disques sont remplis, vérifiés et reconnus à leur retour ; les fichiers situés sur un disque absent demandent ce disque.</td></tr>

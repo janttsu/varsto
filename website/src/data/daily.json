@@ -45,7 +45,7 @@
   "known_gaps": [
     {
       "id": "unsigned",
-      "text": "The builds carry no release signature and no Apple or Microsoft code signing. The checksum list is signed with the separate daily key (checked by varsto update --daily), which shows that a build came from the project's CI, not that it has been tested."
+      "text": "The builds carry no release signature and no Apple or Microsoft code signing. The checksum list is signed twice with the separate daily key, Ed25519 and SLH-DSA (varsto update --daily requires both), which shows that a build came from the project's CI, not that it has been tested."
     },
     {
       "id": "os-warnings",
@@ -65,7 +65,7 @@
     },
     {
       "id": "format3",
-      "text": "These builds write storage format 3. A vault made by 0.0.1-alpha.15 or earlier is refused and must be recreated (varsto reset --yes, varsto init, sync the files again); there is no upgrade. A device that joins holds no folder until an owner approves its request."
+      "text": "These builds write records format 4 (storage layout 3: ML-DSA-87 + Ed25519 signatures, ML-KEM-1024 + X25519 key exchange). A vault made by 0.0.1-alpha.17 or earlier is refused: create a new vault (varsto reset --yes, varsto init, add the folders again; the files in your storages are untouched); there is no upgrade. A device that joins holds no folder until an owner approves its request."
     },
     {
       "id": "windows-ios-previous",
