@@ -4,6 +4,10 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Rendezvous hardening (`rendezvous-hardening`, 2026-12-10)
+
+Server only, protocol 3, no `VERSION` change. `http.rs`: `StreamState` keeps the open answers per address (`by_key`) and per IPv4 /24 or IPv6 /48 (`by_group`, the id is `registry::Source` level 1; `group_of`) as `Holders` (ids by age plus a `(count, holder)` set), and per group its addresses by count (`addrs_of_group`), all updated in `hold`/`close` only. `make_way` calls `preempt` when the total (`lookup_streams_max`) is full: the oldest answer of the largest group goes when the asker's group plus one is still smaller, else the oldest of the largest address in the asker's own group, no fair time, still within `GIVE_WAY_MAX`; the bytes limit is unchanged (oldest with fair time). `registry.rs`: peer and pairing slots are counted per `Source` group (`peer_groups`, in `attach`/`detach`, `charged` = `max(len, PEER_FLOOR)`), shares `PEER_GROUP_SHARE` (80/160/320 MiB); a rewrite that does not fit the new address stays charged to its old `src` if it does not grow, growth needs room. `selftest::post_from` sends `X-Forwarded-For` (the load test gives each tag its own /24). Measured blob of `publish_peer_at` with a real engine: 70 448 bytes with 2 or 18 addresses listed (padding class). Remaining limits: `docs/rendezvous.md` memory section, items (1)-(3).
+
 ## Format labels (`chore/format-labels`, 2026-12-08)
 
 Two numbers, not one: `varsto_core::FORMAT_VERSION` (3) is the storage layout (`"format_version"` in `vault.json` and `vault/meta.json`, part of the AAD in `crypto.rs`); `varsto_core::record::FORMAT` (4) is the signed record format (ML-DSA-87 + Ed25519, ML-KEM-1024 + X25519). `varsto status` now prints `storage layout 3 records format 4` (`status_head` in `main.rs`). Do not change `FORMAT_VERSION` to make the labels match: that is a breaking change of every vault. A format-3 record vault is refused with "storage format 3, not 4". Explained in `docs/spec/format-versions.md`, "Two numbers".

@@ -103,7 +103,10 @@ pub struct Config {
     /// that would otherwise be refused for one of the two limits above.
     pub lookup_fair_time: std::time::Duration,
     /// Lookup answers on their way in all (answers without blobs, which
-    /// end at once, may be twice as many).
+    /// end at once, may be twice as many). When they are all taken, a
+    /// lookup whose IPv4 /24 or IPv6 /48 (or whose address inside its own
+    /// group) would still hold fewer than the largest takes the place of
+    /// the largest one's oldest answer at once.
     pub lookup_streams_max: usize,
 }
 

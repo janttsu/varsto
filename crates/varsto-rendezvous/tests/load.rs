@@ -15,7 +15,7 @@ use tokio_tungstenite::tungstenite::Message;
 use varsto_rendezvous::proto::{
     self, Health, Hex, Kind, Lookup, LookupAnswer, PutSlot, ToClient, ToServer,
 };
-use varsto_rendezvous::selftest::{http, post, recv_binary, relay_open, Ctl};
+use varsto_rendezvous::selftest::{http, post, post_from, recv_binary, relay_open, Ctl};
 use varsto_rendezvous::Server;
 
 fn now() -> u64 {
@@ -54,7 +54,9 @@ fn id(n: u32) -> [u8; 16] {
 
 const BLOB: usize = 1024;
 
-/// Register `tags` x `per_tag` slots from 8 concurrent tasks; returns the
+/// Register `tags` x `per_tag` slots from 8 concurrent tasks, each tag's
+/// from an address of its own (the devices of one vault behind one
+/// address: the share of an address holds 1024 such slots); returns the
 /// bytes of blobs stored.
 async fn fill(addr: std::net::SocketAddr, tags: u32, per_tag: u32) -> usize {
     let mut jobs = Vec::new();
@@ -72,7 +74,10 @@ async fn fill(addr: std::net::SocketAddr, tags: u32, per_tag: u32) -> usize {
                         3600,
                         vec![(t % 251) as u8; BLOB],
                     );
-                    let (st, body) = post(addr, proto::PATH_PUT, &p).await.unwrap();
+                    let client = std::net::Ipv4Addr::new(10, (t >> 8) as u8, t as u8, 1);
+                    let (st, body) = post_from(addr, proto::PATH_PUT, &p, client.into())
+                        .await
+                        .unwrap();
                     assert_eq!(st, 200, "tag {t} slot {s}: {body}");
                     bytes += BLOB;
                 }

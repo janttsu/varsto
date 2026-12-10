@@ -94,7 +94,9 @@ pub struct SlotData {
     /// nothing else: a client chooses it.
     pub ts: u64,
     pub expires: u64,
-    /// Who wrote it last (only pooled kinds are counted against it).
+    /// The address groups the slot is counted against: who wrote it
+    /// last, or for a peer or pairing slot written again from an address
+    /// without room, where it was counted before.
     pub src: Source,
     /// When the slot first arrived, by this server's counter. A slot
     /// written again keeps it.
@@ -148,6 +150,21 @@ pub const DEFAULT_MAX_CARD_BYTES: usize = 128 * 1024 * 1024;
 pub const CARD_FLOOR: usize = 16 * 1024;
 /// An intro, a letter or a receipt counts for at least this much.
 pub const LETTER_FLOOR: usize = 4 * 1024;
+
+/// A peer or pairing slot counts for at least this much against the share
+/// of its address groups. A real peer record is one padded size class:
+/// its blob is 70 448 bytes (format-3 record padded to 64 KiB of body,
+/// sealed for the rendezvous), whatever addresses it lists, so every
+/// honest device counts the same and a refresh never grows.
+pub const PEER_FLOOR: usize = 80 * 1024;
+
+/// Counted bytes of peer and pairing slots one address group may write,
+/// by size of group ([`Source`]): an address (IPv6 /64) 1024 devices,
+/// an IPv4 /24 or IPv6 /48 twice that, an IPv6 /32 four times. A share
+/// holds 640 full blobs (128 KiB), ten full tags: the 16 full tags that
+/// fill the bytes lookup answers may hold need at least two groups.
+pub const PEER_GROUP_SHARE: [usize; LEVELS] =
+    [1024 * PEER_FLOOR, 2048 * PEER_FLOOR, 4096 * PEER_FLOOR];
 
 /// The limits of one pool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,6 +287,9 @@ pub struct Registry {
     max_slots_total: usize,
     bytes_total: usize,
     max_bytes_total: usize,
+    /// Counted bytes of peer and pairing slots per address group, by
+    /// size of group (the group a slot is charged to: `SlotData.src`).
+    peer_groups: [HashMap<u64, usize>; LEVELS],
     pools: [PoolState; 2],
 }
 
@@ -306,6 +326,7 @@ impl Registry {
             max_slots_total,
             bytes_total: 0,
             max_bytes_total,
+            peer_groups: Default::default(),
             pools: [
                 PoolState::new(PoolLimits::for_cap(
                     DEFAULT_MAX_CARD_BYTES,
@@ -362,6 +383,11 @@ impl Registry {
             None => {
                 self.slots_total += 1;
                 self.bytes_total += data.blob.len();
+                for (level, id) in data.src.groups.iter().copied().enumerate() {
+                    if id != 0 {
+                        *self.peer_groups[level].entry(id).or_default() += data.charged;
+                    }
+                }
             }
         }
         self.by_arrival.insert(data.arrival, (key, slot));
@@ -387,6 +413,17 @@ impl Registry {
             None => {
                 self.slots_total -= 1;
                 self.bytes_total -= s.blob.len();
+                for (level, id) in s.src.groups.iter().copied().enumerate() {
+                    if id == 0 {
+                        continue;
+                    }
+                    if let Some(b) = self.peer_groups[level].get_mut(&id) {
+                        *b -= s.charged;
+                        if *b == 0 {
+                            self.peer_groups[level].remove(&id);
+                        }
+                    }
+                }
             }
         }
         Some(s)
@@ -563,6 +600,26 @@ impl Registry {
             {
                 return Err(ErrorCode::Unavailable);
             }
+            // Each address group writes up to its share. A slot written
+            // again by its owner is charged where it was when the new
+            // address has no room (a device that roamed keeps its slot);
+            // only growth past what it was charged needs room.
+            let charged = blob_len.max(PEER_FLOOR);
+            let old = self
+                .tags
+                .get(&key)
+                .and_then(|t| t.slots.get(&slot))
+                .map(|s| (s.src, s.charged));
+            let src = if self.peer_share_fits(src, charged, old) {
+                src
+            } else {
+                match old {
+                    Some((was, c)) if charged <= c || self.peer_share_fits(was, charged, old) => {
+                        was
+                    }
+                    _ => return Err(ErrorCode::Full),
+                }
+            };
             let arrival = match self.detach(&key, &slot) {
                 Some(old) => old.arrival,
                 None => self.arrival(),
@@ -577,7 +634,7 @@ impl Registry {
                     expires,
                     src,
                     arrival,
-                    charged: blob_len,
+                    charged,
                 },
             );
             return Ok(PutAnswer { expires, created });
@@ -631,6 +688,29 @@ impl Registry {
             },
         );
         Ok(PutAnswer { expires, created })
+    }
+
+    /// Whether every group of `src` has room for a peer or pairing slot
+    /// that counts `charged`, when the slot written over (`old`: where it
+    /// is charged, and how much) no longer counts.
+    fn peer_share_fits(&self, src: Source, charged: usize, old: Option<(Source, usize)>) -> bool {
+        src.groups.iter().copied().enumerate().all(|(level, id)| {
+            if id == 0 {
+                return true;
+            }
+            let mut held = self.peer_groups[level].get(&id).copied().unwrap_or(0);
+            if let Some((was, c)) = old {
+                if was.groups[level] == id {
+                    held -= c;
+                }
+            }
+            held + charged <= PEER_GROUP_SHARE[level]
+        })
+    }
+
+    /// Counted bytes of peer and pairing slots an address group holds.
+    pub fn peer_group_bytes(&self, level: usize, id: u64) -> usize {
+        self.peer_groups[level].get(&id).copied().unwrap_or(0)
     }
 
     fn arrival(&mut self) -> u64 {
@@ -764,6 +844,7 @@ impl Registry {
         // What every owner and every address group holds, from the slots.
         let mut owners: [HashMap<[u8; 32], (usize, usize)>; 2] = Default::default();
         let mut groups: [[HashMap<u64, (usize, usize)>; LEVELS]; 2] = Default::default();
+        let mut peer_groups: [HashMap<u64, usize>; LEVELS] = Default::default();
         for (k, t) in &self.tags {
             assert!(!t.slots.is_empty(), "an empty tag is kept");
             for s in t.slots.values() {
@@ -784,11 +865,18 @@ impl Registry {
                     None => {
                         slots += 1;
                         bytes += s.blob.len();
+                        assert_eq!(s.charged, s.blob.len().max(PEER_FLOOR));
+                        for (level, id) in s.src.groups.iter().enumerate() {
+                            if *id != 0 {
+                                *peer_groups[level].entry(*id).or_default() += s.charged;
+                            }
+                        }
                     }
                 }
             }
         }
         assert_eq!((slots, bytes), (self.slots_total, self.bytes_total));
+        assert_eq!(peer_groups, self.peer_groups, "peer bytes of each group");
         for (i, ps) in self.pools.iter().enumerate() {
             assert_eq!((pool_bytes[i], pool_slots[i]), (ps.bytes, ps.slots));
             let held = |m: &HashMap<_, Holder>| -> HashMap<_, (usize, usize)> {
@@ -2114,6 +2202,144 @@ mod tests {
         for i in 0..10u32 {
             assert_eq!(held(&r, &keyn(i)), 1);
         }
+        r.check_counts();
+    }
+
+    // ---- peer and pairing slots: the share of an address group
+
+    fn peer_put(tag: u8, slot: u16, ts: u64, len: usize) -> PutSlot {
+        let mut sl = [0u8; 16];
+        sl[..2].copy_from_slice(&slot.to_be_bytes());
+        PutSlot::sign(Kind::Peer, [tag; 16], sl, &key(1), ts, 3600, vec![7; len])
+    }
+
+    /// The blob of a real peer record (`publish_peer_at`): one padded
+    /// size class, whatever the record lists.
+    const REAL_PEER_BLOB: usize = 70_448;
+
+    #[test]
+    fn one_address_cannot_write_sixteen_full_tags() {
+        let mut r = Registry::new(200_000, 512 << 20);
+        let a = Source::of("192.0.2.1".parse().unwrap());
+        let mut written = 0;
+        let mut refused_at = None;
+        'tags: for tag in 0..16u8 {
+            for slot in 0..crate::proto::MAX_SLOTS_PER_TAG as u16 {
+                match r.put_from(&peer_put(tag, slot, NOW, crate::proto::MAX_BLOB), NOW, a) {
+                    Ok(_) => written += 1,
+                    Err(e) => {
+                        assert_eq!(e, ErrorCode::Full);
+                        refused_at = Some(tag);
+                        break 'tags;
+                    }
+                }
+            }
+        }
+        // Ten full tags, not sixteen.
+        assert_eq!(written, PEER_GROUP_SHARE[0] / crate::proto::MAX_BLOB);
+        assert_eq!(written, 640);
+        assert!(r.peer_group_bytes(0, a.groups[0]) <= PEER_GROUP_SHARE[0]);
+        // Another address still writes the same tag, and so does one of
+        // the same /24 (its share is larger).
+        let tag = refused_at.unwrap();
+        let b = Source::of("203.0.113.7".parse().unwrap());
+        r.put_from(&peer_put(tag, 1000, NOW, crate::proto::MAX_BLOB), NOW, b)
+            .unwrap();
+        let near = Source::of("192.0.2.2".parse().unwrap());
+        r.put_from(&peer_put(tag, 1001, NOW, crate::proto::MAX_BLOB), NOW, near)
+            .unwrap();
+        // Nothing of the first address was taken out for them.
+        assert_eq!(r.counts().slots, written + 2);
+        r.check_counts();
+    }
+
+    #[test]
+    fn a_thousand_real_devices_fit_behind_one_address_and_refresh_at_the_share() {
+        let mut r = Registry::new(200_000, 512 << 20);
+        let a = Source::of("198.51.100.20".parse().unwrap());
+        // 1024 devices with real records behind one address, in 16 vaults.
+        for d in 0..1024u16 {
+            r.put_from(&peer_put((d / 64) as u8, d, NOW, REAL_PEER_BLOB), NOW, a)
+                .unwrap();
+        }
+        assert_eq!(r.peer_group_bytes(0, a.groups[0]), PEER_GROUP_SHARE[0]);
+        // The address is at its share: one more device is refused...
+        assert_eq!(
+            r.put_from(&peer_put(16, 0, NOW, REAL_PEER_BLOB), NOW, a),
+            Err(ErrorCode::Full)
+        );
+        // ...but every device there writes its own slot again (the 6 h
+        // refresh), and a record that shrinks too.
+        for d in [0u16, 500, 1023] {
+            r.put_from(
+                &peer_put((d / 64) as u8, d, NOW + 1, REAL_PEER_BLOB),
+                NOW + 1,
+                a,
+            )
+            .unwrap();
+        }
+        r.put_from(&peer_put(0, 1, NOW + 1, 100), NOW + 1, a)
+            .unwrap();
+        // A device that roamed here from elsewhere writes its slot again
+        // too; it stays counted where it was, so the full address does
+        // not grow past its share.
+        let c = Source::of("203.0.113.50".parse().unwrap());
+        r.put_from(&peer_put(20, 0, NOW, REAL_PEER_BLOB), NOW, c)
+            .unwrap();
+        r.put_from(&peer_put(20, 0, NOW + 2, REAL_PEER_BLOB), NOW + 2, a)
+            .unwrap();
+        assert_eq!(r.peer_group_bytes(0, a.groups[0]), PEER_GROUP_SHARE[0]);
+        assert_eq!(r.peer_group_bytes(0, c.groups[0]), PEER_FLOOR);
+        // Back where there is room, it is counted there again.
+        let d = Source::of("203.0.113.51".parse().unwrap());
+        r.put_from(&peer_put(20, 0, NOW + 3, REAL_PEER_BLOB), NOW + 3, d)
+            .unwrap();
+        assert_eq!(r.peer_group_bytes(0, c.groups[0]), 0);
+        assert_eq!(r.peer_group_bytes(0, d.groups[0]), PEER_FLOOR);
+        r.check_counts();
+    }
+
+    #[test]
+    fn a_slot_written_again_grows_only_into_room() {
+        let mut r = Registry::new(200_000, 512 << 20);
+        let a = Source::of("192.0.2.9".parse().unwrap());
+        // Small slots up to the share: each counts the floor.
+        for d in 0..1024u16 {
+            r.put_from(&peer_put((d / 64) as u8, d, NOW, 10), NOW, a)
+                .unwrap();
+        }
+        assert_eq!(r.peer_group_bytes(0, a.groups[0]), PEER_GROUP_SHARE[0]);
+        // Up to the floor a slot may grow; past it there is no room...
+        r.put_from(&peer_put(0, 0, NOW + 1, PEER_FLOOR), NOW + 1, a)
+            .unwrap();
+        assert_eq!(
+            r.put_from(&peer_put(0, 0, NOW + 2, crate::proto::MAX_BLOB), NOW + 2, a),
+            Err(ErrorCode::Full)
+        );
+        // ...nor from another full address it roams to (the growth would
+        // land where it is counted).
+        let b = Source::of("203.0.113.90".parse().unwrap());
+        for d in 0..1024u16 {
+            r.put_from(&peer_put(40 + (d / 64) as u8, d, NOW, 10), NOW, b)
+                .unwrap();
+        }
+        assert_eq!(
+            r.put_from(&peer_put(0, 0, NOW + 3, crate::proto::MAX_BLOB), NOW + 3, b),
+            Err(ErrorCode::Full)
+        );
+        // From an address with room it grows, counted there.
+        let c = Source::of("203.0.114.1".parse().unwrap());
+        r.put_from(&peer_put(0, 0, NOW + 4, crate::proto::MAX_BLOB), NOW + 4, c)
+            .unwrap();
+        assert_eq!(r.peer_group_bytes(0, c.groups[0]), crate::proto::MAX_BLOB);
+        assert_eq!(
+            r.peer_group_bytes(0, a.groups[0]),
+            PEER_GROUP_SHARE[0] - PEER_FLOOR
+        );
+        // A slot that expires or is deleted gives its share back.
+        r.expire(NOW + 3601 + 4);
+        assert_eq!(r.peer_group_bytes(0, a.groups[0]), 0);
+        assert_eq!(r.peer_group_bytes(0, c.groups[0]), 0);
         r.check_counts();
     }
 }
