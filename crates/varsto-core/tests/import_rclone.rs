@@ -118,6 +118,12 @@ fn open(lab: &Lab, spec: &str, hash: Option<&str>) -> RcloneSource {
 /// One test: rclone settings live in process environment variables.
 #[test]
 fn cloud_import_through_rclone() {
+    // The test needs Case.txt and case.txt side by side; the default macOS
+    // file system is case-insensitive and holds only one of them.
+    if cfg!(target_os = "macos") {
+        eprintln!("case-insensitive file system; skipped");
+        return;
+    }
     let Some(rclone) = rclone_path() else {
         eprintln!("rclone not installed; skipped");
         return;
