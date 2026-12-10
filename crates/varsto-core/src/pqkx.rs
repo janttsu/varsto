@@ -617,4 +617,93 @@ mod tests {
             );
         }
     }
+    /// Real-network check of [`https_provider`] against the public endpoints
+    /// of common S3 providers and of Varsto's own hosts. Needs internet, so
+    /// it is ignored by default; run with
+    /// `cargo test -p varsto-core --lib pqkx::tests::real_endpoints -- --ignored --nocapture`.
+    /// Only a TLS handshake and one unauthenticated `HEAD /` (any HTTP answer,
+    /// also 403, proves the handshake); no credentials or user data are sent.
+    /// Prints one line per host with the negotiated group; fails if a
+    /// handshake fails. Extra hosts: `VARSTO_TLS_HOSTS=a.example,b.example`.
+    /// Cloudflare R2 is not in the default list: it aborts the handshake for an
+    /// account id that does not exist (OpenSSL too), so a probe needs a real
+    /// `<account>.r2.cloudflarestorage.com` host passed through that variable.
+    #[test]
+    #[ignore = "needs internet"]
+    fn real_endpoints() {
+        use std::io::{Read, Write};
+        let mut hosts: Vec<String> = [
+            "s3.amazonaws.com",
+            "s3.eu-north-1.amazonaws.com",
+            "s3.us-west-004.backblazeb2.com",
+            "s3.wasabisys.com",
+            "s3.fr-par.scw.cloud",
+            "fsn1.your-objectstorage.com",
+            "fra1.digitaloceanspaces.com",
+            "play.min.io",
+            "github.com",
+            "varsto.net",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if let Ok(extra) = std::env::var("VARSTO_TLS_HOSTS") {
+            hosts.extend(extra.split(',').filter(|h| !h.is_empty()).map(String::from));
+        }
+        let roots = rustls::RootCertStore {
+            roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+        };
+        let cfg = Arc::new(
+            ClientConfig::builder_with_provider(https_provider())
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_root_certificates(roots)
+                .with_no_client_auth(),
+        );
+        let mut failed = Vec::new();
+        for host in &hosts {
+            let res = (|| -> Result<(NamedGroup, String), String> {
+                use std::net::ToSocketAddrs;
+                let addr = (host.as_str(), 443)
+                    .to_socket_addrs()
+                    .map_err(|e| format!("dns: {e}"))?
+                    .next()
+                    .ok_or("dns: no address")?;
+                let mut sock =
+                    std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(15))
+                        .map_err(|e| format!("connect: {e}"))?;
+                let t = Some(std::time::Duration::from_secs(15));
+                sock.set_read_timeout(t).unwrap();
+                sock.set_write_timeout(t).unwrap();
+                let mut conn = ClientConnection::new(cfg.clone(), host.clone().try_into().unwrap())
+                    .map_err(|e| e.to_string())?;
+                let mut tls = rustls::Stream::new(&mut conn, &mut sock);
+                tls.write_all(
+                    format!("HEAD / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n")
+                        .as_bytes(),
+                )
+                .map_err(|e| format!("tls: {e}"))?;
+                let mut head = [0u8; 64];
+                let n = tls.read(&mut head).unwrap_or(0);
+                let status = String::from_utf8_lossy(&head[..n])
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                let g = conn
+                    .negotiated_key_exchange_group()
+                    .ok_or("no group negotiated")?
+                    .name();
+                Ok((g, status))
+            })();
+            match res {
+                Ok((g, status)) => println!("{host}: OK group={g:?} http=\"{status}\""),
+                Err(e) => {
+                    println!("{host}: FAIL {e}");
+                    failed.push(host.clone());
+                }
+            }
+        }
+        assert!(failed.is_empty(), "handshake failed: {failed:?}");
+    }
 }
