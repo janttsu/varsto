@@ -1,6 +1,6 @@
 # Varsto Individual Contributor Licence Agreement
 
-> **Please note:** this agreement was written by the Varsto project, not by a lawyer. It has not been reviewed by one yet and may be revised. A revision applies to contributions made after it is published.
+> **Please note:** this agreement was written by the Varsto project, not by a lawyer. It may be revised. A revision applies to contributions made after it is published.
 
 Thank you for contributing to Varsto. This agreement says what you allow the project to do with your contribution. It is a licence, **not** a transfer of copyright: you keep the copyright in what you write.
 
