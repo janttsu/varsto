@@ -182,7 +182,7 @@ fn rclone_import_keeps_names_and_stages_on_the_folder_disk() {
         return;
     };
     let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path().to_path_buf();
+    let root = tmp.path().canonicalize().unwrap();
     let conf = root.join("rclone.conf");
     fs::write(&conf, "[src]\ntype = local\n").unwrap();
     // An rclone that writes down where it copies to.
