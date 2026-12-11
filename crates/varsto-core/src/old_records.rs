@@ -70,10 +70,16 @@ fn first_record(dir: &Path) -> Option<Vec<u8>> {
 /// than this build's, read from what this device wrote itself: its own
 /// ledger batches, else its ledger view, else the length of its own public
 /// key in `devices.json`. `None` for a current vault, a directory without a
-/// vault, or nothing to tell by. Reads only; never asks for the passphrase.
+/// vault, a vault of another storage layout (`format_version` other than
+/// [`crate::FORMAT_VERSION`]: 0.0.1-alpha.15 and earlier, refused with
+/// [`crate::format_mismatch`] instead), or nothing to tell by. Reads only;
+/// never asks for the passphrase.
 pub fn home_records_format(home: &Path) -> Option<u16> {
     let vault: serde_json::Value =
         serde_json::from_slice(&fs::read(home.join("vault.json")).ok()?).ok()?;
+    if vault.get("format_version")?.as_u64()? != u64::from(crate::FORMAT_VERSION) {
+        return None;
+    }
     let device = vault.get("device_id")?.as_str()?.to_string();
     let older = |f: u16| (f < FORMAT).then_some(f);
     let ledger = home.join("ledger");

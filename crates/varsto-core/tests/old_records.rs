@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use varsto_core::old_records::{home_records_format, old_records_message};
+use varsto_core::old_records::{home_records_format, old_records_message, refuse_old_home};
 use varsto_core::storage::StorageSpec;
 use varsto_core::Engine;
 
@@ -170,6 +170,48 @@ fn each_marker_alone_is_enough() {
 
     // No vault at all: nothing to say.
     assert_eq!(home_records_format(&tmp.path().join("none")), None);
+}
+
+#[test]
+fn an_alpha15_vault_gets_the_storage_format_message() {
+    // A device directory of 0.0.1-alpha.15: storage layout 2 in vault.json,
+    // ledger batches as `.json` files, and a device key of the ML-DSA-65
+    // size, which alone would look like records format 3.
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    drop(Engine::init(&home, "laptop", PASS).unwrap());
+    let vault_path = home.join("vault.json");
+    let mut vault: serde_json::Value =
+        serde_json::from_slice(&fs::read(&vault_path).unwrap()).unwrap();
+    vault["format_version"] = 2.into();
+    fs::write(&vault_path, serde_json::to_vec(&vault).unwrap()).unwrap();
+    let ledger = home.join("ledger");
+    let own = ledger.join(vault["device_id"].as_str().unwrap());
+    fs::remove_dir_all(&ledger).unwrap();
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("00000001.json"), b"{}").unwrap();
+    device_key_to_format3(&home);
+
+    assert_eq!(home_records_format(&home), None);
+    refuse_old_home(&home).unwrap();
+    let err = format!(
+        "{:#}",
+        Engine::open(&home, PASS)
+            .err()
+            .expect("an alpha.15 vault must be refused")
+    );
+    assert_eq!(err, varsto_core::format_mismatch(2));
+    for part in [
+        "storage format 2",
+        "does not read",
+        "0.0.1-alpha.15 wrote format 2",
+        "Recreate the vault",
+        "varsto reset --yes",
+        "varsto init",
+    ] {
+        assert!(err.contains(part), "{part}: {err}");
+    }
+    assert!(!err.contains("records format"), "{err}");
 }
 
 #[test]
