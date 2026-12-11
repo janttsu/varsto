@@ -10,6 +10,11 @@
 //!   of the membership), then its hot metadata storages (opened on the
 //!   first request, not per snapshot). So two devices that both reach no
 //!   storage still exchange their records.
+//! - A storage this device knows to be away (down in this run, resting
+//!   after failures, no network: the engine's `Health`) is not asked: the
+//!   answer comes from this device's own copies at once. A storage that
+//!   fails while answering a peer is noted there too, so only the first
+//!   request waits for a dead storage, not every list of a sync.
 //! - Asking: `PeerRecords` is a read-only `Storage` over one peer at a
 //!   time (the one that answered last first). A record this device holds
 //!   itself (its mirror, the records it kept) is not asked for again: a
@@ -28,7 +33,10 @@ pub(super) struct StorageRecords {
     local: Vec<crate::storage::LocalDirStorage>,
     specs: Vec<(StorageSpec, crate::storage::OpenOptions)>,
     secrets: Vec<(String, zeroize::Zeroizing<String>)>,
+    /// The storages, each seen through the engine's health layer.
     opened: OnceLock<Vec<Box<dyn Storage>>>,
+    /// The engine's storage health (shared): which storages are away.
+    health: super::health::Health,
     /// The full devices of the vault: the only ones answered.
     readers: BTreeSet<DeviceId>,
 }
@@ -45,7 +53,10 @@ impl StorageRecords {
             self.specs
                 .iter()
                 .filter_map(|(spec, o)| match spec.open_with_options(&lookup, o) {
-                    Ok(s) => Some(s),
+                    Ok(s) => Some(Box::new(super::health::HealthStorage::new(
+                        s,
+                        self.health.clone(),
+                    )) as Box<dyn Storage>),
                     Err(e) => {
                         log::debug!(storage = spec.name(); "not opened for peers: {e:#}");
                         None
@@ -53,6 +64,14 @@ impl StorageRecords {
                 })
                 .collect()
         })
+    }
+
+    /// The storages to ask now: those not known to be away. A storage that
+    /// fails is noted by the health layer and left out of the next request.
+    fn reachable(&self) -> impl Iterator<Item = &Box<dyn Storage>> {
+        self.storages()
+            .iter()
+            .filter(|s| !self.health.away(s.name()))
     }
 }
 
@@ -67,7 +86,7 @@ impl records::RecordSource for StorageRecords {
                 out.extend(names);
             }
         }
-        for s in self.storages() {
+        for s in self.reachable() {
             match s.list(prefix) {
                 Ok(names) => {
                     answered = true;
@@ -93,7 +112,7 @@ impl records::RecordSource for StorageRecords {
         }
         let mut answered = false;
         let mut last = None;
-        for s in self.storages() {
+        for s in self.reachable() {
             match s.get_bounded(name, crate::record::MAX_PART_READ) {
                 Ok(Some(b)) => return Ok(Some(b)),
                 Ok(None) => answered = true,
@@ -278,6 +297,7 @@ impl Engine {
             specs,
             secrets,
             opened: OnceLock::new(),
+            health: self.health.clone(),
             readers,
         }))
     }
@@ -312,5 +332,151 @@ impl Engine {
             chosen: Mutex::new(None),
             lists: Mutex::new(HashMap::new()),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::p2p::v3::records::RecordSource;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+    /// A storage behind a link that may be black-holed: while `up` is
+    /// false every call fails with a network error (at once here; a real
+    /// one waits for its timeout first). Every call is counted.
+    struct Link {
+        up: Arc<AtomicBool>,
+        calls: Arc<AtomicU64>,
+    }
+
+    impl Link {
+        fn call<T>(&self, v: T) -> Result<T> {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            if self.up.load(Ordering::Relaxed) {
+                Ok(v)
+            } else {
+                Err(crate::storage::network_unavailable(
+                    "GET s3",
+                    "timed out (simulated)",
+                ))
+            }
+        }
+    }
+
+    impl Storage for Link {
+        fn name(&self) -> &str {
+            "s3"
+        }
+        fn put_if_absent(&self, _: &str, _: &[u8]) -> Result<bool> {
+            self.call(true)
+        }
+        fn get(&self, _: &str) -> Result<Option<Vec<u8>>> {
+            self.call(None)
+        }
+        fn exists(&self, _: &str) -> Result<bool> {
+            self.call(false)
+        }
+        fn list(&self, _: &str) -> Result<Vec<String>> {
+            self.call(Vec::new())
+        }
+        fn delete(&self, _: &str) -> Result<()> {
+            self.call(())
+        }
+    }
+
+    const DEV: &str = "vault/devices/00112233445566778899aabbccddeeff/";
+
+    fn rec(seq: u64) -> String {
+        format!("{DEV}{seq:016}-0000.rec")
+    }
+
+    struct Fixture {
+        _dir: tempfile::TempDir,
+        health: super::super::health::Health,
+        up: Arc<AtomicBool>,
+        calls: Arc<AtomicU64>,
+        source: StorageRecords,
+    }
+
+    /// A device whose own copy holds record 1 and whose one storage is
+    /// black-holed.
+    fn fixture() -> Fixture {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("state")).unwrap();
+        let health = super::super::health::Health::new(dir.path());
+        let mirror =
+            crate::storage::LocalDirStorage::new("mirror".into(), dir.path().join("mirror"))
+                .unwrap();
+        mirror.put_if_absent(&rec(1), b"one").unwrap();
+        let up = Arc::new(AtomicBool::new(false));
+        let calls = Arc::new(AtomicU64::new(0));
+        let link: Box<dyn Storage> = Box::new(Link {
+            up: up.clone(),
+            calls: calls.clone(),
+        });
+        let source = StorageRecords {
+            local: vec![mirror],
+            specs: Vec::new(),
+            secrets: Vec::new(),
+            opened: OnceLock::from(vec![Box::new(super::super::health::HealthStorage::new(
+                link,
+                health.clone(),
+            )) as Box<dyn Storage>]),
+            health: health.clone(),
+            readers: BTreeSet::new(),
+        };
+        Fixture {
+            _dir: dir,
+            health,
+            up,
+            calls,
+            source,
+        }
+    }
+
+    /// With the WAN black-holed, a peer's sync asks for many lists in a
+    /// row. Only the first may wait for the dead storage: the others are
+    /// answered from this device's own copy without asking it again (each
+    /// used to wait for the storage's timeout).
+    #[test]
+    fn a_dead_storage_is_asked_once_not_per_peer_request() {
+        let f = fixture();
+        assert_eq!(f.source.list("vault/").unwrap(), vec![rec(1)]);
+        assert_eq!(f.calls.load(Ordering::Relaxed), 1);
+        for _ in 0..15 {
+            assert_eq!(f.source.list("vault/devices/").unwrap(), vec![rec(1)]);
+            assert_eq!(f.source.get(&rec(1)).unwrap().unwrap(), b"one");
+            // Not in the own copy and no storage answers: "no storage
+            // answers" (503), the asker tries another peer.
+            assert!(f.source.get(&rec(2)).is_err());
+        }
+        assert_eq!(
+            f.calls.load(Ordering::Relaxed),
+            1,
+            "the dead storage was asked again"
+        );
+        // Between runs (the run's marks are gone) it still rests.
+        f.health.end_run();
+        f.source.list("vault/").unwrap();
+        assert_eq!(f.calls.load(Ordering::Relaxed), 1);
+
+        // It answers again and the rest ends ("Retry"): asked again.
+        f.up.store(true, Ordering::Relaxed);
+        f.health.clear();
+        assert_eq!(f.source.list("vault/").unwrap(), vec![rec(1)]);
+        assert_eq!(f.source.get(&rec(2)).unwrap(), None);
+        assert_eq!(f.calls.load(Ordering::Relaxed), 3);
+    }
+
+    /// A storage the device's own sync found down is not asked at all for
+    /// a peer.
+    #[test]
+    fn a_storage_the_sync_found_down_is_not_asked_for_a_peer() {
+        let f = fixture();
+        let e = crate::storage::network_unavailable("GET s3", "timed out");
+        assert!(f.health.failed("s3", &e));
+        assert_eq!(f.source.list("vault/").unwrap(), vec![rec(1)]);
+        assert!(f.source.get(&rec(2)).is_err());
+        assert_eq!(f.calls.load(Ordering::Relaxed), 0);
     }
 }

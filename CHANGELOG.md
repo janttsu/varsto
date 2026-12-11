@@ -16,6 +16,10 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Fixed
+
+- Sync over the LAN while no storage can be reached: a device that hands its records to a peer (`/p2p/records/list/`, `/p2p/records/get/`) no longer asks a storage it already knows to be down or resting, and a storage that fails while it answers a peer is marked down for the following requests. Before, each of the peer's list requests waited for the dead storage's timeout (about 20 s each) before the device answered from its own copy, so a two-device sync with the WAN cut took minutes.
+
 ## [0.0.1-alpha.18] - 2026-12-12
 
 ### Breaking

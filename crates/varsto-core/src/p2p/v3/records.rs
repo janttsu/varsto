@@ -20,7 +20,9 @@
 //! device's own copy of the membership is always read beside it, so a peer
 //! can add records but cannot take one away. The answering device serves
 //! only what its storages hold, which every device of the vault may read
-//! there anyway, and answers 503 while none of its storages answers.
+//! there anyway, and answers 503 while none of its storages answers. A
+//! storage it knows to be away is not asked: the answer comes from its own
+//! copies at once, not after the storage's timeout.
 
 use crate::record::RecordName;
 use anyhow::Result;
