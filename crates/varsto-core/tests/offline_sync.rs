@@ -179,6 +179,11 @@ fn changes_move_between_devices_with_every_storage_away() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let (mut a, mut b, key) = home_and_phone(root);
+    // The desk reads what the phone wrote while the storage answered. A
+    // device that reaches no storage serves peers only from its own copies
+    // (the records it kept, its membership mirror), not from the storage
+    // that is away.
+    a.sync(None).unwrap();
     // Each serves the other.
     let sa = common::p2p::Serving::start(&mut a);
     let sb = common::p2p::Serving::start(&mut b);

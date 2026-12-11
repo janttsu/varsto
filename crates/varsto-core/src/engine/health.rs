@@ -218,6 +218,25 @@ impl Health {
         self.lock().dead.get(storage).cloned()
     }
 
+    /// Whether `storage` is not to be asked now: down in this run, resting
+    /// after failures (also between runs, when the marks of a run are
+    /// gone), or the device has no network at all. For callers outside a
+    /// run, such as the answers to peers (`peer_records`).
+    pub(super) fn away(&self, storage: &str) -> bool {
+        if self.offline() {
+            return true;
+        }
+        let now = util::now_utc();
+        let mut inner = self.lock();
+        if inner.dead.contains_key(storage) {
+            return true;
+        }
+        self.file(&mut inner)
+            .down
+            .get(storage)
+            .is_some_and(|r| r.next_try_utc > now)
+    }
+
     /// Note a failed call of `storage`. A network error marks it down for
     /// this run (once) and makes it rest; true when it was one.
     pub(super) fn failed(&self, storage: &str, e: &anyhow::Error) -> bool {
