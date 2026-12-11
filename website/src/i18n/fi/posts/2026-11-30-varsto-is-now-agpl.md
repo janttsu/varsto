@@ -29,7 +29,7 @@ AGPL sallii hankkeen lisätä muutamanlaisia omia ehtoja (kohta 7). Varsto lisä
 - **App Store.** Applen App Storen ehdot sopivat huonosti GPL-perheen lisensseihin. Signalin vuonna 2016 antaman esimerkin mukaan Varsto antaa nimenomaisen luvan jakaa sitä App Storen kautta, kunhan kaikkia muita AGPL:n ehtoja noudatetaan, lähdekoodi mukaan lukien. Näin iOS-sovellus voidaan julkaista siellä, samoin haarat.
 - **Ei tavaramerkkioikeuksia.** Lisenssi kattaa koodin, ei nimeä eikä logoa. [Tavaramerkkikäytäntö](../../docs/trademark.html) kertoo, miten nimeä saa käyttää.
 
-Nämä ehdot on kirjoittanut hanke itse, ei lakimies. Lakimies ei ole vielä tarkistanut niitä, ja niitä voidaan vielä hioa.
+Nämä ehdot on kirjoittanut hanke itse, ei lakimies. Niitä voidaan vielä hioa.
 
 ## Osallistuminen
 
