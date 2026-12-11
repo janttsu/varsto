@@ -768,6 +768,24 @@ impl Engine {
         self.peers.as_ref().map(|p| p.wake()).unwrap_or(0)
     }
 
+    /// The path to every peer as the table in use knows it now
+    /// (`Peers::status`); `None` without a table. The status pages read
+    /// this rather than a copy taken at the end of the service's last
+    /// round: a sync run on request reaches peers over routes that copy
+    /// never saw.
+    pub fn p2p_paths_now(&self) -> Option<Vec<crate::p2p::PeerStatus>> {
+        self.peers.as_ref().map(|p| p.status())
+    }
+
+    /// The rendezvous service of the table in use, as it is now; `None`
+    /// when the table has none.
+    pub fn p2p_rendezvous_now(&self) -> Option<crate::p2p::rendezvous::RendezvousStatus> {
+        self.peers
+            .as_ref()
+            .and_then(|p| p.rendezvous())
+            .map(|r| r.status())
+    }
+
     /// Blocks of files pulls wrote since the last snapshot (tests).
     #[doc(hidden)]
     pub fn fresh_pieces(&self) -> usize {

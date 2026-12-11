@@ -2394,6 +2394,20 @@ fn link_info(link: &varsto_core::qr::Link) -> Result<Value> {
 /// The rendezvous service as the pages and `varsto p2p status` show it:
 /// the configured URL (`null` = off), the default, and what the service
 /// last saw (state, observed UDP address, relayed peers).
+/// Take the peer paths and the rendezvous status from the engine's peer
+/// table as they are now. The copies in the service's state are made at
+/// the end of its own rounds and carried through a job that has the state
+/// out: after a sync run on request they still told the peers it reached
+/// over a relay meanwhile "unreachable".
+fn refresh_p2p_view(engine: &Engine, service: &mut ServiceState) {
+    if let Some(paths) = engine.p2p_paths_now() {
+        service.p2p_paths = paths;
+    }
+    if let Some(rv) = engine.p2p_rendezvous_now() {
+        service.p2p_rendezvous = rv;
+    }
+}
+
 fn rendezvous_json(
     cfg: &varsto_core::vault::P2pConfig,
     st: &varsto_core::p2p::rendezvous::RendezvousStatus,
@@ -4052,6 +4066,9 @@ fn api_unlocked(
             varsto_core::events::publish("sync.started", json!({"reason": "requested", "folder": folder}));
             let reports = engine.sync(folder.as_deref())?;
             service.record_sync(&reports);
+            // The routes this sync took are shown at once, not after the
+            // service's next round.
+            refresh_p2p_view(engine, service);
             Ok(serde_json::to_value(
                 reports
                     .into_iter()
@@ -4356,7 +4373,9 @@ fn api_unlocked(
             engine.lock_strongroom(&s(input, "folder")?)?;
             Ok(json!({"ok": true}))
         }
-        (Method::Get, "/api/p2p") => Ok(json!({
+        (Method::Get, "/api/p2p") => {
+            refresh_p2p_view(engine, service);
+            Ok(json!({
             "config": engine.p2p_config(),
             "listen": service.p2p_listen,
             "peers": service.p2p_peers,
@@ -4372,7 +4391,8 @@ fn api_unlocked(
             "cert_sha256": service.p2p_cert_sha256,
             "portmap": service.p2p_portmap,
             "portmap_text": service.p2p_portmap.describe(),
-        })),
+            }))
+        }
         (Method::Post, "/api/p2p") => {
             let mut c = engine.p2p_config();
             let was = (c.enabled, c.port, c.public_addrs.clone(), c.stun.clone());
@@ -5388,6 +5408,55 @@ mod tests {
         assert_eq!(of("camera").mode, varsto_core::vault::FolderMode::SendOnly);
         assert!(!of("notes").selective);
         assert_eq!(of("notes").mode, varsto_core::vault::FolderMode::Normal);
+    }
+
+    /// `/api/p2p` shows the paths of the peer table in use, not the copy the
+    /// service took at the end of its last round: a sync run on request
+    /// (the copy travels with the state it took out) reached a peer over a
+    /// relay, and the page still said "unreachable".
+    #[test]
+    fn the_peers_page_shows_the_table_in_use() {
+        let tmp = tempfile::tempdir().unwrap();
+        let t = tmp.path();
+        let storage = StorageSpec::LocalDir {
+            name: "box".into(),
+            path: t.join("box"),
+            cold: false,
+            carrier: false,
+            place: String::new(),
+            min_free: None,
+        };
+        std::fs::create_dir_all(t.join("box")).unwrap();
+        let pass = "correct horse battery staple";
+        let (mut a, key) = Engine::init(&t.join("a"), "laptop", pass).unwrap();
+        a.add_storage(storage.clone()).unwrap();
+        a.sync(None).unwrap();
+        let mut b = Engine::join(&t.join("b"), "office", pass, &key, storage).unwrap();
+        // The laptop's peer record (no listener: nothing is dialled here).
+        a.p2p_identity().unwrap();
+        let mut body = a.peer_body(17893);
+        body.lan_addrs = vec!["127.0.0.1".parse().unwrap()];
+        body.udp_local = Vec::new();
+        a.publish_peer_body(&mut body).unwrap();
+        b.p2p_identity().unwrap();
+        b.refresh_devices().unwrap();
+        let peers = b.p2p_peers_tcp().expect("a table with the laptop");
+        b.set_peers(Some(std::sync::Arc::new(peers)));
+        let live = b.p2p_paths_now().unwrap();
+        let laptop = live.iter().find(|p| &p.device == a.device_id()).unwrap();
+        assert_eq!(laptop.path, "untried");
+
+        // The service's copy, from before the table learnt anything new.
+        let mut sb = ServiceState::default();
+        let mut stale = laptop.clone();
+        stale.path = "unreachable".into();
+        stale.tried = vec!["no route to try".into()];
+        sb.p2p_paths = vec![stale];
+        let v = api_unlocked(&mut b, &mut sb, Method::Get, "/api/p2p", "", &json!({})).unwrap();
+        let shown: Vec<varsto_core::p2p::PeerStatus> =
+            serde_json::from_value(v["paths"].clone()).unwrap();
+        assert_eq!(shown, live, "{v}");
+        assert_eq!(sb.p2p_paths, live, "the service's copy follows");
     }
 
     /// A device that joined with the vault words sees a folder's name and
