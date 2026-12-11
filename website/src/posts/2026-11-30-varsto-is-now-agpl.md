@@ -29,7 +29,7 @@ The AGPL allows a project to add a few kinds of terms of its own (section 7). Va
 - **The App Store.** Apple's App Store terms are hard to square with the GPL family. Following an example set by Signal in 2016, Varsto gives an explicit permission to ship it through the App Store, as long as everything else in the AGPL is followed, the source included. That lets the iOS app ship there, and forks too.
 - **No trademark rights.** The licence covers the code, not the name or the logo. The [trademark policy](../docs/trademark.html) says how the name may be used.
 
-These terms were written by the project, not by a lawyer. They may still be refined.
+These terms may still be refined.
 
 ## Contributions
 
