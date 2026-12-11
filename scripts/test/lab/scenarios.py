@@ -1551,7 +1551,7 @@ def s_outage():
         # part and names the storage it could not reach; it never claims the storage got it.
         failed = isinstance(r, dict) and r.get("_failed")
         check(failed or "cloud" in storages_down("vl-laptop"),
-              f"sync claimed success with the storage down and did not name it: {str(r)[:300]}")
+              f"sync claimed success with the storage down and did not name it: {str(r)[:3000]} status={json.dumps(v("vl-laptop", "status").get("storages_down"))}")
         check(secs < 60, f"sync took {secs:.0f} s to give up on a storage that refuses connections")
     finally:
         lab.cmd_services(None)
