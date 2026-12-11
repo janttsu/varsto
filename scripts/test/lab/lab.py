@@ -376,7 +376,11 @@ def cmd_services(a):
     # there (`cargo build -p varsto-rendezvous`, copied to RENDEZVOUS_BIN).
     if RENDEZVOUS_BIN.exists():
         p = subprocess.Popen([str(RENDEZVOUS_BIN), "--listen", f"{WAN_HOST}:{RENDEZVOUS_PORT}",
-                              "--udp", f"{WAN_HOST}:{RENDEZVOUS_UDP}", "--log", "debug"],
+                              "--udp", f"{WAN_HOST}:{RENDEZVOUS_UDP}", "--log", "debug",
+                              # Every device of a home sits behind one address, and a pull through
+                              # the relay asks for a session per block: the default 60 a minute
+                              # would make the relay scenarios measure the rate limit, and more than --relay-per-tag (4) sessions at once for one vault are refused as rate_limited.
+                              "--rate-coordinate", "1200", "--relay-per-tag", "32"],
                              stdout=open(run / "rendezvous.log", "a"), stderr=subprocess.STDOUT,
                              start_new_session=True)
         pids["rendezvous"] = p.pid
