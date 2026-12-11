@@ -28,6 +28,31 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "Older vault: this version cannot open it; open Varsto",
+        &[
+            (
+                "fi",
+                "Vanhempi holvi: tämä versio ei voi avata sitä; avaa Varsto",
+            ),
+            (
+                "sv",
+                "Äldre valv: den här versionen kan inte öppna det; öppna Varsto",
+            ),
+            (
+                "de",
+                "Älterer Tresor: diese Version kann ihn nicht öffnen; Varsto öffnen",
+            ),
+            (
+                "es",
+                "Bóveda antigua: esta versión no puede abrirla; abre Varsto",
+            ),
+            (
+                "ru",
+                "Старый сейф: эта версия не может его открыть; откройте Varsto",
+            ),
+        ],
+    ),
+    (
         "Locked: open Varsto to unlock",
         &[
             ("fi", "Lukittu: avaa Varsto ja avaa lukitus"),
@@ -346,6 +371,13 @@ impl Supervisor {
             Ok(st) => {
                 if !st["has_vault"].as_bool().unwrap_or(false) {
                     return tr(lang, "Not set up yet: open Varsto").into();
+                }
+                if st["old_format"].is_string() {
+                    return tr(
+                        lang,
+                        "Older vault: this version cannot open it; open Varsto",
+                    )
+                    .into();
                 }
                 if !st["unlocked"].as_bool().unwrap_or(false) {
                     return tr(lang, "Locked: open Varsto to unlock").into();

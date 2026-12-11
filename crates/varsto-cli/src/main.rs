@@ -2312,6 +2312,9 @@ static USED: std::sync::Mutex<Option<zeroize::Zeroizing<String>>> = std::sync::M
 /// damaged local files, a fork), say so on stderr: commands that only read
 /// go on, commands that would sign stop with the same advice.
 pub(crate) fn open_engine(home: &Path) -> Result<Engine> {
+    // A vault of an older records format is refused before the passphrase
+    // is asked for (`Engine::open` refuses it too, for every other caller).
+    varsto_core::old_records::refuse_old_home(home)?;
     let e = Engine::open(home, &passphrase()?)?;
     warn_ledger(&e.ledger_health());
     Ok(e)
