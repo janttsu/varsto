@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../../../sv/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../../../sv/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../../../sv/blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Huvudmeny">
       <a href="../../../sv/features/">Funktioner</a>
       <a href="../../../sv/how-it-works/">Så fungerar det</a>
@@ -71,7 +71,7 @@
       <tbody>
       <tr><th scope="row">Var dina filer finns</th><td>I en valvmapp på din enhet, och överallt dit molnklienten du använder kopierar den mappen.</td><td>På dina egna enheter och på lagringsplatser du väljer: S3-kompatibla buckets, valfri rclone-fjärrlagring, lokala kataloger eller nätverkskataloger och pooler av flyttbara diskar.</td></tr>
       <tr><th scope="row">Konto eller central server</th><td>Inget för Cryptomator självt; molnet du har valvet i har sitt eget konto.</td><td>Inget. Det finns ingen Varsto-server; enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>På klientsidan, innan molnklienten ser filerna: AES-kryptering av innehållet, krypterade filnamn, lösenordsskyddade huvudnycklar. Moget och brett granskat.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>På klientsidan, innan molnklienten ser filerna: AES-kryptering av innehållet, krypterade filnamn, lösenordsskyddade huvudnycklar. Moget och brett granskat.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-87). Ännu inte oberoende granskad.</td></tr>
       <tr><th scope="row">Synkronisering mellan enheter</th><td>Ingen egen: molnleverantörens klient synkroniserar valvmappen.</td><td>Ja: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
       <tr><th scope="row">Vet var varje kopia finns</th><td>Nej: Cryptomator ser bara valvmappen på den här enheten.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Delning med andra</th><td>Ingen egen delningsmekanism: valvet öppnas av den som har mappen och lösenordet.</td><td>Ja: en mapp delas med en annan användare genom en förseglad nyckel, medlemmar kan tas bort och en medlem kan vara skrivskyddad.</td></tr>

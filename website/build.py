@@ -38,7 +38,7 @@ ALPHA = (
 REPO = "https://github.com/janttsu/varsto"
 # The last tagged release. Update it when tagging a release: the pages say
 # "released" with this value, while {{VERSION}} follows Cargo.toml (main).
-RELEASED_VERSION = "0.0.1-alpha.16"
+RELEASED_VERSION = "0.0.1-alpha.18"
 RELEASE_KEY = ROOT / "release-key.pub"
 # The daily channel has its own key; it signs only daily/latest/SHA256SUMS.
 DAILY_KEY = ROOT / "daily-key.pub"
@@ -787,12 +787,12 @@ DAILY_I18N = {
         "main": 'Päähaara commitissa <a data-f="commit"></a>.',
         "ci": 'CI-ajo: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Versioissa ei ole julkaisuallekirjoitusta eikä Applen tai Microsoftin koodinallekirjoitusta. Tarkistussummaluettelo on allekirjoitettu erillisellä päivittäisellä avaimella (varsto update --daily tarkistaa sen), mikä osoittaa version tulleen projektin CI:stä, ei sitä, että se olisi testattu.",
+            "unsigned": "Versioissa ei ole julkaisuallekirjoitusta eikä Applen tai Microsoftin koodinallekirjoitusta. Tarkistussummaluettelo on allekirjoitettu erillisellä päivittäisellä avaimella kahdella allekirjoituksella, Ed25519 ja SLH-DSA (varsto update --daily vaatii molemmat), mikä osoittaa version tulleen projektin CI:stä, ei sitä, että se olisi testattu.",
             "os-warnings": "macOS, Windows ja iOS varoittavat allekirjoittamattomasta ohjelmistosta; macOS:ssä avaus onnistuu hiiren oikealla painikkeella ja Avaa, Windowsissa SmartScreen pyytää vahvistusta.",
             "windows-ci-only": "Windows-asennusohjelma on savutestattu vain CI:ssä (asennus, päivitys, korjaus, vanhempaan versioon palaamisen esto, poisto), ei oikealla koneella.",
             "ios-untested": "iOS-ipa:a ei ole ajettu oikealla laitteella. Asenna se AltStorella, SideStorella tai Sideloadlyllä.",
             "ui-strings": "Osa sovelluksen käyttöliittymän teksteistä on vielä kääntämättä; ne kirjataan lokiin.",
-            "format3": "Nämä versiot kirjoittavat tallennusmuotoa 3. Version 0.0.1-alpha.15 tai sitä vanhemman tekemä holvi hylätään ja se on luotava uudelleen (varsto reset --yes, varsto init, tiedostot synkronoidaan uudelleen); päivitystä ei ole. Liittyvällä laitteella ei ole yhtään kansiota, ennen kuin omistaja hyväksyy sen pyynnön.",
+            "format3": "Nämä versiot kirjoittavat tietueiden muotoa 4 (tallennusasettelu 3: ML-DSA-87 + Ed25519 -allekirjoitukset, ML-KEM-1024 + X25519 -avaintenvaihto). Version 0.0.1-alpha.17 tai sitä vanhemman tekemä holvi hylätään: luo uusi holvi (varsto reset --yes, varsto init, lisää kansiot uudelleen; tallennustilojen tiedostoihin ei kosketa); päivitystä ei ole. Liittyvällä laitteella ei ole yhtään kansiota, ennen kuin omistaja hyväksyy sen pyynnön.",
             "windows-ios-previous": "Windows ja iOS ovat edelleen edellisestä versiosta 20261016-316c579; niitä ei rakennettu tällä kierroksella.",
             "grace-default": "Määräaika, jonka kuluttua jälkeen jäänyt tallennuspaikka hylätään (paketti E), on oletuksena 30 päivää.",
             "devices-unverified": "Kotlin-, Swift- ja Windows-kokoruutukoodia sekä parituskorjausta ei ole tarkistettu oikeilla laitteilla.",
@@ -807,12 +807,12 @@ DAILY_I18N = {
         "main": 'Huvudgrenen vid commit <a data-f="commit"></a>.',
         "ci": 'CI-körning: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Byggena har ingen releasesignatur och ingen kodsignering från Apple eller Microsoft. Kontrollsummelistan är signerad med den separata dagliga nyckeln (varsto update --daily kontrollerar den), vilket visar att ett bygge kommer från projektets CI, inte att det har testats.",
+            "unsigned": "Byggena har ingen releasesignatur och ingen kodsignering från Apple eller Microsoft. Kontrollsummelistan är signerad med den separata dagliga nyckeln med två signaturer, Ed25519 och SLH-DSA (varsto update --daily kräver båda), vilket visar att ett bygge kommer från projektets CI, inte att det har testats.",
             "os-warnings": "macOS, Windows och iOS varnar för osignerad programvara; på macOS öppnar du med högerklick och Öppna, på Windows ber SmartScreen om bekräftelse.",
             "windows-ci-only": "Windows-installationsprogrammet har bara röktestats i CI (installation, uppgradering, reparation, nekad nedgradering, avinstallation), inte på en riktig dator.",
             "ios-untested": "iOS-ipa:n har inte körts på en riktig enhet. Installera den med AltStore, SideStore eller Sideloadly.",
             "ui-strings": "Vissa texter i appens gränssnitt är ännu inte översatta; de loggas.",
-            "format3": "De här byggena skriver lagringsformat 3. Ett valv som skapats med 0.0.1-alpha.15 eller äldre avvisas och måste skapas på nytt (varsto reset --yes, varsto init, synkronisera filerna igen); det finns ingen uppgradering. En enhet som ansluter har ingen mapp förrän en ägare godkänner dess förfrågan.",
+            "format3": "De här byggena skriver postformat 4 (lagringslayout 3: signaturer med ML-DSA-87 + Ed25519, nyckelväxling med ML-KEM-1024 + X25519). Ett valv som skapats med 0.0.1-alpha.17 eller äldre avvisas: skapa ett nytt valv (varsto reset --yes, varsto init, lägg till mapparna igen; filerna i dina lagringar rörs inte); det finns ingen uppgradering. En enhet som ansluter har ingen mapp förrän en ägare godkänner dess förfrågan.",
             "windows-ios-previous": "Windows och iOS kommer fortfarande från det föregående bygget 20261016-316c579; de byggdes inte om den här omgången.",
             "grace-default": "Respitiden innan en lagringsplats som har halkat efter ges upp (paket E) är som standard 30 dagar.",
             "devices-unverified": "Kotlin-, Swift- och Windows-helskärmskoden samt parkopplingsrättningen har inte verifierats på riktiga enheter.",
@@ -827,12 +827,12 @@ DAILY_I18N = {
         "main": 'La branche principale au commit <a data-f="commit"></a>.',
         "ci": 'Exécution CI : <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Les versions n’ont ni signature de publication ni signature de code Apple ou Microsoft. La liste des sommes de contrôle est signée avec la clé quotidienne distincte (vérifiée par varsto update --daily), ce qui montre qu’une version provient de la CI du projet, pas qu’elle a été testée.",
+            "unsigned": "Les versions n’ont ni signature de publication ni signature de code Apple ou Microsoft. La liste des sommes de contrôle est signée avec la clé quotidienne distincte par deux signatures, Ed25519 et SLH-DSA (varsto update --daily exige les deux), ce qui montre qu’une version provient de la CI du projet, pas qu’elle a été testée.",
             "os-warnings": "macOS, Windows et iOS avertissent à propos des logiciels non signés ; sous macOS, ouvrez par clic droit puis Ouvrir, sous Windows SmartScreen demande une confirmation.",
             "windows-ci-only": "Le programme d’installation Windows n’a subi qu’un test de fumée en CI (installation, mise à jour, réparation, refus de rétrogradation, désinstallation), pas sur une vraie machine.",
             "ios-untested": "L’ipa iOS n’a pas été exécuté sur un vrai appareil. Installez-le avec AltStore, SideStore ou Sideloadly.",
             "ui-strings": "Certains textes de l’interface de l’application ne sont pas encore traduits ; ils sont consignés dans les journaux.",
-            "format3": "Ces versions écrivent le format de stockage 3. Un coffre créé par 0.0.1-alpha.15 ou plus ancien est refusé et doit être recréé (varsto reset --yes, varsto init, resynchroniser les fichiers) ; il n’y a pas de mise à niveau. Un appareil qui rejoint ne détient aucun dossier tant qu’un propriétaire n’a pas approuvé sa demande.",
+            "format3": "Ces versions écrivent le format 4 des enregistrements (disposition de stockage 3 : signatures ML-DSA-87 + Ed25519, échange de clés ML-KEM-1024 + X25519). Un coffre créé par 0.0.1-alpha.17 ou plus ancien est refusé : créez un nouveau coffre (varsto reset --yes, varsto init, ajoutez de nouveau les dossiers ; les fichiers de vos stockages ne sont pas touchés) ; il n’y a pas de mise à niveau. Un appareil qui rejoint ne détient aucun dossier tant qu’un propriétaire n’a pas approuvé sa demande.",
             "windows-ios-previous": "Windows et iOS viennent toujours de la version précédente 20261016-316c579 ; ils n’ont pas été reconstruits cette fois.",
             "grace-default": "Le délai de grâce avant d’abandonner un stockage en retard (paquet E) est de 30 jours par défaut.",
             "devices-unverified": "Le code plein écran Kotlin, Swift et Windows et le correctif d’appairage n’ont pas été vérifiés sur de vrais appareils.",
@@ -847,12 +847,12 @@ DAILY_I18N = {
         "main": 'Der Hauptzweig bei Commit <a data-f="commit"></a>.',
         "ci": 'CI-Lauf: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Die Builds haben keine Release-Signatur und keine Codesignatur von Apple oder Microsoft. Die Prüfsummenliste ist mit dem separaten Daily-Schlüssel signiert (varsto update --daily prüft ihn). Das zeigt, dass ein Build aus der CI des Projekts kommt, nicht dass er getestet wurde.",
+            "unsigned": "Die Builds haben keine Release-Signatur und keine Codesignatur von Apple oder Microsoft. Die Prüfsummenliste ist mit dem separaten Daily-Schlüssel doppelt signiert, mit Ed25519 und SLH-DSA (varsto update --daily verlangt beide). Das zeigt, dass ein Build aus der CI des Projekts kommt, nicht dass er getestet wurde.",
             "os-warnings": "macOS, Windows und iOS warnen vor unsignierter Software; unter macOS Rechtsklick und Öffnen, unter Windows fragt SmartScreen nach.",
             "windows-ci-only": "Das Windows-Installationsprogramm hat nur in der CI einen Smoke-Test durchlaufen (Installation, Upgrade, Reparatur, verweigerte Rückstufung, Deinstallation), nicht auf einem echten Rechner.",
             "ios-untested": "Das iOS-IPA lief nicht auf einem echten Gerät. Installiere es mit AltStore, SideStore oder Sideloadly.",
             "ui-strings": "Einige Texte der Oberfläche sind noch nicht übersetzt; sie werden protokolliert.",
-            "format3": "Diese Builds schreiben Speicherformat 3. Ein Tresor von 0.0.1-alpha.15 oder älter wird abgelehnt und muss neu angelegt werden (varsto reset --yes, varsto init, Dateien erneut synchronisieren); ein Upgrade gibt es nicht. Ein beitretendes Gerät hat keinen Ordner, bis ein Eigentümer die Anfrage annimmt.",
+            "format3": "Diese Builds schreiben das Datensatzformat 4 (Speicherlayout 3: Signaturen mit ML-DSA-87 + Ed25519, Schlüsselaustausch mit ML-KEM-1024 + X25519). Ein Tresor von 0.0.1-alpha.17 oder älter wird abgelehnt: Legen Sie einen neuen Tresor an (varsto reset --yes, varsto init, Ordner erneut hinzufügen; die Dateien in Ihren Speichern bleiben unberührt); ein Upgrade gibt es nicht. Ein beitretendes Gerät hat keinen Ordner, bis ein Eigentümer die Anfrage annimmt.",
             "windows-ios-previous": "Windows und iOS stammen noch vom vorherigen Build 20261016-316c579; sie wurden in dieser Runde nicht neu gebaut.",
             "grace-default": "Die Frist, nach der ein zurückgefallener Speicher aufgegeben wird (Paket E), ist standardmäßig 30 Tage.",
             "devices-unverified": "Der Vollbild-Code für Kotlin, Swift und Windows und die Kopplungskorrektur sind auf echten Geräten nicht geprüft.",
@@ -867,12 +867,12 @@ DAILY_I18N = {
         "main": 'La rama principal en el commit <a data-f="commit"></a>.',
         "ci": 'Ejecución de CI: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Las compilaciones no llevan firma de versión ni firma de código de Apple o Microsoft. La lista de sumas está firmada con la clave diaria aparte (la comprueba varsto update --daily), lo que muestra que una compilación sale de la CI del proyecto, no que se haya probado.",
+            "unsigned": "Las compilaciones no llevan firma de versión ni firma de código de Apple o Microsoft. La lista de sumas está firmada con la clave diaria aparte con dos firmas, Ed25519 y SLH-DSA (varsto update --daily exige ambas), lo que muestra que una compilación sale de la CI del proyecto, no que se haya probado.",
             "os-warnings": "macOS, Windows e iOS avisan del software sin firmar; en macOS, clic derecho y Abrir, y en Windows SmartScreen pide confirmación.",
             "windows-ci-only": "El instalador de Windows solo ha pasado una prueba de humo en CI (instalación, actualización, reparación, rechazo de bajar de versión, desinstalación), no en una máquina real.",
             "ios-untested": "El IPA de iOS no se ha ejecutado en un dispositivo real. Instálalo con AltStore, SideStore o Sideloadly.",
             "ui-strings": "Algunos textos de la interfaz aún no están traducidos; se anotan en el registro.",
-            "format3": "Estas compilaciones escriben el formato de almacenamiento 3. Una bóveda hecha con 0.0.1-alpha.15 o anterior se rechaza y hay que crearla de nuevo (varsto reset --yes, varsto init, sincronizar los archivos otra vez); no hay actualización. Un dispositivo que se une no tiene ninguna carpeta hasta que un propietario aprueba su solicitud.",
+            "format3": "Estas compilaciones escriben el formato 4 de registros (disposición de almacenamiento 3: firmas ML-DSA-87 + Ed25519, intercambio de claves ML-KEM-1024 + X25519). Una bóveda hecha con 0.0.1-alpha.17 o anterior se rechaza: crea una bóveda nueva (varsto reset --yes, varsto init, añade las carpetas otra vez; los archivos de tus almacenamientos no se tocan); no hay actualización. Un dispositivo que se une no tiene ninguna carpeta hasta que un propietario aprueba su solicitud.",
             "windows-ios-previous": "Windows e iOS siguen saliendo de la compilación anterior 20261016-316c579; no se reconstruyeron en esta ronda.",
             "grace-default": "El plazo antes de abandonar un almacenamiento que se ha quedado atrás (paquete E) es de 30 días por defecto.",
             "devices-unverified": "El código a pantalla completa de Kotlin, Swift y Windows y la corrección del emparejamiento no se han comprobado en dispositivos reales.",
@@ -887,12 +887,12 @@ DAILY_I18N = {
         "main": 'Основная ветка на коммите <a data-f="commit"></a>.',
         "ci": 'Запуск CI: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "У сборок нет подписи выпуска и подписи кода Apple или Microsoft. Список контрольных сумм подписан отдельным ежедневным ключом (его проверяет varsto update --daily). Это показывает, что сборка пришла из CI проекта, а не то, что её тестировали.",
+            "unsigned": "У сборок нет подписи выпуска и подписи кода Apple или Microsoft. Список контрольных сумм подписан отдельным ежедневным ключом двумя подписями, Ed25519 и SLH-DSA (varsto update --daily требует обе). Это показывает, что сборка пришла из CI проекта, а не то, что её тестировали.",
             "os-warnings": "macOS, Windows и iOS предупреждают о неподписанном ПО; на macOS это правый клик и «Открыть», на Windows — запрос SmartScreen.",
             "windows-ci-only": "Установщик Windows прошёл смоук-тест только в CI (установка, обновление, исправление, отказ от понижения версии, удаление), а не на реальном компьютере.",
             "ios-untested": "IPA для iOS не запускали на настоящем устройстве. Установите его через AltStore, SideStore или Sideloadly.",
             "ui-strings": "Часть строк интерфейса ещё не переведена; такие строки записываются в журнал.",
-            "format3": "Эти сборки пишут формат хранения 3. Хранилище, созданное версией 0.0.1-alpha.15 или старше, отклоняется, и его нужно создать заново (varsto reset --yes, varsto init, синхронизировать файлы снова); перенести его на новый формат нельзя. У присоединившегося устройства нет папок, пока владелец не примет запрос.",
+            "format3": "Эти сборки пишут формат записей 4 (раскладка хранилища 3: подписи ML-DSA-87 + Ed25519, обмен ключами ML-KEM-1024 + X25519). Хранилище, созданное версией 0.0.1-alpha.17 или старше, отклоняется: создайте новое (varsto reset --yes, varsto init, добавьте папки снова; файлы в ваших хранилищах не затрагиваются); перенести его нельзя. У присоединившегося устройства нет папок, пока владелец не примет запрос.",
             "windows-ios-previous": "Windows и iOS всё ещё из предыдущей сборки 20261016-316c579; в этот раз их не пересобирали.",
             "grace-default": "Льготный срок, после которого отставшее хранилище данных перестают ждать (этап E), по умолчанию составляет 30 дней.",
             "devices-unverified": "Полноэкранный код Kotlin, Swift и Windows и исправление сопряжения на настоящих устройствах не проверяли.",

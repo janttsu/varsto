@@ -68,6 +68,7 @@ let translations: [String: (fi: String, sv: String)] = [
          "Varsto-tjänsten svarade inte. Öppna Varsto och försök igen."),
     "failed": ("epäonnistui", "misslyckades"),
     "Not set up yet: open Varsto": ("Ei vielä otettu käyttöön: avaa Varsto", "Inte konfigurerat ännu: öppna Varsto"),
+    "Older vault: this version cannot open it; open Varsto": ("Vanhempi holvi: tämä versio ei voi avata sitä; avaa Varsto", "Äldre valv: den här versionen kan inte öppna det; öppna Varsto"),
     "Locked": ("Lukittu", "Låst"),
     "Paused": ("Keskeytetty", "Pausad"),
     "Up to date": ("Ajan tasalla", "Uppdaterad"),
@@ -159,6 +160,7 @@ let translationsDeEsRu: [String: [String: String]] = [
     ],
     "failed": ["de": "fehlgeschlagen", "es": "falló", "ru": "не удалось"],
     "Not set up yet: open Varsto": ["de": "Noch nicht eingerichtet: Varsto öffnen", "es": "Aún no está configurado: abre Varsto", "ru": "Ещё не настроено: откройте Varsto"],
+    "Older vault: this version cannot open it; open Varsto": ["de": "Älterer Tresor: diese Version kann ihn nicht öffnen; Varsto öffnen", "es": "Bóveda antigua: esta versión no puede abrirla; abre Varsto", "ru": "Старый сейф: эта версия не может его открыть; откройте Varsto"],
     "Locked": ["de": "Gesperrt", "es": "Bloqueado", "ru": "Заблокировано"],
     "Paused": ["de": "Pausiert", "es": "En pausa", "ru": "На паузе"],
     "Up to date": ["de": "Auf dem neuesten Stand", "es": "Al día", "ru": "Актуально"],
@@ -858,6 +860,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusMenuItem.title = tr("Not set up yet: open Varsto")
             pauseItem.state = .off
             updateNote.isHidden = true
+            return
+        }
+        if state["old_format"] is String {
+            // A vault of an older records format: no passphrase opens it,
+            // so no unlock prompt; the window shows the message.
+            statusMenuItem.title = tr("Older vault: this version cannot open it; open Varsto")
             return
         }
         if state["unlocked"] as? Bool != true {

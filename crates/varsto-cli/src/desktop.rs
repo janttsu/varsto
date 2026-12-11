@@ -2826,6 +2826,10 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
             "service": service_summary(st),
             // Set when another device removed (and maybe wiped) this one.
             "removal": varsto_core::engine::removal_notice(&st.home),
+            // Set when the vault here has records of an older format
+            // (0.0.1-alpha.16 and .17): this version cannot open it.
+            "old_format": varsto_core::old_records::home_records_format(&st.home)
+                .map(varsto_core::old_records::old_records_message),
         })),
         (Method::Post, "/api/reset") => {
             if opt(input, "confirm").as_deref() != Some("reset") {
@@ -6170,6 +6174,56 @@ mod tests {
         assert!(body.contains("vault is locked"), "{body}");
         giver.join().unwrap();
         job.join().unwrap();
+    }
+
+    /// A vault of records format 3 (0.0.1-alpha.16 and .17): `/api/state`
+    /// carries the message for the interface, unlocking gives the same
+    /// message, and a current vault has no `old_format`.
+    #[test]
+    fn the_state_of_an_old_records_vault_carries_the_message() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("v");
+        let (e, _) = Engine::init(&home, "dev", "correct horse battery staple").unwrap();
+        drop(e);
+        let mut st = State {
+            home: home.clone(),
+            engine: None,
+            token: "t".into(),
+            bound: "127.0.0.1:1".into(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        };
+        let v = api(&mut st, Method::Get, "/api/state", "", &json!({})).unwrap();
+        assert!(v["old_format"].is_null(), "{v}");
+        for dir in std::fs::read_dir(home.join("ledger")).unwrap() {
+            let dir = dir.unwrap().path();
+            if !dir.is_dir() {
+                continue;
+            }
+            for f in std::fs::read_dir(&dir).unwrap() {
+                let f = f.unwrap().path();
+                let mut b = std::fs::read(&f).unwrap();
+                b[4] = 3;
+                std::fs::write(&f, b).unwrap();
+            }
+        }
+        let message = varsto_core::old_records::old_records_message(3);
+        let v = api(&mut st, Method::Get, "/api/state", "", &json!({})).unwrap();
+        assert_eq!(v["old_format"], message.as_str());
+        assert_eq!(v["unlocked"], false);
+        let err = api(
+            &mut st,
+            Method::Post,
+            "/api/unlock",
+            "",
+            &json!({"passphrase": "correct horse battery staple"}),
+        )
+        .unwrap_err();
+        assert_eq!(format!("{err:#}"), message);
+        assert!(st.engine.is_none());
     }
 
     /// The engine taken out and handed back: what was asked for meanwhile

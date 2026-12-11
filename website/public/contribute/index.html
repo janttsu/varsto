@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Main">
       <a href="../features/">Features</a>
       <a href="../how-it-works/">How it works</a>
@@ -65,7 +65,7 @@
 
     <h2>What you would be working on</h2>
     <div class="grid">
-      <section class="card"><h3>A Rust core with a written spec</h3><p><code>varsto-core</code> holds the engine: content-defined chunking, XChaCha20-Poly1305 encryption, a signed ledger with hybrid Ed25519 + ML-DSA-65 signatures, placement and policies, peer-to-peer block exchange with NAT traversal, and storage backends for directories, S3 and rclone. Every on-storage object is described in the <a href="../docs/alpha-0-format.html">storage format specification</a>.</p></section>
+      <section class="card"><h3>A Rust core with a written spec</h3><p><code>varsto-core</code> holds the engine: content-defined chunking, XChaCha20-Poly1305 encryption, a signed ledger with hybrid Ed25519 + ML-DSA-87 signatures, placement and policies, peer-to-peer block exchange with NAT traversal, and storage backends for directories, S3 and rclone. Every on-storage object is described in the <a href="../docs/alpha-0-format.html">storage format specification</a>.</p></section>
       <section class="card"><h3>One binary, many shells</h3><p><code>varsto-cli</code> is the command line, the background service, the tray and a local web interface (plain HTML, CSS and JavaScript). Thin native shells wrap it: Swift for macOS and iOS, Kotlin for Android, through <code>varsto-ffi</code>.</p></section>
       <section class="card"><h3>Tests that run whole networks</h3><p>Besides unit and integration tests, a lab of virtual machines plays laptops, desktops and servers behind home routers, symmetric NAT and a public internet, with an S3 server and storage outages, crashes and clock skew on demand. See <a href="../docs/testing.html">Testing</a>.</p></section>
     </div>
