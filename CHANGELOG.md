@@ -18,6 +18,7 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- Opening a device directory of 0.0.1-alpha.15 (storage format 2) gives the storage format message again ("Recreate the vault") instead of the records format 3 message meant for 0.0.1-alpha.16 and .17, whose check now only looks at vaults of the current storage layout.
 - Relay sessions and the rendezvous rate limit: a device now keeps at most three relayed sessions asking at once per vault (two per peer as before; the server allows four per vault), and a `relay` request the server refuses as `rate_limited` is asked again after a growing, jittered pause within the existing 30 s wait instead of failing at once. A refusal that lasts ends in a clear error when the wait is used up; direct, LAN and offline sync are not held up.
 - Sync over the LAN while every storage is away: a device now keeps its own copies of the map and manifest records it writes (`state/own-records3`) and hands them to peers that ask (`/p2p/records/`), so a device that missed some of them while a storage answered still catches up from it. Before, only records sealed while no storage answered were kept, and a peer that had not read the earlier ones could not apply the newer ones. The copies are pruned below the newest base with the storages' copies. Records written before this version are not copied; the next base brings the stream up to date.
 
