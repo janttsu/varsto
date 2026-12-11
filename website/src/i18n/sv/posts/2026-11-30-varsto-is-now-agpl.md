@@ -29,7 +29,7 @@ AGPL låter ett projekt lägga till några slags egna villkor (avsnitt 7). Varst
 - **App Store.** Apples villkor för App Store går dåligt ihop med GPL-familjen. Efter Signals exempel från 2016 ger Varsto ett uttryckligt tillstånd att distribuera det via App Store, så länge allt annat i AGPL följs, källkoden inräknad. Det gör att iOS-appen kan finnas där, och forkar också.
 - **Inga varumärkesrättigheter.** Licensen gäller koden, inte namnet eller logotypen. [Varumärkespolicyn](../../docs/trademark.html) säger hur namnet får användas.
 
-Villkoren är skrivna av projektet, inte av en jurist. De kan komma att förfinas.
+Villkoren kan komma att förfinas.
 
 ## Bidrag
 

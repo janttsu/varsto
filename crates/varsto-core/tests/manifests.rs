@@ -85,7 +85,21 @@ fn measure<T>(e: &mut Engine, f: impl FnOnce(&mut Engine) -> T) -> (T, CallCount
 /// Sequence numbers of the manifest records of `device` on the storage
 /// (`<seq 16>-<part 4>.rec`).
 fn stored(lab: &Lab, folder: &str, device: &str) -> Vec<u64> {
-    let d = lab.root.join("storage/manifests").join(folder).join(device);
+    seqs_in(lab.root.join("storage/manifests").join(folder).join(device))
+}
+
+/// Sequence numbers of the manifest records of device "a" that it keeps
+/// itself for peers (`state/own-records3`).
+fn kept_by_a(lab: &Lab, folder: &str, device: &str) -> Vec<u64> {
+    seqs_in(
+        lab.root
+            .join("a-home/state/own-records3/manifests")
+            .join(folder)
+            .join(device),
+    )
+}
+
+fn seqs_in(d: PathBuf) -> Vec<u64> {
     let mut out: Vec<u64> = fs::read_dir(&d)
         .map(|r| {
             r.filter_map(|e| {
@@ -174,6 +188,9 @@ fn pruning_waits_for_every_reader() {
         left.contains(&1) && left.len() as u64 >= newest - 1,
         "C has not acknowledged the new base: nothing goes: {left:?}"
     );
+    // A keeps its own copies of the same records, to serve them to peers
+    // while no storage answers.
+    assert_eq!(kept_by_a(&lab, &folder, &a_id), left);
 
     // C catches up: it reads A's base and the deltas after it, and B's.
     devs[2].sync(None).unwrap();
@@ -194,6 +211,8 @@ fn pruning_waits_for_every_reader() {
         !left.contains(&1) && left.len() < 10,
         "records below the newest base pruned: {left:?}"
     );
+    // Its own copies go with them.
+    assert_eq!(kept_by_a(&lab, &folder, &a_id), left);
     assert!(left.contains(&newest) || left.iter().any(|s| *s > newest));
 
     // Everyone still converges, and a device joining now reads the few left.

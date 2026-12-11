@@ -1,6 +1,6 @@
 # Trademark policy (draft)
 
-> Draft for discussion. Not legal advice. To be reviewed by a trademark attorney before the first public release.
+> Draft for discussion. Not legal advice.
 
 "Varsto" (working name), the Varsto logo and related branding are trademarks of the Varsto project (the copyright holder of the code; see [NOTICE](NOTICE)). The source code licence, the GNU AGPL-3.0 ([LICENSE](LICENSE)), is a copyright licence and does **not** grant rights to the name or logo; term 4 of [LICENSE-ADDITIONAL-TERMS.md](LICENSE-ADDITIONAL-TERMS.md) says so explicitly (section 7(e) of the AGPL).
 

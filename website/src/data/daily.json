@@ -37,6 +37,11 @@
       "latest": "varsto-daily-ios-unsigned.ipa"
     },
     {
+      "key": "rendezvous-linux-x86_64",
+      "label": "Rendezvous server, Linux x86_64 (static)",
+      "latest": "varsto-daily-rendezvous-linux-x86_64"
+    },
+    {
       "key": "rendezvous-linux-aarch64",
       "label": "Rendezvous server, Linux arm64 (static)",
       "latest": "varsto-daily-rendezvous-linux-aarch64"

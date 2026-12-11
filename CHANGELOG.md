@@ -19,6 +19,8 @@ spec still names them because sections were written as the work was done.
 ### Fixed
 
 - Relay sessions and the rendezvous rate limit: a device now keeps at most three relayed sessions asking at once per vault (two per peer as before; the server allows four per vault), and a `relay` request the server refuses as `rate_limited` is asked again after a growing, jittered pause within the existing 30 s wait instead of failing at once. A refusal that lasts ends in a clear error when the wait is used up; direct, LAN and offline sync are not held up.
+- Sync over the LAN while every storage is away: a device now keeps its own copies of the map and manifest records it writes (`state/own-records3`) and hands them to peers that ask (`/p2p/records/`), so a device that missed some of them while a storage answered still catches up from it. Before, only records sealed while no storage answered were kept, and a peer that had not read the earlier ones could not apply the newer ones. The copies are pruned below the newest base with the storages' copies. Records written before this version are not copied; the next base brings the stream up to date.
+
 - Sync over the LAN while no storage can be reached: a device that hands its records to a peer (`/p2p/records/list/`, `/p2p/records/get/`) no longer asks a storage it already knows to be down or resting, and a storage that fails while it answers a peer is marked down for the following requests. Before, each of the peer's list requests waited for the dead storage's timeout (about 20 s each) before the device answered from its own copy, so a two-device sync with the WAN cut took minutes.
 
 ## [0.0.1-alpha.18] - 2026-12-12

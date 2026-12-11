@@ -1,6 +1,6 @@
 # Additional terms under section 7 of the GNU AGPL
 
-> **Please note:** these additional terms were written by the Varsto project, not by a lawyer. They may be revised. A revision applies to the code published after it; it does not take back a permission already given for earlier code.
+> **Please note:** these additional terms may be revised. A revision applies to the code published after it; it does not take back a permission already given for earlier code.
 
 Varsto is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`; the full text is in [LICENSE](LICENSE)). As section 7 of that licence allows, the copyright holder adds the terms below to every file in this repository that carries the `SPDX-License-Identifier: AGPL-3.0-only` header, and to the files without a header. Files that state another licence (for example third-party code under `third_party/`) keep their own licence.
 

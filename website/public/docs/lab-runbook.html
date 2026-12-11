@@ -242,6 +242,16 @@
 <td>log level for every <code>varsto</code> run on the VMs, default <code>debug</code> (for example <code>trace</code>)</td>
 </tr>
 <tr>
+<td><code>VARSTO_LAB_HOST_BIN</code></td>
+<td>scenarios.py</td>
+<td>a <code>varsto</code> binary for the host-side scenarios (<code>letters-production-rendezvous</code> against <a href="https://varsto.net/rv">https://varsto.net/rv</a>, <code>update-daily-dual-signature</code> against the live daily mirror); both are skipped without it. They need internet on the host</td>
+</tr>
+<tr>
+<td><code>VARSTO_LAB_TMP</code></td>
+<td>scenarios.py</td>
+<td>directory for the throw-away homes of the host-side scenarios (default: the system temporary directory)</td>
+</tr>
+<tr>
 <td><code>VARSTO_LAB_RESTIC</code></td>
 <td>scenarios.py</td>
 <td>static restic binary for the <code>restic</code> scenario, default <code>/usr/bin/restic</code></td>
