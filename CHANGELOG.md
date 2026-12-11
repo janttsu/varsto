@@ -16,6 +16,28 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+## [0.0.1-alpha.18] - 2026-12-12
+
+### Breaking
+
+This release is the first tagged one with records format 4. It cannot read what earlier alphas wrote, and they cannot read what it writes. This is still an alpha: not for production data.
+
+- **Records format 4.** Signed records are Ed25519 + ML-DSA-87 and the hybrid KEM is X25519 + ML-KEM-1024 (they were ML-DSA-65 and ML-KEM-768); a record of format 3, a classical-only record and any key, signature or ciphertext of the old sizes is refused ([spec section 88](docs/spec/alpha-0-format.md)). The storage layout number stays 3 ([docs/spec/format-versions.md](docs/spec/format-versions.md)).
+- **Vaults made by alpha.17 or earlier are not readable.** Create a new vault (`varsto reset --yes`, `varsto init`) and add the folders again. The files in your storages are not touched, and nothing has to be downloaded or deleted by hand; there is no upgrade.
+- **Rendezvous protocol 3.** alpha.17 and older clients no longer reach the rendezvous service at https://varsto.net/rv, and alpha.18 clients cannot use an older rendezvous server: update both ([spec section 93.9](docs/spec/alpha-0-format.md)).
+- **The updater needs two signatures.** Release and daily files must carry both the minisign Ed25519 signature and the SLH-DSA-SHAKE-256s one; a file with only one of them is refused ([spec section 89](docs/spec/alpha-0-format.md)).
+- Device-to-device connections use X25519 + ML-KEM-1024 with no classical fallback; HTTPS to storages and the rendezvous service offers the standard X25519MLKEM768 and falls back to a classical exchange ([spec section 90](docs/spec/alpha-0-format.md)).
+
+### Known follow-ups
+
+Nothing here has been audited.
+
+- The `ml-kem` crate is built without its `zeroize` feature, so secret key material is not wiped from memory on drop.
+- `slh-dsa` and `spake2` are pre-release crates that have not been audited.
+- The beacon MAC key is vault-wide, not per device.
+- `letterbox.json` is stored in plaintext while the vault is locked.
+- The hybrid TLS handshake to Cloudflare R2 has not been verified against the real endpoint (an ignored test exists).
+
 ### Fixed
 
 - A vault made by 0.0.1-alpha.16 or 0.0.1-alpha.17 (records format 3, same storage layout 3) is now refused with one message that says what to do, instead of an error per record ("storage format 3, not 4"). The check needs no passphrase and changes nothing: `varsto` commands, `varsto join` through such a vault's storage, the background service (it stays running and locked, logs the message and does not clean up the folder copies of a vault it cannot read) and the interface (`/api/state` field `old_format`; the unlock screen shows the message and a button to start over, the tray and the macOS menu bar say so). The message names `varsto reset --yes`, `varsto init`, a storage in a new directory or bucket, and that the old vault's recovery words still open it with 0.0.1-alpha.17. Translated into Finnish, Swedish, German, Spanish and Russian. New lab scenario `upgrade-from-alpha-17`.
@@ -40,7 +62,6 @@ spec still names them because sections were written as the work was done.
 
 - Letters to any Varsto user ([spec section 93](docs/spec/alpha-0-format.md), [docs/api-letters.md](docs/api-letters.md)). Give someone a contact code (`varsto contact card`) and write to each other through the rendezvous server in the code, with no shared vault, folder or storage. A contact is unverified until you have compared six words with the person; a stranger's first contact waits in a quarantine of at most 20 until you accept it (`varsto letter policy contacts|quarantine|nobody`). A letter is plain text or a small formatted subset that the receiver sanitises again (scripts, event handlers, images and unsafe links are dropped). New rendezvous slot kinds `card`, `letter_intro` and `letter` with their own caps and tag binding; the server holds them in memory, the sender puts them again until a signed receipt comes. New commands `varsto contact …` and `varsto letter send|list|read|delete|quarantine|policy|sync|wait` with `--json`, the same as a documented local HTTP API (`/api/contacts`, `/api/letters`, a long poll `wait` and the event `letters.changed`), and a Contacts page with a plain or formatted-text editor in the desktop interface. Letters between your own devices (`varsto message`) are unchanged apart from a `format` field. Hardening after review: a removed device is never on a card, every device on a card proves it holds its key, a changed device set needs the six words again, tags are kept per slot kind (a squatted intro tag no longer blocks intros), letter memory has per-owner and per-address quotas with oldest-first eviction, the quarantine keeps what you mark (`letter quarantine keep`) and limits each key, blobs are marked seen only after they validate, and terminal escape sequences from other people's names and letters are neutralised in CLI output.
 
-- Device key rotation ([spec section 92](docs/spec/alpha-0-format.md)). `varsto device rotate-keys --yes` (and `POST /api/device/rotate-keys`) replaces a device's signing and key-exchange keys without changing its id: a device id is now the hash of the key the device enrolled with, and a new record kind (31, `device-key`) carries the new keys, signed by both the new and the old signing key, with a cut-off after which the old key signs nothing. The other devices follow the chain of keys, folder keys are re-sealed to the new key-exchange key, and the ledger is re-anchored by a checkpoint the new key signs, so history written under the old key still verifies. A rotation signed by only one of the two keys is refused, and a removed device cannot rotate. Not covered: devices of other people's vaults that share a folder, and batches fetched from peers under an old key.
 - Give an S3 storage to another device of the vault ([docs/storage-on-another-device.md](docs/storage-on-another-device.md), plan [docs/plans/share-storage-to-devices.md](docs/plans/share-storage-to-devices.md), spec section 95). Either side starts: a device that lacks a storage asks for it (`varsto storage request <name> [--from DEVICE]`), or the device that has it offers it (`varsto storage share <name> --to DEVICE`) and the other accepts, which makes the same request. The request carries a one-time key and six words shown on both devices; the device that has the storage shows the request on its Storages page (and in `varsto storage requests`) and sends the credentials when the person types the six words the asking device shows (`varsto storage approve <id>`, or the dialog of the card). The approving side is never given the expected words, so a page cannot echo them back; the engine compares what was typed. Nothing is typed and no passphrase is asked. The credentials travel sealed to the one-time key inside a record sealed to the asking device (new record kinds 40 `storage-request` and 41 `storage-grant`; the one-time key is X25519 + ML-KEM-1024 and the sealed body starts with the algorithm tag); a request lives 30 minutes by default and 24 hours at most, declining is letting it run out, and a grant works once. Only S3 storages can be given (never a directory, a pool, a transferrer, a replica or a member device), `allow_insecure_http` is not inherited, and the receiving device checks the bucket's vault and storage identity before it adds the storage. In an organization an administrator's grant is accepted by members, and a member may give only when members may add storages is on and only to a device of the same person. A secret kept only in an environment variable on the giving device is sent too. Desktop UI, Android UI and all five languages included.
 
 - After a device is removed, every remaining device marks its storages that have credentials (S3), not only the device that removed it: the removed device may hold credentials only another device had. The Storages page shows a banner and a mark on each such storage with the button "I have replaced them" (`POST /api/storage/mark-rotated`); a directory, a disk pool and an rclone remote are no longer marked, because Varsto holds no credentials for them.
@@ -735,6 +756,8 @@ make the core idea real (spec 1 to 9).
 - `fsck --verify` re-hashes every referenced object and reports claims the
   storage cannot back.
 
+[Unreleased]: https://github.com/janttsu/varsto/compare/v0.0.1-alpha.18...HEAD
+[0.0.1-alpha.18]: https://github.com/janttsu/varsto/compare/v0.0.1-alpha.17...v0.0.1-alpha.18
 [0.0.1-alpha.17]: https://github.com/janttsu/varsto/releases/tag/v0.0.1-alpha.17
 [0.0.1-alpha.16]: https://github.com/janttsu/varsto/releases/tag/v0.0.1-alpha.16
 [0.0.1-alpha.15]: https://github.com/janttsu/varsto/releases/tag/v0.0.1-alpha.15

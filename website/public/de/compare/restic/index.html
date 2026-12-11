@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../../../de/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../../../de/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../../../de/blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Hauptmenü">
       <a href="../../../de/features/">Funktionen</a>
       <a href="../../../de/how-it-works/">So funktioniert es</a>
@@ -72,7 +72,7 @@
       <tr><th scope="row">Wofür es gedacht ist</th><td>Sicherungen: geplante Schnappschüsse von Verzeichnissen in ein Repository, wiederhergestellt, wenn sie gebraucht werden.</td><td>Synchronisierung zwischen deinen Geräten, mit Sicherungen als schreibgeschützte Schnappschüsse auf deinen Speichern.</td></tr>
       <tr><th scope="row">Wo deine Dateien liegen</th><td>Auf der Maschine, die gesichert wird, und im Repository: eine lokale Platte, ein SSH-Host (borg) oder viele Speicherarten (restic).</td><td>Auf deinen eigenen Geräten und auf Speichern, die du wählst: S3-kompatible Buckets, jedes rclone-Remote, lokale oder Netzwerkverzeichnisse sowie Plattenpools aus Wechseldatenträgern.</td></tr>
       <tr><th scope="row">Konto oder zentraler Server</th><td>Keines von beiden; nur der Speicher, auf dem das Repository liegt.</td><td>Keines von beiden. Es gibt keinen Varsto-Server; die Geräte finden einander über deine Speicher und im LAN.</td></tr>
-      <tr><th scope="row">Verschlüsselung</th><td>Ja, auf dem Client, für alles im Repository (restic: ein passwortgeschütztes Repository; borg: AES-256 und HMAC-SHA256). Ausgereift und vielfach begutachtet.</td><td>Ende-zu-Ende, clientseitig, bevor etwas das Gerät verlässt; hybride Post-Quanten-Verschlüsselung (ML-KEM zum Teilen der Schlüssel, Ed25519- und ML-DSA-65-Signaturen). Noch nicht unabhängig geprüft.</td></tr>
+      <tr><th scope="row">Verschlüsselung</th><td>Ja, auf dem Client, für alles im Repository (restic: ein passwortgeschütztes Repository; borg: AES-256 und HMAC-SHA256). Ausgereift und vielfach begutachtet.</td><td>Ende-zu-Ende, clientseitig, bevor etwas das Gerät verlässt; hybride Post-Quanten-Verschlüsselung (ML-KEM zum Teilen der Schlüssel, Ed25519- und ML-DSA-87-Signaturen). Noch nicht unabhängig geprüft.</td></tr>
       <tr><th scope="row">Laufende Synchronisierung zwischen Geräten</th><td>Nein: eine Sicherung wird zu einer Zeit, die du wählst, von einer Maschine erstellt; andere Maschinen erhalten die Dateien nicht.</td><td>Ja: Die Geräte synchronisieren sich über deine Speicher und direkt von Gegenstelle zu Gegenstelle, wenn sie einander erreichen.</td></tr>
       <tr><th scope="row">Weiß, wo jede Kopie liegt</th><td>Das Repository kennt seine eigenen Schnappschüsse; nichts verfolgt Kopien außerhalb davon.</td><td>Ja: Ein signiertes Hauptbuch hält fest, welcher Speicher und welches Gerät jeden Block hält; Aufbewahrungsregeln (standardmäßig 1 Kopie irgendwo, 1 externe und 1 auf deinen eigenen Platten, von einem anderen Gerät innerhalb von 30 Tagen geprüft) warnen, wenn eine Regel nicht erfüllt ist.</td></tr>
       <tr><th scope="row">Wechseldatenträger und Offline-Platten</th><td>Ein Repository kann auf einer Wechselplatte liegen; nichts verfolgt die Platte, solange sie weg ist.</td><td>Ja: Plattenpools werden gefüllt, geprüft und erkannt, wenn sie zurückkommen; Dateien auf einer Platte, die weg ist, verlangen genau diese Platte.</td></tr>
