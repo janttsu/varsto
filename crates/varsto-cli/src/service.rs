@@ -2616,7 +2616,15 @@ pub fn run(opts: Options) -> Result<()> {
     )?;
 
     let mut engine = None;
-    if opts.home.join("vault.json").exists() {
+    // A vault of an older records format (0.0.1-alpha.16 and .17, installed
+    // over by an update) stays locked with one message in the log and the
+    // interface (`/api/state`): no unlock, and nothing in it is cleaned up,
+    // since this version cannot read the vault those copies came from.
+    let old_records = varsto_core::old_records::home_records_format(&opts.home);
+    if let Some(found) = old_records {
+        log::error!("{}", varsto_core::old_records::old_records_message(found));
+    }
+    if opts.home.join("vault.json").exists() && old_records.is_none() {
         if let Some(p) = passphrase_from_system(&opts.home) {
             match Engine::open(&opts.home, &p) {
                 Ok(e) => engine = Some(e),
@@ -2637,7 +2645,11 @@ pub fn run(opts: Options) -> Result<()> {
     }
     // Decrypted copies handed to other apps last time (the app may have been
     // killed before it locked) go at every start.
-    let exports = Engine::clear_exports(&opts.home);
+    let exports = if old_records.is_none() {
+        Engine::clear_exports(&opts.home)
+    } else {
+        0
+    };
     if exports > 0 {
         log::info!("removed {exports} decrypted copies made for other apps");
     }

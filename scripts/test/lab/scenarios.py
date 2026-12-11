@@ -2272,32 +2272,36 @@ def s_restic():
 
 # ----- no upgrade from the last release (alpha.15, storage format 2) --------------------------
 
-A15_URL = "https://github.com/janttsu/varsto/releases/download/v0.0.1-alpha.15/varsto-0.0.1-alpha.15-x86_64-unknown-linux-musl.tar.gz"
-A15_SUMS = "https://github.com/janttsu/varsto/releases/download/v0.0.1-alpha.15/SHA256SUMS"
 A15_BIN = "/opt/varsto/varsto15"
 
 
-def fetch_alpha15():
-    """The released alpha.15 Linux binary (from the GitHub release v0.0.1-alpha.15, cached
-    under the lab directory), its package checked against the release's SHA256SUMS."""
+def fetch_release(version):
+    """The released Linux binary of `version` (from its GitHub release, cached under the lab
+    directory), its package checked against the release's SHA256SUMS."""
     import urllib.request
-    d = lab.DIR / "alpha15"
+    base = f"https://github.com/janttsu/varsto/releases/download/v{version}/"
+    d = lab.DIR / version.removeprefix("0.0.1-").replace(".", "")
     binp = d / "varsto"
     if binp.exists():
         return binp
     d.mkdir(exist_ok=True)
-    name = A15_URL.rsplit("/", 1)[1]
+    name = f"varsto-{version}-x86_64-unknown-linux-musl.tar.gz"
     pkg = d / name
-    pkg.write_bytes(urllib.request.urlopen(A15_URL, timeout=300).read())
-    sums = urllib.request.urlopen(A15_SUMS, timeout=60).read().decode()
+    pkg.write_bytes(urllib.request.urlopen(base + name, timeout=300).read())
+    sums = urllib.request.urlopen(base + "SHA256SUMS", timeout=60).read().decode()
     want = next(line.split()[0] for line in sums.splitlines() if line.strip().endswith(name))
     got = hashlib.sha256(pkg.read_bytes()).hexdigest()
-    check(got == want, f"alpha.15 package: sha256 {got} but SHA256SUMS says {want}")
+    check(got == want, f"{version} package: sha256 {got} but SHA256SUMS says {want}")
     with tarfile.open(pkg) as t:
         member = next(m for m in t.getmembers() if m.name.endswith("/varsto") and m.isfile())
         binp.write_bytes(t.extractfile(member).read())
     binp.chmod(0o755)
     return binp
+
+
+def fetch_alpha15():
+    """The released alpha.15 Linux binary (cached as <lab dir>/alpha15/varsto)."""
+    return fetch_release("0.0.1-alpha.15")
 
 
 def copy_to_vm(vm, local, remote):
@@ -2306,9 +2310,9 @@ def copy_to_vm(vm, local, remote):
     run(vm, f"chmod 755 {remote}.new && mv {remote}.new {remote}")
 
 
-def v15(vm, args, json_out=True, check_rc=True, env="", home=""):
-    """Like v(), with the released alpha.15 binary (/opt/varsto/varsto15)."""
-    cmd = f"{ENV} {env} {A15_BIN} {home} {'--json ' if json_out else ''}{args}"
+def v_old(binary, vm, args, json_out=True, check_rc=True, env="", home=""):
+    """Like v(), with a released binary installed at `binary` on the VM."""
+    cmd = f"{ENV} {env} {binary} {home} {'--json ' if json_out else ''}{args}"
     r = run(vm, cmd, check_rc=check_rc)
     out = r.stdout.strip()
     if not check_rc and r.returncode != 0:
@@ -2319,6 +2323,11 @@ def v15(vm, args, json_out=True, check_rc=True, env="", home=""):
         except json.JSONDecodeError:
             return out
     return out
+
+
+def v15(vm, args, json_out=True, check_rc=True, env="", home=""):
+    """Like v(), with the released alpha.15 binary (/opt/varsto/varsto15)."""
+    return v_old(A15_BIN, vm, args, json_out=json_out, check_rc=check_rc, env=env, home=home)
 
 
 def outcome(r):
@@ -2460,6 +2469,153 @@ PY""")
     v("vl-desktop", "sync")
     same_tree(base["many"], tree_hashes("vl-laptop", "/home/varsto/data/many"), "the files after the recreation (laptop)")
     same_tree(base["many"], tree_hashes("vl-desktop", "/home/varsto/data/many2"), "the files after the recreation (desktop)")
+
+
+# ----- no upgrade from alpha.17 (records format 3, same storage layout 3) -------------------
+
+A17_VERSION = "0.0.1-alpha.17"
+A17_BIN = "/opt/varsto/varsto17"
+# What every refusal of an alpha.17 vault must say (crates/varsto-core/src/old_records.rs).
+A17_MUST = ("created by an older version of Varsto (records format 3", "uses records format 4", "nothing in it was changed",
+            "varsto reset --yes", "varsto init", "still open it with Varsto 0.0.1-alpha.17")
+
+
+def v17(vm, args, json_out=True, check_rc=True, env="", home=""):
+    """Like v(), with the released alpha.17 binary (/opt/varsto/varsto17)."""
+    return v_old(A17_BIN, vm, args, json_out=json_out, check_rc=check_rc, env=env, home=home)
+
+
+def home_hashes(vm, home="~/.local/share/varsto"):
+    """sha256 of every file of a device directory but its debug logs."""
+    out = run(vm, f"cd {home} && find . -type f ! -path './logs/*' -print0 | sort -z | xargs -0 -r sha256sum").stdout
+    return {line[66:]: line[:64] for line in out.splitlines() if line}
+
+
+def host_hashes(root):
+    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def kept(before, after, what):
+    """Every file of `before` is still there with the same bytes (new files may appear)."""
+    changed = sorted(k for k, h in before.items() if after.get(k) != h)
+    check(not changed, f"{what}: {len(changed)} files changed or deleted, e.g. {changed[:5]}")
+
+
+@scenario("upgrade-from-alpha-17")
+def s_upgrade17():
+    """alpha.17 has auto-update on and installs the next release by itself, but its vault has
+    records of format 3 under the same storage layout number 3, so the layout check passes.
+    A vault made and filled with the released alpha.17 (S3, a folder of a few hundred files,
+    a second device) is refused by this build with one message that says what to do: `status`,
+    `fsck --verify` and `sync` on the device, a join through its bucket, and the background
+    service, which stays up and locked with the message in `/api/state` and its log. Nothing
+    of the device directory, the folder or the bucket changes, and alpha.17 still opens its
+    own vault afterwards. The way forward works: `varsto init` in a fresh home, and on the old
+    home `reset --yes`, `init`, a storage in a new directory, the same folder pushed, a clean
+    fsck. Everything seen is kept in CTX["upgrade17"] (results.json)."""
+    old = fetch_release(A17_VERSION)
+    s_reset()
+    for vm in lab.DEVICES:
+        run(vm, "rm -rf ~/a17-fresh ~/fresh-box ~/svc17.log", check_rc=False)
+    for vm in ("vl-laptop", "vl-desktop", "vl-pub"):
+        copy_to_vm(vm, old, A17_BIN)
+    seen = CTX["upgrade17"] = {"alpha17_sha256": hashlib.sha256(old.read_bytes()).hexdigest()}
+    ver = run("vl-laptop", f"{A17_BIN} --version").stdout.strip()
+    check("alpha.17" in ver, f"old binary says {ver}")
+    # --- alpha.17 builds the vault
+    out = v17("vl-laptop", "init --name laptop")
+    vault_part, recovery_part = out["kit"].split("RECOVERY WORDS", 1)
+    words, rwords = words_of(vault_part), words_of(recovery_part)
+    check(len(words.split()) == 24 and len(rwords.split()) == 24, "no word sets in the alpha.17 kit")
+    v17("vl-laptop", f"storage add-s3 cloud --insecure-http --endpoint {lab.S3['endpoint']} --region us-east-1 --bucket {BUCKET} "
+                     f"--access-key-id {lab.S3['key']} --place cloud", json_out=False)
+    run("vl-laptop", """python3 - <<'PY'
+import random, pathlib
+r = random.Random(17)
+root = pathlib.Path('/home/varsto/data/many')
+for i in range(300):
+    d = root / f"d{i % 10:02d}"; d.mkdir(parents=True, exist_ok=True)
+    (d / f"f{i:04d}.txt").write_bytes(r.randbytes(r.randint(50, 5000)))
+(root / "big.bin").write_bytes(r.randbytes(6 << 20))
+PY""")
+    v17("vl-laptop", "folder add many /home/varsto/data/many", json_out=False, env=f"VARSTO_RECOVERY_WORDS={shlex.quote(rwords)}")
+    v17("vl-laptop", "push many")
+    v17("vl-desktop", f"join --name desktop {S3_JOIN} --storage-name cloud", env=f"VARSTO_VAULT_KEY={shlex.quote(words)}")
+    check(outcome(v17("vl-laptop", "status", check_rc=False))[0] == 0, "alpha.17 cannot open its own vault")
+    meta = json.loads((bucket_root() / "vault" / "meta.json").read_text())
+    check(meta.get("format_version") == 3, f"alpha.17 wrote vault/meta.json {meta}")
+    recs = bucket_records("ledger")
+    check(recs and all(r.read_bytes()[:5] == b"VSR3\x03" for r in recs), "alpha.17 ledger records are not of records format 3")
+    base_files = tree_hashes("vl-laptop", "/home/varsto/data/many")
+    base_home = home_hashes("vl-laptop")
+    base_desk = home_hashes("vl-desktop")
+    base_bucket = host_hashes(bucket_root())
+    check(len(base_files) == 301, f"baseline: {len(base_files)} files")
+
+    # --- this build refuses it, with the message that says what to do
+    seen["new_version"] = run("vl-laptop", "varsto --version").stdout.strip().partition("\n")[0]
+    for vm, what in (("vl-laptop", "status"), ("vl-laptop", "fsck --verify"), ("vl-laptop", "sync"), ("vl-desktop", "status")):
+        rc, msg = outcome(v(vm, what, check_rc=False))
+        seen[f"{vm} {what}"] = [rc, msg]
+        check(rc != 0 and all(m in msg for m in A17_MUST), f"{vm}: the new build did not refuse the alpha.17 vault clearly on {what}: {rc} {msg}")
+    # A wrong passphrase gets the same message: nothing is unlocked first.
+    rc, msg = outcome(v("vl-laptop", "status", check_rc=False, env="VARSTO_PASSPHRASE=wrong-passphrase-here"))
+    check(rc != 0 and "records format 3" in msg, f"with a wrong passphrase: {rc} {msg}")
+    # Joining through the bucket of an alpha.17 vault.
+    rc, msg = outcome(join_s3("vl-pub", "pub", words, check_rc=False))
+    seen["join"] = [rc, msg]
+    check(rc != 0 and "holds a vault created by an older version of Varsto (records format 3" in msg and "cannot join it" in msg,
+          f"joining an alpha.17 vault: {rc} {msg}")
+    check(run("vl-pub", "test -e ~/.local/share/varsto/vault.json", check_rc=False).returncode != 0, "a half-joined device on pub")
+    # The background service (as after an automatic update): up, locked, the message in
+    # /api/state and in its log, and still up a while later (no exit, no restart loop).
+    run("vl-laptop", f"{ENV} nohup varsto service run --interval 15 > ~/svc17.log 2>&1 < /dev/null &")
+    state = None
+    for _ in range(60):
+        if run("vl-laptop", "test -s ~/.local/share/varsto/service.json", check_rc=False).returncode == 0:
+            try:
+                state = api("vl-laptop", "GET", "/api/state")
+                if "unlocked" in state:
+                    break
+            except Fail:
+                pass
+        time.sleep(1)
+    check(state and state.get("unlocked") is False and all(m in (state.get("old_format") or "") for m in A17_MUST),
+          f"/api/state of the service on the alpha.17 vault: {state}")
+    r = api("vl-laptop", "POST", "/api/unlock", {"passphrase": PASS_})
+    check("records format 3" in json.dumps(r), f"unlocking through the service: {r}")
+    time.sleep(20)
+    pid = run("vl-laptop", "pgrep -x varsto", check_rc=False).stdout.split()
+    check(pid, "the service stopped on the alpha.17 vault")
+    seen["service_state"] = state
+    logged = run("vl-laptop", "cat ~/svc17.log ~/.local/share/varsto/logs/varsto-service.log 2>/dev/null | grep -c 'records format 3' || true").stdout.strip()
+    check(logged not in ("", "0"), "the service did not log the message")
+    run("vl-laptop", "pkill -x varsto; sleep 1", check_rc=False)
+    # Nothing changed: folder, device directories, bucket; alpha.17 still opens its vault.
+    same_tree(base_files, tree_hashes("vl-laptop", "/home/varsto/data/many"), "the folder after the refusals")
+    kept(base_home, home_hashes("vl-laptop"), "the laptop's alpha.17 home")
+    kept(base_desk, home_hashes("vl-desktop"), "the desktop's alpha.17 home")
+    kept(base_bucket, host_hashes(bucket_root()), "the alpha.17 bucket")
+    check(outcome(v17("vl-laptop", "status", check_rc=False))[0] == 0, "alpha.17 cannot open its own vault after the new build ran")
+    print("      upgrade17:", json.dumps(seen)[:900], flush=True)
+
+    # --- the way forward: a fresh home works; the old home is reset and starts over.
+    fresh = v("vl-desktop", "--home /home/varsto/a17-fresh init --name fresh")
+    check(len(fresh.get("vault_key", "")) == 64, f"init in a fresh home: {fresh}")
+    run("vl-desktop", "rm -rf ~/a17-fresh")
+    v("vl-laptop", "reset --yes", json_out=False)
+    keys = init_vault("vl-laptop", "laptop")
+    # The alpha.17 bucket is not taken by the new vault: it belongs to another vault.
+    rc, msg = outcome(v("vl-laptop", f"storage add-s3 old --insecure-http --endpoint {lab.S3['endpoint']} --region us-east-1 "
+                                     f"--bucket {BUCKET} --access-key-id {lab.S3['key']} --place cloud", json_out=False, check_rc=False))
+    seen["add_old_bucket"] = [rc, msg]
+    check(rc != 0, f"the new vault took the alpha.17 bucket: {msg}")
+    v("vl-laptop", "storage add-local fresh /home/varsto/fresh-box --place home", json_out=False)
+    folder_add("vl-laptop", "many", "/home/varsto/data/many", words=keys["recovery_words"])
+    v("vl-laptop", "push many")
+    fsck_clean("vl-laptop", "of the new vault")
+    same_tree(base_files, tree_hashes("vl-laptop", "/home/varsto/data/many"), "the folder in the new vault")
+    kept(base_bucket, host_hashes(bucket_root()), "the alpha.17 bucket after the new vault")
 
 
 # ----- forwarding, the live board and pairing with a wrong address ----------------------------
@@ -3742,7 +3898,7 @@ SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, 
              s_outage, s_blackhole, s_crash, s_clock, s_clock_behind, s_p2p_upload, s_scale, s_format3_scale,
              s_backup, s_gc_settling, s_activity, s_disk_init, s_disk_fetch_plan, s_staged_move, s_mailbox_offline_disk,
              s_scrub, s_restic, s_ledger_loss, s_ledger_withhold, s_ledger_rollback, s_rollback_warning,
-             s_upgrade, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
+             s_upgrade, s_upgrade17, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
              s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve]
 
 # What a run must contain (the format 3 switch): the old scenarios, updated, and the new ones.
@@ -3753,7 +3909,7 @@ REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second
             "disk-pool-hotplug", "storage-outage-and-recovery", "blackholed-network", "crash-during-push",
             "clock-two-days-ahead", "clock-two-days-behind", "p2p-while-uploading", "scale-20k-files-and-1gb", "backups",
             "activity", "disk-init", "disk-fetch-plan", "staged-move-to-pool", "scrub", "restic", "ledger-loss",
-            "ledger-withhold", "ledger-rollback", "upgrade-from-alpha-15", "forwarding-and-viz",
+            "ledger-withhold", "ledger-rollback", "upgrade-from-alpha-15", "upgrade-from-alpha-17", "forwarding-and-viz",
             "pair-wrong-address-falls-back",
             # new: design section 12, "tests that define done"
             "format3-scale", "approval-flow", "recovery-escrow", "rollback-warning", "member-removal", "gc-settling",
@@ -3788,7 +3944,7 @@ def self_check():
     if names[:1] != ["reset"]:
         problems.append("the first scenario must be reset (it empties the bucket)")
     for n in ("format3-scale", "approval-flow", "recovery-escrow", "rollback-warning", "member-removal", "gc-settling",
-              "mailbox-offline-disk", "upgrade-from-alpha-15", "ledger-rollback", "forwarding-and-viz", "torrent-spool",
+              "mailbox-offline-disk", "upgrade-from-alpha-15", "upgrade-from-alpha-17", "ledger-rollback", "forwarding-and-viz", "torrent-spool",
               "youtube-spool", "offline-storage-down-mid-sync", "offline-lan-only",
               "offline-pair-join-without-storage", "offline-approve-then-flush"):
         f = next((f for f in SCENARIOS if f.scenario == n), None)

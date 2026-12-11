@@ -221,6 +221,12 @@
 
   <section id="unlock" class="hidden">
     <div class="centered">
+      <div id="oldformat" class="card unlock-card hidden" role="alert">
+        <div class="unlock-icon"><svg class="icon"><use href="#i-lock"/></svg></div>
+        <h2 class="hero-title">This vault cannot be opened</h2>
+        <p id="oldformat-text" class="notice warn"></p>
+        <div class="actions"><button type="button" id="oldformat-reset" class="secondary danger">Start over with a new vault…</button></div>
+      </div>
       <form id="unlockform" class="card unlock-card">
         <div class="unlock-icon"><svg class="icon"><use href="#i-lock"/></svg></div>
         <h2 class="hero-title">Unlock Varsto</h2>

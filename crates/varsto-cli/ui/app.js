@@ -568,6 +568,11 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         alertBox("This device was removed from the vault by " + st.removal.by_name + " on " + fmtDate(st.removal.issued_utc) + (st.removal.wipe ? ". As ordered, its keys, sync state and folder contents were deleted." : ". It no longer syncs; reset it under Settings to start over."), "Device removed");
       }
       if (!st.has_vault) { show("setup"); showPreHelp(true); takeLink(); return; }
+      // A vault of an older records format (0.0.1-alpha.16 and .17): no
+      // unlock form, the message and a way to start over instead.
+      $("oldformat").classList.toggle("hidden", !st.old_format);
+      $("unlockform").classList.toggle("hidden", !!st.old_format);
+      if (st.old_format) { $("oldformat-text").textContent = st.old_format; show("unlock"); showPreHelp(false); return; }
       if (!st.unlocked) { show("unlock"); showPreHelp(false); return; }
       show("app");
       refreshLetterBadge();
@@ -4449,6 +4454,15 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     api("GET", "/api/dupes?folder=" + enc($("dupefolder").value)).then(function (g) {
       $("dupeout").textContent = g.length ? g.map(function (x) { return fmtBytes(x.size) + ": " + x.paths.join(", "); }).join("\n") : "no duplicates";
     }).catch(function (e) { log("dupes failed: " + e.message); });
+  };
+  // Starting over from an old-format vault: only this device's keys and
+  // settings of the old vault go (as `varsto reset --yes`); files in folders
+  // and the old vault's storages stay.
+  $("oldformat-reset").onclick = function () {
+    confirmBox("This removes this device's keys and settings of the old vault, so this device no longer holds it. The files in your folders and the old vault's storages stay. The recovery words of the old vault still open it with Varsto 0.0.1-alpha.17. Then create a new vault and add your folders again.", { title: "Start over with a new vault", ok: "Start over", danger: true }).then(function (yes) {
+      if (!yes) { return; }
+      return api("POST", "/api/reset", { confirm: "reset" }).then(function () { return refreshState(); }).catch(function (e) { alertBox(e.message); });
+    });
   };
   $("unlockform").onsubmit = function (ev) { ev.preventDefault(); api("POST", "/api/unlock", formData(ev.target)).then(function () { ev.target.reset(); return refreshState(); }).catch(function (e) { alertBox(e.message); }); };
   $("init").onsubmit = function (ev) {
