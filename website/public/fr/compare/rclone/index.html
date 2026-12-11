@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../../../fr/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../../../fr/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../../../fr/blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Menu principal">
       <a href="../../../fr/features/">Fonctionnalités</a>
       <a href="../../../fr/how-it-works/">Fonctionnement</a>
@@ -71,7 +71,7 @@
       <tbody>
       <tr><th scope="row">Où vivent vos fichiers</th><td>Là où vous les copiez : dossiers locaux et toute destination prise en charge.</td><td>Sur vos propres appareils et sur les stockages que vous choisissez : buckets compatibles S3, n’importe quelle destination rclone, répertoires locaux ou réseau, et pools de disques amovibles.</td></tr>
       <tr><th scope="row">Compte ou serveur central</th><td>Aucun ; seulement les comptes des destinations que vous utilisez.</td><td>Aucun. Il n’y a pas de serveur Varsto ; les appareils se trouvent via vos stockages et sur le réseau local.</td></tr>
-      <tr><th scope="row">Chiffrement</th><td>Uniquement via une destination crypt : XSalsa20-Poly1305 pour le contenu ; noms de fichiers et de répertoires chiffrés dans le mode par défaut, en clair ou brouillés si vous le choisissez. Les autres destinations sont écrites telles quelles.</td><td>De bout en bout, côté client, avant que quoi que ce soit ne quitte l’appareil ; hybride post-quantique (ML-KEM pour les clés de partage, signatures Ed25519 + ML-DSA-65). Pas encore audité de façon indépendante.</td></tr>
+      <tr><th scope="row">Chiffrement</th><td>Uniquement via une destination crypt : XSalsa20-Poly1305 pour le contenu ; noms de fichiers et de répertoires chiffrés dans le mode par défaut, en clair ou brouillés si vous le choisissez. Les autres destinations sont écrites telles quelles.</td><td>De bout en bout, côté client, avant que quoi que ce soit ne quitte l’appareil ; hybride post-quantique (ML-KEM pour les clés de partage, signatures Ed25519 + ML-DSA-87). Pas encore audité de façon indépendante.</td></tr>
       <tr><th scope="row">Synchronisation entre plusieurs appareils</th><td>À sens unique par défaut (<code>sync</code>). Le bidirectionnel demande une configuration <code>bisync</code> distincte pour chaque paire de chemins, avec ses propres listages et un <code>--resync</code> initial.</td><td>Oui, entre tous les appareils du coffre : les changements fusionnent avec des vecteurs de version, les modifications concurrentes conservent les deux versions, et les appareils se synchronisent via vos stockages ou en pair à pair.</td></tr>
       <tr><th scope="row">Appareils en ligne en même temps</th><td>Inutile : chaque exécution parle à la destination.</td><td>Inutile : les appareils se synchronisent via vos stockages, et directement en pair à pair lorsqu’ils peuvent se joindre.</td></tr>
       <tr><th scope="row">Sait où se trouve chaque copie</th><td>Non : chaque commande compare les deux côtés qu’on lui a donnés et ne garde aucun registre.</td><td>Oui : un registre signé enregistre quel stockage et quel appareil détient chaque bloc ; des politiques de durabilité (par défaut 1 copie n’importe où, 1 externe, 1 sur vos propres disques, vérifiée par un autre appareil sous 30 jours) avertissent lorsqu’une règle n’est pas respectée.</td></tr>

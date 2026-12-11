@@ -274,17 +274,17 @@ def seal(x, y, initials, name):
     return (U("seal", x, y) + f'<text x="{x}" y="{y + 3.5}" class="m" style="font-size:10px;font-weight:700;fill:#fff">{initials}</text>'
             + f'<text x="{x}" y="{y + 34}" class="m" style="font-size:12px;font-weight:600;fill:#1b3a9a">{name}</text>')
 
-FILES["features/pq"] = ("A ledger batch with two seals, Ed25519 and ML-DSA-65, and a share token sealed with X25519 and ML-KEM-768", "".join([
+FILES["features/pq"] = ("A ledger batch with two seals, Ed25519 and ML-DSA-87, and a share token sealed with X25519 and ML-KEM-1024", "".join([
  card(40, 48, 260, 176, 12), T(170, 76, "Ledger batch #42", "t"),
  '<path d="M56 88 H284" stroke="#e8edf7" stroke-width="1.5"/>',
  blocks(58, 98, 15, 3, s=11, g=4.5),
- seal(110, 176, "Ed", "Ed25519"), seal(230, 176, "ML", "ML-DSA-65"),
+ seal(110, 176, "Ed", "Ed25519"), seal(230, 176, "ML", "ML-DSA-87"),
  T(170, 246, "both signatures must verify"),
  card(340, 48, 260, 176, 12), T(470, 76, "Share token", "t"),
  '<path d="M356 88 H584" stroke="#e8edf7" stroke-width="1.5"/>',
  '<rect x="364" y="104" width="212" height="38" rx="19" fill="#eef2ff" stroke="#8aa9ff" stroke-width="1.5"/>',
  U("lock", 388, 118), T(482, 127.5, "folder key, sealed", "n"),
- seal(410, 176, "X", "X25519"), seal(530, 176, "ML", "ML-KEM-768"),
+ seal(410, 176, "X", "X25519"), seal(530, 176, "ML", "ML-KEM-1024"),
  T(470, 246, "opens only on the requesting device"),
  caption("Classical and post-quantum together: breaking one is not enough."),
 ]))

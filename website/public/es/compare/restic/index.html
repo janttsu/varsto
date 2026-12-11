@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../../../es/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../../../es/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../../../es/blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Menú principal">
       <a href="../../../es/features/">Funciones</a>
       <a href="../../../es/how-it-works/">Cómo funciona</a>
@@ -72,7 +72,7 @@
       <tr><th scope="row">Para qué sirve</th><td>Para copias de seguridad: instantáneas programadas de directorios en un repositorio, que se restauran cuando hacen falta.</td><td>Para sincronizar tus dispositivos, y para copias de seguridad como instantáneas de solo lectura en tus almacenamientos.</td></tr>
       <tr><th scope="row">Dónde están tus archivos</th><td>En la máquina de la que se hace la copia y en el repositorio: un disco local, una máquina por SSH (borg) o muchos tipos de almacenamiento (restic).</td><td>En tus propios dispositivos y en los almacenamientos que elijas: buckets compatibles con S3, cualquier remoto de rclone, directorios locales o de red y grupos de discos extraíbles.</td></tr>
       <tr><th scope="row">Cuenta o servidor central</th><td>Ninguno; solo el almacenamiento donde está el repositorio.</td><td>Ninguno. No hay servidor de Varsto; los dispositivos se encuentran a través de tus almacenamientos y en la LAN.</td></tr>
-      <tr><th scope="row">Cifrado</th><td>Sí, en el cliente, para todo lo que hay en el repositorio (restic: un repositorio protegido con contraseña; borg: AES-256 y HMAC-SHA256). Maduro y muy revisado.</td><td>De extremo a extremo, en el cliente, antes de que nada salga del dispositivo; cifrado híbrido poscuántico (ML-KEM para compartir claves, firmas Ed25519 + ML-DSA-65). Aún no auditado de forma independiente.</td></tr>
+      <tr><th scope="row">Cifrado</th><td>Sí, en el cliente, para todo lo que hay en el repositorio (restic: un repositorio protegido con contraseña; borg: AES-256 y HMAC-SHA256). Maduro y muy revisado.</td><td>De extremo a extremo, en el cliente, antes de que nada salga del dispositivo; cifrado híbrido poscuántico (ML-KEM para compartir claves, firmas Ed25519 + ML-DSA-87). Aún no auditado de forma independiente.</td></tr>
       <tr><th scope="row">Sincronización continua entre dispositivos</th><td>No: la copia se toma de una máquina en el momento que eliges; las demás máquinas no reciben los archivos.</td><td>Sí: los dispositivos se sincronizan a través de tus almacenamientos y directamente de par a par cuando pueden alcanzarse.</td></tr>
       <tr><th scope="row">Sabe dónde está cada copia</th><td>El repositorio conoce sus propias instantáneas; nada sigue las copias fuera de él.</td><td>Sí: un libro mayor firmado registra qué almacenamiento y qué dispositivo conserva cada bloque; las políticas de conservación (por defecto, 1 copia en cualquier sitio, 1 externa y 1 en tus propios discos, comprobada por otro dispositivo en un plazo de 30 días) avisan cuando no se cumple una regla.</td></tr>
       <tr><th scope="row">Discos extraíbles y sin conexión</th><td>Un repositorio puede estar en un disco extraíble; nada sigue el disco mientras no está.</td><td>Sí: los grupos de discos se llenan, se comprueban y se reconocen cuando vuelven; los archivos que están en un disco ausente piden ese disco.</td></tr>

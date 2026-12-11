@@ -56,6 +56,7 @@ pub mod names;
 pub mod netbind;
 pub mod netif;
 pub mod notify;
+pub mod old_records;
 pub mod org;
 pub mod p2p;
 pub mod pack;

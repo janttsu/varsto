@@ -1691,6 +1691,12 @@ impl Engine {
         if meta.format_version != crate::FORMAT_VERSION {
             bail!("{}", crate::format_mismatch(meta.format_version));
         }
+        if let Some(found) = crate::old_records::storage_records_format(backend.as_ref())? {
+            bail!(
+                "{}",
+                crate::old_records::old_records_storage_message(storage.name(), found)
+            );
+        }
         let given = SecretKey::from_hex(vault_key_hex)?;
         let signer = signer.unwrap_or_else(crypto::SigningKey::generate);
         let kem = kem.unwrap_or_else(crate::kem::DecapsKey::generate);
@@ -2322,6 +2328,9 @@ impl Engine {
         if vault.format_version != crate::FORMAT_VERSION {
             bail!("{}", crate::format_mismatch(vault.format_version));
         }
+        // Same storage layout, older records (0.0.1-alpha.16 and .17): one
+        // clear refusal before the passphrase is stretched, nothing touched.
+        crate::old_records::refuse_old_home(home)?;
         util::private_home(home)?;
         // Read before the state: a writer that comes after is noticed.
         let home_generation = home_lock::read_generation(home);

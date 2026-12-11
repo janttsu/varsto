@@ -38,7 +38,7 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="../../../sv/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
-    <a class="ver" href="../../../sv/blog/" title="0.0.1-alpha.16">alpha.16</a>
+    <a class="ver" href="../../../sv/blog/" title="0.0.1-alpha.18">alpha.18</a>
     <nav class="main" aria-label="Huvudmeny">
       <a href="../../../sv/features/">Funktioner</a>
       <a href="../../../sv/how-it-works/">Så fungerar det</a>
@@ -80,7 +80,7 @@
       <tbody>
       <tr><th scope="row">Var dina filer finns</th><td>I Filens moln i Tyskland; inga egna backends.</td><td>På dina egna enheter och på lagringsplatser du väljer: S3-kompatibla buckets, valfri rclone-fjärrlagring, lokala kataloger eller nätverkskataloger och pooler av flyttbara diskar.</td></tr>
       <tr><th scope="row">Konto eller central server</th><td>Konto krävs.</td><td>Inget. Det finns ingen Varsto-server; enheterna hittar varandra via dina lagringsplatser och i det lokala nätverket.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>End-to-end, på klientsidan (AES-256); klienter med öppen källkod.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-65). Ännu inte oberoende granskad.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>End-to-end, på klientsidan (AES-256); klienter med öppen källkod.</td><td>End-to-end, på klientsidan, innan något lämnar enheten; hybrid kvantsäker kryptering (ML-KEM för nycklar vid delning, signaturer med Ed25519 + ML-DSA-87). Ännu inte oberoende granskad.</td></tr>
       <tr><th scope="row">Enheterna online samtidigt</th><td>Behövs inte: molnet har kopian.</td><td>Behövs inte: enheterna synkroniserar via dina lagringsplatser, och direkt peer-to-peer när de når varandra.</td></tr>
       <tr><th scope="row">Vet var varje kopia finns</th><td>En kopia hos leverantören; ingen uppföljning på dina egna lagringsmedier.</td><td>Ja: en signerad liggare registrerar vilken lagringsplats och enhet som har varje block; lagringsregler (som standard 1 kopia var som helst, 1 extern, 1 på dina egna diskar, kontrollerad av en annan enhet inom 30 dagar) varnar när en regel inte uppfylls.</td></tr>
       <tr><th scope="row">Flyttbara diskar och diskar offline</th><td>Inget arbetsflöde för flyttbara diskar.</td><td>Ja: diskpooler fylls, kontrolleras och känns igen när de kommer tillbaka; filer på en disk som är borta ber om just den disken.</td></tr>
