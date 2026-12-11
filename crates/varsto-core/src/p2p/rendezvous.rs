@@ -206,8 +206,7 @@ struct Shared {
     asks: Mutex<mpsc::Sender<Ask>>,
     punched: Mutex<HashMap<Id16, (SocketAddr, Instant)>>,
     sessions: Mutex<HashMap<Id16, Vec<Session>>>,
-    turns: Mutex<HashMap<Id16, usize>>,
-    turns_cv: std::sync::Condvar,
+    turns: Turns,
     relayed_peers: Mutex<BTreeSet<Id16>>,
     serving: AtomicUsize,
     asking: AtomicUsize,
@@ -277,8 +276,7 @@ impl Rendezvous {
             asks: Mutex::new(tx),
             punched: Mutex::default(),
             sessions: Mutex::default(),
-            turns: Mutex::default(),
-            turns_cv: std::sync::Condvar::new(),
+            turns: Turns::default(),
             relayed_peers: Mutex::default(),
             serving: AtomicUsize::new(0),
             asking: AtomicUsize::new(0),
@@ -469,7 +467,10 @@ impl Rendezvous {
         let d = crate::record::id16(&p.device).ok_or_else(|| anyhow!("not a device id"))?;
         // The server allows a few sessions per vault: requests to one peer
         // share at most `SESSIONS_AT_ONCE` of them, the rest wait their turn.
-        let _turn = Turn::take(&self.shared, d)?;
+        // The whole wait (for a turn and for a refused relay request) fits
+        // in one `TURN_WAIT` window.
+        let until = Instant::now() + TURN_WAIT;
+        let _turn = self.shared.turns.take(d, until)?;
         let host = SocketAddr::from(([0, 0, 0, 0], 0));
         let ask = |s, e: [u8; 32]| {
             let headers = format!("X-Varsto-Auth: {}\r\n", client.token(&e, &p.device, path));
@@ -487,7 +488,9 @@ impl Rendezvous {
                 return Ok((status, body));
             }
         }
-        let stream = self.open_relay(self.shared.vault.tag(), self.shared.vault.slot(&d))?;
+        let stream = retry_rate_limited(until, &self.shared.stop, BACKOFF_FIRST, || {
+            self.open_relay(self.shared.vault.tag(), self.shared.vault.slot(&d))
+        })?;
         let _counted = Counted::new(&self.shared.asking);
         let (s, e) = v3::tls::connect_stream(
             client.identity(),
@@ -519,38 +522,91 @@ impl Rendezvous {
 /// Relayed sessions asked for at once per peer (the server allows four
 /// per vault, `relay_per_tag`).
 const SESSIONS_AT_ONCE: usize = 2;
-/// How long a request waits for its turn on a relayed session.
+/// Relayed sessions asked for at once per vault, over all peers: one less
+/// than the server's `relay_per_tag` of four, which also counts the
+/// sessions this device serves and those of its other devices.
+const VAULT_SESSIONS_AT_ONCE: usize = 3;
+/// How long a request waits for its turn on a relayed session, and for a
+/// relay request the server refused as `rate_limited` to be allowed.
 const TURN_WAIT: Duration = Duration::from_secs(30);
+/// The first pause after a `rate_limited` refusal; it doubles each time
+/// (with jitter), within `TURN_WAIT`.
+const BACKOFF_FIRST: Duration = Duration::from_millis(500);
 
-/// One of the `SESSIONS_AT_ONCE` turns of a peer, while it lives.
+/// The turns on relayed sessions: at most `SESSIONS_AT_ONCE` per peer and
+/// `VAULT_SESSIONS_AT_ONCE` in all.
+#[derive(Default)]
+struct Turns {
+    busy: Mutex<HashMap<Id16, usize>>,
+    cv: std::sync::Condvar,
+}
+
+/// One of the turns, while it lives.
 struct Turn<'a> {
-    s: &'a Shared,
+    t: &'a Turns,
     d: Id16,
 }
 
-impl<'a> Turn<'a> {
-    fn take(s: &'a Shared, d: Id16) -> Result<Turn<'a>> {
-        let until = Instant::now() + TURN_WAIT;
-        let mut busy = s.turns.lock().unwrap();
-        while busy.get(&d).copied().unwrap_or(0) >= SESSIONS_AT_ONCE {
+impl Turns {
+    /// Wait until `until` for a turn towards `d`.
+    fn take(&self, d: Id16, until: Instant) -> Result<Turn<'_>> {
+        let mut busy = self.busy.lock().unwrap();
+        while busy.get(&d).copied().unwrap_or(0) >= SESSIONS_AT_ONCE
+            || busy.values().sum::<usize>() >= VAULT_SESSIONS_AT_ONCE
+        {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                bail!("the rendezvous relay to this peer is busy");
+                bail!("the rendezvous relay is busy");
             }
-            busy = s.turns_cv.wait_timeout(busy, left).unwrap().0;
+            busy = self.cv.wait_timeout(busy, left).unwrap().0;
         }
         *busy.entry(d).or_default() += 1;
-        Ok(Turn { s, d })
+        Ok(Turn { t: self, d })
     }
 }
 
 impl Drop for Turn<'_> {
     fn drop(&mut self) {
-        let mut busy = self.s.turns.lock().unwrap();
+        let mut busy = self.t.busy.lock().unwrap();
         if let Some(n) = busy.get_mut(&self.d) {
             *n = n.saturating_sub(1);
+            if *n == 0 {
+                busy.remove(&self.d);
+            }
         }
-        self.s.turns_cv.notify_all();
+        self.t.cv.notify_all();
+    }
+}
+
+/// Whether the error is the server's `rate_limited` refusal of a request.
+fn is_rate_limited(e: &anyhow::Error) -> bool {
+    e.to_string()
+        .starts_with("rendezvous refused: rate_limited")
+}
+
+/// Run `f`; while it fails with a `rate_limited` refusal, wait (`first`,
+/// doubling, each pause 75-125 % of that) and try again, until `until`.
+/// Any other error, `stop` and the end of the window end it at once; the
+/// last refusal is the error, so it is told as it is.
+fn retry_rate_limited<T>(
+    until: Instant,
+    stop: &AtomicBool,
+    first: Duration,
+    mut f: impl FnMut() -> Result<T>,
+) -> Result<T> {
+    let mut wait = first;
+    loop {
+        let e = match f() {
+            Err(e) if is_rate_limited(&e) => e,
+            other => return other,
+        };
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() || stop.load(Ordering::Relaxed) {
+            return Err(e.context("still refused after waiting"));
+        }
+        let jitter = 0.75 + f64::from(rand::random::<u32>() % 1000) / 2000.0;
+        pause(stop, wait.mul_f64(jitter).min(left));
+        wait *= 2;
     }
 }
 
@@ -913,5 +969,110 @@ fn observe(s: &Shared) {
             st.observed = Some((a, Instant::now()));
         }
         None => log::debug!("p2p: rendezvous observe got no answer"),
+    }
+}
+
+#[cfg(test)]
+mod backoff_tests {
+    use super::*;
+
+    fn refused() -> anyhow::Error {
+        anyhow!("rendezvous refused: rate_limited (too many relay sessions)")
+    }
+
+    fn soon(ms: u64) -> Instant {
+        Instant::now() + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn refused_then_allowed_succeeds_after_backoff() {
+        let stop = AtomicBool::new(false);
+        let mut calls = 0;
+        let started = Instant::now();
+        let r = retry_rate_limited(soon(5000), &stop, Duration::from_millis(100), || {
+            calls += 1;
+            if calls < 3 {
+                Err(refused())
+            } else {
+                Ok(calls)
+            }
+        });
+        assert_eq!(r.unwrap(), 3);
+        // Pauses of about 100 and 200 ms: not a busy loop.
+        assert!(started.elapsed() >= Duration::from_millis(150));
+    }
+
+    #[test]
+    fn persistent_refusal_ends_clearly_within_the_bound() {
+        let stop = AtomicBool::new(false);
+        let mut calls = 0;
+        let started = Instant::now();
+        let r: Result<()> =
+            retry_rate_limited(soon(600), &stop, Duration::from_millis(100), || {
+                calls += 1;
+                Err(refused())
+            });
+        let e = format!("{:#}", r.unwrap_err());
+        assert!(e.contains("rate_limited"), "{e}");
+        assert!(e.contains("still refused"), "{e}");
+        assert!(started.elapsed() < Duration::from_millis(1500));
+        // Doubling pauses: a handful of tries, not a spin.
+        assert!((3..=8).contains(&calls), "{calls} tries");
+    }
+
+    #[test]
+    fn other_errors_are_not_retried() {
+        let stop = AtomicBool::new(false);
+        let mut calls = 0;
+        let r: Result<()> =
+            retry_rate_limited(soon(5000), &stop, Duration::from_millis(50), || {
+                calls += 1;
+                Err(anyhow!("rendezvous refused: not_found"))
+            });
+        assert!(r.is_err());
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn stop_ends_the_wait() {
+        let stop = AtomicBool::new(true);
+        let mut calls = 0;
+        let r: Result<()> =
+            retry_rate_limited(soon(5000), &stop, Duration::from_millis(50), || {
+                calls += 1;
+                Err(refused())
+            });
+        assert!(r.is_err());
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn vault_cap_and_peer_cap_are_respected() {
+        let t = Turns::default();
+        let id = |n: u8| [n; 16];
+        let far = || soon(5000);
+        let a1 = t.take(id(1), far()).unwrap();
+        let _a2 = t.take(id(1), far()).unwrap();
+        // The peer's own cap of two.
+        assert!(t.take(id(1), soon(50)).is_err());
+        let _b = t.take(id(2), far()).unwrap();
+        // The vault's cap of three over all peers.
+        assert!(t.take(id(3), soon(50)).is_err());
+        drop(a1);
+        let _c = t.take(id(3), far()).unwrap();
+        assert!(t.busy.lock().unwrap().values().sum::<usize>() <= VAULT_SESSIONS_AT_ONCE);
+    }
+
+    #[test]
+    fn a_waiting_request_gets_the_turn_when_one_ends() {
+        let t = Arc::new(Turns::default());
+        let held: Vec<_> = (1..=3u8)
+            .map(|n| t.take([n; 16], soon(1000)).unwrap())
+            .collect();
+        let t2 = t.clone();
+        let h = std::thread::spawn(move || t2.take([9; 16], soon(5000)).is_ok());
+        std::thread::sleep(Duration::from_millis(100));
+        drop(held);
+        assert!(h.join().unwrap());
     }
 }
