@@ -754,7 +754,7 @@ to 0.0.1-alpha.17 stay under PolyForm Shield.
   permission modelled on Signal's 2016 GPLv3 one, 7(b) "Based on Varsto"
   notice, 7(c) marking of modified versions, 7(e) no trademark rights).
   `CLA.md` is the contributor licence grant (not an assignment); a pull
-  request says "I agree to CLA.md". Neither has been reviewed by a lawyer.
+  request says "I agree to CLA.md".
 - Every source file carries `SPDX-License-Identifier: AGPL-3.0-only`;
   `license = "AGPL-3.0-only"` in the workspace `Cargo.toml`.
 - The notice "Based on Varsto, https://github.com/janttsu/varsto
