@@ -724,15 +724,31 @@ impl Engine {
             .filter(|r| !r.is_removed())
             .filter_map(|r| members3::bin(&r.folder_id).ok())
             .collect();
+        // This device's own copies for peers (`OWN_RECORDS`) go with the
+        // storages' copies, under the same rule; not counted.
+        let own = self.own_records().ok();
         for folder in folders {
             let readers = self.folder_readers3(&folder);
             let key = hex::encode(folder);
             let maps = st.maps.entry(key.clone()).or_default();
             deleted += crate::gc3::prune_map(&list, &view, &folder, &me, &readers, maps)?.deleted;
+            if let Some(own) = &own {
+                let mine: [(&dyn Storage, bool); 1] = [(own, false)];
+                if let Err(e) = crate::gc3::prune_map(&mine, &view, &folder, &me, &readers, maps) {
+                    log::debug!("own map records not pruned: {e:#}");
+                }
+            }
             if let Some(floor) = crate::manifest3::prune_floor(&view, &folder, &me, &readers) {
                 let m = st.manifests.entry(key).or_default();
                 for (s, cold) in &list {
                     deleted += crate::manifest3::prune_stream(*s, *cold, &folder, &me, floor, m)?;
+                }
+                if let Some(own) = &own {
+                    if let Err(e) =
+                        crate::manifest3::prune_stream(own, false, &folder, &me, floor, m)
+                    {
+                        log::debug!("own manifest records not pruned: {e:#}");
+                    }
                 }
             }
         }

@@ -18,6 +18,13 @@ use crate::record::{
 /// (`peer_records`) and copied to the storages by `heal_partial_writes`.
 pub(super) const PENDING_RECORDS: &str = "pending-records3";
 
+/// This device's own map and manifest records as they went to the storages
+/// (`state/own-records3/`): served to peers (`peer_records`), so a device
+/// that reaches no storage can still read the records of this device it
+/// has not read yet. Pruned below the newest base like the storages'
+/// copies (`prune_records3`).
+pub(super) const OWN_RECORDS: &str = "own-records3";
+
 impl Engine {
     /// The records this device sealed while no storage answered.
     pub(super) fn pending_records(&self) -> Result<crate::storage::LocalDirStorage> {
@@ -25,6 +32,38 @@ impl Engine {
             PENDING_RECORDS.into(),
             self.home.join("state").join(PENDING_RECORDS),
         )
+    }
+
+    /// This device's own copies of its map and manifest records
+    /// (`OWN_RECORDS`).
+    pub(super) fn own_records(&self) -> Result<crate::storage::LocalDirStorage> {
+        crate::storage::LocalDirStorage::new(
+            OWN_RECORDS.into(),
+            self.home.join("state").join(OWN_RECORDS),
+        )
+    }
+
+    /// Keep a copy of a record a storage accepted, when it is one peers
+    /// read in a pull (a map or manifest record). Best effort: the storage
+    /// holds it, the copy only serves peers while no storage answers.
+    pub(super) fn keep_own_copy(&self, parts: &[(String, Vec<u8>)]) {
+        let Some(first) = parts.first() else { return };
+        let kind = crate::record::RecordName::parse(&first.0).map(|r| r.kind);
+        if !matches!(
+            kind,
+            Some(crate::record::Kind::Manifest | crate::record::Kind::BlockMap)
+        ) {
+            return;
+        }
+        let kept = self.own_records().and_then(|own| {
+            for (name, bytes) in parts {
+                own.put_if_absent(name, bytes)?;
+            }
+            Ok(())
+        });
+        if let Err(e) = kept {
+            log::debug!("{}: no copy kept for peers: {e:#}", first.0);
+        }
     }
 
     /// Run `f` for every storage of `storages` with a `RecordStore` that
@@ -252,6 +291,7 @@ impl Engine {
         for storage in missed.into_iter().map(str::to_string).chain(left_out) {
             self.health.queue_heal(&storage, names());
         }
+        self.keep_own_copy(parts);
         // Every write is remembered: a later write while no storage
         // answers is numbered after it (`highest_seq3`).
         self.health.note_written_seq(&stream_key(stream), seq);
@@ -510,6 +550,9 @@ impl Engine {
                 everywhere
             };
             if done {
+                if !taken {
+                    self.keep_own_copy(&parts);
+                }
                 let gone: BTreeSet<String> = names.into_iter().map(|(_, n)| n).collect();
                 for n in &gone {
                     if let Err(e) = pending.delete(n) {

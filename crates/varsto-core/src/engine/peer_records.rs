@@ -6,8 +6,9 @@
 //! from a storage.
 //!
 //! - Answering: `StorageRecords` reads what this device holds itself
-//!   first (the records it sealed while no storage answered, its mirror
-//!   of the membership), then its hot metadata storages (opened on the
+//!   first (the records it sealed while no storage answered, its own copies
+//!   of the map and manifest records it wrote, its mirror of the
+//!   membership), then its hot metadata storages (opened on the
 //!   first request, not per snapshot). So two devices that both reach no
 //!   storage still exchange their records.
 //! - A storage this device knows to be away (down in this run, resting
@@ -274,10 +275,14 @@ impl Engine {
         if specs.is_empty() {
             return None;
         }
-        let local = [self.pending_records(), self.records_mirror()]
-            .into_iter()
-            .filter_map(|l| l.ok())
-            .collect();
+        let local = [
+            self.pending_records(),
+            self.own_records(),
+            self.records_mirror(),
+        ]
+        .into_iter()
+        .filter_map(|l| l.ok())
+        .collect();
         let secrets = self
             .secret_store()
             .map(|s| {
