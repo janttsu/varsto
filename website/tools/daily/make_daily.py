@@ -51,6 +51,7 @@ from pathlib import Path
 PLATFORMS = [
     ("linux-x86_64", "-linux-x86_64.tar.gz", "varsto-daily-linux-x86_64.tar.gz"),
     ("linux-aarch64", "-linux-aarch64.tar.gz", "varsto-daily-linux-aarch64.tar.gz"),
+    ("rendezvous-linux-x86_64", "-rendezvous-linux-x86_64", "varsto-daily-rendezvous-linux-x86_64"),
     ("rendezvous-linux-aarch64", "-rendezvous-linux-aarch64", "varsto-daily-rendezvous-linux-aarch64"),
     # Stable name still says debug: renaming it would break the signed daily list.
     # The bytes are the release APK. CI also copies that APK to this ending.
