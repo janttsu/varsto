@@ -2,7 +2,7 @@
 
 During the alpha the release keys (Ed25519 and SLH-DSA-SHAKE-256s) are held by
 the maintainer's tooling on the online build machine, and releases are signed
-there (see [RELEASING.md](../RELEASING.md)). That is not an offline ceremony:
+there (see [RELEASING.md](https://github.com/janttsu/varsto/blob/main/RELEASING.md)). That is not an offline ceremony:
 the alpha keys are a lower-assurance trust root, and a valid signature shows
 only that a build came from the maintainer's tooling.
 
@@ -163,7 +163,7 @@ downloads anything.
    `scripts/sign-release.sh --verify`, then
    `varsto verify-release <archive> --github` against the published release,
    and upload the signatures to the GitHub release and the site as the steps
-   in [RELEASING.md](../RELEASING.md) do (`website/publish-ci-release.sh`
+   in [RELEASING.md](https://github.com/janttsu/varsto/blob/main/RELEASING.md) do (`website/publish-ci-release.sh`
    needs the keys for its signing step, so on the beta flow take the
    signatures from the stick, not from the script).
 5. Wipe the decrypted SLH-DSA key from the `tmpfs`, unmount the encrypted
@@ -194,4 +194,4 @@ against a compromise of the machine that builds the release set (the
 signature then covers a bad set, which is why step 7 compares the set with
 the draft release and with the second channel), and the SLH-DSA
 implementation has not been independently audited (see
-[RELEASING.md](../RELEASING.md)).
+[RELEASING.md](https://github.com/janttsu/varsto/blob/main/RELEASING.md)).

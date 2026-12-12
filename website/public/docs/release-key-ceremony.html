@@ -53,7 +53,7 @@
 <article class="prose">
 <h1>Beta key ceremony on an offline Raspberry Pi</h1>
 <p class="note">From <code>docs/release-key-ceremony.md</code> in the repository, rendered 2026-12-12. These documents describe the main branch; the released version is 0.0.1-alpha.18. Sections marked 'after 0.0.1-alpha.18' are not in a release yet.</p>
-<p>During the alpha the release keys (Ed25519 and SLH-DSA-SHAKE-256s) are held by the maintainer's tooling on the online build machine, and releases are signed there (see <a href="./">RELEASING.md</a>). That is not an offline ceremony: the alpha keys are a lower-assurance trust root, and a valid signature shows only that a build came from the maintainer's tooling.</p>
+<p>During the alpha the release keys (Ed25519 and SLH-DSA-SHAKE-256s) are held by the maintainer's tooling on the online build machine, and releases are signed there (see <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a>). That is not an offline ceremony: the alpha keys are a lower-assurance trust root, and a valid signature shows only that a build came from the maintainer's tooling.</p>
 <p>With the beta, the project makes <strong>new release keys on an offline Raspberry Pi</strong> and signs every release there. This page is the procedure. It covers the release keys only. The daily keys (<code>VARSTO_DAILY_KEY</code>, <code>VARSTO_DAILY_SLH_KEY</code>) stay CI secrets of the <code>daily</code> environment and never go on the Pi. The Android signing keystore is a different secret with a different job (it makes the APK installable over the previous one) and is not part of this ceremony.</p>
 <h2 id="1-prepare-the-pi">1. Prepare the Pi</h2>
 <ol type="1">
@@ -109,7 +109,7 @@ $S keygen --kind release --secret-out $D/release-slh.key --public-out $D/release
   VARSTO_SLH=./varsto-slh scripts/sign-release.sh &lt;dir&gt;/SHA256SUMS
 scripts/sign-release.sh --verify &lt;dir&gt;/SHA256SUMS</code></pre>
 <p>This writes <code>SHA256SUMS.sig</code>, <code>SHA256SUMS.slh</code> and, for the manifest, <code>manifest.json.minisig</code> and <code>manifest.json.slh</code>.</p></li>
-<li><p>Copy the signature files, and only them, back to the USB stick. Take the stick to the online machine, put the files next to the release set, run <code>scripts/sign-release.sh --verify</code>, then <code>varsto verify-release &lt;archive&gt; --github</code> against the published release, and upload the signatures to the GitHub release and the site as the steps in <a href="./">RELEASING.md</a> do (<code>website/publish-ci-release.sh</code> needs the keys for its signing step, so on the beta flow take the signatures from the stick, not from the script).</p></li>
+<li><p>Copy the signature files, and only them, back to the USB stick. Take the stick to the online machine, put the files next to the release set, run <code>scripts/sign-release.sh --verify</code>, then <code>varsto verify-release &lt;archive&gt; --github</code> against the published release, and upload the signatures to the GitHub release and the site as the steps in <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a> do (<code>website/publish-ci-release.sh</code> needs the keys for its signing step, so on the beta flow take the signatures from the stick, not from the script).</p></li>
 <li><p>Wipe the decrypted SLH-DSA key from the <code>tmpfs</code>, unmount the encrypted volume and power the Pi off.</p></li>
 </ol>
 <h2 id="8-key-loss-or-compromise">8. Key loss or compromise</h2>
@@ -119,7 +119,7 @@ scripts/sign-release.sh --verify &lt;dir&gt;/SHA256SUMS</code></pre>
 <li><strong>Suspected leak</strong> (a private file or passphrase seen outside the Pi, the Pi connected to a network, a backup stolen): treat as compromised. Publish a notice on the site and on GitHub at once, make new keys, and ship a transitional release as in step 6 as early as possible, signed with the old keys while they still are the only ones copies trust. A client trusts a file only when both halves are valid, so a leak of one half alone does not let anyone install a fake update, but it does stop genuine updates once the other half must also be replaced.</li>
 </ul>
 <h2 id="what-this-does-not-give">What this does not give</h2>
-<p>It does not make the updater accept two keys at once, it does not protect against a compromise of the machine that builds the release set (the signature then covers a bad set, which is why step 7 compares the set with the draft release and with the second channel), and the SLH-DSA implementation has not been independently audited (see <a href="./">RELEASING.md</a>).</p>
+<p>It does not make the updater accept two keys at once, it does not protect against a compromise of the machine that builds the release set (the signature then covers a bad set, which is why step 7 compares the set with the draft release and with the second channel), and the SLH-DSA implementation has not been independently audited (see <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a>).</p>
 
 </article>
   </div>
