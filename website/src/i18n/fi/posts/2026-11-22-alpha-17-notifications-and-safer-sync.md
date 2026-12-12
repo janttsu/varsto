@@ -3,6 +3,8 @@ title: Alpha.17: holvi pysyy, hiljaiset virheet lähtevät
 date: 2026-11-22
 summary: Ei uutta tallennusmuotoa eikä uusia sanoja kirjoitettavaksi. Alpha.17 on julkaisu, joka estää epäonnistunutta synkronointia poistamasta tiedostoja, säilyttää viimeisen varmuuskopion ja kertoo puhelimeesi, kun jokin on oikeasti vialla.
 ---
+Nykyinen julkaisu on [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.18, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
+
 Tämän voit päivittää ilman seremoniaa. Alpha.17 avaa alpha.16:n holvin sellaisenaan. Uutta muotoa ei ole, ei toista sanajoukkoa, eikä mitään, mikä pitäisi luoda uudelleen. Muuttuu se, millaisia virheitä ennen sattui sillä aikaa, kun katsoit muualle.
 
 Haku, joka jäi kesken, saattoi silti julkaista poistoina tiedostoja, joita tämä laite ei ollut ehtinyt lukea. Varmuuskopion uusin tilannevedos saattoi vanhentua ja viedä mukanaan ainoan palautettavissa olevan kopion. Ensimmäinen kohtaaminen toisen laitteen kanssa saattoi jumittua vartiksi ja näyttää kuolleelta. Juuri niitä varten tämä julkaisu on. Se on yhä alfa, eikä sitä ole tarkoitettu datalle, jota et voi menettää. Pitkä lista on muutoslokissa. Alla ovat ne osat, jotka huomaat käytännössä.

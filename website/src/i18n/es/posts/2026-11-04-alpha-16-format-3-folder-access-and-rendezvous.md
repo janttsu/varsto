@@ -3,7 +3,7 @@ title: Alpha.16: formato de almacenamiento 3, acceso a las carpetas por aprobaci
 date: 2026-11-04
 summary: Un formato de almacenamiento nuevo, con un libro mayor a nivel de paquete, registros firmados y palabras de recuperación, así que las bóvedas que ya existen hay que crearlas de nuevo. Una carpeta se abre a un dispositivo con la aprobación de un propietario. Los dispositivos se encuentran a través de un servicio de rendezvous opcional. Unirse y los cambios de miembros funcionan sin conexión, y hay importaciones desde torrents y YouTube.
 ---
-La versión actual es [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.17, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
+La versión actual es [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.18, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.16 vuelve a cambiar el formato de almacenamiento. Eso es lo principal que hay que saber antes de actualizar: las bóvedas hechas con alpha.15 o anterior no se pueden abrir con esta versión y hay que crearlas de nuevo. El resto de la publicación es una lista larga de cambios en cómo se unen los dispositivos, cómo se encuentran y cómo aguantan una red mala, una página Importar nueva, y un conjunto grande de correcciones y de refuerzo a partir de una revisión del formato nuevo.
 

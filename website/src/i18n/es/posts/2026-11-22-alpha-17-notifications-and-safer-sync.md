@@ -3,6 +3,8 @@ title: Alpha.17: la bóveda se queda, los fallos silenciosos se van
 date: 2026-11-22
 summary: Ni un formato de almacenamiento nuevo ni palabras nuevas que anotar. Alpha.17 es la versión que impide que una sincronización fallida borre archivos, conserva la última copia de seguridad y avisa a tu teléfono cuando algo va mal de verdad.
 ---
+La versión actual es [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.18, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
+
 Puedes actualizar a esta versión sin ceremonias. Alpha.17 abre una bóveda de alpha.16 tal como está. No hay un formato nuevo, ni un segundo conjunto de palabras, ni nada que crear de nuevo. Lo que cambia es la clase de error que antes ocurría mientras mirabas otra cosa.
 
 Una descarga que no llegaba a terminar podía publicar igualmente borrados de archivos que este dispositivo no había leído. La instantánea más reciente de una copia de seguridad podía envejecer y llevarse la única copia que se podía restaurar. El primer encuentro con otro dispositivo podía quedarse ahí un cuarto de hora, con pinta de estar colgado. Para eso es esta versión. Sigue siendo una alfa, y sigue sin ser para datos que no te puedas permitir perder. La lista larga está en el registro de cambios. Abajo está lo que sí vas a notar.

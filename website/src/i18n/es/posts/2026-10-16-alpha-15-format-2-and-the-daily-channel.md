@@ -3,7 +3,7 @@ title: Alpha.15: formato de almacenamiento 2, un instalador de Windows y un cana
 date: 2026-10-16
 summary: Un formato de almacenamiento nuevo que corrige dos hallazgos de la revisión de seguridad, así que las bóvedas que ya existen hay que crearlas de nuevo. Windows recibe un programa de instalación, una ventana nativa y actualizaciones automáticas, y hay un canal firmado de compilaciones diarias.
 ---
-La versión actual es [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.17, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
+La versión actual es [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.18, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.15 cambia el formato de almacenamiento. Eso es lo principal que hay que saber antes de actualizar: las bóvedas hechas con alpha.14 o anterior no se pueden abrir con esta versión y hay que crearlas de nuevo. El resto de la publicación es una lista larga de correcciones y de trabajo en la interfaz, una instalación de Windows como es debido, y un canal de compilaciones diarias para quien quiera probar el código más reciente.
 

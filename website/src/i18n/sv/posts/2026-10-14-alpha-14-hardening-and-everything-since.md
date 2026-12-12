@@ -3,7 +3,7 @@ title: Alpha.14: en säkerhetsgranskning, dess fixar och allt som kommit in seda
 date: 2026-10-14
 summary: En säkerhetsgranskning av hela programmet på kodnivå, fixarna den begärde, en mycket snabbare synkronisering, flyttar som kan återupptas till en stapel flyttbara diskar, och de drygt tjugo funktioner som hade väntat på huvudgrenen sedan alpha.13.
 ---
-Den aktuella versionen är [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.17, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
+Den aktuella versionen är [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.18, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.14 är den största versionen hittills. Den innehåller två saker: de funktioner som hade samlats på huvudgrenen sedan alpha.13, och den första omgången fixar från en säkerhetsgranskning som gick igenom varje rad i programmet med en fientlig lagringsplats, ett fientligt nätverk och en fientlig annan enhet i åtanke.
 

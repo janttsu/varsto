@@ -3,7 +3,7 @@ title: Alpha.16: tallennusmuoto 3, kansion käyttöoikeus hyväksynnällä ja ko
 date: 2026-11-04
 summary: Uusi tallennusmuoto, jossa on pakettitason kirjanpito, allekirjoitetut tietueet ja palautussanat, joten olemassa olevat holvit on luotava uudelleen; kansio avataan laitteelle omistajan hyväksynnällä; laitteet löytävät toisensa valinnaisen kohtaamispalvelun kautta; liittyminen ja jäsenyyden muutokset toimivat ilman yhteyttä; sekä tuonnit torrenteista ja YouTubesta.
 ---
-Nykyinen julkaisu on [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.17, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
+Nykyinen julkaisu on [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.18, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
 
 Alpha.16 muuttaa tallennusmuodon jälleen. Tämä pitää tietää ennen päivitystä: alpha.15:n tai sitä vanhemman tekemää holvia tämä versio ei avaa, vaan holvi on luotava uudelleen. Julkaisun loppu on pitkä lista muutoksista siinä, miten laitteet liittyvät, löytävät toisensa ja selviävät huonosta verkosta, uusi Tuonti-sivu sekä suuri joukko korjauksia ja kovennusta uuden muodon katselmoinnista.
 

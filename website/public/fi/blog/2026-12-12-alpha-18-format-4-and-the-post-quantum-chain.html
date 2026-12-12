@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.18: formaatti 4, kvanttiturvallinen ketju ja kirjeet kenelle tahansa: Varsto</title>
+<meta name="description" content="Uusi tietueformaatti suuremmilla kvanttiturvallisilla avaimilla, päivitykset jotka vaativat kaksi allekirjoitusta, hybridiyhteydet laitteiden välillä, avainten uusiminen, kirjeet kenelle tahansa Varsto-käyttäjälle, tallennuspaikan jakaminen laitteiden kesken ja uusi kohtaamispaikan protokolla. Alpha.17:n ja vanhempien holveja ei voi lukea, joten luot uuden holvin.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.18: formaatti 4, kvanttiturvallinen ketju ja kirjeet kenelle tahansa: Varsto">
+<meta property="og:description" content="Uusi tietueformaatti suuremmilla kvanttiturvallisilla avaimilla, päivitykset jotka vaativat kaksi allekirjoitusta, hybridiyhteydet laitteiden välillä, avainten uusiminen, kirjeet kenelle tahansa Varsto-käyttäjälle, tallennuspaikan jakaminen laitteiden kesken ja uusi kohtaamispaikan protokolla. Alpha.17:n ja vanhempien holveja ei voi lukea, joten luot uuden holvin.">
+<meta property="og:url" content="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fi_FI">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.18: formaatti 4, kvanttiturvallinen ketju ja kirjeet kenelle tahansa","description":"Uusi tietueformaatti suuremmilla kvanttiturvallisilla avaimilla, päivitykset jotka vaativat kaksi allekirjoitusta, hybridiyhteydet laitteiden välillä, avainten uusiminen, kirjeet kenelle tahansa Varsto-käyttäjälle, tallennuspaikan jakaminen laitteiden kesken ja uusi kohtaamispaikan protokolla. Alpha.17:n ja vanhempien holveja ei voi lukea, joten luot uuden holvin.","datePublished":"2026-12-12","url":"https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html","inLanguage":"fi","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fi/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Siirry sisältöön</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha-ohjelmisto, ei tuotantodatalle.</strong> Virheet voivat hävittää dataa, tallennusmuoto voi muuttua ilman siirtotyökalua, eikä salausta ole vielä auditoitu. Pidä omat varmuuskopiosi ja varmista, että voit palauttaa niistä.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../fi/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Päävalikko">
+      <a href="../../fi/features/">Ominaisuudet</a>
+      <a href="../../fi/how-it-works/">Miten se toimii</a>
+      <a href="../../fi/compare/">Vertailu</a>
+      <a href="../../docs/">Dokumentaatio (en)</a>
+      <a href="../../fi/blog/" aria-current="page">Blogi</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Kieli">FI</summary>
+        <nav class="pop-body langs" aria-label="Kieli"><a href="../../blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fi" lang="fi" aria-current="true">Suomi</a><a href="../../sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../fi/downloads/">Lataa</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Valikko"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Valikko"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/compare/">Vertailu</a><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/downloads/">Lataukset</a><a href="../../fi/blog/" aria-current="page">Blogi</a><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.18: formaatti 4, kvanttiturvallinen ketju ja kirjeet kenelle tahansa</h1><p class="note"><time datetime="2026-12-12">2026-12-12</time></p>
+<p>Tämä on julkaisu, jonka kohdan "Ennen päivitystä" sinun pitää lukea ennen kuin päivität. Alpha.18 kirjoittaa tietueet uudessa formaatissa, formaatissa 4, eikä se pysty lukemaan aiempien alphojen kirjoittamaa. Siirtoa ei ole. Taustalla olevat muutokset ovat ne, jotka kuvasimme <a href="https://varsto.net/fi/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">8. joulukuuta julkaistussa kirjoituksessamme</a>: sama työ, nyt versiomerkityssä julkaisussa.</p>
+<h2 id="ennen-päivitystä">Ennen päivitystä</h2>
+<ul>
+<li><strong>Alpha.17:n tai vanhemman tekemää holvia ei voi avata.</strong> Luo uusi holvi (<code>varsto reset --yes</code>, sitten <code>varsto init</code>), lisää kansiosi uudelleen ja muodosta laiteparit uudelleen. Tallennuspaikoissasi olevia tiedostoja ei kosketa, eikä sinun tarvitse poistaa tai ladata mitään käsin. Alphassa ei yksinkertaisesti ole päivityspolkua. Tämä ei silti ole versio datalle, jota et voi menettää.</li>
+<li><strong>Alpha.17:n ja vanhemmat asiakkaat eivät voi puhua uuden kohtaamispaikkapalvelun kanssa</strong>, eikä alpha.18 voi käyttää vanhaa kohtaamispaikkapalvelinta. Kohtaamispaikan protokolla on nyt versio 3. Jos ylläpidät omaa kohtaamispaikkapalvelinta, päivitä se asiakkaiden kanssa yhtä aikaa.</li>
+<li><strong>Päivitykset vaativat kaksi allekirjoitusta.</strong> Julkaisu tai päivittäinen tiedosto, jossa on vain toinen kahdesta, hylätään.</li>
+<li><strong>Vanha päivittäjä saattaa asentaa tämän version puolestasi.</strong> Windowsissa asennusohjelmalla asennettu kopio tarkistaa uuden version kerran päivässä ja asentaa sen hiljaa, ellet ole kytkenyt sitä pois. Alpha.17 tekee näin myös, ja se näkee alpha.18:n tavallisena päivityksenä. Asennuksen jälkeen uusi versio löytää alpha.17:n holvin, hylkää sen viestillä ja pysyy lukittuna. Tiedostoihisi ja levyllä olevaan holviin ei kosketa, mutta sinun on luotava uusi holvi ennen kuin mikään synkronoituu. Jos et ole valmis siihen, aja <code>varsto config auto-update off</code> (tai poista päivittäinen tarkistus Asetuksista) ennen kuin alpha.18 ehtii luoksesi. Muualla päivität käsin, eikä mikään muutu ennen kuin teet sen.</li>
+</ul>
+<p>Jos avaat vanhan holvin alpha.18:lla silti, saat yhden selkeän viestin virheen sijaan jokaisesta tietueesta. Se ei tarvitse salasanalausetta eikä muuta mitään. Komentorivi, <code>varsto join</code>, taustapalvelu, käyttöliittymä, ilmaisinalueen kuvake ja macOS:n valikkorivi kertovat kaikki saman asian, ja käyttöliittymä tarjoaa painikkeen, jolla aloitat alusta. Palvelu jää käyntiin lukittuna ja jättää vanhan holvin kansiokopiot rauhaan.</p>
+<h2 id="formaatti-4">Formaatti 4</h2>
+<p>Allekirjoitetuissa tietueissa on kaksi allekirjoitusta, Ed25519 ja ML-DSA-87, ja molemmat on todennettava. Avaimet sinetöidään laitteille X25519:llä ja ML-KEM-1024:llä. Aiemmat alphat käyttivät pienempiä joukkoja, ML-DSA-65:tä ja ML-KEM-768:aa. Formaatti 4 siirtyy suurimpiin, mitä hilapaperien jälkeinen neuvo suositteli. Jokainen allekirjoitus ja sinetöity avain nimeää algoritminsa, ja allekirjoitus kattaa nimen. Lukija hyväksyy täsmälleen yhden joukon. Pelkästään klassinen allekirjoitus, formaatin 3 tietue sekä kaikki vanhan kokoiset avaimet, allekirjoitukset ja salatekstit hylätään.</p>
+<p>Tallennusrakenteen numero pysyy 3:na. Tietueformaatti on 4. <code>varsto status</code> kertoo nyt molemmat: <code>storage layout 3 records format 4</code>. Uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla tietokoneilla ja palvelimilla. Puhelimet ja olemassa olevat tiedostot pitävät 64 MiB:n alarajan. <a href="../docs/alpha-0-format.html">Formaattimuistiinpanoissa</a> on yksityiskohdat.</p>
+<h2 id="päivitykset-jotka-vaativat-kaksi-allekirjoitusta">Päivitykset, jotka vaativat kaksi allekirjoitusta</h2>
+<p>Jokainen julkaisun ja päivittäisen tarkistussummaluettelon allekirjoitetaan kahdesti: Ed25519:llä (minisign) ja SLH-DSA-SHAKE-256s:llä, tiivistepohjaisella menetelmällä, joka ei nojaa elliptisiin käyriin eikä hiloihin. <code>varsto update</code> ei asenna mitään, ellei molempia voida todentaa ohjelmaan sisäänrakennetuilla avaimilla, ja Android-sovelluksen päivittäjä tekee saman. Julkaisu- ja päivittäisavaimet ovat erilliset. Alpha.18:aa vanhempi versio tarkistaa vain Ed25519-allekirjoituksen, joten siirtymää sellaisesta versiosta tähän suojaa yksi allekirjoitus.</p>
+<h2 id="laitteesta-laitteeseen">Laitteesta laitteeseen</h2>
+<p>Laitteet puhuvat keskenään vain hybridiavaimenvaihdolla X25519 ja ML-KEM-1024. Paluuta klassiseen avaimenvaihtoon ei ole: laite, joka ei siihen pysty, ei yhdistä. Lisäksi jokainen yhteys sidotaan laitteiden hybridiavaimiin, joten varastettu varmenneavain ei yksin riitä. Avaimenvaihto käyttää yksityistä TLS-koodipistettä, joten vain Varston laitteet puhuvat sitä.</p>
+<p>Yhteydet tallennuspaikkoihin ja kohtaamispaikkapalveluun ovat erilaisia. Varsto tarjoaa ensin standardia X25519MLKEM768:aa ja palaa klassiseen avaimenvaihtoon, jos palvelin ei siihen pysty. Tiedostojen sisältö salataan ennen kuin se poistuu laitteeltasi, mutta itse yhteys on vain niin vahva kuin palvelin sallii.</p>
+<p>Laiteparin muodostus säilyttää koodiin perustuvan avaintenvaihdon (SPAKE2) ja lisää kertaluonteisen X25519:n ja ML-KEM-1024:n avaintenvaihdon, joten tallennettu laiteparin muodostus yhdessä koodin kanssa ei enää avaa mitään. Liittyvä laite näyttää kuusi sanaa, jotka kattavat sen nimen ja avaimet. Kirjoitat ne tarjoavalla laitteella, eikä se lähetä mitään ennen kuin ne täsmäävät. <code>varsto pair offer --yes</code> on poistettu siksi.</p>
+<p>Laite voi nyt uusia avaimensa muuttamatta identiteettiään (<code>varsto device rotate-keys --yes</code>). Uusi tietue, jonka allekirjoittavat uusi ja vanha avain, kantaa uudet avaimet. Muut laitteet seuraavat ketjua, ja vanhan avaimen alla allekirjoitettu historia todentuu yhä. Holvissa, jossa on muita laitteita, uusiminen lasketaan vasta, kun toinen laite on vahvistanut sen. Uusiminen ei ole palautumista varastetusta avaimesta, koska varas, jolla on nykyinen avain, voi uusia avaimet ensin. Korjaus on poistaa laite.</p>
+<h2 id="kirjeet-kenelle-tahansa-varsto-käyttäjälle">Kirjeet kenelle tahansa Varsto-käyttäjälle</h2>
+<p>Tähän asti kirje saattoi mennä vain omille laitteillesi tai jollekulle, joka jakaa kanssasi kansion. Alpha.18:ssa annat henkilölle yhteyskoodin (<code>varsto contact card</code>), ja kirjoitatte toisillenne koodissa mainitun kohtaamispaikkapalvelimen kautta. Yhteistä holvia, kansiota tai tallennuspaikkaa ei tarvita. Palvelin pitää kirjeitä vain muistissa, ja lähettäjä asettaa kirjeen uudelleen, kunnes allekirjoitettu kuittaus palaa.</p>
+<p>Yhteystieto on varmentamaton, kunnes olet verrannut kuutta sanaa kyseisen henkilön kanssa. Tuntemattoman ensimmäinen viesti odottaa enintään 20 viestin karanteenissa, kunnes hyväksyt sen, ja voit valita, kuka saa kirjoittaa sinulle, komennolla <code>varsto letter policy contacts|quarantine|nobody</code>. Kirje on pelkkää tekstiä tai pieni muotoiltu osajoukko, jonka vastaanottaja puhdistaa uudelleen: skriptit, tapahtumankäsittelijät, kuvat ja turvattomat linkit pudotetaan. Puhelimessa Kirjeillä on nyt oma paikkansa alapalkissa lukemattomien määrän kanssa.</p>
+<h2 id="tallennuspaikan-antaminen-toiselle-laitteelle">Tallennuspaikan antaminen toiselle laitteelle</h2>
+<p>S3-tallennuspaikan voi nyt antaa holvin toiselle laitteelle kirjoittamatta tunnuksia uudelleen. Kumpi tahansa osapuoli voi aloittaa: laite, jolla tallennuspaikkaa ei ole, pyytää sitä (<code>varsto storage request</code>), tai laite, jolla se on, tarjoaa sitä (<code>varsto storage share</code>). Pyynnössä on kertaluonteinen avain ja kuusi sanaa, jotka pyytävä laite näyttää. Tunnukset haltuunsa saanut laite lähettää ne vasta, kun sen ihminen kirjoittaa nuo kuusi sanaa, eikä sille itselleen näytetä odotettuja sanoja, joten hyväksyminen on vertaamista eikä pelkkää klikkaamista. Pyyntö on voimassa oletuksena 30 minuuttia, ja lupa toimii kerran. Vain S3-tallennuspaikkoja voi antaa. Kun laite on poistettu, jokainen jäljellä oleva laite merkitsee tallennuspaikkansa, joilla on tunnukset, koska poistetulla laitteella on voinut olla tunnuksia, jotka tiesi vain toinen laite. Vaihda ne palveluntarjoajalla ja paina sitten "I have replaced them".</p>
+<h2 id="päivittäiset-koosteet-myös-puhelimessa">Päivittäiset koosteet myös puhelimessa</h2>
+<p>Android-sovellus voi päivittää itsensä. Asetuksissa, Päivitykset-kohdassa valitset <strong>Release</strong> tai <strong>Daily</strong>, tarkistat nyt ja asennat. Sovellus lataa paketin verkossa, jonka käytöstä ei veloiteta, tarkistaa allekirjoitetun luettelon, paketin nimen, version ja allekirjoitusvarmenteen, odottaa käynnissä olevan synkronoinnin päättymistä ja jättää lopun järjestelmän asennusohjelmalle. Linux arm64:llä on nyt myös päivittäiset koosteet sekä sovellukselle että kohtaamispaikkapalvelimelle. Päivittäiset koosteet ovat kehitysversioita. Ne on allekirjoitettu, mutta ne eivät sovi datalle, jota et voi menettää.</p>
+<h2 id="kohtaamispaikan-protokolla-3">Kohtaamispaikan protokolla 3</h2>
+<p>Jokainen haku, poisto ja varaus nimeää nyt sen paikan lajin, jota tarkoittaa. Aiemmin tunnisteen alla oleva yhden lajin paikka saattoi kätkeä toisen tai esiintyä sen tilalla: yhteyskortin tunnisteen alle kirjoitettu esittely saattoi kätkeä kortin ja tarjota vahvistettavaksi väärennetyn. Palvelin pitää kortit, kirjeet ja laitepaikat erillään, järjestää kaiken saapumisjärjestykseen asiakkaan ilmoittaman ajan sijaan ja jakaa kunkin varannon asiakkaan osoitteen ja verkon mukaan, joten muutama osoite ei voi viedä kaikkia paikkoja. Paikan omistaa hybridiavain Ed25519 ja ML-DSA-87, ja kirjoittaminen tai poistaminen vaatii molemmat allekirjoitukset. Löytämisviestit käyttävät avaimellista MAC:ia Ed25519-allekirjoituksen sijaan. Tämä ei ole yhteensopiva vanhempien asiakkaiden tai palvelimien kanssa.</p>
+<h2 id="synkronointi-puhelimet-ja-muu">Synkronointi, puhelimet ja muu</h2>
+<p>Pitkä lista on muutoslokissa. Huomaat nämä:</p>
+<ul>
+<li>Laite, joka ei tavoita yhtään tallennuspaikkaa, voi synkronoida vertaisyhteydellä holvin täyden laitteen kautta ja lähettää omat muutoksensa, kun tallennuspaikka vastaa taas.</li>
+<li>Puhelimet pitävät tiedostonimet ja muutokset synkronoituina missä tahansa verkossa ja noudattavat kunkin kansion lohkoasetusta (oletuksena vain Wi-Fi). Kansion verkkosääntö voi luetella käytettävät tai vältettävät Wi-Fi-verkot.</li>
+<li>Puhelin voi jonottaa YouTube- tai torrent-tuonnin holvin tietokoneelle. <code>varsto import gopro</code> kopioi GoPro-kameran sisällön sen omalla Wi-Fi-yhteydellä ja ohittaa tiedostot, jotka sinulla jo on.</li>
+<li>Pitkät synkronoinnit päästävät muut pyynnöt läpi tiedostojen välillä, joten puhelimen kameralataus ja painikkeet eivät enää odota viestillä "Varsto is busy". Tallennuspaikan tyhjentäminen lataa mahdollisimman vähän.</li>
+<li>Sivut näyttävät viimeisimmän datansa, kun synkronointi pitää moottoria, ja lokit voi jakaa Androidilla, vaikka Varsto jumittuisi.</li>
+<li>Varsto on nyt avointa lähdekoodia vain AGPL-version 3 alaisena, kuten kirjoitimme 30. marraskuuta. Alpha.17:ään asti julkaistut versiot säilyttävät lisenssin, jonka alla ne julkaistiin.</li>
+</ul>
+<h2 id="rehelliset-rajat">Rehelliset rajat</h2>
+<ul>
+<li>Mitään tässä ei ole auditoinut ulkopuolinen taho, ei Varstoa eikä sen käyttämiä kirjastoja. <code>slh-dsa</code> ja <code>spake2</code> ovat esiversiokirjastoja. <code>ml-kem</code>-kirjasto käännetään ilman <code>zeroize</code>-ominaisuuttaan, joten salaista avainmateriaalia ei pyyhitä muistista, kun se vapautetaan.</li>
+<li>Laitteiden välinen ML-KEM-1024:ää käyttävä kättely on kirjoitettu Rustilla rustlsin päälle yksityisellä koodipisteellä. Sitä ei ole todennettu itsenäisesti.</li>
+<li>HTTPS tallennuspaikkoihin ja kohtaamispaikkapalveluun voi palata klassiseen avaimenvaihtoon. Hybridikättelyä Cloudflare R2:een ei ole tarkistettu oikeaa päätepistettä vasten.</li>
+<li>Majakka-avain on koko holvin yhteinen, ei laitekohtainen. <code>letterbox.json</code> tallennetaan selkotekstinä, kun holvi on lukittu.</li>
+<li>Jos aiemman kirjoituksemme tulkinta NSA:n tiedotteesta on oikea, kunkin hybridin klassinen puoli lisää vain vähän, ja suoja nojaa kvanttiturvalliseen puoleen. Kukaan ei voi sanoa, mitä matematiikka löytää kymmenen vuoden päästä.</li>
+<li>Avainten uusiminen on testattu vain samojen algoritmien uusille avaimille. Emme väitä, että tuleva algoritmin vaihto toimisi ilman laitteiden asettamista uudelleen.</li>
+</ul>
+<h2 id="mitä-voit-tehdä">Mitä voit tehdä</h2>
+<ol type="1">
+<li>Päätä, kytketäänkö automaattiset päivitykset pois Windows-tietokoneilta, joilla on yhä alpha.17:n holvi, kuten yllä kuvattiin.</li>
+<li>Asenna alpha.18 <a href="https://varsto.net/fi/downloads/">lataussivulta</a> ja luo uusi holvi.</li>
+<li>Muodosta laiteparit uudelleen ja päivitä oma kohtaamispaikkapalvelimesi, jos sellaista ylläpidät.</li>
+<li>Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat <a href="https://github.com/janttsu/varsto/issues">issues-sivulle</a>. Tietoturvaongelmissa noudata <a href="../docs/security-policy.html">tietoturvakäytäntöä</a> äläkä avaa julkista issuea.</li>
+</ol>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../fi/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin.</p></div>
+    <div><h2>Tuote</h2><nav aria-label="Tuote"><a href="../../fi/">Projekti</a><a href="../../fi/features/">Ominaisuudet</a><a href="../../fi/use-cases/">Käyttötapaukset</a><a href="../../fi/screenshots/">Kuvakaappaukset</a><a href="../../fi/downloads/">Lataukset</a></nav></div>
+    <div><h2>Opi</h2><nav aria-label="Opi"><a href="../../fi/how-it-works/">Miten se toimii</a><a href="../../fi/compare/">Vertailu</a><a href="../../docs/">Dokumentaatio (en)</a><a href="../../fi/blog/" aria-current="page">Blogi</a></nav></div>
+    <div><h2>Yhteisö</h2><nav aria-label="Yhteisö"><a href="../../forum/">Foorumi (en)</a><a href="../../fi/contribute/">Osallistu</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto on työnimi. Lähdekoodi: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, avointa lähdekoodia GNU AGPL-3.0 -lisenssillä ja lisäehdoin.</span>
+    <span>Ei evästeitä, ei seurantaa. Palvelin säilyttää tavallista käyntilokia enintään seitsemän päivää.</span>
+    <span><a href="../../docs/security-policy.html">Tietoturvakäytäntö</a> · <a href="../../docs/licence.html">Lisenssi</a> · <a href="../../docs/trademark.html">Tavaramerkki</a> (englanniksi)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

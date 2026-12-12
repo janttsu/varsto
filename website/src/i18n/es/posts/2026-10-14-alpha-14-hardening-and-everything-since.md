@@ -3,7 +3,7 @@ title: Alpha.14: una revisión de seguridad, sus correcciones y todo lo incorpor
 date: 2026-10-14
 summary: Una revisión de seguridad de todo el programa, a nivel de código, las correcciones que pedía, una sincronización mucho más rápida, movimientos que se pueden reanudar a una pila de discos extraíbles, y la veintena de funciones que esperaban en la rama principal desde alpha.13.
 ---
-La versión actual es [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.17, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
+La versión actual es [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Esta nota describe una versión anterior. Las [descargas](https://varsto.net/downloads/) sirven alpha.18, y el código fuente está en [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.14 es la publicación más grande hasta ahora. Trae dos cosas: las funciones que fueron llegando a la rama principal después de alpha.13, y la primera ronda de correcciones de una revisión de seguridad que leyó cada línea del programa pensando en un almacenamiento hostil, una red hostil y un dispositivo compañero hostil.
 

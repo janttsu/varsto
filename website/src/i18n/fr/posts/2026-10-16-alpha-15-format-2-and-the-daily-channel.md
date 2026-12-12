@@ -3,7 +3,7 @@ title: Alpha.15 : format de stockage 2, un programme d’installation Windows e
 date: 2026-10-16
 summary: Un nouveau format de stockage qui corrige deux constats de la relecture de sécurité, de sorte que les coffres existants doivent être recréés ; Windows reçoit un programme d’installation, une fenêtre native et des mises à jour automatiques ; et un canal de versions quotidiennes signé.
 ---
-La version actuelle est [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Cette note décrit une version plus ancienne. Les [téléchargements](https://varsto.net/downloads/) servent alpha.17, et le code source est sur [GitHub](https://github.com/janttsu/varsto).
+La version actuelle est [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Cette note décrit une version plus ancienne. Les [téléchargements](https://varsto.net/downloads/) servent alpha.18, et le code source est sur [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.15 change le format de stockage. C’est la chose principale à savoir avant de mettre à jour : les coffres faits par alpha.14 ou plus ancien ne peuvent pas être ouverts par cette version et doivent être recréés. Le reste de la version est une longue liste de corrections et de travail sur l’interface, une vraie installation Windows, et un canal de versions quotidiennes pour ceux qui veulent tester le code le plus récent.
 

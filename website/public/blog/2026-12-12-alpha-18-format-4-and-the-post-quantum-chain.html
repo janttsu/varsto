@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.18: format 4, the post-quantum chain, and letters to anyone: Varsto</title>
+<meta name="description" content="A new records format with larger post-quantum keys, signed updates that need two signatures, hybrid connections between devices, key rotation, letters to any Varsto user, storage sharing between devices and a new rendezvous protocol. Vaults from alpha.17 and older cannot be read, so you create a new vault.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.18: format 4, the post-quantum chain, and letters to anyone: Varsto">
+<meta property="og:description" content="A new records format with larger post-quantum keys, signed updates that need two signatures, hybrid connections between devices, key rotation, letters to any Varsto user, storage sharing between devices and a new rendezvous protocol. Vaults from alpha.17 and older cannot be read, so you create a new vault.">
+<meta property="og:url" content="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.18: format 4, the post-quantum chain, and letters to anyone","description":"A new records format with larger post-quantum keys, signed updates that need two signatures, hybrid connections between devices, key rotation, letters to any Varsto user, storage sharing between devices and a new rendezvous protocol. Vaults from alpha.17 and older cannot be read, so you create a new vault.","datePublished":"2026-12-12","url":"https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html","inLanguage":"en","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../blog/feed.xml">
+<link rel="stylesheet" href="../assets/css/site.css?v=7e6d2f9c28">
+<script src="../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha software, not for production data.</strong> Bugs can cause data loss, formats may change without migration, and the cryptography has not been independently audited. Keep your own backups and check that you can restore from them.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Main">
+      <a href="../features/">Features</a>
+      <a href="../how-it-works/">How it works</a>
+      <a href="../compare/">Compare</a>
+      <a href="../docs/">Docs</a>
+      <a href="../blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Language">EN</summary>
+        <nav class="pop-body langs" aria-label="Language"><a href="../blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="en" lang="en" aria-current="true">English</a><a href="../fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fi" lang="fi">Suomi</a><a href="../sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="sv" lang="sv">Svenska</a><a href="../fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fr" lang="fr">Français</a><a href="../de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="de" lang="de">Deutsch</a><a href="../es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="es" lang="es">Español</a><a href="../ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../">Project</a><a href="../features/">Features</a><a href="../use-cases/">Use cases</a><a href="../compare/">Compare</a><a href="../how-it-works/">How it works</a><a href="../screenshots/">Screenshots</a><a href="../docs/">Docs</a><a href="../downloads/">Downloads</a><a href="../blog/" aria-current="page">Blog</a><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.18: format 4, the post-quantum chain, and letters to anyone</h1><p class="note"><time datetime="2026-12-12">2026-12-12</time></p>
+<p>This is the release where you need to read the next section before you update. Alpha.18 writes records in a new format, format 4, and it cannot read what earlier alphas wrote. There is no migration. The changes behind that are the ones we described in <a href="https://varsto.net/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">our post from 8 December</a>: the same work, now in a tagged release.</p>
+<h2 id="before-you-update">Before you update</h2>
+<ul>
+<li><strong>A vault made by alpha.17 or older cannot be opened.</strong> Create a new vault (<code>varsto reset --yes</code>, then <code>varsto init</code>), add your folders again and pair your devices again. The files in your storages are not touched, and you do not have to delete or download anything by hand. There is simply no upgrade path in an alpha. This is still not a version for data you cannot afford to lose.</li>
+<li><strong>Alpha.17 and older clients cannot talk to the new rendezvous service</strong>, and alpha.18 cannot use an old rendezvous server. The rendezvous protocol is now version 3. If you run your own rendezvous server, update it together with the clients.</li>
+<li><strong>Updates need two signatures.</strong> A release or daily file that carries only one of the two is refused.</li>
+<li><strong>The old updater may install this version for you.</strong> On Windows, a copy that was installed with the setup program checks for a new version once a day and installs it silently, unless you turned that off. Alpha.17 does that too, and it will see alpha.18 as an ordinary update. After it installs, the new version finds an alpha.17 vault, refuses it with a message and stays locked. Your files and the vault on disk are not touched, but you have to create a new vault before anything syncs. If you are not ready for that, run <code>varsto config auto-update off</code> (or clear the daily check in Settings) before alpha.18 reaches you. Elsewhere you update by hand, and nothing changes until you do.</li>
+</ul>
+<p>If you open an old vault with alpha.18 anyway, you get one clear message instead of an error per record. It needs no passphrase and changes nothing. The command line, <code>varsto join</code>, the background service, the interface, the tray and the macOS menu bar all say the same thing, and the interface offers a button to start over. The service keeps running, locked, and leaves the folder copies of the old vault alone.</p>
+<h2 id="format-4">Format 4</h2>
+<p>Signed records carry two signatures, Ed25519 and ML-DSA-87, and both must verify. Keys are sealed to devices with X25519 and ML-KEM-1024. Earlier alphas used the smaller sets, ML-DSA-65 and ML-KEM-768. Format 4 moves to the largest ones, which is what the advice after the lattice papers recommended. Every signature and sealed key names its algorithm, and the name is covered by the signature. A reader accepts exactly one set. A classical-only signature, a format 3 record, and any key, signature or ciphertext of the old sizes are refused.</p>
+<p>The storage layout number stays 3. The records format is 4. <code>varsto status</code> now says both: <code>storage layout 3 records format 4</code>. New key files use Argon2id with 256 MiB of memory on computers and servers. Phones and existing files keep the 64 MiB floor. The <a href="../docs/alpha-0-format.html">format notes</a> have the details.</p>
+<h2 id="updates-that-need-two-signatures">Updates that need two signatures</h2>
+<p>Every release and daily checksum list is signed twice: with Ed25519 (minisign) and with SLH-DSA-SHAKE-256s, a hash-based scheme that does not depend on elliptic curves or lattices. <code>varsto update</code> installs nothing unless both verify against keys built into the program, and the Android app's updater does the same. Release and daily keys are separate. A build older than alpha.18 checks only the Ed25519 signature, so the step from such a build to this one is protected by one signature.</p>
+<h2 id="device-to-device">Device to device</h2>
+<p>Devices talk to each other only with a hybrid key exchange of X25519 and ML-KEM-1024. There is no fallback to a classical exchange: a device that cannot do it does not connect. Each connection is also bound to the devices' hybrid keys, so a stolen certificate key alone is not enough. The key exchange uses a private TLS code point, so only Varsto devices speak it.</p>
+<p>Connections to storages and to the rendezvous service are different. Varsto offers the standard X25519MLKEM768 first and falls back to a classical exchange if the server cannot do it. File contents are encrypted before they leave your device, but that connection is only as strong as the server allows.</p>
+<p>Pairing keeps the code-based exchange (SPAKE2) and adds a one-time X25519 and ML-KEM-1024 exchange, so a recorded pairing plus the code no longer opens anything. The joining device shows six words that cover its name and keys. You type them on the offering device, and it sends nothing until they match. <code>varsto pair offer --yes</code> is gone for that reason.</p>
+<p>A device can now replace its keys without changing its identity (<code>varsto device rotate-keys --yes</code>). A new record, signed by the new and the old key, carries the new keys. The other devices follow the chain, and history signed under the old key still verifies. In a vault with other devices the rotation counts only after another device has endorsed it. Rotation is not recovery from a stolen key, because a thief who holds the current key can rotate first. The remedy is to remove the device.</p>
+<h2 id="letters-to-any-varsto-user">Letters to any Varsto user</h2>
+<p>Until now a letter could only go to your own devices or to someone who shares a folder with you. In alpha.18 you give a person a contact code (<code>varsto contact card</code>) and you write to each other through the rendezvous server named in the code. No shared vault, folder or storage is needed. The server holds letters in memory only, and the sender puts a letter again until a signed receipt comes back.</p>
+<p>A contact is unverified until you have compared six words with the person. The first message from a stranger waits in a quarantine of at most 20 until you accept it, and you can choose who may write to you with <code>varsto letter policy contacts|quarantine|nobody</code>. A letter is plain text or a small formatted subset, which the receiver sanitises again: scripts, event handlers, images and unsafe links are dropped. On a phone, Letters now has its own place in the bottom bar with the unread count.</p>
+<h2 id="giving-a-storage-to-another-device">Giving a storage to another device</h2>
+<p>An S3 storage can now be handed to another device of the vault without typing the credentials again. Either side starts: a device without the storage asks for it (<code>varsto storage request</code>), or the device that has it offers it (<code>varsto storage share</code>). The request carries a one-time key and six words that the asking device shows. The device that holds the credentials sends them only after its person types those six words, and it is never shown the expected words itself, so approving means comparing, not clicking through. A request lives 30 minutes by default and a grant works once. Only S3 storages can be given. After a device is removed, every remaining device marks its storages that have credentials, because the removed device may have held credentials that only another device knew. Replace them at the provider, then press "I have replaced them".</p>
+<h2 id="daily-builds-on-the-phone-too">Daily builds, on the phone too</h2>
+<p>The Android app can update itself. In Settings, Updates you choose <strong>Release</strong> or <strong>Daily</strong>, check now and install. The app downloads the package on an unmetered network, checks the signed list, the package name, the version and the signing certificate, waits for a running sync to end, and lets the system's installer do the rest. Linux arm64 now has daily builds as well, for the app and for the rendezvous server. Daily builds are development builds. They are signed, but they are not for data you cannot afford to lose.</p>
+<h2 id="rendezvous-protocol-3">Rendezvous protocol 3</h2>
+<p>Every lookup, delete and claim now names the kind of slot it means. Before, a slot of one kind under a tag could hide or stand in for another: an introduction written under a contact card's tag could hide the card and offer a forged one for confirmation. The server keeps cards, letters and device slots apart, orders everything by arrival instead of by the time a client states, and shares each pool by client address and network, so a few addresses cannot hold all the places. A slot is owned by a hybrid Ed25519 and ML-DSA-87 key, and writing or deleting needs both signatures. Discovery beacons use a keyed MAC instead of an Ed25519 signature. This is not compatible with older clients or servers.</p>
+<h2 id="sync-phones-and-the-rest">Sync, phones and the rest</h2>
+<p>The changelog has the long list. The parts you will notice:</p>
+<ul>
+<li>A device that reaches no storage can sync peer to peer through a full device of the vault, and uploads its own changes when a storage answers again.</li>
+<li>Phones keep file names and changes syncing on any network and follow each folder's setting for blocks (Wi-Fi only by default). A folder's network rule can list the Wi-Fi networks to use or avoid.</li>
+<li>A phone can queue a YouTube or torrent import for a computer of the vault. <code>varsto import gopro</code> copies a GoPro camera over its own Wi-Fi and skips files you already have.</li>
+<li>Long syncs let other requests in between files, so the phone's camera upload and the buttons no longer wait with "Varsto is busy". Draining a storage downloads as little as it can.</li>
+<li>Pages show their last data while a sync holds the engine, and the logs can be shared on Android even if Varsto hangs.</li>
+<li>Varsto is now open source under the AGPL version 3 only, as we wrote on 30 November. Releases up to alpha.17 keep the licence they were released under.</li>
+</ul>
+<h2 id="honest-limits">Honest limits</h2>
+<ul>
+<li>Nothing here has been independently audited, neither Varsto nor the libraries it uses. <code>slh-dsa</code> and <code>spake2</code> are pre-release crates. The <code>ml-kem</code> crate is built without its <code>zeroize</code> feature, so secret key material is not wiped from memory when it is dropped.</li>
+<li>The device-to-device handshake with ML-KEM-1024 is written in Rust on top of rustls with a private code point. It has not been independently verified.</li>
+<li>HTTPS to storages and the rendezvous service has a classical fallback. The hybrid handshake to Cloudflare R2 has not been checked against the real endpoint.</li>
+<li>The beacon key is shared by the whole vault, not per device. <code>letterbox.json</code> is stored in plain text while the vault is locked.</li>
+<li>If the reading of the NSA advisory in our earlier post is right, the classical half of each hybrid adds little, and the protection rests on the post-quantum half. Nobody can say what mathematics will find in ten years.</li>
+<li>Key rotation is tested only for new keys of the same algorithms. We do not claim that a future change of algorithm will work without setting up devices again.</li>
+</ul>
+<h2 id="what-you-can-do">What you can do</h2>
+<ol type="1">
+<li>Decide whether to turn off automatic updates on Windows computers that still hold an alpha.17 vault, as described above.</li>
+<li>Install alpha.18 from the <a href="https://varsto.net/downloads/">downloads page</a> and create a new vault.</li>
+<li>Pair your devices again, and update your own rendezvous server if you run one.</li>
+<li>Tell us if you find a problem. Ordinary bugs go to the <a href="https://github.com/janttsu/varsto/issues">issues page</a>. For a security problem, follow the <a href="../docs/security-policy.html">security policy</a> and do not open a public issue.</li>
+</ol>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Encrypted file sync and backup on your own storage.</p></div>
+    <div><h2>Product</h2><nav aria-label="Product"><a href="../">Project</a><a href="../features/">Features</a><a href="../use-cases/">Use cases</a><a href="../screenshots/">Screenshots</a><a href="../downloads/">Downloads</a></nav></div>
+    <div><h2>Learn</h2><nav aria-label="Learn"><a href="../how-it-works/">How it works</a><a href="../compare/">Compare</a><a href="../docs/">Docs</a><a href="../blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Community</h2><nav aria-label="Community"><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
+    <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
+    <span><a href="../docs/security-policy.html">Security policy</a> · <a href="../docs/licence.html">Licence</a> · <a href="../docs/trademark.html">Trademark</a></span>
+  </div>
+</footer>
+<script src="../assets/js/field.js?v=c342154328" defer></script>
+<script src="../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

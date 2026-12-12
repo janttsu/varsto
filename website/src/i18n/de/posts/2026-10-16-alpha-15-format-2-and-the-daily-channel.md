@@ -3,7 +3,7 @@ title: Alpha.15: Speicherformat 2, ein Windows-Installationsprogramm und ein tä
 date: 2026-10-16
 summary: Ein neues Speicherformat, das zwei Funde der Sicherheitsprüfung behebt, sodass vorhandene Tresore neu angelegt werden müssen; Windows bekommt ein Setup-Programm, ein natives Fenster und automatische Aktualisierungen; und ein signierter Kanal für tägliche Builds.
 ---
-Die aktuelle Version ist [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Diese Notiz beschreibt eine ältere Version. Die [Downloads](https://varsto.net/downloads/) stellen alpha.17 bereit, und der Quelltext liegt auf [GitHub](https://github.com/janttsu/varsto).
+Die aktuelle Version ist [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Diese Notiz beschreibt eine ältere Version. Die [Downloads](https://varsto.net/downloads/) stellen alpha.18 bereit, und der Quelltext liegt auf [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.15 ändert das Speicherformat. Das ist vor dem Aktualisieren das Wichtigste: Tresore, die alpha.14 oder früher angelegt hat, lassen sich mit dieser Version nicht öffnen und müssen neu angelegt werden. Der Rest der Version ist eine lange Liste von Korrekturen und Arbeit an der Oberfläche, eine richtige Windows-Installation, und ein Kanal für tägliche Builds für alle, die den neuesten Code testen wollen.
 

@@ -3,7 +3,7 @@ title: Alpha.15: lagringsformat 2, ett Windows-installationsprogram och en dagli
 date: 2026-10-16
 summary: Ett nytt lagringsformat som åtgärdar två fynd från säkerhetsgranskningen, så befintliga valv måste skapas på nytt; Windows får ett installationsprogram, ett eget fönster och automatiska uppdateringar; och en signerad kanal för dagliga byggen.
 ---
-Den aktuella versionen är [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.17, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
+Den aktuella versionen är [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.18, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.15 ändrar lagringsformatet. Det är det viktigaste att veta innan du uppdaterar: valv som gjorts av alpha.14 eller tidigare kan inte öppnas av den här versionen och måste skapas på nytt. Resten av versionen är en lång lista med fixar och arbete i gränssnittet, en riktig Windows-installation och en kanal för dagliga byggen för den som vill testa den nyaste koden.
 

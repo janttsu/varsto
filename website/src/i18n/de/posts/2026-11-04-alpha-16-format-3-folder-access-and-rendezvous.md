@@ -3,7 +3,7 @@ title: Alpha.16: Speicherformat 3, Ordnerzugriff nach Genehmigung und ein Rendez
 date: 2026-11-04
 summary: Ein neues Speicherformat mit einem Hauptbuch auf Paketebene, signierten Datensätzen und Wiederherstellungswörtern, sodass vorhandene Tresore neu angelegt werden müssen; Ordner werden einem Gerät durch die Genehmigung eines Eigentümers geöffnet; Geräte finden einander über einen optionalen Rendezvous-Dienst; Beitritt und Mitgliedschaftsänderungen funktionieren offline; und Importe aus Torrents und YouTube.
 ---
-Die aktuelle Version ist [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Diese Notiz beschreibt eine ältere Version. Die [Downloads](https://varsto.net/downloads/) stellen alpha.17 bereit, und der Quelltext liegt auf [GitHub](https://github.com/janttsu/varsto).
+Die aktuelle Version ist [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Diese Notiz beschreibt eine ältere Version. Die [Downloads](https://varsto.net/downloads/) stellen alpha.18 bereit, und der Quelltext liegt auf [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.16 ändert das Speicherformat noch einmal. Das ist vor dem Aktualisieren das Wichtigste: Tresore, die alpha.15 oder früher angelegt hat, lassen sich mit dieser Version nicht öffnen und müssen neu angelegt werden. Der Rest der Version ist eine lange Liste von Änderungen daran, wie Geräte beitreten, einander finden und mit einem schlechten Netz zurechtkommen, eine neue Seite „Import“, und ein großer Satz Korrekturen und Härtung aus einer Prüfung des neuen Formats.
 
