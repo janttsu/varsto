@@ -3,6 +3,8 @@ title: Alpha.17: valvet blir kvar, de tysta misstagen försvinner
 date: 2026-11-22
 summary: Inget nytt lagringsformat och inga nya ord att skriva ner. Alpha.17 är versionen som hindrar en misslyckad synkronisering från att radera filer, behåller den senaste säkerhetskopian och talar om för din telefon när något faktiskt är fel.
 ---
+Den aktuella versionen är [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.18, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
+
 Den här kan du uppdatera utan någon ceremoni. Alpha.17 öppnar ett valv från alpha.16 som det är. Det finns inget nytt format, ingen extra uppsättning ord och inget att skapa på nytt. Det som ändras är den sortens misstag som brukade hända medan du tittade på något annat.
 
 En hämtning som aldrig blev klar kunde ändå publicera raderingar av filer som den här enheten inte hade läst. Den nyaste ögonblicksbilden av en säkerhetskopia kunde bli för gammal och ta den enda återställningsbara kopian med sig. Det första mötet med en annan enhet kunde sitta där en kvart och se dött ut. Det är det den här versionen är till för. Det är fortfarande en alfa, och den är fortfarande inte för data du inte har råd att förlora. Den långa listan finns i ändringsloggen. Det du faktiskt kommer att märka står nedan.

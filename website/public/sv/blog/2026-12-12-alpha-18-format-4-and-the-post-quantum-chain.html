@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.18: format 4, den kvantsäkra kedjan och brev till vem som helst: Varsto</title>
+<meta name="description" content="Ett nytt postformat med större kvantsäkra nycklar, signerade uppdateringar som kräver två signaturer, hybridanslutningar mellan enheter, nyckelrotation, brev till vilken Varsto-användare som helst, delning av lagringsplatser mellan enheter och ett nytt mötespunktsprotokoll. Valv från alpha.17 och äldre kan inte läsas, så du skapar ett nytt valv.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.18: format 4, den kvantsäkra kedjan och brev till vem som helst: Varsto">
+<meta property="og:description" content="Ett nytt postformat med större kvantsäkra nycklar, signerade uppdateringar som kräver två signaturer, hybridanslutningar mellan enheter, nyckelrotation, brev till vilken Varsto-användare som helst, delning av lagringsplatser mellan enheter och ett nytt mötespunktsprotokoll. Valv från alpha.17 och äldre kan inte läsas, så du skapar ett nytt valv.">
+<meta property="og:url" content="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="sv_SE">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.18: format 4, den kvantsäkra kedjan och brev till vem som helst","description":"Ett nytt postformat med större kvantsäkra nycklar, signerade uppdateringar som kräver två signaturer, hybridanslutningar mellan enheter, nyckelrotation, brev till vilken Varsto-användare som helst, delning av lagringsplatser mellan enheter och ett nytt mötespunktsprotokoll. Valv från alpha.17 och äldre kan inte läsas, så du skapar ett nytt valv.","datePublished":"2026-12-12","url":"https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html","inLanguage":"sv","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../sv/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Hoppa till innehållet</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alfaprogramvara, inte för produktionsdata.</strong> Fel kan leda till dataförlust, formatet kan ändras utan migrering och krypteringen har ännu inte granskats av utomstående. Behåll egna säkerhetskopior och kontrollera att du kan återställa från dem.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../sv/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../sv/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Huvudmeny">
+      <a href="../../sv/features/">Funktioner</a>
+      <a href="../../sv/how-it-works/">Så fungerar det</a>
+      <a href="../../sv/compare/">Jämförelse</a>
+      <a href="../../docs/">Dokumentation (en)</a>
+      <a href="../../sv/blog/" aria-current="page">Blogg</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Språk">SV</summary>
+        <nav class="pop-body langs" aria-label="Språk"><a href="../../blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="sv" lang="sv" aria-current="true">Svenska</a><a href="../../fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../sv/downloads/">Ladda ned</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Meny"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Meny"><a href="../../sv/">Projekt</a><a href="../../sv/features/">Funktioner</a><a href="../../sv/use-cases/">Användningsfall</a><a href="../../sv/compare/">Jämförelse</a><a href="../../sv/how-it-works/">Så fungerar det</a><a href="../../sv/screenshots/">Skärmbilder</a><a href="../../docs/">Dokumentation (en)</a><a href="../../sv/downloads/">Nedladdningar</a><a href="../../sv/blog/" aria-current="page">Blogg</a><a href="../../forum/">Forum (en)</a><a href="../../sv/contribute/">Bidra</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.18: format 4, den kvantsäkra kedjan och brev till vem som helst</h1><p class="note"><time datetime="2026-12-12">2026-12-12</time></p>
+<p>Det här är versionen där du måste läsa nästa avsnitt innan du uppdaterar. Alpha.18 skriver poster i ett nytt format, format 4, och kan inte läsa det som tidigare alfaversioner skrev. Det finns ingen migrering. Ändringarna bakom detta är de som vi beskrev i <a href="https://varsto.net/sv/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">vårt inlägg från den 8 december</a>: samma arbete, nu i en taggad version.</p>
+<h2 id="innan-du-uppdaterar">Innan du uppdaterar</h2>
+<ul>
+<li><strong>Ett valv som skapats med alpha.17 eller äldre kan inte öppnas.</strong> Skapa ett nytt valv (<code>varsto reset --yes</code>, sedan <code>varsto init</code>), lägg till dina mappar igen och parkoppla dina enheter igen. Filerna på dina lagringsplatser berörs inte, och du behöver inte radera eller hämta något för hand. Det finns helt enkelt ingen uppgraderingsväg i en alfa. Det här är fortfarande ingen version för data du inte har råd att förlora.</li>
+<li><strong>Klienter i alpha.17 och äldre kan inte tala med den nya mötespunktstjänsten</strong>, och alpha.18 kan inte använda en gammal mötespunktsserver. Mötespunktsprotokollet är nu version 3. Om du kör din egen mötespunktsserver ska du uppdatera den tillsammans med klienterna.</li>
+<li><strong>Uppdateringar kräver två signaturer.</strong> En version eller en daglig fil som bara har en av de två avvisas.</li>
+<li><strong>Den gamla uppdateraren kan installera den här versionen åt dig.</strong> I Windows kontrollerar en kopia som installerats med installationsprogrammet en gång om dagen om det finns en ny version och installerar den tyst, om du inte har stängt av det. Det gör alpha.17 också, och den ser alpha.18 som en vanlig uppdatering. När den har installerats hittar den nya versionen ett valv från alpha.17, avvisar det med ett meddelande och förblir låst. Dina filer och valvet på disken berörs inte, men du måste skapa ett nytt valv innan något synkroniseras. Om du inte är redo för det ska du köra <code>varsto config auto-update off</code> (eller avmarkera den dagliga kontrollen i Inställningar) innan alpha.18 når dig. På andra system uppdaterar du för hand, och ingenting ändras förrän du gör det.</li>
+</ul>
+<p>Om du ändå öppnar ett gammalt valv med alpha.18 får du ett tydligt meddelande i stället för ett fel per post. Det kräver ingen lösenfras och ändrar ingenting. Kommandoraden, <code>varsto join</code>, bakgrundstjänsten, gränssnittet, systemfältet och macOS menyrad säger alla samma sak, och gränssnittet erbjuder en knapp för att börja om. Tjänsten fortsätter att köra, låst, och lämnar det gamla valvets mappkopior ifred.</p>
+<h2 id="format-4">Format 4</h2>
+<p>Signerade poster bär två signaturer, Ed25519 och ML-DSA-87, och båda måste verifieras. Nycklar förseglas till enheter med X25519 och ML-KEM-1024. Tidigare alfaversioner använde de mindre uppsättningarna, ML-DSA-65 och ML-KEM-768. Format 4 går över till de största, vilket är vad rådet efter gitterartiklarna rekommenderade. Varje signatur och varje förseglad nyckel anger sin algoritm, och namnet omfattas av signaturen. En läsare godtar exakt en uppsättning. En enbart klassisk signatur, en post i format 3 och alla nycklar, signaturer och chiffertexter med de gamla storlekarna avvisas.</p>
+<p>Lagringslayoutens nummer är fortfarande 3. Postformatet är 4. <code>varsto status</code> anger nu båda: <code>storage layout 3 records format 4</code>. Nya nyckelfiler använder Argon2id med 256 MiB minne på datorer och servrar. Telefoner och befintliga filer behåller golvet på 64 MiB. <a href="../../docs/alpha-0-format.html">Formatanteckningarna</a> har detaljerna.</p>
+<h2 id="uppdateringar-som-kräver-två-signaturer">Uppdateringar som kräver två signaturer</h2>
+<p>Varje version och varje daglig kontrollsummelista signeras två gånger: med Ed25519 (minisign) och med SLH-DSA-SHAKE-256s, ett hashbaserat schema som inte beror på elliptiska kurvor eller gitter. <code>varsto update</code> installerar ingenting om inte båda kan verifieras mot nycklar som är inbyggda i programmet, och Android-appens uppdaterare gör detsamma. Versioner och dagliga byggen har separata nycklar. Ett bygge som är äldre än alpha.18 kontrollerar bara Ed25519-signaturen, så steget från ett sådant bygge till det här skyddas av en enda signatur.</p>
+<h2 id="enhet-till-enhet">Enhet till enhet</h2>
+<p>Enheter talar med varandra bara med ett hybrid nyckelutbyte med X25519 och ML-KEM-1024. Det finns ingen reservväg till ett klassiskt utbyte: en enhet som inte klarar det ansluter inte. Varje anslutning binds dessutom till enheternas hybridnycklar, så en stulen certifikatnyckel räcker inte ensam. Nyckelutbytet använder en privat TLS-kodpunkt, så bara Varsto-enheter talar det.</p>
+<p>Anslutningar till lagringsplatser och till mötespunktstjänsten är annorlunda. Varsto erbjuder först standardgruppen X25519MLKEM768 och faller tillbaka på ett klassiskt utbyte om servern inte klarar den. Filernas innehåll krypteras innan det lämnar din enhet, men den anslutningen är bara så stark som servern tillåter.</p>
+<p>Parkopplingen behåller det kodbaserade utbytet (SPAKE2) och lägger till ett engångsutbyte med X25519 och ML-KEM-1024, så en inspelad parkoppling plus koden öppnar inte längre något. Den anslutande enheten visar sex ord som omfattar dess namn och nycklar. Du skriver in dem på den enhet som erbjuder parkopplingen, och den skickar ingenting förrän de stämmer. <code>varsto pair offer --yes</code> är borta av det skälet.</p>
+<p>En enhet kan nu byta sina nycklar utan att byta identitet (<code>varsto device rotate-keys --yes</code>). En ny post, signerad med både den nya och den gamla nyckeln, bär de nya nycklarna. De andra enheterna följer kedjan, och historik som signerats med den gamla nyckeln verifieras fortfarande. I ett valv med andra enheter räknas rotationen först när en annan enhet har godkänt den. Rotation är ingen återhämtning från en stulen nyckel, eftersom en tjuv som har den aktuella nyckeln kan rotera först. Botemedlet är att ta bort enheten.</p>
+<h2 id="brev-till-vilken-varsto-användare-som-helst">Brev till vilken Varsto-användare som helst</h2>
+<p>Hittills kunde ett brev bara gå till dina egna enheter eller till någon som delar en mapp med dig. I alpha.18 ger du en person en kontaktkod (<code>varsto contact card</code>) och ni skriver till varandra via den mötespunktsserver som anges i koden. Inget delat valv, ingen delad mapp och ingen delad lagringsplats behövs. Servern håller breven bara i minnet, och avsändaren lägger fram ett brev på nytt tills ett signerat kvitto kommer tillbaka.</p>
+<p>En kontakt är overifierad tills du har jämfört sex ord med personen. Det första meddelandet från en okänd person väntar i en karantän på högst 20 tills du godkänner det, och du kan välja vem som får skriva till dig med <code>varsto letter policy contacts|quarantine|nobody</code>. Ett brev är ren text eller en liten formaterad delmängd, som mottagaren sanerar på nytt: skript, händelsehanterare, bilder och osäkra länkar tas bort. På en telefon har Brev nu en egen plats i det nedre fältet med antalet olästa.</p>
+<h2 id="att-ge-en-lagringsplats-till-en-annan-enhet">Att ge en lagringsplats till en annan enhet</h2>
+<p>En S3-lagringsplats kan nu lämnas över till en annan enhet i valvet utan att uppgifterna skrivs in igen. Vilken sida som helst kan börja: en enhet utan lagringsplatsen ber om den (<code>varsto storage request</code>), eller så erbjuder den enhet som har den den (<code>varsto storage share</code>). Förfrågan bär en engångsnyckel och sex ord som den frågande enheten visar. Den enhet som har uppgifterna skickar dem först när dess person har skrivit in de sex orden, och den får aldrig se de förväntade orden själv, så att godkänna betyder att jämföra, inte att klicka sig förbi. En förfrågan gäller i 30 minuter som standard och ett medgivande fungerar en gång. Bara S3-lagringsplatser kan ges bort. När en enhet har tagits bort markerar varje kvarvarande enhet de av sina lagringsplatser som har uppgifter, eftersom den borttagna enheten kan ha haft uppgifter som bara en annan enhet kände till. Byt ut dem hos leverantören och tryck sedan på "I have replaced them".</p>
+<h2 id="dagliga-byggen-också-på-telefonen">Dagliga byggen, också på telefonen</h2>
+<p>Android-appen kan uppdatera sig själv. Under Inställningar, Uppdateringar väljer du <strong>Release</strong> eller <strong>Daily</strong>, kontrollerar nu och installerar. Appen hämtar paketet på ett nätverk utan datagräns, kontrollerar den signerade listan, paketnamnet, versionen och signeringscertifikatet, väntar tills en pågående synkronisering är klar och låter systemets installerare sköta resten. Linux arm64 har nu också dagliga byggen, för appen och för mötespunktsservern. Dagliga byggen är utvecklingsbyggen. De är signerade, men de är inte till för data du inte har råd att förlora.</p>
+<h2 id="mötespunktsprotokoll-3">Mötespunktsprotokoll 3</h2>
+<p>Varje uppslagning, radering och anspråk anger nu vilken sorts plats det avser. Tidigare kunde en plats av ett slag under en tagg dölja eller ersätta en annan: en introduktion som skrevs under ett kontaktkorts tagg kunde dölja kortet och erbjuda ett förfalskat kort för bekräftelse. Servern håller kort, brev och enhetsplatser isär, ordnar allt efter ankomst i stället för efter den tid en klient uppger, och delar varje pool efter klientadress och nätverk, så att några få adresser inte kan hålla alla platser. En plats ägs av en hybridnyckel, Ed25519 och ML-DSA-87, och skrivning eller radering kräver båda signaturerna. Upptäcktssignaler använder en nyckelad MAC i stället för en Ed25519-signatur. Detta är inte kompatibelt med äldre klienter eller servrar.</p>
+<h2 id="synkronisering-telefoner-och-resten">Synkronisering, telefoner och resten</h2>
+<p>Ändringsloggen har den långa listan. Det du kommer att märka:</p>
+<ul>
+<li>En enhet som inte når någon lagringsplats kan synkronisera peer-to-peer via en full enhet i valvet, och laddar upp sina egna ändringar när en lagringsplats svarar igen.</li>
+<li>Telefoner håller filnamn och ändringar synkroniserade på vilket nätverk som helst och följer varje mapps inställning för block (bara Wi-Fi som standard). Ett nätverksvillkor för en mapp kan lista de Wi-Fi-nätverk som ska användas eller undvikas.</li>
+<li>En telefon kan köa en YouTube- eller torrentimport åt en dator i valvet. <code>varsto import gopro</code> kopierar en GoPro-kamera över dess eget Wi-Fi och hoppar över filer du redan har.</li>
+<li>Långa synkroniseringar släpper in andra förfrågningar mellan filerna, så att telefonens kameraöverföring och knapparna inte längre väntar med "Varsto is busy". Tömning av en lagringsplats hämtar så lite som möjligt.</li>
+<li>Sidor visar sina senaste data medan en synkronisering håller motorn, och loggarna kan delas på Android även om Varsto hänger sig.</li>
+<li>Varsto är nu öppen källkod under AGPL version 3 enbart, som vi skrev den 30 november. Versioner till och med alpha.17 behåller den licens de gavs ut under.</li>
+</ul>
+<h2 id="ärliga-gränser">Ärliga gränser</h2>
+<ul>
+<li>Ingenting här har granskats oberoende, varken Varsto eller biblioteken det använder. <code>slh-dsa</code> och <code>spake2</code> är förhandsversioner. Paketet <code>ml-kem</code> byggs utan sin funktion <code>zeroize</code>, så hemligt nyckelmaterial rensas inte ur minnet när det släpps.</li>
+<li>Handskakningen mellan enheter med ML-KEM-1024 är skriven i Rust ovanpå rustls med en privat kodpunkt. Den har inte verifierats oberoende.</li>
+<li>HTTPS till lagringsplatser och mötespunktstjänsten har en klassisk reservväg. Hybridhandskakningen mot Cloudflare R2 har inte kontrollerats mot den verkliga slutpunkten.</li>
+<li>Upptäcktsnyckeln delas av hela valvet, inte per enhet. <code>letterbox.json</code> lagras som vanlig text medan valvet är låst.</li>
+<li>Om läsningen av NSA:s rådgivning i vårt tidigare inlägg stämmer tillför den klassiska halvan av varje hybrid inte mycket, och skyddet vilar på den kvantsäkra halvan. Ingen kan säga vad matematiken hittar om tio år.</li>
+<li>Nyckelrotation är bara testad för nya nycklar med samma algoritmer. Vi påstår inte att en framtida algoritmändring fungerar utan att enheterna sätts upp på nytt.</li>
+</ul>
+<h2 id="vad-du-kan-göra">Vad du kan göra</h2>
+<ol type="1">
+<li>Bestäm om du ska stänga av automatiska uppdateringar på Windows-datorer som fortfarande har ett valv från alpha.17, som beskrivs ovan.</li>
+<li>Installera alpha.18 från <a href="https://varsto.net/sv/downloads/">nedladdningssidan</a> och skapa ett nytt valv.</li>
+<li>Parkoppla dina enheter igen och uppdatera din egen mötespunktsserver om du kör en.</li>
+<li>Berätta för oss om du hittar ett problem. Vanliga fel hör hemma på <a href="https://github.com/janttsu/varsto/issues">issues-sidan</a>. För säkerhetsproblem, följ <a href="../../docs/security-policy.html">säkerhetspolicyn</a> och öppna inte ett offentligt ärende.</li>
+</ol>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../sv/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypterad filsynkronisering och säkerhetskopiering till dina egna lagringsplatser.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../sv/">Projekt</a><a href="../../sv/features/">Funktioner</a><a href="../../sv/use-cases/">Användningsfall</a><a href="../../sv/screenshots/">Skärmbilder</a><a href="../../sv/downloads/">Nedladdningar</a></nav></div>
+    <div><h2>Lär dig</h2><nav aria-label="Lär dig"><a href="../../sv/how-it-works/">Så fungerar det</a><a href="../../sv/compare/">Jämförelse</a><a href="../../docs/">Dokumentation (en)</a><a href="../../sv/blog/" aria-current="page">Blogg</a></nav></div>
+    <div><h2>Gemenskap</h2><nav aria-label="Gemenskap"><a href="../../forum/">Forum (en)</a><a href="../../sv/contribute/">Bidra</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto är ett arbetsnamn. Källkod: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, öppen källkod under GNU AGPL-3.0 med tilläggsvillkor.</span>
+    <span>Inga kakor, ingen spårning. Webbservern sparar en vanlig åtkomstlogg i högst sju dagar.</span>
+    <span><a href="../../docs/security-policy.html">Säkerhetspolicy</a> · <a href="../../docs/licence.html">Licens</a> · <a href="../../docs/trademark.html">Varumärke</a> (på engelska)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

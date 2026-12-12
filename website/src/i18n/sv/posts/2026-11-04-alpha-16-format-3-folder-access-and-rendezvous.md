@@ -3,7 +3,7 @@ title: Alpha.16: lagringsformat 3, mappåtkomst genom godkännande och en mötes
 date: 2026-11-04
 summary: Ett nytt lagringsformat med en liggare på paketnivå, signerade poster och återställningsord, så befintliga valv måste skapas på nytt; mappar öppnas för en enhet genom en ägares godkännande; enheter hittar varandra via en valfri mötestjänst; anslutning och medlemsändringar fungerar offline; och import från torrents och YouTube.
 ---
-Den aktuella versionen är [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.17, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
+Den aktuella versionen är [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Den här texten beskriver en äldre version. På [nedladdningssidan](https://varsto.net/downloads/) finns alpha.18, och källkoden finns på [GitHub](https://github.com/janttsu/varsto).
 
 Alpha.16 ändrar lagringsformatet igen. Det är det viktigaste att veta innan du uppdaterar: valv som gjorts av alpha.15 eller tidigare kan inte öppnas av den här versionen och måste skapas på nytt. Resten av versionen är en lång lista med ändringar i hur enheter ansluter, hittar varandra och klarar ett dåligt nätverk, en ny sida Import, och en stor mängd fixar och härdning från en granskning av det nya formatet.
 

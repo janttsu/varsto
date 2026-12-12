@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.18: formato 4, la cadena poscuántica y cartas para cualquiera: Varsto</title>
+<meta name="description" content="Un formato de registros nuevo con claves poscuánticas más grandes, actualizaciones firmadas que necesitan dos firmas, conexiones híbridas entre dispositivos, rotación de claves, cartas para cualquier usuario de Varsto, uso compartido de almacenamientos entre dispositivos y un protocolo de punto de encuentro nuevo. Las bóvedas de alpha.17 y anteriores no se pueden leer, así que creas una bóveda nueva.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.18: formato 4, la cadena poscuántica y cartas para cualquiera: Varsto">
+<meta property="og:description" content="Un formato de registros nuevo con claves poscuánticas más grandes, actualizaciones firmadas que necesitan dos firmas, conexiones híbridas entre dispositivos, rotación de claves, cartas para cualquier usuario de Varsto, uso compartido de almacenamientos entre dispositivos y un protocolo de punto de encuentro nuevo. Las bóvedas de alpha.17 y anteriores no se pueden leer, así que creas una bóveda nueva.">
+<meta property="og:url" content="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.18: formato 4, la cadena poscuántica y cartas para cualquiera","description":"Un formato de registros nuevo con claves poscuánticas más grandes, actualizaciones firmadas que necesitan dos firmas, conexiones híbridas entre dispositivos, rotación de claves, cartas para cualquier usuario de Varsto, uso compartido de almacenamientos entre dispositivos y un protocolo de punto de encuentro nuevo. Las bóvedas de alpha.17 y anteriores no se pueden leer, así que creas una bóveda nueva.","datePublished":"2026-12-12","url":"https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html","inLanguage":"es","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../es/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Software alfa, no para datos de producción.</strong> Los errores pueden destruir datos, el formato de almacenamiento puede cambiar sin una herramienta de migración y el cifrado aún no se ha auditado. Conserva tus propias copias de seguridad y comprueba que puedes restaurar desde ellas.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../es/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../es/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Menú principal">
+      <a href="../../es/features/">Funciones</a>
+      <a href="../../es/how-it-works/">Cómo funciona</a>
+      <a href="../../es/compare/">Comparación</a>
+      <a href="../../docs/">Documentación (en)</a>
+      <a href="../../es/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Idioma">ES</summary>
+        <nav class="pop-body langs" aria-label="Idioma"><a href="../../blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="es" lang="es" aria-current="true">Español</a><a href="../../ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../es/downloads/">Descargar</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menú"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menú"><a href="../../es/">Proyecto</a><a href="../../es/features/">Funciones</a><a href="../../es/use-cases/">Casos de uso</a><a href="../../es/compare/">Comparación</a><a href="../../es/how-it-works/">Cómo funciona</a><a href="../../es/screenshots/">Capturas</a><a href="../../docs/">Documentación (en)</a><a href="../../es/downloads/">Descargas</a><a href="../../es/blog/" aria-current="page">Blog</a><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.18: formato 4, la cadena poscuántica y cartas para cualquiera</h1><p class="note"><time datetime="2026-12-12">2026-12-12</time></p>
+<p>Esta es la versión en la que debes leer la sección siguiente antes de actualizar. Alpha.18 escribe los registros en un formato nuevo, el formato 4, y no puede leer lo que escribieron las alfas anteriores. No hay migración. Los cambios que hay detrás son los que describimos en <a href="https://varsto.net/es/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">nuestra entrada del 8 de diciembre</a>: el mismo trabajo, ahora en una versión con etiqueta.</p>
+<h2 id="antes-de-actualizar">Antes de actualizar</h2>
+<ul>
+<li><strong>Una bóveda creada con alpha.17 o anterior no se puede abrir.</strong> Crea una bóveda nueva (<code>varsto reset --yes</code>, y después <code>varsto init</code>), añade tus carpetas de nuevo y vuelve a emparejar tus dispositivos. Los archivos de tus almacenamientos no se tocan, y no tienes que borrar ni descargar nada a mano. Simplemente no hay ruta de actualización en una alfa. Esta sigue sin ser una versión para datos que no puedas permitirte perder.</li>
+<li><strong>Los clientes de alpha.17 y anteriores no pueden hablar con el nuevo servicio de punto de encuentro</strong>, y alpha.18 no puede usar un servidor de punto de encuentro antiguo. El protocolo de punto de encuentro es ahora la versión 3. Si ejecutas tu propio servidor de punto de encuentro, actualízalo junto con los clientes.</li>
+<li><strong>Las actualizaciones necesitan dos firmas.</strong> Se rechaza una versión o un archivo diario que lleve solo una de las dos.</li>
+<li><strong>El actualizador antiguo puede instalarte esta versión.</strong> En Windows, una copia instalada con el programa de instalación comprueba si hay una versión nueva una vez al día y la instala en silencio, a menos que lo hayas desactivado. Alpha.17 hace eso también, y verá alpha.18 como una actualización normal. Tras instalarse, la versión nueva encuentra una bóveda de alpha.17, la rechaza con un mensaje y se queda bloqueada. Tus archivos y la bóveda en disco no se tocan, pero tienes que crear una bóveda nueva antes de que se sincronice nada. Si no estás listo para eso, ejecuta <code>varsto config auto-update off</code> (o desmarca la comprobación diaria en Ajustes) antes de que alpha.18 te llegue. En el resto de casos actualizas a mano, y nada cambia hasta que lo hagas.</li>
+</ul>
+<p>Si abres una bóveda antigua con alpha.18 de todos modos, recibes un único mensaje claro en lugar de un error por registro. No pide frase de contraseña y no cambia nada. La línea de comandos, <code>varsto join</code>, el servicio en segundo plano, la interfaz, la bandeja y la barra de menús de macOS dicen todos lo mismo, y la interfaz ofrece un botón para empezar de nuevo. El servicio sigue en marcha, bloqueado, y deja en paz las copias en carpetas de la bóveda antigua.</p>
+<h2 id="formato-4">Formato 4</h2>
+<p>Los registros firmados llevan dos firmas, Ed25519 y ML-DSA-87, y ambas deben verificarse. Las claves se sellan para los dispositivos con X25519 y ML-KEM-1024. Las alfas anteriores usaban los conjuntos más pequeños, ML-DSA-65 y ML-KEM-768. El formato 4 pasa a los más grandes, que es lo que recomendaba el consejo posterior a los artículos sobre retículos. Cada firma y cada clave sellada nombra su algoritmo, y la firma cubre ese nombre. Un lector acepta exactamente un conjunto. Se rechazan una firma solo clásica, un registro del formato 3 y cualquier clave, firma o texto cifrado de los tamaños antiguos.</p>
+<p>El número del diseño de almacenamiento sigue siendo 3. El formato de los registros es 4. <code>varsto status</code> ahora dice ambos: <code>storage layout 3 records format 4</code>. Los archivos de claves nuevos usan Argon2id con 256 MiB de memoria en ordenadores y servidores. Los teléfonos y los archivos existentes mantienen el mínimo de 64 MiB. Las <a href="../../docs/alpha-0-format.html">notas del formato</a> tienen los detalles.</p>
+<h2 id="actualizaciones-que-necesitan-dos-firmas">Actualizaciones que necesitan dos firmas</h2>
+<p>Cada versión y cada lista diaria de sumas de verificación se firma dos veces: con Ed25519 (minisign) y con SLH-DSA-SHAKE-256s, un esquema basado en hashes que no depende de curvas elípticas ni de retículos. <code>varsto update</code> no instala nada a menos que ambas se verifiquen con claves incorporadas en el programa, y el actualizador de la aplicación para Android hace lo mismo. Las claves de versiones y las diarias son distintas. Una compilación anterior a alpha.18 comprueba solo la firma Ed25519, así que el paso desde una compilación así hasta esta está protegido por una sola firma.</p>
+<h2 id="de-dispositivo-a-dispositivo">De dispositivo a dispositivo</h2>
+<p>Los dispositivos hablan entre sí solo con un intercambio de claves híbrido de X25519 y ML-KEM-1024. No hay retroceso a un intercambio clásico: un dispositivo que no pueda hacerlo no se conecta. Además, cada conexión queda ligada a las claves híbridas de los dispositivos, así que una clave de certificado robada no basta por sí sola. El intercambio de claves usa un code point TLS privado, así que solo lo hablan los dispositivos Varsto.</p>
+<p>Las conexiones con los almacenamientos y con el servicio de punto de encuentro son distintas. Varsto ofrece primero el estándar X25519MLKEM768 y retrocede a un intercambio clásico si el servidor no puede hacerlo. El contenido de los archivos se cifra antes de salir de tu dispositivo, pero esa conexión es tan fuerte como lo permita el servidor.</p>
+<p>El emparejamiento mantiene el intercambio basado en el código (SPAKE2) y añade un intercambio único de X25519 y ML-KEM-1024, de modo que un emparejamiento grabado más el código ya no abre nada. El dispositivo que se une muestra seis palabras que cubren su nombre y sus claves. Las escribes en el dispositivo que ofrece el emparejamiento, y este no envía nada hasta que coinciden. Por eso <code>varsto pair offer --yes</code> ya no existe.</p>
+<p>Un dispositivo puede ahora sustituir sus claves sin cambiar su identidad (<code>varsto device rotate-keys --yes</code>). Un registro nuevo, firmado por la clave nueva y por la antigua, lleva las claves nuevas. Los demás dispositivos siguen la cadena, y el historial firmado con la clave antigua se sigue verificando. En una bóveda con otros dispositivos, la rotación solo cuenta cuando otro dispositivo la ha avalado. La rotación no es una recuperación tras el robo de una clave, porque un ladrón que tenga la clave actual puede rotarla primero. El remedio es retirar el dispositivo.</p>
+<h2 id="cartas-para-cualquier-usuario-de-varsto">Cartas para cualquier usuario de Varsto</h2>
+<p>Hasta ahora una carta solo podía ir a tus propios dispositivos o a alguien que comparte una carpeta contigo. En alpha.18 le das a una persona un código de contacto (<code>varsto contact card</code>) y os escribís a través del servidor de punto de encuentro que nombra el código. No hace falta ninguna bóveda, carpeta ni almacenamiento compartidos. El servidor guarda las cartas solo en memoria, y el remitente vuelve a colocar una carta hasta que llega un acuse de recibo firmado.</p>
+<p>Un contacto no está verificado hasta que has comparado seis palabras con la persona. El primer mensaje de un desconocido espera en una cuarentena de 20 como máximo hasta que lo aceptes, y puedes elegir quién puede escribirte con <code>varsto letter policy contacts|quarantine|nobody</code>. Una carta es texto sin formato o un pequeño subconjunto con formato, que el receptor vuelve a sanear: se eliminan los scripts, los controladores de eventos, las imágenes y los enlaces inseguros. En el teléfono, Cartas tiene ahora su propio lugar en la barra inferior, con el recuento de no leídas.</p>
+<h2 id="ceder-un-almacenamiento-a-otro-dispositivo">Ceder un almacenamiento a otro dispositivo</h2>
+<p>Un almacenamiento S3 ahora se puede ceder a otro dispositivo de la bóveda sin volver a escribir las credenciales. Puede empezar cualquiera de las dos partes: un dispositivo que no tiene el almacenamiento lo solicita (<code>varsto storage request</code>), o el dispositivo que lo tiene lo ofrece (<code>varsto storage share</code>). La solicitud lleva una clave de un solo uso y seis palabras que muestra el dispositivo solicitante. El dispositivo que guarda las credenciales las envía solo después de que su persona escriba esas seis palabras, y a él nunca se le muestran las palabras esperadas, de modo que aprobar significa comparar, no pulsar sin más. Una solicitud dura 30 minutos por defecto y una cesión funciona una sola vez. Solo se pueden ceder almacenamientos S3. Cuando se retira un dispositivo, todos los dispositivos restantes marcan sus almacenamientos que tienen credenciales, porque el dispositivo retirado puede haber tenido credenciales que solo conocía otro dispositivo. Sustitúyelas en el proveedor y después pulsa «I have replaced them».</p>
+<h2 id="compilaciones-diarias-también-en-el-teléfono">Compilaciones diarias, también en el teléfono</h2>
+<p>La aplicación para Android puede actualizarse sola. En Ajustes, Actualizaciones eliges <strong>Release</strong> o <strong>Daily</strong>, compruebas ahora e instalas. La aplicación descarga el paquete en una red sin límite de datos, comprueba la lista firmada, el nombre del paquete, la versión y el certificado de firma, espera a que termine una sincronización en curso y deja que el instalador del sistema haga el resto. Linux arm64 ahora también tiene compilaciones diarias, para la aplicación y para el servidor de punto de encuentro. Las compilaciones diarias son de desarrollo. Están firmadas, pero no sirven para datos que no puedas permitirte perder.</p>
+<h2 id="protocolo-de-punto-de-encuentro-3">Protocolo de punto de encuentro 3</h2>
+<p>Cada consulta, borrado y reclamación nombra ahora el tipo de espacio al que se refiere. Antes, un espacio de un tipo bajo una etiqueta podía ocultar a otro o hacerse pasar por él: una presentación escrita bajo la etiqueta de una tarjeta de contacto podía ocultar la tarjeta y ofrecer una falsa para confirmar. El servidor mantiene separadas las tarjetas, las cartas y los espacios de dispositivo, ordena todo por orden de llegada en lugar de por la hora que declara un cliente, y reparte cada reserva por dirección de cliente y red, de modo que unas pocas direcciones no puedan ocupar todos los lugares. Un espacio pertenece a una clave híbrida Ed25519 y ML-DSA-87, y escribir o borrar requiere ambas firmas. Las balizas de descubrimiento usan un MAC con clave en lugar de una firma Ed25519. Esto no es compatible con clientes ni servidores antiguos.</p>
+<h2 id="sincronización-teléfonos-y-el-resto">Sincronización, teléfonos y el resto</h2>
+<p>El registro de cambios tiene la lista larga. Lo que vas a notar:</p>
+<ul>
+<li>Un dispositivo que no llega a ningún almacenamiento puede sincronizar de par a par a través de un dispositivo completo de la bóveda, y sube sus propios cambios cuando un almacenamiento vuelve a responder.</li>
+<li>Los teléfonos mantienen sincronizados los nombres de archivo y los cambios en cualquier red, y siguen el ajuste de cada carpeta para los bloques (solo Wi-Fi por defecto). La regla de red de una carpeta puede enumerar las redes Wi-Fi que se deben usar o evitar.</li>
+<li>Un teléfono puede poner en cola una importación de YouTube o de torrent para un ordenador de la bóveda. <code>varsto import gopro</code> copia una cámara GoPro por su propio Wi-Fi y omite los archivos que ya tienes.</li>
+<li>Las sincronizaciones largas dejan pasar otras peticiones entre archivos, así que la subida de la cámara del teléfono y los botones ya no esperan con «Varsto is busy». Vaciar un almacenamiento descarga lo mínimo posible.</li>
+<li>Las páginas muestran sus últimos datos mientras una sincronización ocupa el motor, y los registros se pueden compartir en Android aunque Varsto se cuelgue.</li>
+<li>Varsto es ahora de código abierto bajo la AGPL versión 3 únicamente, como escribimos el 30 de noviembre. Las versiones hasta alpha.17 conservan la licencia con la que se publicaron.</li>
+</ul>
+<h2 id="límites-honestos">Límites honestos</h2>
+<ul>
+<li>Nada de esto ha sido auditado de forma independiente, ni Varsto ni las bibliotecas que usa. <code>slh-dsa</code> y <code>spake2</code> son crates preliminares. El crate <code>ml-kem</code> se compila sin su característica <code>zeroize</code>, así que el material de claves secretas no se borra de la memoria cuando se descarta.</li>
+<li>El protocolo de enlace entre dispositivos con ML-KEM-1024 está escrito en Rust sobre rustls con un code point privado. No se ha verificado de forma independiente.</li>
+<li>HTTPS con los almacenamientos y con el servicio de punto de encuentro tiene un retroceso clásico. El protocolo de enlace híbrido con Cloudflare R2 no se ha comprobado contra el punto de conexión real.</li>
+<li>La clave de las balizas es compartida por toda la bóveda, no por dispositivo. <code>letterbox.json</code> se guarda en texto sin cifrar mientras la bóveda está bloqueada.</li>
+<li>Si la lectura del aviso de la NSA de nuestra entrada anterior es correcta, la mitad clásica de cada híbrido aporta poco, y la protección descansa en la mitad poscuántica. Nadie puede decir qué encontrarán las matemáticas dentro de diez años.</li>
+<li>La rotación de claves solo se prueba para claves nuevas de los mismos algoritmos. No afirmamos que un futuro cambio de algoritmo funcione sin volver a configurar los dispositivos.</li>
+</ul>
+<h2 id="qué-puedes-hacer">Qué puedes hacer</h2>
+<ol type="1">
+<li>Decide si desactivas las actualizaciones automáticas en los ordenadores con Windows que todavía tengan una bóveda de alpha.17, como se describe arriba.</li>
+<li>Instala alpha.18 desde la <a href="https://varsto.net/es/downloads/">página de descargas</a> y crea una bóveda nueva.</li>
+<li>Vuelve a emparejar tus dispositivos, y actualiza tu propio servidor de punto de encuentro si ejecutas uno.</li>
+<li>Cuéntanos si encuentras algún problema. Los errores corrientes van a la <a href="https://github.com/janttsu/varsto/issues">página de incidencias</a>. Para un problema de seguridad, sigue la <a href="../../docs/security-policy.html">política de seguridad</a> y no abras una incidencia pública.</li>
+</ol>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../es/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Sincronización y copia de seguridad de archivos cifradas en tu propio almacenamiento.</p></div>
+    <div><h2>Producto</h2><nav aria-label="Producto"><a href="../../es/">Proyecto</a><a href="../../es/features/">Funciones</a><a href="../../es/use-cases/">Casos de uso</a><a href="../../es/screenshots/">Capturas</a><a href="../../es/downloads/">Descargas</a></nav></div>
+    <div><h2>Aprender</h2><nav aria-label="Aprender"><a href="../../es/how-it-works/">Cómo funciona</a><a href="../../es/compare/">Comparación</a><a href="../../docs/">Documentación (en)</a><a href="../../es/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Comunidad</h2><nav aria-label="Comunidad"><a href="../../forum/">Foro (en)</a><a href="../../es/contribute/">Contribuir</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto es un nombre provisional. Código fuente: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, código abierto bajo la GNU AGPL-3.0 con términos adicionales.</span>
+    <span>Sin cookies, sin seguimiento. El servidor web conserva un registro de acceso ordinario como máximo siete días.</span>
+    <span><a href="../../docs/security-policy.html">Política de seguridad</a> · <a href="../../docs/licence.html">Licencia</a> · <a href="../../docs/trademark.html">Marca</a> (en inglés)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

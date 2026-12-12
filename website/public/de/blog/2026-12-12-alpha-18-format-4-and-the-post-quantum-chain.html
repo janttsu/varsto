@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.18: Format 4, die Post-Quanten-Kette und Briefe an jede Person: Varsto</title>
+<meta name="description" content="Ein neues Datensatzformat mit größeren Post-Quanten-Schlüsseln, signierte Updates mit zwei Signaturen, hybride Verbindungen zwischen Geräten, Schlüsselrotation, Briefe an jede Varsto-Person, Speicherfreigabe zwischen Geräten und ein neues Rendezvous-Protokoll. Tresore von alpha.17 und älter können nicht gelesen werden, du legst also einen neuen Tresor an.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.18: Format 4, die Post-Quanten-Kette und Briefe an jede Person: Varsto">
+<meta property="og:description" content="Ein neues Datensatzformat mit größeren Post-Quanten-Schlüsseln, signierte Updates mit zwei Signaturen, hybride Verbindungen zwischen Geräten, Schlüsselrotation, Briefe an jede Varsto-Person, Speicherfreigabe zwischen Geräten und ein neues Rendezvous-Protokoll. Tresore von alpha.17 und älter können nicht gelesen werden, du legst also einen neuen Tresor an.">
+<meta property="og:url" content="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.18: Format 4, die Post-Quanten-Kette und Briefe an jede Person","description":"Ein neues Datensatzformat mit größeren Post-Quanten-Schlüsseln, signierte Updates mit zwei Signaturen, hybride Verbindungen zwischen Geräten, Schlüsselrotation, Briefe an jede Varsto-Person, Speicherfreigabe zwischen Geräten und ein neues Rendezvous-Protokoll. Tresore von alpha.17 und älter können nicht gelesen werden, du legst also einen neuen Tresor an.","datePublished":"2026-12-12","url":"https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html","inLanguage":"de","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../de/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha-Software, nicht für Produktionsdaten.</strong> Fehler können Daten zerstören, das Speicherformat kann sich ohne Migrationswerkzeug ändern, und die Verschlüsselung ist noch nicht geprüft. Behalte eigene Sicherungskopien und prüfe, dass du daraus wiederherstellen kannst.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../de/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../de/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Hauptmenü">
+      <a href="../../de/features/">Funktionen</a>
+      <a href="../../de/how-it-works/">So funktioniert es</a>
+      <a href="../../de/compare/">Vergleich</a>
+      <a href="../../docs/">Dokumentation (en)</a>
+      <a href="../../de/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Sprache">DE</summary>
+        <nav class="pop-body langs" aria-label="Sprache"><a href="../../blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="de" lang="de" aria-current="true">Deutsch</a><a href="../../es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../de/downloads/">Herunterladen</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menü"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menü"><a href="../../de/">Projekt</a><a href="../../de/features/">Funktionen</a><a href="../../de/use-cases/">Anwendungsfälle</a><a href="../../de/compare/">Vergleich</a><a href="../../de/how-it-works/">So funktioniert es</a><a href="../../de/screenshots/">Bildschirmfotos</a><a href="../../docs/">Dokumentation (en)</a><a href="../../de/downloads/">Downloads</a><a href="../../de/blog/" aria-current="page">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../de/contribute/">Mitwirken</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.18: Format 4, die Post-Quanten-Kette und Briefe an jede Person</h1><p class="note"><time datetime="2026-12-12">2026-12-12</time></p>
+<p>Bei diesem Release musst du den nächsten Abschnitt lesen, bevor du aktualisierst. Alpha.18 schreibt Datensätze in einem neuen Format, Format 4, und kann nicht lesen, was frühere Alphas geschrieben haben. Es gibt keine Migration. Die Änderungen dahinter sind die, die wir in <a href="https://varsto.net/de/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">unserem Beitrag vom 8. Dezember</a> beschrieben haben: dieselbe Arbeit, jetzt in einem Release mit Versions-Tag.</p>
+<h2 id="bevor-du-aktualisierst">Bevor du aktualisierst</h2>
+<ul>
+<li><strong>Ein Tresor, der mit alpha.17 oder älter angelegt wurde, kann nicht geöffnet werden.</strong> Lege einen neuen Tresor an (<code>varsto reset --yes</code>, dann <code>varsto init</code>), füge deine Ordner erneut hinzu und koppel deine Geräte erneut. Die Dateien in deinen Speichern werden nicht angetastet, und du musst nichts von Hand löschen oder herunterladen. In einer Alpha gibt es schlicht keinen Upgrade-Pfad. Das ist weiterhin keine Version für Daten, die du nicht verlieren darfst.</li>
+<li><strong>Clients von alpha.17 und älter können nicht mit dem neuen Rendezvous-Dienst sprechen</strong>, und alpha.18 kann keinen alten Rendezvous-Server nutzen. Das Rendezvous-Protokoll hat jetzt Version 3. Wenn du einen eigenen Rendezvous-Server betreibst, aktualisiere ihn zusammen mit den Clients.</li>
+<li><strong>Updates brauchen zwei Signaturen.</strong> Ein Release oder eine tägliche Datei, die nur eine der beiden trägt, wird abgelehnt.</li>
+<li><strong>Der alte Updater kann diese Version für dich installieren.</strong> Unter Windows prüft eine mit dem Setup-Programm installierte Kopie einmal am Tag, ob es eine neue Version gibt, und installiert sie still, sofern du das nicht abgeschaltet hast. Auch alpha.17 tut das und sieht alpha.18 als gewöhnliches Update. Nach der Installation findet die neue Version einen Tresor von alpha.17, lehnt ihn mit einer Meldung ab und bleibt gesperrt. Deine Dateien und der Tresor auf der Platte werden nicht angetastet, aber du musst einen neuen Tresor anlegen, bevor etwas synchronisiert. Wenn du dafür noch nicht bereit bist, führe <code>varsto config auto-update off</code> aus (oder entferne in den Einstellungen die tägliche Prüfung), bevor alpha.18 dich erreicht. Anderswo aktualisierst du von Hand, und nichts ändert sich, bis du es tust.</li>
+</ul>
+<p>Wenn du trotzdem einen alten Tresor mit alpha.18 öffnest, bekommst du eine klare Meldung statt eines Fehlers pro Datensatz. Sie braucht keine Passphrase und ändert nichts. Die Befehlszeile, <code>varsto join</code>, der Hintergrunddienst, die Oberfläche, das Tray und die macOS-Menüleiste sagen alle dasselbe, und die Oberfläche bietet eine Schaltfläche, um von vorn zu beginnen. Der Dienst läuft gesperrt weiter und lässt die Ordnerkopien des alten Tresors in Ruhe.</p>
+<h2 id="format-4">Format 4</h2>
+<p>Signierte Datensätze tragen zwei Signaturen, Ed25519 und ML-DSA-87, und beide müssen sich prüfen lassen. Schlüssel werden mit X25519 und ML-KEM-1024 an Geräte versiegelt. Frühere Alphas nutzten die kleineren Sätze, ML-DSA-65 und ML-KEM-768. Format 4 wechselt zu den größten, was dem Rat nach den Gitter-Arbeiten entspricht. Jede Signatur und jeder versiegelte Schlüssel nennt seinen Algorithmus, und die Signatur deckt den Namen ab. Ein Leser akzeptiert genau einen Satz. Eine rein klassische Signatur, ein Datensatz von Format 3 und jeder Schlüssel, jede Signatur und jeder Chiffretext in den alten Größen werden abgelehnt.</p>
+<p>Die Nummer des Speicherlayouts bleibt 3. Das Datensatzformat ist 4. <code>varsto status</code> nennt jetzt beides: <code>storage layout 3 records format 4</code>. Neue Schlüsseldateien nutzen Argon2id mit 256 MiB Speicher auf Computern und Servern. Telefone und bestehende Dateien behalten die Untergrenze von 64 MiB. Die <a href="../docs/alpha-0-format.html">Formathinweise</a> haben die Einzelheiten.</p>
+<h2 id="updates-mit-zwei-signaturen">Updates mit zwei Signaturen</h2>
+<p>Jede Prüfsummenliste eines Releases und jedes täglichen Builds wird zweimal signiert: mit Ed25519 (minisign) und mit SLH-DSA-SHAKE-256s, einem hashbasierten Verfahren, das weder von elliptischen Kurven noch von Gittern abhängt. <code>varsto update</code> installiert nichts, solange nicht beide gegen die im Programm eingebauten Schlüssel geprüft werden können, und der Updater der Android-App macht dasselbe. Release- und Daily-Schlüssel sind getrennt. Ein Build, der älter ist als alpha.18, prüft nur die Ed25519-Signatur. Der Schritt von einem solchen Build zu diesem ist also durch eine Signatur geschützt.</p>
+<h2 id="von-gerät-zu-gerät">Von Gerät zu Gerät</h2>
+<p>Geräte sprechen nur mit einem hybriden Schlüsselaustausch aus X25519 und ML-KEM-1024 miteinander. Es gibt keinen Rückfall auf einen klassischen Austausch: Ein Gerät, das ihn nicht kann, verbindet sich nicht. Jede Verbindung wird zudem an die Hybridschlüssel der Geräte gebunden, ein gestohlener Zertifikatsschlüssel allein reicht also nicht aus. Der Schlüsselaustausch nutzt einen privaten TLS-Codepunkt, deshalb sprechen ihn nur Varsto-Geräte.</p>
+<p>Verbindungen zu Speichern und zum Rendezvous-Dienst sind anders. Varsto bietet zuerst das Standardverfahren X25519MLKEM768 an und fällt auf einen klassischen Austausch zurück, wenn der Server es nicht kann. Dateiinhalte werden verschlüsselt, bevor sie dein Gerät verlassen, aber diese Verbindung ist nur so stark, wie der Server es zulässt.</p>
+<p>Das Koppeln behält den codebasierten Austausch (SPAKE2) bei und fügt einen einmaligen Austausch aus X25519 und ML-KEM-1024 hinzu, sodass eine aufgezeichnete Kopplung samt Code nichts mehr öffnet. Das beitretende Gerät zeigt sechs Wörter an, die seinen Namen und seine Schlüssel abdecken. Du tippst sie auf dem anbietenden Gerät ein, und es sendet nichts, bis sie übereinstimmen. <code>varsto pair offer --yes</code> gibt es aus diesem Grund nicht mehr.</p>
+<p>Ein Gerät kann jetzt seine Schlüssel ersetzen, ohne seine Identität zu ändern (<code>varsto device rotate-keys --yes</code>). Ein neuer Datensatz, signiert mit dem neuen und dem alten Schlüssel, trägt die neuen Schlüssel. Die anderen Geräte folgen der Kette, und Verlauf, der unter dem alten Schlüssel signiert wurde, lässt sich weiterhin prüfen. In einem Tresor mit weiteren Geräten zählt die Rotation erst, nachdem ein anderes Gerät sie bestätigt hat. Rotation ist keine Wiederherstellung nach einem gestohlenen Schlüssel, denn wer den aktuellen Schlüssel besitzt, kann zuerst rotieren. Abhilfe ist, das Gerät zu entfernen.</p>
+<h2 id="briefe-an-jede-varsto-person">Briefe an jede Varsto-Person</h2>
+<p>Bisher konnte ein Brief nur an deine eigenen Geräte oder an jemanden gehen, der einen Ordner mit dir teilt. In alpha.18 gibst du einer Person einen Kontaktcode (<code>varsto contact card</code>), und ihr schreibt einander über den Rendezvous-Server, der im Code genannt ist. Ein gemeinsamer Tresor, Ordner oder Speicher ist nicht nötig. Der Server hält Briefe nur im Arbeitsspeicher, und der Absender legt einen Brief erneut ab, bis eine signierte Quittung zurückkommt.</p>
+<p>Ein Kontakt ist unbestätigt, bis du sechs Wörter mit der Person verglichen hast. Die erste Nachricht einer fremden Person wartet in einer Quarantäne mit höchstens 20 Plätzen, bis du sie annimmst, und mit <code>varsto letter policy contacts|quarantine|nobody</code> wählst du, wer dir schreiben darf. Ein Brief ist reiner Text oder eine kleine formatierte Teilmenge, die der Empfänger erneut bereinigt: Skripte, Ereignis-Handler, Bilder und unsichere Links werden entfernt. Auf dem Telefon hat „Letters“ jetzt einen eigenen Platz in der unteren Leiste mit der Zahl ungelesener Briefe.</p>
+<h2 id="einen-speicher-an-ein-anderes-gerät-geben">Einen Speicher an ein anderes Gerät geben</h2>
+<p>Ein S3-Speicher kann jetzt an ein anderes Gerät des Tresors weitergegeben werden, ohne die Zugangsdaten erneut einzutippen. Beide Seiten können beginnen: Ein Gerät ohne den Speicher fragt danach (<code>varsto storage request</code>), oder das Gerät, das ihn hat, bietet ihn an (<code>varsto storage share</code>). Die Anfrage trägt einen einmaligen Schlüssel und sechs Wörter, die das anfragende Gerät anzeigt. Das Gerät mit den Zugangsdaten sendet sie erst, nachdem seine Person diese sechs Wörter eingetippt hat, und ihm werden die erwarteten Wörter selbst nie angezeigt, Zustimmen heißt also vergleichen, nicht durchklicken. Eine Anfrage gilt standardmäßig 30 Minuten, und eine Freigabe funktioniert einmal. Nur S3-Speicher können weitergegeben werden. Nachdem ein Gerät entfernt wurde, markiert jedes verbleibende Gerät seine Speicher, die Zugangsdaten haben, denn das entfernte Gerät könnte Zugangsdaten gehabt haben, die nur ein anderes Gerät kannte. Ersetze sie beim Anbieter und drücke dann „I have replaced them“.</p>
+<h2 id="tägliche-builds-auch-auf-dem-telefon">Tägliche Builds, auch auf dem Telefon</h2>
+<p>Die Android-App kann sich selbst aktualisieren. Unter Einstellungen, Updates wählst du <strong>Release</strong> oder <strong>Daily</strong>, prüfst jetzt und installierst. Die App lädt das Paket in einem nicht getakteten Netz herunter, prüft die signierte Liste, den Paketnamen, die Version und das Signaturzertifikat, wartet, bis eine laufende Synchronisierung endet, und überlässt den Rest dem Installer des Systems. Linux arm64 hat jetzt ebenfalls tägliche Builds, für die App und für den Rendezvous-Server. Tägliche Builds sind Entwicklungs-Builds. Sie sind signiert, aber nichts für Daten, die du nicht verlieren darfst.</p>
+<h2 id="rendezvous-protokoll-3">Rendezvous-Protokoll 3</h2>
+<p>Jede Abfrage, jedes Löschen und jeder Anspruch nennt jetzt die Art des gemeinten Platzes. Vorher konnte ein Platz einer Art unter einem Tag einen anderen verdecken oder ersetzen: Eine Vorstellung, die unter dem Tag einer Kontaktkarte geschrieben wurde, konnte die Karte verdecken und zur Bestätigung eine gefälschte anbieten. Der Server hält Karten, Briefe und Geräteplätze getrennt, ordnet alles nach Eingang statt nach der Zeit, die ein Client angibt, und teilt jeden Pool nach Client-Adresse und Netz auf, sodass wenige Adressen nicht alle Plätze belegen können. Ein Platz gehört einem Hybridschlüssel aus Ed25519 und ML-DSA-87, und Schreiben oder Löschen braucht beide Signaturen. Erkennungssignale nutzen einen MAC mit Schlüssel statt einer Ed25519-Signatur. Das ist nicht kompatibel mit älteren Clients oder Servern.</p>
+<h2 id="synchronisierung-telefone-und-der-rest">Synchronisierung, Telefone und der Rest</h2>
+<p>Das Changelog hat die lange Liste. Die Teile, die du bemerken wirst:</p>
+<ul>
+<li>Ein Gerät, das keinen Speicher erreicht, kann über ein vollständiges Gerät des Tresors Peer-to-Peer synchronisieren und lädt seine eigenen Änderungen hoch, sobald ein Speicher wieder antwortet.</li>
+<li>Telefone halten Dateinamen und Änderungen in jedem Netz synchron und folgen für Blöcke der Einstellung jedes Ordners (standardmäßig nur WLAN). Die Netzregel eines Ordners kann die WLAN-Netze auflisten, die genutzt oder gemieden werden sollen.</li>
+<li>Ein Telefon kann einen YouTube- oder Torrent-Import für einen Computer des Tresors vormerken. <code>varsto import gopro</code> kopiert eine GoPro-Kamera über deren eigenes WLAN und überspringt Dateien, die du schon hast.</li>
+<li>Lange Synchronisierungen lassen zwischen Dateien andere Anfragen durch, sodass der Kamera-Upload des Telefons und die Schaltflächen nicht mehr mit „Varsto is busy“ warten. Das Leeren eines Speichers lädt so wenig wie möglich herunter.</li>
+<li>Seiten zeigen ihre letzten Daten, solange eine Synchronisierung die Engine hält, und die Logs lassen sich unter Android teilen, auch wenn Varsto hängt.</li>
+<li>Varsto ist jetzt Open Source unter der AGPL Version 3 und nur dieser, wie wir es am 30. November geschrieben haben. Releases bis alpha.17 behalten die Lizenz, unter der sie veröffentlicht wurden.</li>
+</ul>
+<h2 id="ehrliche-grenzen">Ehrliche Grenzen</h2>
+<ul>
+<li>Nichts davon wurde unabhängig geprüft, weder Varsto noch die Bibliotheken, die es nutzt. <code>slh-dsa</code> und <code>spake2</code> sind Vorabversionen. Das Crate <code>ml-kem</code> wird ohne sein Feature <code>zeroize</code> gebaut, geheimes Schlüsselmaterial wird also nicht aus dem Speicher gelöscht, wenn es freigegeben wird.</li>
+<li>Der Handshake zwischen Geräten mit ML-KEM-1024 ist in Rust auf rustls mit einem privaten Codepunkt geschrieben. Er wurde nicht unabhängig verifiziert.</li>
+<li>HTTPS zu Speichern und zum Rendezvous-Dienst hat einen klassischen Rückfall. Der hybride Handshake zu Cloudflare R2 wurde nicht gegen den echten Endpunkt geprüft.</li>
+<li>Der Beacon-Schlüssel gehört dem ganzen Tresor, nicht einzelnen Geräten. <code>letterbox.json</code> wird im Klartext gespeichert, solange der Tresor gesperrt ist.</li>
+<li>Wenn die Lesart der NSA-Empfehlung in unserem früheren Beitrag stimmt, trägt die klassische Hälfte jedes Hybrids wenig bei, und der Schutz ruht auf der Post-Quanten-Hälfte. Niemand kann sagen, was die Mathematik in zehn Jahren findet.</li>
+<li>Die Schlüsselrotation ist nur für neue Schlüssel derselben Algorithmen getestet. Wir behaupten nicht, dass ein künftiger Wechsel der Algorithmen ohne neues Einrichten der Geräte funktioniert.</li>
+</ul>
+<h2 id="was-du-tun-kannst">Was du tun kannst</h2>
+<ol type="1">
+<li>Entscheide, ob du automatische Updates auf Windows-Computern abschaltest, die noch einen Tresor von alpha.17 halten, wie oben beschrieben.</li>
+<li>Installiere alpha.18 von der <a href="https://varsto.net/de/downloads/">Download-Seite</a> und lege einen neuen Tresor an.</li>
+<li>Koppel deine Geräte erneut und aktualisiere deinen eigenen Rendezvous-Server, falls du einen betreibst.</li>
+<li>Sag uns Bescheid, wenn du ein Problem findest. Gewöhnliche Fehler gehören auf die <a href="https://github.com/janttsu/varsto/issues">Issues-Seite</a>. Bei Sicherheitsproblemen folge bitte der <a href="../docs/security-policy.html">Sicherheitsrichtlinie</a> und eröffne kein öffentliches Issue.</li>
+</ol>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../de/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Verschlüsselte dateisynchronisierung und sicherung auf deinem eigenen speicher.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../de/">Projekt</a><a href="../../de/features/">Funktionen</a><a href="../../de/use-cases/">Anwendungsfälle</a><a href="../../de/screenshots/">Bildschirmfotos</a><a href="../../de/downloads/">Downloads</a></nav></div>
+    <div><h2>Mehr erfahren</h2><nav aria-label="Mehr erfahren"><a href="../../de/how-it-works/">So funktioniert es</a><a href="../../de/compare/">Vergleich</a><a href="../../docs/">Dokumentation (en)</a><a href="../../de/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Community</h2><nav aria-label="Community"><a href="../../forum/">Forum (en)</a><a href="../../de/contribute/">Mitwirken</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto ist ein Arbeitsname. Quellcode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, Open Source unter der GNU AGPL-3.0 mit zusätzlichen Bedingungen.</span>
+    <span>Keine Cookies, kein Tracking. Der Webserver behält ein gewöhnliches Zugriffsprotokoll höchstens sieben Tage.</span>
+    <span><a href="../../docs/security-policy.html">Sicherheitsrichtlinie</a> · <a href="../../docs/licence.html">Lizenz</a> · <a href="../../docs/trademark.html">Marke</a> (auf Englisch)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

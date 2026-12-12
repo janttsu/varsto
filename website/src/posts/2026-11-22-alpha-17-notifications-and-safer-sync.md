@@ -3,6 +3,8 @@ title: Alpha.17: the vault stays, the quiet mistakes go
 date: 2026-11-22
 summary: No new storage format and no new words to write down. Alpha.17 is the release that stops a failed sync from deleting files, keeps the last backup, and tells your phone when something is actually wrong.
 ---
+The current release is [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). This note describes an older release. [Downloads](https://varsto.net/downloads/) serve alpha.18, and the source is on [GitHub](https://github.com/janttsu/varsto).
+
 You can update this one without a ceremony. Alpha.17 opens an alpha.16 vault as it is. There is no new format, no second set of words, and nothing to recreate. What changes is the sort of mistake that used to happen while you were looking at something else.
 
 A pull that never finished could still publish deletions of files this device had not read. The newest snapshot of a backup could age out and take the only restorable copy with it. The first meeting with another device could sit there for a quarter of an hour looking dead. Those are the things this release is for. It is still an alpha, and it is still not for data you cannot afford to lose. The long list is in the changelog. The parts you will actually notice are below.

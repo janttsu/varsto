@@ -3,6 +3,8 @@ title: Alpha.17: der Tresor bleibt, die stillen Fehler gehen
 date: 2026-11-22
 summary: Kein neues Speicherformat und keine neuen Wörter zum Aufschreiben. Alpha.17 ist die Version, die eine fehlgeschlagene Synchronisierung davon abhält, Dateien zu löschen, die letzte Sicherung behält und deinem Telefon sagt, wenn wirklich etwas nicht stimmt.
 ---
+Die aktuelle Version ist [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Diese Notiz beschreibt eine ältere Version. Die [Downloads](https://varsto.net/downloads/) stellen alpha.18 bereit, und der Quelltext liegt auf [GitHub](https://github.com/janttsu/varsto).
+
 Dieses Mal aktualisierst du ohne Zeremonie. Alpha.17 öffnet einen Tresor von alpha.16 so, wie er ist. Es gibt kein neues Format, keinen zweiten Satz Wörter und nichts, das du neu anlegen müsstest. Was sich ändert, ist die Art von Fehlern, die passierten, während du auf etwas anderes geschaut hast.
 
 Ein Abruf, der nie zu Ende kam, konnte trotzdem Löschungen von Dateien veröffentlichen, die dieses Gerät nicht gelesen hatte. Der neueste Schnappschuss einer Sicherung konnte allein wegen seines Alters ablaufen und die einzige wiederherstellbare Kopie mitnehmen. Das erste Treffen mit einem anderen Gerät konnte eine Viertelstunde dasitzen und tot aussehen. Dafür ist diese Version da. Es ist weiterhin eine Alpha und weiterhin nichts für Daten, die du nicht verlieren darfst. Die lange Liste steht im Änderungsprotokoll. Was du wirklich merkst, steht unten.

@@ -3,7 +3,7 @@ title: Alpha.15: tallennusmuoto 2, Windowsin asennusohjelma ja päivittäinen ka
 date: 2026-10-16
 summary: Uusi tallennusmuoto, joka korjaa kaksi tietoturvakatselmoinnin löydöstä, joten olemassa olevat holvit on luotava uudelleen; Windows saa asennusohjelman, oman ikkunan ja automaattiset päivitykset; sekä allekirjoitettu päivittäisten versioiden kanava.
 ---
-Nykyinen julkaisu on [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.17, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
+Nykyinen julkaisu on [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.18, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
 
 Alpha.15 muuttaa tallennusmuodon. Tämä pitää tietää ennen päivitystä: alpha.14:n tai sitä vanhemman tekemää holvia tämä versio ei avaa, vaan holvi on luotava uudelleen. Julkaisun loppu on pitkä lista korjauksia ja käyttöliittymätyötä, kunnollinen Windows-asennus ja päivittäisten versioiden kanava ihmisille, jotka haluavat kokeilla uusinta koodia.
 

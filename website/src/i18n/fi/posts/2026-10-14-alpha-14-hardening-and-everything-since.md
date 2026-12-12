@@ -3,7 +3,7 @@ title: Alpha.14: tietoturvakatselmointi, sen korjaukset ja kaikki mikä on yhdis
 date: 2026-10-14
 summary: Koko ohjelman tietoturvakatselmointi koodin tasolla, sen pyytämät korjaukset, paljon nopeampi synkronointi, jatkettavat siirrot irrotettavien levyjen pinoon ja parikymmentä ominaisuutta, jotka olivat odottaneet päähaarassa alpha.13:sta asti.
 ---
-Nykyinen julkaisu on [0.0.1-alpha.17](https://varsto.net/blog/2026-11-22-alpha-17-notifications-and-safer-sync.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.17, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
+Nykyinen julkaisu on [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Tämä teksti kuvaa vanhempaa julkaisua. [Lataukset](https://varsto.net/downloads/) antavat version alpha.18, ja lähdekoodi on [GitHubissa](https://github.com/janttsu/varsto).
 
 Alpha.14 on tähän asti suurin julkaisu. Siinä on kaksi asiaa: ominaisuuksien rästi, joka tuli päähaaraan alpha.13:n jälkeen, ja ensimmäinen kierros korjauksia tietoturvakatselmoinnista, joka luki ohjelman jokaisen rivin sillä oletuksella, että tallennuspaikka, verkko ja toinen laite voivat olla vihamielisiä.
 

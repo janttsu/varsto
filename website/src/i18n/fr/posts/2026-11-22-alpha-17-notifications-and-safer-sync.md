@@ -3,6 +3,8 @@ title: Alpha.17 : le coffre reste, les erreurs silencieuses s’en vont
 date: 2026-11-22
 summary: Pas de nouveau format de stockage et pas de nouveaux mots à noter. Alpha.17 est la version qui empêche une synchronisation ratée de supprimer des fichiers, conserve la dernière sauvegarde, et prévient votre téléphone quand quelque chose ne va vraiment pas.
 ---
+La version actuelle est [0.0.1-alpha.18](https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html). Cette note décrit une version plus ancienne. Les [téléchargements](https://varsto.net/downloads/) servent alpha.18, et le code source est sur [GitHub](https://github.com/janttsu/varsto).
+
 Vous pouvez mettre à jour celle-ci sans cérémonie. Alpha.17 ouvre un coffre alpha.16 tel quel. Il n’y a pas de nouveau format, pas de second jeu de mots, et rien à recréer. Ce qui change, c’est le genre d’erreur qui arrivait pendant que vous regardiez ailleurs.
 
 Une récupération qui n’avait jamais fini pouvait encore publier des suppressions de fichiers que cet appareil n’avait pas lus. L’instantané le plus récent d’une sauvegarde pouvait vieillir et emporter avec lui la seule copie restaurable. La première rencontre avec un autre appareil pouvait rester là un quart d’heure, l’air morte. C’est pour cela que cette version existe. C’est encore une alpha, et ce n’est toujours pas pour des données que vous ne pouvez pas vous permettre de perdre. La longue liste est dans le journal des changements. Ce que vous remarquerez vraiment est ci-dessous.

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.18 : format 4, la chaîne post-quantique et des lettres pour tout le monde: Varsto</title>
+<meta name="description" content="Un nouveau format d’enregistrements avec des clés post-quantiques plus grandes, des mises à jour qui exigent deux signatures, des connexions hybrides entre appareils, le renouvellement des clés, des lettres à tout utilisateur de Varsto, le partage d’un stockage entre appareils et un nouveau protocole de rendez-vous. Les coffres d’alpha.17 et antérieurs ne sont pas lisibles ; vous créez donc un nouveau coffre.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.18 : format 4, la chaîne post-quantique et des lettres pour tout le monde: Varsto">
+<meta property="og:description" content="Un nouveau format d’enregistrements avec des clés post-quantiques plus grandes, des mises à jour qui exigent deux signatures, des connexions hybrides entre appareils, le renouvellement des clés, des lettres à tout utilisateur de Varsto, le partage d’un stockage entre appareils et un nouveau protocole de rendez-vous. Les coffres d’alpha.17 et antérieurs ne sont pas lisibles ; vous créez donc un nouveau coffre.">
+<meta property="og:url" content="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.18 : format 4, la chaîne post-quantique et des lettres pour tout le monde","description":"Un nouveau format d’enregistrements avec des clés post-quantiques plus grandes, des mises à jour qui exigent deux signatures, des connexions hybrides entre appareils, le renouvellement des clés, des lettres à tout utilisateur de Varsto, le partage d’un stockage entre appareils et un nouveau protocole de rendez-vous. Les coffres d’alpha.17 et antérieurs ne sont pas lisibles ; vous créez donc un nouveau coffre.","datePublished":"2026-12-12","url":"https://varsto.net/fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html","inLanguage":"fr","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../fr/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Logiciel alpha, pas pour des données de production.</strong> Des erreurs peuvent entraîner une perte de données, le format de stockage peut changer sans outil de migration et le chiffrement n'a pas encore été audité. Conservez vos propres sauvegardes et vérifiez que vous pouvez en restaurer.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../fr/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../fr/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Menu principal">
+      <a href="../../fr/features/">Fonctionnalités</a>
+      <a href="../../fr/how-it-works/">Fonctionnement</a>
+      <a href="../../fr/compare/">Comparaison</a>
+      <a href="../../docs/">Documentation (en)</a>
+      <a href="../../fr/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Langue">FR</summary>
+        <nav class="pop-body langs" aria-label="Langue"><a href="../../blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="sv" lang="sv">Svenska</a><a href="../../fr/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="fr" lang="fr" aria-current="true">Français</a><a href="../../de/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../fr/downloads/">Télécharger</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../fr/">Projet</a><a href="../../fr/features/">Fonctionnalités</a><a href="../../fr/use-cases/">Cas d’usage</a><a href="../../fr/compare/">Comparaison</a><a href="../../fr/how-it-works/">Fonctionnement</a><a href="../../fr/screenshots/">Captures d’écran</a><a href="../../docs/">Documentation (en)</a><a href="../../fr/downloads/">Téléchargements</a><a href="../../fr/blog/" aria-current="page">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../fr/contribute/">Contribuer</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.18 : format 4, la chaîne post-quantique et des lettres pour tout le monde</h1><p class="note"><time datetime="2026-12-12">2026-12-12</time></p>
+<p>C’est la version pour laquelle il faut lire la section suivante avant de mettre à jour. Alpha.18 écrit les enregistrements dans un nouveau format, le format 4, et ne peut pas lire ce que les alphas précédentes ont écrit. Il n’y a aucune migration. Les changements qui sont derrière sont ceux que nous avons décrits dans <a href="https://varsto.net/fr/blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">notre article du 8 décembre</a> : le même travail, désormais dans une version étiquetée.</p>
+<h2 id="avant-de-mettre-à-jour">Avant de mettre à jour</h2>
+<ul>
+<li><strong>Un coffre créé par alpha.17 ou une version antérieure ne peut pas être ouvert.</strong> Créez un nouveau coffre (<code>varsto reset --yes</code>, puis <code>varsto init</code>), ajoutez de nouveau vos dossiers et appairez de nouveau vos appareils. Les fichiers de vos stockages ne sont pas touchés, et vous n’avez rien à supprimer ni à télécharger à la main. Il n’y a simplement aucun chemin de mise à niveau dans une alpha. Ce n’est toujours pas une version pour des données que vous ne pouvez pas vous permettre de perdre.</li>
+<li><strong>Les clients alpha.17 et antérieurs ne peuvent pas parler au nouveau service de rendez-vous</strong>, et alpha.18 ne peut pas utiliser un ancien serveur de rendez-vous. Le protocole de rendez-vous est maintenant en version 3. Si vous exploitez votre propre serveur de rendez-vous, mettez-le à jour en même temps que les clients.</li>
+<li><strong>Les mises à jour exigent deux signatures.</strong> Un fichier de version ou un fichier quotidien qui n’en porte qu’une sur les deux est refusé.</li>
+<li><strong>L’ancien programme de mise à jour peut installer cette version pour vous.</strong> Sous Windows, une copie installée avec le programme d’installation vérifie une fois par jour s’il existe une nouvelle version et l’installe en silence, sauf si vous l’avez désactivé. Alpha.17 fait de même, et verra alpha.18 comme une mise à jour ordinaire. Une fois installée, la nouvelle version trouve un coffre alpha.17, le refuse avec un message et reste verrouillée. Vos fichiers et le coffre sur le disque ne sont pas touchés, mais vous devez créer un nouveau coffre avant que quoi que ce soit se synchronise. Si vous n’êtes pas prêt, exécutez <code>varsto config auto-update off</code> (ou décochez la vérification quotidienne dans les Paramètres) avant qu’alpha.18 ne vous parvienne. Ailleurs, vous mettez à jour à la main, et rien ne change tant que vous ne le faites pas.</li>
+</ul>
+<p>Si vous ouvrez tout de même un ancien coffre avec alpha.18, vous obtenez un seul message clair au lieu d’une erreur par enregistrement. Il ne demande aucune phrase secrète et ne change rien. La ligne de commande, <code>varsto join</code>, le service d’arrière-plan, l’interface, la zone de notification et la barre de menus de macOS disent tous la même chose, et l’interface propose un bouton pour repartir de zéro. Le service continue de tourner, verrouillé, et laisse tranquilles les copies de dossier de l’ancien coffre.</p>
+<h2 id="format-4">Format 4</h2>
+<p>Les enregistrements signés portent deux signatures, Ed25519 et ML-DSA-87, et les deux doivent être vérifiées. Les clés sont scellées pour les appareils avec X25519 et ML-KEM-1024. Les alphas précédentes utilisaient les ensembles plus petits, ML-DSA-65 et ML-KEM-768. Le format 4 passe aux plus grands, ce que recommandait le conseil publié après les articles sur les réseaux euclidiens. Chaque signature et chaque clé scellée nomme son algorithme, et la signature couvre ce nom. Un lecteur n’accepte qu’un seul ensemble. Une signature uniquement classique, un enregistrement du format 3, et toute clé, signature ou texte chiffré des anciennes tailles sont refusés.</p>
+<p>Le numéro de la disposition de stockage reste 3. Le format des enregistrements est 4. <code>varsto status</code> indique désormais les deux : <code>storage layout 3 records format 4</code>. Les nouveaux fichiers de clés utilisent Argon2id avec 256 MiB de mémoire sur les ordinateurs et les serveurs. Les téléphones et les fichiers existants gardent le plancher de 64 MiB. Les <a href="../../docs/alpha-0-format.html">notes sur le format</a> donnent les détails.</p>
+<h2 id="des-mises-à-jour-qui-exigent-deux-signatures">Des mises à jour qui exigent deux signatures</h2>
+<p>Chaque version et chaque liste quotidienne de sommes de contrôle est signée deux fois : avec Ed25519 (minisign) et avec SLH-DSA-SHAKE-256s, un schéma fondé sur le hachage qui ne dépend ni des courbes elliptiques ni des réseaux euclidiens. <code>varsto update</code> n’installe rien si les deux ne sont pas vérifiées avec des clés intégrées au programme, et le programme de mise à jour de l’application Android fait de même. Les clés des versions et celles des builds quotidiens sont distinctes. Un build antérieur à alpha.18 ne vérifie que la signature Ed25519 ; le passage d’un tel build à celui-ci n’est donc protégé que par une signature.</p>
+<h2 id="dappareil-à-appareil">D’appareil à appareil</h2>
+<p>Les appareils ne communiquent entre eux qu’avec un échange de clés hybride X25519 et ML-KEM-1024. Il n’y a aucun repli vers un échange classique : un appareil qui ne peut pas le faire ne se connecte pas. Chaque connexion est en outre liée aux clés hybrides des appareils, si bien qu’une clé de certificat volée ne suffit pas à elle seule. L’échange de clés utilise un point de code TLS privé, de sorte que seuls les appareils Varsto le parlent.</p>
+<p>Les connexions vers les stockages et vers le service de rendez-vous sont différentes. Varsto propose en premier le groupe standard X25519MLKEM768 et se replie sur un échange classique si le serveur ne le prend pas en charge. Le contenu des fichiers est chiffré avant de quitter votre appareil, mais cette connexion n’est qu’aussi solide que le serveur le permet.</p>
+<p>L’appairage garde l’échange fondé sur le code (SPAKE2) et ajoute un échange unique X25519 et ML-KEM-1024, si bien qu’un appairage enregistré avec le code n’ouvre plus rien. L’appareil qui se joint affiche six mots qui couvrent son nom et ses clés. Vous les saisissez sur l’appareil qui propose l’appairage, et celui-ci n’envoie rien tant qu’ils ne correspondent pas. <code>varsto pair offer --yes</code> a disparu pour cette raison.</p>
+<p>Un appareil peut maintenant remplacer ses clés sans changer d’identité (<code>varsto device rotate-keys --yes</code>). Un nouvel enregistrement, signé par la nouvelle et l’ancienne clé, porte les nouvelles clés. Les autres appareils suivent la chaîne, et l’historique signé sous l’ancienne clé reste vérifiable. Dans un coffre qui compte d’autres appareils, le renouvellement ne compte qu’après avoir été approuvé par un autre appareil. Le renouvellement n’est pas une récupération après un vol de clé, car un voleur qui détient la clé actuelle peut la renouveler le premier. Le remède est de retirer l’appareil.</p>
+<h2 id="des-lettres-à-tout-utilisateur-de-varsto">Des lettres à tout utilisateur de Varsto</h2>
+<p>Jusqu’ici, une lettre ne pouvait aller qu’à vos propres appareils ou à quelqu’un qui partage un dossier avec vous. Dans alpha.18, vous donnez à une personne un code de contact (<code>varsto contact card</code>) et vous vous écrivez par le serveur de rendez-vous nommé dans le code. Aucun coffre, dossier ou stockage partagé n’est nécessaire. Le serveur ne garde les lettres qu’en mémoire, et l’expéditeur dépose de nouveau une lettre jusqu’à ce qu’un accusé de réception signé revienne.</p>
+<p>Un contact n’est pas vérifié tant que vous n’avez pas comparé six mots avec la personne. Le premier message d’un inconnu attend dans une quarantaine de 20 au plus jusqu’à ce que vous l’acceptiez, et vous choisissez qui peut vous écrire avec <code>varsto letter policy contacts|quarantine|nobody</code>. Une lettre est du texte brut ou un petit sous-ensemble mis en forme, que le destinataire assainit de nouveau : les scripts, les gestionnaires d’événements, les images et les liens dangereux sont supprimés. Sur un téléphone, Lettres a maintenant sa propre place dans la barre du bas avec le nombre de messages non lus.</p>
+<h2 id="donner-un-stockage-à-un-autre-appareil">Donner un stockage à un autre appareil</h2>
+<p>Un stockage S3 peut maintenant être confié à un autre appareil du coffre sans ressaisir les identifiants. L’un ou l’autre côté commence : un appareil qui n’a pas le stockage le demande (<code>varsto storage request</code>), ou l’appareil qui l’a le propose (<code>varsto storage share</code>). La demande porte une clé à usage unique et six mots que l’appareil demandeur affiche. L’appareil qui détient les identifiants ne les envoie qu’après que sa personne a saisi ces six mots, et on ne lui montre jamais les mots attendus ; approuver, c’est donc comparer, pas cliquer sans regarder. Une demande dure 30 minutes par défaut et une autorisation ne sert qu’une fois. Seuls les stockages S3 peuvent être donnés. Après le retrait d’un appareil, chaque appareil restant marque ses stockages qui ont des identifiants, car l’appareil retiré a pu détenir des identifiants que seul un autre appareil connaissait. Remplacez-les chez le fournisseur, puis appuyez sur « Je les ai remplacés ».</p>
+<h2 id="des-builds-quotidiens-sur-le-téléphone-aussi">Des builds quotidiens, sur le téléphone aussi</h2>
+<p>L’application Android peut se mettre à jour elle-même. Dans Paramètres, Mises à jour, vous choisissez <strong>Release</strong> ou <strong>Daily</strong>, vérifiez maintenant et installez. L’application télécharge le paquet sur un réseau non facturé à l’usage, vérifie la liste signée, le nom du paquet, la version et le certificat de signature, attend la fin d’une synchronisation en cours, et laisse l’installateur du système faire le reste. Linux arm64 a maintenant lui aussi des builds quotidiens, pour l’application et pour le serveur de rendez-vous. Les builds quotidiens sont des versions de développement. Ils sont signés, mais ne conviennent pas à des données que vous ne pouvez pas vous permettre de perdre.</p>
+<h2 id="protocole-de-rendez-vous-3">Protocole de rendez-vous 3</h2>
+<p>Chaque recherche, suppression et réclamation nomme désormais le type d’emplacement visé. Auparavant, un emplacement d’un type sous une étiquette pouvait en cacher un autre ou se faire passer pour lui : une introduction écrite sous l’étiquette d’une carte de contact pouvait cacher la carte et en proposer une fausse à confirmer. Le serveur sépare les cartes, les lettres et les emplacements d’appareils, ordonne tout selon l’arrivée plutôt que selon l’heure indiquée par un client, et partage chaque réserve par adresse et réseau de client, si bien que quelques adresses ne peuvent pas occuper toutes les places. Un emplacement appartient à une clé hybride Ed25519 et ML-DSA-87, et l’écriture ou la suppression exige les deux signatures. Les balises de découverte utilisent un MAC à clé au lieu d’une signature Ed25519. Ce n’est pas compatible avec les anciens clients ni les anciens serveurs.</p>
+<h2 id="synchronisation-téléphones-et-le-reste">Synchronisation, téléphones et le reste</h2>
+<p>Le journal des changements donne la longue liste. Ce que vous remarquerez :</p>
+<ul>
+<li>Un appareil qui n’atteint aucun stockage peut se synchroniser de pair à pair par un appareil complet du coffre, et envoie ses propres changements quand un stockage répond de nouveau.</li>
+<li>Les téléphones gardent les noms de fichiers et les changements synchronisés sur n’importe quel réseau et suivent le réglage de chaque dossier pour les blocs (Wi-Fi uniquement par défaut). La règle réseau d’un dossier peut lister les réseaux Wi-Fi à utiliser ou à éviter.</li>
+<li>Un téléphone peut mettre en file d’attente un import YouTube ou torrent pour un ordinateur du coffre. <code>varsto import gopro</code> copie une caméra GoPro par son propre Wi-Fi et saute les fichiers que vous avez déjà.</li>
+<li>Les longues synchronisations laissent passer d’autres requêtes entre les fichiers, si bien que l’envoi des photos du téléphone et les boutons n’attendent plus avec « Varsto est occupé ». Vider un stockage télécharge le moins possible.</li>
+<li>Les pages affichent leurs dernières données pendant qu’une synchronisation tient le moteur, et les journaux peuvent être partagés sur Android même si Varsto se bloque.</li>
+<li>Varsto est désormais open source sous l’AGPL version 3 uniquement, comme nous l’avons écrit le 30 novembre. Les versions jusqu’à alpha.17 gardent la licence sous laquelle elles ont été publiées.</li>
+</ul>
+<h2 id="limites-honnêtes">Limites honnêtes</h2>
+<ul>
+<li>Rien de tout cela n’a fait l’objet d’un audit indépendant, ni Varsto ni les bibliothèques qu’il utilise. <code>slh-dsa</code> et <code>spake2</code> sont des crates préliminaires. Le crate <code>ml-kem</code> est compilé sans sa fonctionnalité <code>zeroize</code> ; le matériel de clé secrète n’est donc pas effacé de la mémoire quand il est libéré.</li>
+<li>La poignée de main d’appareil à appareil avec ML-KEM-1024 est écrite en Rust au-dessus de rustls avec un point de code privé. Elle n’a pas été vérifiée indépendamment.</li>
+<li>HTTPS vers les stockages et le service de rendez-vous a un repli classique. La poignée de main hybride vers Cloudflare R2 n’a pas été vérifiée sur le véritable point d’accès.</li>
+<li>La clé des balises est partagée par tout le coffre, pas par appareil. <code>letterbox.json</code> est stocké en clair tant que le coffre est verrouillé.</li>
+<li>Si notre lecture de l’avis de la NSA dans notre article précédent est juste, la moitié classique de chaque hybride apporte peu, et la protection repose sur la moitié post-quantique. Personne ne peut dire ce que les mathématiques trouveront dans dix ans.</li>
+<li>Le renouvellement des clés n’est testé que pour de nouvelles clés des mêmes algorithmes. Nous ne prétendons pas qu’un futur changement d’algorithme fonctionnera sans reconfigurer les appareils.</li>
+</ul>
+<h2 id="ce-que-vous-pouvez-faire">Ce que vous pouvez faire</h2>
+<ol type="1">
+<li>Décidez s’il faut désactiver les mises à jour automatiques sur les ordinateurs Windows qui contiennent encore un coffre alpha.17, comme décrit plus haut.</li>
+<li>Installez alpha.18 depuis la <a href="https://varsto.net/fr/downloads/">page des téléchargements</a> et créez un nouveau coffre.</li>
+<li>Appairez de nouveau vos appareils, et mettez à jour votre propre serveur de rendez-vous si vous en exploitez un.</li>
+<li>Dites-nous si vous trouvez un problème. Les bogues ordinaires vont sur la <a href="https://github.com/janttsu/varsto/issues">page des tickets</a>. Pour un problème de sécurité, suivez la <a href="../../docs/security-policy.html">politique de sécurité</a> et n’ouvrez pas de ticket public.</li>
+</ol>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../fr/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Synchronisation et sauvegarde de fichiers chiffrées sur votre propre stockage.</p></div>
+    <div><h2>Produit</h2><nav aria-label="Produit"><a href="../../fr/">Projet</a><a href="../../fr/features/">Fonctionnalités</a><a href="../../fr/use-cases/">Cas d’usage</a><a href="../../fr/screenshots/">Captures d’écran</a><a href="../../fr/downloads/">Téléchargements</a></nav></div>
+    <div><h2>Découvrir</h2><nav aria-label="Découvrir"><a href="../../fr/how-it-works/">Fonctionnement</a><a href="../../fr/compare/">Comparaison</a><a href="../../docs/">Documentation (en)</a><a href="../../fr/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Communauté</h2><nav aria-label="Communauté"><a href="../../forum/">Forum (en)</a><a href="../../fr/contribute/">Contribuer</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto est un nom de travail. Code source : <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source sous licence GNU AGPL-3.0 avec des conditions supplémentaires.</span>
+    <span>Pas de cookies, pas de suivi. Le serveur web conserve un journal d’accès ordinaire pendant sept jours au plus.</span>
+    <span><a href="../../docs/security-policy.html">Politique de sécurité</a> · <a href="../../docs/licence.html">Licence</a> · <a href="../../docs/trademark.html">Marque</a> (en anglais)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>
