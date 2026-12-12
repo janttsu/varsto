@@ -1101,7 +1101,7 @@ computer runs. Spec section 86, [docs/youtube.md](docs/youtube.md) and
 
 - Building every platform, the CI workflows, the Scaleway fallback, screenshots, the daily channel and the website: [BUILDING.md](BUILDING.md). Releases and signing: [RELEASING.md](RELEASING.md). CI builds
   every platform on GitHub-hosted runners (Linux about 1 h 45 min, macOS about
-  1 h 10 min); the maintainer signs offline. The daily workflow signs in CI
+  1 h 10 min); the maintainer signs with the release key on the build machine (not offline until the beta). The daily workflow signs in CI
   with the secret `VARSTO_DAILY_KEY` of the `daily` environment (runs from
   `main` only); the Android release signing
   uses the `VARSTO_ANDROID_*` secrets. The private keys live only on the

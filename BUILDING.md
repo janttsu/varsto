@@ -29,7 +29,7 @@ Related: [TESTING.md](TESTING.md) (tests and the VM lab: [docs/testing/lab.md](d
 | iOS Simulator app | `apps/ios/build.sh` (on a Mac) | built and photographed in CI |
 | `Varsto-<version>-ios-unsigned.ipa` | `apps/ios/make-ipa.sh` (on a Mac) | unsigned, for sideloading; [docs/ios-build.md](docs/ios-build.md) |
 | `varsto-rendezvous` (the optional meeting-point service), Linux static | `cargo build --release --target x86_64-unknown-linux-musl -p varsto-rendezvous` | [docs/rendezvous.md](docs/rendezvous.md) |
-| Source archive, `manifest.json`, `SHA256SUMS` | `website/assemble-release.sh` | the maintainer signs `SHA256SUMS` offline: [RELEASING.md](RELEASING.md) |
+| Source archive, `manifest.json`, `SHA256SUMS` | `website/assemble-release.sh` | the maintainer signs `SHA256SUMS` with the release key: [RELEASING.md](RELEASING.md) |
 
 The workspace (`Cargo.toml`) has five crates: `varsto-core` (library), `varsto-cli` (the `varsto` binary), `varsto-ffi` (C ABI for iOS), `varsto-window` (the Windows window, WebView2) and `varsto-rendezvous`. The Rust version is `rust-version` in `Cargo.toml` (CI uses the current stable toolchain). Cargo features of `varsto-cli`: `mimalloc` (default), `fsevents` (macOS builds), `software-key` (security keys kept in a file: tests and the lab only; the lab's own build turns it on, release builds do not).
 

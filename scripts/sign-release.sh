@@ -24,7 +24,8 @@
 # Every file gets a SECOND signature, SLH-DSA-SHAKE-256s (FIPS 205), made by
 # tools/varsto-slh: SHA256SUMS.slh (and manifest.json.slh), over the trusted
 # comment of the minisign signature and the file. The updater needs both.
-# The private key is the maintainer's release key, kept offline: a PEM file
+# The private key is the maintainer's release key (online during the alpha, on an
+# offline machine from the beta): a PEM file
 # (VARSTO_RELEASE_KEY) and its 8-byte key id in hex in the same place with
 # the extension .id, plus the SLH-DSA secret key file (VARSTO_RELEASE_SLH_KEY,
 # made with `varsto-slh keygen`). See RELEASING.md.

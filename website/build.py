@@ -80,6 +80,7 @@ DOCS = [
     ("docs/architecture/threat-model.md", "threat-model", "Threat model (design stage)", "Security"),
     ("docs/architecture/security-principles.md", "security-principles", "Security principles", "Security"),
     ("docs/architecture/logging.md", "logging", "Logging architecture", "Security"),
+    ("docs/release-key-ceremony.md", "release-key-ceremony", "Beta key ceremony on an offline Raspberry Pi", "Security"),
     ("docs/recovery.md", "recovery", "Recovery package", "Start here"),
     ("docs/troubleshooting.md", "troubleshooting", "Troubleshooting: getting the logs when Varsto hangs", "Start here"),
     ("docs/failure-model.md", "failure-model", "Failure model", "Security"),
@@ -692,7 +693,7 @@ def verify_section(pre: str, version: str) -> str:
     return (
         '<details class="dl-all dl-verify"><summary>Verify your download</summary>'
         f'<p><a href="{pre}downloads/SHA256SUMS">SHA256SUMS</a> is signed with the Varsto release key '
-        f'(<a href="{pre}downloads/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign format). The key is kept offline, '
+        f'(<a href="{pre}downloads/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign format). During the alpha the key is held on the maintainer\'s build machine, not offline. It is '
         f'built into every <code>varsto</code> binary and published in the <a href="{REPO}/blob/main/release-key.pub">repository</a> '
         f'and <a href="{pre}release-key.pub">here</a>; key ID <code>{key_id}</code>:</p>'
         f'<pre><code>{key}</code></pre>'

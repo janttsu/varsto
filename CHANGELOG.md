@@ -16,6 +16,10 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Changed
+
+- Docs: the release key was described as kept offline; during the alpha it is held by the maintainer's tooling on the build machine, and the offline ceremony starts with the beta. New [docs/release-key-ceremony.md](docs/release-key-ceremony.md): making new release keys on an offline Raspberry Pi, how installed copies move to them (one transitional release signed with the old keys and carrying the new ones; the updater has no key list), signing there, and key loss.
+
 ## [0.0.1-alpha.18] - 2026-12-12
 
 ### Breaking
