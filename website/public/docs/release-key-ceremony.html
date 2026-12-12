@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beta key ceremony on an offline Raspberry Pi: Varsto</title>
+<meta name="description" content="Beta key ceremony on an offline Raspberry Pi">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/docs/release-key-ceremony.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Beta key ceremony on an offline Raspberry Pi: Varsto">
+<meta property="og:description" content="Beta key ceremony on an offline Raspberry Pi">
+<meta property="og:url" content="https://varsto.net/docs/release-key-ceremony.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/docs/release-key-ceremony.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/docs/release-key-ceremony.html">
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../blog/feed.xml">
+<link rel="stylesheet" href="../assets/css/site.css?v=7e6d2f9c28">
+<script src="../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alpha software, not for production data.</strong> Bugs can cause data loss, formats may change without migration, and the cryptography has not been independently audited. Keep your own backups and check that you can restore from them.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Main">
+      <a href="../features/">Features</a>
+      <a href="../how-it-works/">How it works</a>
+      <a href="../compare/">Compare</a>
+      <a href="../docs/" aria-current="page">Docs</a>
+      <a href="../blog/">Blog</a>
+    </nav>
+    <div class="tools">
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../">Project</a><a href="../features/">Features</a><a href="../use-cases/">Use cases</a><a href="../compare/">Compare</a><a href="../how-it-works/">How it works</a><a href="../screenshots/">Screenshots</a><a href="../docs/" aria-current="page">Docs</a><a href="../downloads/">Downloads</a><a href="../blog/">Blog</a><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose">
+<h1>Beta key ceremony on an offline Raspberry Pi</h1>
+<p class="note">From <code>docs/release-key-ceremony.md</code> in the repository, rendered 2026-12-12. These documents describe the main branch; the released version is 0.0.1-alpha.18. Sections marked 'after 0.0.1-alpha.18' are not in a release yet.</p>
+<p>During the alpha the release keys (Ed25519 and SLH-DSA-SHAKE-256s) are held by the maintainer's tooling on the online build machine, and releases are signed there (see <a href="./">RELEASING.md</a>). That is not an offline ceremony: the alpha keys are a lower-assurance trust root, and a valid signature shows only that a build came from the maintainer's tooling.</p>
+<p>With the beta, the project makes <strong>new release keys on an offline Raspberry Pi</strong> and signs every release there. This page is the procedure. It covers the release keys only. The daily keys (<code>VARSTO_DAILY_KEY</code>, <code>VARSTO_DAILY_SLH_KEY</code>) stay CI secrets of the <code>daily</code> environment and never go on the Pi. The Android signing keystore is a different secret with a different job (it makes the APK installable over the previous one) and is not part of this ceremony.</p>
+<h2 id="1-prepare-the-pi">1. Prepare the Pi</h2>
+<ol type="1">
+<li>Use a Pi that does nothing else. Write a fresh OS image to a new SD card (or an SSD). Download the image and its published checksum on another machine, compare the SHA-256 (<code>sha256sum -c</code>), and only then write it.</li>
+<li>First boot with a keyboard and screen. Install nothing from the network on the Pi itself: everything it needs (OpenSSL 3, <code>sha256sum</code>, <code>coreutils</code>, <code>cryptsetup</code> or another disk-encryption tool) must come with the image or arrive on the USB stick.</li>
+<li>After setup, cut the network for good: disable Wi-Fi and Bluetooth in the firmware (<code>dtoverlay=disable-wifi</code> and <code>dtoverlay=disable-bt</code> in <code>config.txt</code>), disable the services (<code>rfkill block all</code>, <code>systemctl disable --now wpa_supplicant bluetooth</code>), and never plug in Ethernet again. Check with <code>ip link</code> that no interface other than <code>lo</code> is up.</li>
+<li>Keep the Pi, the card and the backups where only the maintainer can reach them.</li>
+</ol>
+<h2 id="2-build-the-tools-elsewhere-and-carry-them-over">2. Build the tools elsewhere and carry them over</h2>
+<p>The Pi needs the checksum list signer (<code>scripts/sign-release.sh</code>) and the SLH-DSA tool (<code>tools/varsto-slh</code>); it does not need Varsto itself.</p>
+<ol type="1">
+<li>On an online machine check out the tagged source (<code>git checkout v&lt;version&gt;</code>; the tag is the one the keys will first sign, or the latest tag).</li>
+<li>Build the tool for the Pi's architecture: <code>cargo build --release --locked --manifest-path tools/varsto-slh/Cargo.toml</code> (add <code>--target aarch64-unknown-linux-musl</code> when cross-building). The tool is pure Rust, no native code.</li>
+<li>Build it a second time on a different machine and compare the SHA-256 of the two binaries. CI builds <code>tools/varsto-slh</code> for the daily signing job but does not publish the binary, so there is no CI hash to compare with; Rust builds are not guaranteed to be byte-identical, so when the hashes differ, read the diff of the tag against the previous reviewed state instead of trusting either blindly.</li>
+<li>Copy the repository checkout (a <code>git archive</code> of the tag is enough: it holds <code>scripts/sign-release.sh</code>, <code>release-key.pub</code>, <code>release-key-slh.pub</code>) and the built <code>varsto-slh</code> to a USB stick. Write down the SHA-256 of every file on the stick, and compare them on the Pi after mounting it read-only.</li>
+</ol>
+<h2 id="3-generate-the-keys-on-the-pi">3. Generate the keys on the Pi</h2>
+<p>Work in a directory outside any git work tree on an encrypted volume (LUKS, or a directory that you encrypt at rest as in step 4). Use OpenSSL 3.</p>
+<pre><code>umask 077
+D=/mnt/keys                       # the encrypted volume
+openssl genpkey -algorithm ed25519 -aes-256-cbc -out $D/release-key.pem
+openssl rand -hex 8 &gt; $D/release-key.id
+VARSTO_RELEASE_KEY=$D/release-key.pem scripts/sign-release.sh --public-key &gt; $D/release-key.pub.new
+
+S=./varsto-slh
+$S keygen --kind release --secret-out $D/release-slh.key --public-out $D/release-key-slh.pub.new</code></pre>
+<p><code>genpkey -aes-256-cbc</code> protects the Ed25519 file with a passphrase; OpenSSL asks for it at every use, so signing prompts several times. The SLH-DSA secret file made by <code>varsto-slh keygen</code> is not passphrase-protected by the tool (mode 600, never overwritten, refuses to sit in a git work tree), so the protection for it is the encrypted volume, or encrypt it yourself, for example with <code>openssl enc -aes-256-cbc -pbkdf2</code>, and decrypt it into a <code>tmpfs</code> for each signing only. Use a long passphrase that exists only in your memory and in the sealed backup in step 4.</p>
+<p>Check both public files with a test signature of a throwaway file before anything else depends on them (see step 7 for the commands, on a copy of the repository where <code>release-key.pub</code> and <code>release-key-slh.pub</code> are the new files).</p>
+<h2 id="4-back-up-twice-and-test-the-restore">4. Back up, twice, and test the restore</h2>
+<ol type="1">
+<li>Make <strong>two</strong> offline backups of the private files (both <code>.pem</code> and <code>.id</code>, and <code>release-slh.key</code>), each on its own encrypted USB stick or card, kept in two different places. Neither is ever plugged into an online machine.</li>
+<li>Restore test: on the Pi, restore from each backup into an empty directory, run <code>--public-key</code> and <code>varsto-slh public --kind release --secret &lt;file&gt;</code>, and check that both match the public files you made.</li>
+<li>Never put a passphrase on the same medium as its key.</li>
+</ol>
+<h2 id="5-export-only-the-public-keys">5. Export only the public keys</h2>
+<p>Copy <code>release-key.pub.new</code> and <code>release-key-slh.pub.new</code> to a fresh USB stick (nothing else, never the private files) and unmount it. On an online machine check the public files, then open a pull request that replaces <code>release-key.pub</code> and <code>release-key-slh.pub</code>. Say in the pull request the new key ids, and publish them in a second place too (the site and the release notes), so people can compare a key through more than one channel.</p>
+<h2 id="6-moving-installed-copies-to-the-new-keys">6. Moving installed copies to the new keys</h2>
+<p>What the code does (<code>crates/varsto-cli/src/update.rs</code>): the updater pins one release key pair, compiled in from <code>release-key.pub</code> and <code>release-key-slh.pub</code>. It has no list of trusted keys and nothing reads a new key from a manifest or a signature; a signature made with any other key is refused. So there is <strong>no remote key switch inside the updater</strong>, but a switch still works through a binary:</p>
+<ol type="1">
+<li>Build one <strong>transitional release</strong> whose binary has the <strong>new</strong> public keys compiled in (the pull request of step 5 merged).</li>
+<li>Sign that release's <code>SHA256SUMS</code> and <code>manifest.json</code> with the <strong>old</strong> keys (both signatures), so existing copies accept it. The signing script reads the public keys from <code>release-key.pub</code> and <code>release-key-slh.pub</code> at the root of the checkout it runs from and refuses a key that does not match them, and <code>website/deploy.sh</code> verifies against them, so for this one release run the signing and the verification from a checkout that holds the <strong>old</strong> public files. The signature does not depend on the rest of the tree.</li>
+<li>An installed copy that installs the transitional release now trusts only the new keys. From the next release on, sign on the Pi with the new keys.</li>
+<li>A copy that never installs the transitional release (for example one that was off for a long time) will refuse every release signed with the new keys, because the updater only looks at the newest release. Those users must download a new build once by hand and check it through another channel: <code>varsto verify-release --github</code>, the public keys in the GitHub repository and the release checksums. Say so in the release notes.</li>
+</ol>
+<p>Keep the old keys until the transitional release has been out for a while, then destroy them securely.</p>
+<h2 id="7-signing-each-release-on-the-pi">7. Signing each release on the Pi</h2>
+<p>CI builds and attaches the unsigned release set (<code>SHA256SUMS</code>, <code>manifest.json</code> and the archives) to a draft GitHub release. The Pi never downloads anything.</p>
+<ol type="1">
+<li><p>On an online machine download the release set, check every file against <code>SHA256SUMS</code>, and compare <code>SHA256SUMS</code> and <code>manifest.json</code> with the draft release.</p></li>
+<li><p>Copy <code>SHA256SUMS</code> and <code>manifest.json</code> (and the files they list, if you want the script to check them) to a USB stick and mount it on the Pi. <code>scripts/sign-release.sh</code> checks that every listed file is present next to the list, so either bring the whole set or sign a copy of the list in a directory that has the files.</p></li>
+<li><p>Sign with both keys, in the unpacked tagged checkout on the Pi:</p>
+<pre><code>VARSTO_RELEASE_KEY=$D/release-key.pem VARSTO_RELEASE_SLH_KEY=&lt;decrypted release-slh.key&gt; \
+  VARSTO_SLH=./varsto-slh scripts/sign-release.sh &lt;dir&gt;/SHA256SUMS
+scripts/sign-release.sh --verify &lt;dir&gt;/SHA256SUMS</code></pre>
+<p>This writes <code>SHA256SUMS.sig</code>, <code>SHA256SUMS.slh</code> and, for the manifest, <code>manifest.json.minisig</code> and <code>manifest.json.slh</code>.</p></li>
+<li><p>Copy the signature files, and only them, back to the USB stick. Take the stick to the online machine, put the files next to the release set, run <code>scripts/sign-release.sh --verify</code>, then <code>varsto verify-release &lt;archive&gt; --github</code> against the published release, and upload the signatures to the GitHub release and the site as the steps in <a href="./">RELEASING.md</a> do (<code>website/publish-ci-release.sh</code> needs the keys for its signing step, so on the beta flow take the signatures from the stick, not from the script).</p></li>
+<li><p>Wipe the decrypted SLH-DSA key from the <code>tmpfs</code>, unmount the encrypted volume and power the Pi off.</p></li>
+</ol>
+<h2 id="8-key-loss-or-compromise">8. Key loss or compromise</h2>
+<ul>
+<li><strong>One backup lost, the other intact:</strong> make a new backup from the intact one (on the Pi), restore-test it, replace the lost medium.</li>
+<li><strong>Both backups and the Pi lost, or the passphrase forgotten:</strong> the keys cannot be recovered and the built-in key cannot be replaced remotely. Make new keys on a Pi (steps 1 to 5) and ship the new public keys in a build that every user installs by hand once and checks through the GitHub repository and release checksums. Updates stop until that happens.</li>
+<li><strong>Suspected leak</strong> (a private file or passphrase seen outside the Pi, the Pi connected to a network, a backup stolen): treat as compromised. Publish a notice on the site and on GitHub at once, make new keys, and ship a transitional release as in step 6 as early as possible, signed with the old keys while they still are the only ones copies trust. A client trusts a file only when both halves are valid, so a leak of one half alone does not let anyone install a fake update, but it does stop genuine updates once the other half must also be replaced.</li>
+</ul>
+<h2 id="what-this-does-not-give">What this does not give</h2>
+<p>It does not make the updater accept two keys at once, it does not protect against a compromise of the machine that builds the release set (the signature then covers a bad set, which is why step 7 compares the set with the draft release and with the second channel), and the SLH-DSA implementation has not been independently audited (see <a href="./">RELEASING.md</a>).</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Encrypted file sync and backup on your own storage.</p></div>
+    <div><h2>Product</h2><nav aria-label="Product"><a href="../">Project</a><a href="../features/">Features</a><a href="../use-cases/">Use cases</a><a href="../screenshots/">Screenshots</a><a href="../downloads/">Downloads</a></nav></div>
+    <div><h2>Learn</h2><nav aria-label="Learn"><a href="../how-it-works/">How it works</a><a href="../compare/">Compare</a><a href="../docs/" aria-current="page">Docs</a><a href="../blog/">Blog</a></nav></div>
+    <div><h2>Community</h2><nav aria-label="Community"><a href="../forum/">Forum</a><a href="../contribute/">Contribute</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto is a working name. Source: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under the GNU AGPL-3.0 with additional terms.</span>
+    <span>No cookies, no tracking. The web server keeps a standard access log for at most seven days.</span>
+    <span><a href="../docs/security-policy.html">Security policy</a> · <a href="../docs/licence.html">Licence</a> · <a href="../docs/trademark.html">Trademark</a></span>
+  </div>
+</footer>
+<script src="../assets/js/field.js?v=c342154328" defer></script>
+<script src="../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

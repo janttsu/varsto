@@ -31,8 +31,20 @@ untrusted comment: minisign public key 2861CE1D220B07F3
 RWTzBwsiHc5hKJfkPOF6AQQWdIOHE1jf/UMs/GUCoOqocAJftz915FBF
 ```
 
-The **private key** is the maintainer's release key, kept offline: never in
-this repository, in CI or on the web server. It is an OpenSSL Ed25519 PEM
+The **private key** is the maintainer's release key. **During the alpha it is
+not kept offline**: the Ed25519 and SLH-DSA release keys, the separate daily
+keys and the Android keystore are held by the maintainer's tooling on the
+online build machine, and releases are signed there with
+`scripts/sign-release.sh` or `website/publish-ci-release.sh`. They are never
+in this repository, in CI or on the web server, but there is no offline
+ceremony yet. The alpha release keys are therefore a lower-assurance trust
+root: a valid signature shows that a build came from the maintainer's
+tooling, not that it was signed on a machine that never touches a network. The
+offline key ceremony starts with the beta
+([docs/release-key-ceremony.md](docs/release-key-ceremony.md)): new release
+keys are made on an offline Raspberry Pi and releases are signed there.
+
+The Ed25519 key is an OpenSSL Ed25519 PEM
 file plus its 8-byte key id in hex (same name, extension `.id`), handed to the
 signing script with `VARSTO_RELEASE_KEY=/path/to/release-key.pem`. Signing
 needs OpenSSL 3 (on macOS: `brew install openssl@3`; LibreSSL cannot do raw
@@ -65,11 +77,12 @@ forged) and it is said here rather than hidden.
 
 The files hold the real public keys: release key id `89e67bc070620913`,
 daily key id `83b1f2c227b0fe8f` (the id is in each file's untrusted comment).
-The private keys exist only on the owner's machines.
+The private keys exist only on the owner's machines (online during the alpha).
 
 #### Making the SLH-DSA keys (once per kind, owner; again only to replace a key)
 
-On the machine that holds the Ed25519 keys (offline for the release key):
+On the machine that holds the Ed25519 keys (the build machine during the
+alpha, the offline Raspberry Pi from the beta):
 
 ```
 cargo build --release --locked --manifest-path tools/varsto-slh/Cargo.toml
@@ -361,12 +374,24 @@ creates the `fast` pre-release.
 
 ## Rotating or losing the key
 
-A new key needs a release signed with the old key that carries the new public
-key; clients then trust only the new one. If the private key is lost, the
-built-in key cannot be replaced remotely: users must download a new build by
-hand and check it through another channel (the GitHub repository's
-`release-key.pub` and release checksums). If it leaks, publish a notice on the
-site and GitHub, and ship a release that changes the key as early as possible.
-The same holds for each SLH-DSA key; a client trusts a file only when both
-halves are valid, so losing or leaking one half alone does not let anyone
-install an update, but it does stop genuine updates until the key is replaced.
+The updater pins exactly one release key pair (Ed25519 and SLH-DSA), compiled
+into the binary from `release-key.pub` and `release-key-slh.pub`
+(`crates/varsto-cli/src/update.rs`). It has no list of keys, no
+"next key" and no code that reads a new key from a manifest or signature
+file, so a key can change only by shipping a **new binary** that has the new
+public keys compiled in. That works as a two-step: one transitional release
+whose archives are signed with the **old** keys (both signatures) and whose
+binary carries the **new** public keys; once installed, that copy trusts only
+the new keys. A copy that never installs the transitional release refuses
+everything signed with the new keys and has to be replaced by hand once
+(download, check through another channel such as the GitHub repository's
+`release-key.pub` and release checksums). The full procedure is in
+[docs/release-key-ceremony.md](docs/release-key-ceremony.md).
+
+If the private key is lost, the built-in key cannot be replaced remotely:
+users must download a new build by hand and check it through another
+channel. If it leaks, publish a notice on the site and GitHub, and ship a
+release that changes the key as early as possible. The same holds for each
+SLH-DSA key; a client trusts a file only when both halves are valid, so
+losing or leaking one half alone does not let anyone install an update, but
+it does stop genuine updates until the key is replaced.

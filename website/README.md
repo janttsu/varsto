@@ -34,4 +34,4 @@ Host and path are never committed. The web server (TLS, headers, access-log rota
 - DNS: keep DNSSEC on; add a CAA record for the certificate authority in use (Let's Encrypt: `0 issue "letsencrypt.org"`).
 - `.well-known/security.txt`: rename the template and fill in the contact once a security contact exists.
 - Re-check the response headers (CSP, HSTS, X-Frame-Options, X-Robots-Tag) after every deploy.
-- Downloads: `SHA256SUMS` is signed (`SHA256SUMS.sig`, minisign format) with the offline release key; sign with `scripts/sign-release.sh` after the last file is added (see RELEASING.md). `deploy.sh` refuses to publish a checksum list whose signature does not verify.
+- Downloads: `SHA256SUMS` is signed (`SHA256SUMS.sig`, minisign format) with the release key; sign with `scripts/sign-release.sh` after the last file is added (see RELEASING.md). `deploy.sh` refuses to publish a checksum list whose signature does not verify.
