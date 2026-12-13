@@ -1294,6 +1294,7 @@ pub fn spawn_driver(state: Shared, stop: std::sync::Arc<std::sync::atomic::Atomi
             let mut waited = 0;
             while !stop.load(Ordering::Relaxed) {
                 std::thread::sleep(std::time::Duration::from_secs(2));
+                varsto_core::wakeups::fired(varsto_core::wakeups::Timer::ImportDriver);
                 waited += 2;
                 if waited >= STEP_SECS {
                     waited = 0;

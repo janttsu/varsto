@@ -1236,6 +1236,8 @@ enum ServiceCmd {
     Forget,
     /// Show whether the service is running and what it did last.
     Status,
+    /// What the running service did since it started, per cause: UDP datagrams and TCP requests sent, timer wakeups, wake-lock time (with --json for programs).
+    Counters,
     /// Stop the background service. On Linux, stop the systemd user unit;
     /// otherwise ask the running process to quit.
     Stop,
@@ -4958,6 +4960,13 @@ fn run(cli: &Cli) -> Result<()> {
                     std::process::exit(1);
                 }
             },
+            ServiceCmd::Counters => match service::counters(&home)? {
+                Some(v) => print(cli, &v, service::counters_text)?,
+                None => {
+                    println!("not running");
+                    std::process::exit(1);
+                }
+            },
             ServiceCmd::Stop => {
                 if service::stop(&home)? {
                     println!("stop requested");
@@ -8068,6 +8077,7 @@ fn quit_on_signals() {
         .name("signals".into())
         .spawn(|| loop {
             std::thread::sleep(std::time::Duration::from_millis(200));
+            varsto_core::wakeups::fired(varsto_core::wakeups::Timer::SignalPoll);
             if SIGNALLED.load(Ordering::SeqCst) {
                 service::quit();
                 std::thread::sleep(std::time::Duration::from_secs(10));

@@ -28,6 +28,7 @@ These are the design commitments. Details become specifications under `docs/spec
 - Security principles: [security-principles.md](security-principles.md)
 - Threat model: [threat-model.md](threat-model.md)
 - Logging: [logging.md](logging.md)
+- Battery use and how it is measured: [battery.md](battery.md)
 - Failure model: [../failure-model.md](../failure-model.md)
 
 - Specifications: [../spec/README.md](../spec/README.md)

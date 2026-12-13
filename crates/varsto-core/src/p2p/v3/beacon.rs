@@ -23,6 +23,7 @@ use super::Id16;
 use crate::crypto::SecretKey;
 use crate::ids::DeviceId;
 use crate::p2p::{PeerAddr, BEACON_GROUP, BEACON_PORT};
+use crate::wakeups;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
@@ -190,9 +191,12 @@ impl Beacon {
         };
         let seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
         let msg = encode(&self.tag, &self.device, self.port, seq, epoch, &key);
-        let _ = self
+        let sent = self
             .sock
             .send_to(msg.as_bytes(), (BEACON_GROUP, BEACON_PORT));
+        if sent.is_ok() {
+            wakeups::udp(wakeups::Udp::Beacon);
+        }
     }
 
     /// Peers heard for `dur` whose beacons check out (`known`: the device
@@ -202,7 +206,10 @@ impl Beacon {
         let mut out: Vec<PeerAddr> = Vec::new();
         let mut buf = [0u8; 512];
         while Instant::now() < deadline {
-            let Ok((n, from)) = self.sock.recv_from(&mut buf) else {
+            let got = self.sock.recv_from(&mut buf);
+            // A datagram or the read timeout: the thread woke either way.
+            wakeups::fired(wakeups::Timer::Beacon);
+            let Ok((n, from)) = got else {
                 continue;
             };
             let msg = String::from_utf8_lossy(&buf[..n]).to_string();

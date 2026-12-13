@@ -1015,6 +1015,7 @@ impl PeerCache {
                 while !stop.load(Ordering::Relaxed) {
                     self.poll();
                     std::thread::sleep(Duration::from_millis(500));
+                    crate::wakeups::fired(crate::wakeups::Timer::ActivityPoll);
                 }
             });
     }

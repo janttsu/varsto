@@ -14,6 +14,7 @@ use super::bind::{self, Binder, BIND_EXPORTER_LABEL, BIND_PATH};
 use super::{ConnInfo, Id16, Responder, ALPN, EXPORTER_LABEL};
 use crate::p2p::quic::{self, Identity, PinnedServer};
 use crate::p2p::{RequestHeaders, Snapshot};
+use crate::wakeups;
 use anyhow::{anyhow, bail, Context, Result};
 use quinn::rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use quinn::rustls::{self, client::danger as client_danger, server::danger as server_danger};
@@ -323,6 +324,7 @@ pub fn connect(
     timeout: Duration,
 ) -> Result<(ClientStream, [u8; 32])> {
     let cfg = client_config(identity, expected)?;
+    wakeups::tcp(wakeups::Tcp::PeerConnect);
     let mut sock = TcpStream::connect_timeout(&addr, timeout)?;
     sock.set_nodelay(true)?;
     // The handshake is a few round trips: a listener that accepted and

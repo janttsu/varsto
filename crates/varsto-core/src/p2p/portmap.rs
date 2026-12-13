@@ -27,6 +27,7 @@
 //! Nothing here is logged unless `VARSTO_P2P_DEBUG` is set: a router without
 //! any of the protocols is the normal case, and the fallback is silent.
 
+use crate::wakeups;
 use anyhow::{anyhow, bail, Context, Result};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -883,6 +884,7 @@ fn udp_exchange(server: SocketAddr, req: &[u8], wait: Duration) -> Result<(Vec<u
     let mut w = wait.max(Duration::from_millis(10));
     for _ in 0..3 {
         sock.send(req)?;
+        wakeups::udp(wakeups::Udp::Portmap);
         sock.set_read_timeout(Some(w))?;
         match sock.recv(&mut buf) {
             Ok(n) => return Ok((buf[..n].to_vec(), local)),
@@ -1090,6 +1092,7 @@ pub fn ssdp_search(to: SocketAddr, wait: Duration) -> Result<Vec<(SocketAddr, St
         );
         sock.send_to(msg.as_bytes(), to)
             .with_context(|| format!("SSDP search to {to}"))?;
+        wakeups::udp(wakeups::Udp::Portmap);
     }
     let until = Instant::now() + wait;
     let mut out: Vec<(SocketAddr, String)> = Vec::new();
@@ -1170,6 +1173,7 @@ fn http(addr: SocketAddr, req: &str) -> Result<(u16, String)> {
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(3))?;
     s.set_read_timeout(Some(Duration::from_secs(5)))?;
     s.set_write_timeout(Some(Duration::from_secs(5)))?;
+    wakeups::tcp(wakeups::Tcp::PortmapHttp);
     s.write_all(req.as_bytes())?;
     let mut raw = Vec::new();
     s.take(256 * 1024).read_to_end(&mut raw)?;

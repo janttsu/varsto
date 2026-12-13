@@ -31,6 +31,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tiny_http::{Header, Request, Response};
 use varsto_core::events::{self, Since};
+use varsto_core::wakeups;
 
 /// Connections served at once; more get 503 (a page open in many tabs).
 pub const MAX_CLIENTS: usize = 16;
@@ -339,6 +340,7 @@ pub fn spawn_sampler(traffic: Arc<varsto_core::p2p::Traffic>, stop: Arc<AtomicBo
                     s = Sampler::default();
                 }
                 std::thread::sleep(Duration::from_secs(1));
+                wakeups::fired(wakeups::Timer::EventSampler);
             }
         });
 }
