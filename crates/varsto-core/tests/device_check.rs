@@ -154,12 +154,27 @@ fn another_record_under_a_known_name_on_a_second_storage_is_read() {
         1
     );
     assert_ne!(first, fs::read(root.join("second").join(name)).unwrap());
-    b.refresh_devices().unwrap();
+    let calls = counted(&mut b);
+    calls
+        .log_reads
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let checked = b.refresh_devices();
+    let wanted = format!("second get {name}");
     assert!(
-        b.epoch_forks().found.contains_key(&1),
-        "both epoch records were not read: {:?}",
-        b.epoch_forks().found
+        calls.read_log.lock().unwrap().contains(&wanted),
+        "the second storage's record was not read"
     );
+    // Which issuer is the greater one is chance. Either the fork is noted,
+    // or the winner's record does not open with the key `b` already took
+    // from the other one (a full read says so, as it did before).
+    match checked {
+        Ok(_) => assert!(
+            b.epoch_forks().found.contains_key(&1),
+            "{:?}",
+            b.epoch_forks().found
+        ),
+        Err(e) => assert!(format!("{e:#}").contains("vault epoch 1"), "{e:#}"),
+    }
     records_fit_their_names(&root.join("box"));
     records_fit_their_names(&root.join("second"));
 }

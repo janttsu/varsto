@@ -58,8 +58,8 @@ pub(super) struct DeviceCheck {
     full_utc: Option<i64>,
     /// Peer records may have changed since they were last read.
     peers_stale: bool,
-    /// The last membership read left something unread (a storage did not
-    /// answer in the middle of it, a re-key failed): it is not complete.
+    /// The last membership read left something unread: a storage did not
+    /// answer in the middle of it.
     pub(super) read_gap: bool,
 }
 

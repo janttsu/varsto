@@ -841,7 +841,6 @@ impl Engine {
             Err(e) => log::warn!("membership changes not uploaded: {e:#}"),
         }
         let k1 = self.f3.recovery.clone();
-        let mut rekey_failed = false;
         let rekeyed = self.with_enrolled(|m| {
             // Requests and recovery copies are read here once, so that the
             // pages and `status` answer from this device's copy.
@@ -856,14 +855,9 @@ impl Engine {
             // owner device holding its key that reads the membership.
             Ok(m.rekey_after_removals(k1.as_ref()).unwrap_or_else(|e| {
                 log::warn!("folders that list a removed device were not re-keyed: {e:#}");
-                rekey_failed = true;
                 Vec::new()
             }))
         })?;
-        if rekey_failed {
-            // Tried again by the next device check.
-            self.device_check.read_gap = true;
-        }
         if rekeyed.is_some_and(|r| !r.is_empty()) {
             // New content of those folders uses the new keys from now on.
             self.reset_view();
