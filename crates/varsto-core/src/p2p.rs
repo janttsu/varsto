@@ -31,6 +31,7 @@ pub use traffic::Traffic;
 use crate::crypto;
 use crate::ids::{DeviceId, FolderId, ObjectName, VaultId};
 use crate::vault::FolderKeys;
+use crate::wakeups;
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -570,6 +571,7 @@ impl Server {
                 Ok(c) => c,
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(5));
+                    wakeups::fired(wakeups::Timer::AcceptPoll);
                     continue;
                 }
                 Err(_) => {
@@ -675,6 +677,8 @@ fn serve_connection<S: Read + Write + CloseWrite>(
             if stop.load(std::sync::atomic::Ordering::Relaxed) || too_slow {
                 return Ok(());
             }
+            // A read times out about once a second while the connection is idle.
+            wakeups::fired(wakeups::Timer::PeerConnection);
             match sock.read(&mut chunk) {
                 Ok(0) => return Ok(()),
                 Ok(n) => {
@@ -756,6 +760,7 @@ fn serve_connection<S: Read + Write + CloseWrite>(
         )
         .into_bytes();
         out.extend_from_slice(&body);
+        wakeups::tcp(wakeups::Tcp::PeerAnswer);
         sock.write_all(&out)?;
         sock.flush()?;
         if let Some(d) = &peer {
@@ -1153,6 +1158,7 @@ pub(crate) fn exchange<S: Read + Write>(
     path: &str,
     headers: &str,
 ) -> Result<(u16, Vec<u8>, Option<S>)> {
+    wakeups::tcp(wakeups::Tcp::PeerRequest);
     s.write_all(
         format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\n{headers}Connection: keep-alive\r\n\r\n")
             .as_bytes(),

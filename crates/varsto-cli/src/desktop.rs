@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tiny_http::{Header, Method, Request, Response, Server};
 use varsto_core::storage::StorageSpec;
+use varsto_core::wakeups;
 use varsto_core::Engine;
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
@@ -967,6 +968,7 @@ pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
                 | "/api/notify/ntfy-topic"
                 | "/api/device/conditions"
                 | "/api/service/busy"
+                | "/api/service/counters"
         ),
         Method::Post => matches!(
             path,
@@ -1875,12 +1877,25 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
         };
     }
     if method == Method::Get && path == "/api/service/busy" {
+        // The phone app's poll, which also reports the wake-lock time it
+        // held since the last one (no request of its own for that).
+        wakeups::fired(wakeups::Timer::AppBusyPoll);
+        if let Some(ms) = query_param(&query, "wake_lock_ms").and_then(|v| v.parse().ok()) {
+            wakeups::wake_lock(ms);
+        }
         return Ok(request.respond(json_response(200, &service_busy(fixed)))?);
+    }
+    if method == Method::Get && path == "/api/service/counters" {
+        // Read from atomics: no engine, no state lock, nothing woken.
+        return Ok(request.respond(json_response(200, &wakeups::snapshot()))?);
     }
     if path == "/api/device/conditions" {
         // The device's network and battery, posted by the phone app (or
         // read here): no engine and no state lock, so a post during a long
         // sync takes effect at once (the engine reads the same conditions).
+        if method == Method::Post {
+            wakeups::fired(wakeups::Timer::AppConditions);
+        }
         let result = device_conditions(&method, &input);
         return match result {
             Ok(v) => Ok(request.respond(json_response(200, &v))?),

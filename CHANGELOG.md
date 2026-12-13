@@ -16,6 +16,11 @@ spec still names them because sections were written as the work was done.
 
 ## Unreleased
 
+### Added
+
+- Counters of what keeps a phone busy, per cause: UDP datagrams and TCP requests sent, timer wakeups and the Android app's wake-lock time. `varsto service counters` and `GET /api/service/counters`; in memory only, nothing about devices or files ([docs/architecture/battery.md](docs/architecture/battery.md)). No behaviour changes.
+- Lab scenario `phone-idle-chatter`, which captures what an idle phone on battery sends and holds it against the counters, and `scripts/bench/phone-battery.sh` for measuring battery use on a real phone.
+
 ### Changed
 
 - Docs: the release key was described as kept offline; during the alpha it is held by the maintainer's tooling on the build machine, and the offline ceremony starts with the beta. New [docs/release-key-ceremony.md](docs/release-key-ceremony.md): making new release keys on an offline Raspberry Pi, how installed copies move to them (one transitional release signed with the old keys and carrying the new ones; the updater has no key list), signing there, and key loss.

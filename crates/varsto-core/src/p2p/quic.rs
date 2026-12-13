@@ -24,6 +24,7 @@ use super::stun;
 use super::traffic::{Direction, Traffic};
 use super::{is_object, log, PeerInfo, Route, Snapshot};
 use crate::ids::DeviceId;
+use crate::wakeups;
 use anyhow::{anyhow, bail, Context, Result};
 use quinn::rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use quinn::rustls::{self, client::danger as client_danger, server::danger as server_danger};
@@ -239,7 +240,9 @@ impl quinn::AsyncUdpSocket for SharedSocket {
         // state sends it with `src_ip` as the source when quinn set one.
         self.io.try_io(tokio::io::Interest::WRITABLE, || {
             self.state.send((&self.io).into(), transmit)
-        })
+        })?;
+        wakeups::udp(wakeups::Udp::Quic);
+        Ok(())
     }
 
     fn poll_recv(
@@ -943,12 +946,14 @@ impl Node {
     }
 
     /// Send one datagram outside QUIC (STUN request or punch).
-    pub fn send_raw(&self, addr: SocketAddr, bytes: &[u8]) {
-        let _ = self.sock.io.try_send_to(bytes, addr);
+    pub fn send_raw(&self, addr: SocketAddr, bytes: &[u8], cause: wakeups::Udp) {
+        if self.sock.io.try_send_to(bytes, addr).is_ok() {
+            wakeups::udp(cause);
+        }
     }
 
     pub fn punch(&self, addr: SocketAddr) {
-        self.send_raw(addr, &PUNCH_MAGIC);
+        self.send_raw(addr, &PUNCH_MAGIC, wakeups::Udp::HolePunch);
     }
 
     /// Punch toward every known peer's public UDP addresses: keeps our own
@@ -998,7 +1003,7 @@ impl Node {
         }
         drop(punched);
         for a in addrs {
-            self.punch(a);
+            self.send_raw(a, &PUNCH_MAGIC, wakeups::Udp::KeeperPunch);
         }
     }
 
@@ -1010,6 +1015,7 @@ impl Node {
             loop {
                 tick.tick().await;
                 let Some(node) = weak.upgrade() else { break };
+                wakeups::fired(wakeups::Timer::Keeper);
                 node.keeper_round();
             }
         });
@@ -1039,7 +1045,11 @@ impl Node {
                 while rx.try_recv().is_ok() {} // stale answers
                 let tx = stun::new_transaction_id();
                 self.sock.begin_probe(tx);
-                self.send_raw(server, &stun::encode_binding_request(&tx));
+                self.send_raw(
+                    server,
+                    &stun::encode_binding_request(&tx),
+                    wakeups::Udp::Stun,
+                );
                 let deadline = tokio::time::Instant::now() + timeout;
                 loop {
                     let Ok(Some((_, buf))) = tokio::time::timeout_at(deadline, rx.recv()).await
@@ -1081,6 +1091,7 @@ impl Node {
             self.send_raw(
                 server,
                 &crate::rendezvous::proto::encode_observe(&tx, token),
+                wakeups::Udp::Observe,
             );
             let deadline = tokio::time::Instant::now() + timeout;
             let mut seen = None;

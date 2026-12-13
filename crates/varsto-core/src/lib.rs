@@ -99,6 +99,7 @@ pub mod trash3;
 pub mod util;
 pub mod vault;
 pub mod viz;
+pub mod wakeups;
 pub mod yielding;
 pub mod youtube;
 

@@ -9,6 +9,7 @@
 //! object name is either content-addressed or owned by a single writer.
 
 use crate::storage::Storage;
+use crate::wakeups;
 use anyhow::{anyhow, bail, Context, Result};
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
@@ -543,6 +544,7 @@ impl S3Storage {
         } else {
             call_timeout(body.len() as u64, UPLOAD_RATE)
         };
+        wakeups::tcp(wakeups::Tcp::Storage);
         let mut resp = match method {
             "PUT" | "POST" => {
                 let mut r = if method == "PUT" {
