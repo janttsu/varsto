@@ -243,23 +243,6 @@ fn all_down(teed: &[Tee<'_>]) -> Option<anyhow::Error> {
     teed.iter().find_map(|t| t.take_error())
 }
 
-/// Whether `bytes` decode as a signed record whose header is the one its
-/// storage name `key` gives (kind, scope, device, seq and part). Not a
-/// verification (the readers do that); it keeps junk out of local copies.
-pub(super) fn record_fits_name(key: &str, bytes: &[u8]) -> bool {
-    let (Some(n), Ok(r)) = (
-        crate::record::RecordName::parse(key),
-        crate::record::SignedRecord::decode(bytes),
-    ) else {
-        return false;
-    };
-    n.kind.code() == r.kind
-        && (n.scope == [0u8; 16] || n.scope == r.scope)
-        && n.device.is_none_or(|d| d == r.device)
-        && n.seq == r.seq
-        && n.part == r.part
-}
-
 impl Tee<'_> {
     fn keep(&self, key: &str, got: &Option<Vec<u8>>) {
         if let Some(b) = got {
@@ -267,10 +250,8 @@ impl Tee<'_> {
                 // Bytes that are not a record of that very name (junk from
                 // a storage or a peer) are not kept: a kept copy would
                 // stand in front of the good one later.
-                if !record_fits_name(key, b) {
-                    log::debug!(
-                        "membership record {key}: not a record of that name, not kept locally"
-                    );
+                if let Some(why) = crate::record::misfit(key, b) {
+                    log::debug!("membership record {key} not kept locally: {why}");
                     return;
                 }
                 if let Err(e) = self.mirror.put_if_absent(key, b) {
@@ -435,7 +416,7 @@ impl Engine {
     /// Whether some storages that carry the membership records are not
     /// among the `opened` ones (down or resting in this run, `health`):
     /// what is written now must still reach them later (the outbox).
-    fn member_storages_left_out(&self, opened: usize) -> bool {
+    pub(super) fn member_storages_left_out(&self, opened: usize) -> bool {
         let drained = self.drained_storages();
         let all = self
             .config
@@ -446,7 +427,7 @@ impl Engine {
         opened < all
     }
 
-    fn member_storages(&self) -> Result<OpenStorages> {
+    pub(super) fn member_storages(&self) -> Result<OpenStorages> {
         // Transferrers carry the records too (F-048).
         self.metadata_storages(false)
     }
@@ -695,6 +676,10 @@ impl Engine {
             };
             (out, Members3::of(&m), m.vault_keys.clone(), m.lamport())
         };
+        // A storage that stopped answering in the middle of the read.
+        if teed.iter().any(Tee::down) {
+            self.device_check.read_gap = true;
+        }
         let own = snapshot.own_revocation.clone();
         let forks = snapshot.vault_forks.clone();
         self.adopt_members(snapshot, keys)?;
@@ -819,6 +804,17 @@ impl Engine {
         Ok(true)
     }
 
+    /// Whether an epoch this device started still waits to be finished.
+    pub(super) fn has_pending_keys(&self) -> bool {
+        membership::load_pending_keys(
+            &self.home,
+            &self.keys,
+            &self.vault.vault_id,
+            &self.vault.device_id,
+        )
+        .is_ok_and(|p| !p.is_empty())
+    }
+
     /// Read every membership record again (and publish this device's own
     /// device record when the registry lacks it).
     pub(crate) fn refresh_members(&mut self) -> Result<()> {
@@ -830,7 +826,11 @@ impl Engine {
             let mirror = self.records_mirror()?;
             let teed: Vec<Tee> = open.iter().map(|(_, b)| Tee::new(&**b, &mirror)).collect();
             let refs: Vec<&dyn Storage> = teed.iter().map(|t| t as &dyn Storage).collect();
-            return self.read_member3_checked(&refs, || all_down(&teed));
+            let read = self.read_member3_checked(&refs, || all_down(&teed));
+            if teed.iter().any(Tee::down) {
+                self.device_check.read_gap = true;
+            }
+            return read;
         }
         // What this device wrote while a storage was away goes out first.
         match self.flush_records3() {
@@ -841,6 +841,7 @@ impl Engine {
             Err(e) => log::warn!("membership changes not uploaded: {e:#}"),
         }
         let k1 = self.f3.recovery.clone();
+        let mut rekey_failed = false;
         let rekeyed = self.with_enrolled(|m| {
             // Requests and recovery copies are read here once, so that the
             // pages and `status` answer from this device's copy.
@@ -855,9 +856,14 @@ impl Engine {
             // owner device holding its key that reads the membership.
             Ok(m.rekey_after_removals(k1.as_ref()).unwrap_or_else(|e| {
                 log::warn!("folders that list a removed device were not re-keyed: {e:#}");
+                rekey_failed = true;
                 Vec::new()
             }))
         })?;
+        if rekey_failed {
+            // Tried again by the next device check.
+            self.device_check.read_gap = true;
+        }
         if rekeyed.is_some_and(|r| !r.is_empty()) {
             // New content of those folders uses the new keys from now on.
             self.reset_view();

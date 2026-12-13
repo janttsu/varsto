@@ -239,6 +239,27 @@ const LEDGER_CHECK_EVERY: Duration = Duration::from_secs(3600);
 /// taken up, a peer says it published something or a device turns up.
 const WATCH_MIN: Duration = Duration::from_secs(4);
 const WATCH_MAX: Duration = Duration::from_secs(60);
+/// How long after a pairing offer is taken up the device check runs on
+/// conditions that hold the periodic one back (`records_held`).
+const WATCH_ASKED: Duration = Duration::from_secs(120);
+
+/// What holds record work back (a sync round, the device check between the
+/// rounds), if anything: the device's conditions as `conditions` rules for
+/// records. Work a person asked for (`asked`) is held by a camera's Wi-Fi
+/// alone, where no storage is reachable.
+fn records_held(
+    conditions: &varsto_core::conditions::Conditions,
+    asked: bool,
+) -> Option<varsto_core::conditions::Reason> {
+    conditions
+        .decide(
+            varsto_core::conditions::WorkClass::Metadata,
+            &varsto_core::conditions::FolderNetwork::Any,
+            None,
+        )
+        .reason()
+        .filter(|r| !asked || *r == varsto_core::conditions::Reason::Camera)
+}
 
 /// Expired backup snapshots are looked for at most this often.
 const BACKUP_UPKEEP_EVERY: i64 = 6 * 3600;
@@ -1854,13 +1875,14 @@ impl P2p {
     /// Whether the accepted peer records on the storages differ from the
     /// ones the peer table was built from (a device published or changed
     /// its record): the table is then rebuilt.
-    fn records_changed(&self, st: &State) -> bool {
-        let Some(e) = st.engine.as_ref() else {
+    fn records_changed(&self, st: &mut State) -> bool {
+        let Some(e) = st.engine.as_mut() else {
             return false;
         };
-        let Ok(dir) = e.peer_directory() else {
-            return false;
-        };
+        let (dir, read) = e.peer_directory_read();
+        if read.answered == read.storages {
+            e.peer_records_read();
+        }
         let known = self.records.lock().unwrap();
         let now: Vec<_> = dir.bodies().collect();
         now.len() != known.len()
@@ -2153,6 +2175,9 @@ impl P2p {
         // certificate. The read starts from the directory saved here; when
         // no storage answered, the entries in use are kept as well.
         let (mut dir, read) = e.peer_directory_read();
+        if read.answered == read.storages {
+            e.peer_records_read();
+        }
         let mut wait = self.knock_wait.lock().unwrap();
         if read.ok() {
             *wait = KNOCK_REREAD;
@@ -2761,6 +2786,7 @@ pub fn run(opts: Options) -> Result<()> {
     let mut next_watch = Instant::now() + WATCH_MIN;
     let mut was_unlocked = false;
     let mut paired_seen: Option<String> = None;
+    let mut asked_until: Option<Instant> = None;
     // The device's network and battery (`conditions`): posted by the phone
     // app, read here on Linux. The engines of this process decide by them.
     let mobile = std::env::var_os("VARSTO_MOBILE").is_some();
@@ -3040,6 +3066,7 @@ pub fn run(opts: Options) -> Result<()> {
             if let Some(w) = paired {
                 // The new device is still joining: look soon and often.
                 paired_seen = Some(w);
+                asked_until = Some(Instant::now() + WATCH_ASKED);
                 watch_every = WATCH_MIN;
                 next_watch = Instant::now() + WATCH_MIN;
             }
@@ -3048,9 +3075,15 @@ pub fn run(opts: Options) -> Result<()> {
             // knocked (it published its record after our last read): read
             // the records again, at most every few seconds.
             let knocked = p2p.as_ref().is_some_and(|p| p.take_unknown_knock());
-            if unlocked_now && (lan_new || knocked || Instant::now() >= next_watch) {
+            let asked =
+                lan_new || knocked || asked_until.is_some_and(|until| Instant::now() < until);
+            let due = unlocked_now && (lan_new || knocked || Instant::now() >= next_watch);
+            if due {
                 next_watch = Instant::now() + watch_every;
                 watch_every = (watch_every * 2).min(WATCH_MAX);
+            }
+            // The check waits on the conditions that hold the syncs back.
+            if due && records_held(&conditions, asked).is_none() {
                 // The device records and the peer records are read from the
                 // storages: with the engine out of the state, so that the
                 // interface, pause and lock answer while a storage is slow.
@@ -3072,7 +3105,10 @@ pub fn run(opts: Options) -> Result<()> {
                     }
                 }
                 if let Some(p) = &p2p {
-                    if grew || lan_new || knocked || p.records_changed(&st) {
+                    // The peer records are read when the check saw a change
+                    // among them.
+                    let stale = st.engine.as_ref().is_some_and(|e| e.peer_records_stale());
+                    if grew || lan_new || knocked || (stale && p.records_changed(&mut st)) {
                         p.refresh_before_sync(&mut st);
                         crate::readcache::invalidate_all();
                         varsto_core::events::publish("peers.changed", json!({}));
@@ -3107,14 +3143,7 @@ pub fn run(opts: Options) -> Result<()> {
         // does only what a person asks for: the timer and file changes wait.
         // Joined to a camera's Wi-Fi, even a requested round waits: the phone
         // reaches no storage, and a round would only mark them unavailable.
-        let records_wait = conditions
-            .decide(
-                varsto_core::conditions::WorkClass::Metadata,
-                &varsto_core::conditions::FolderNetwork::Any,
-                None,
-            )
-            .reason()
-            .filter(|r| !requested || *r == varsto_core::conditions::Reason::Camera);
+        let records_wait = records_held(&conditions, requested);
         if unlocked && !paused && records_wait.is_some() && (due_change || due_timer || requested) {
             last_change = None;
             // The post that ends the camera link asks for a round (`round_due`).
@@ -4302,6 +4331,34 @@ WantedBy=default.target
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The device check between the syncs waits on what holds a sync round
+    /// back: plain mobile data does not (records are small and go), roaming
+    /// does, and a camera's Wi-Fi holds even what a person asked for.
+    #[test]
+    fn the_device_check_waits_as_the_sync_does() {
+        use varsto_core::conditions::{Conditions, DeviceConditions, Network, Reason};
+        let phone = Conditions::new(true);
+        let mobile = DeviceConditions {
+            network: Network::Cellular,
+            metered: true,
+            battery_pct: Some(80),
+            ..Default::default()
+        };
+        phone.post(mobile.clone());
+        assert_eq!(records_held(&phone, false), None);
+        phone.post(DeviceConditions {
+            roaming: true,
+            ..mobile.clone()
+        });
+        assert_eq!(records_held(&phone, false), Some(Reason::Wifi));
+        assert_eq!(records_held(&phone, true), None);
+        phone.post(DeviceConditions {
+            camera_link: true,
+            ..mobile
+        });
+        assert_eq!(records_held(&phone, true), Some(Reason::Camera));
+    }
 
     /// A pause survives a restart of the service and ends only when the
     /// user resumes; resuming twice is no error.

@@ -54,6 +54,7 @@ mod backups;
 mod block_cache;
 mod changes_ops;
 mod data_moves;
+mod device_check;
 mod devinfo;
 mod disk_fetch;
 mod disk_groups;
@@ -917,6 +918,8 @@ pub struct Engine {
     ledger: LedgerStore,
     /// The format-3 ledger, membership and folder records (`ledger3_ops`).
     f3: ledger3_ops::Core3,
+    /// What the device check saw last (`device_check`).
+    device_check: device_check::DeviceCheck,
     /// The current logical clock value (in memory, see `tick`).
     clock: Clock,
     /// The end of the reservation written to `clock.json`: values up to it
@@ -2241,6 +2244,7 @@ impl Engine {
             keyring: Keyring::default(),
             ledger: LedgerStore::open(&home.join("state").join("f2-ledger"))?,
             f3,
+            device_check: Default::default(),
             clock: Clock::default(),
             clock_reserved: 0,
             clock_writes: 0,
@@ -2356,6 +2360,7 @@ impl Engine {
             config: Config::load(home)?,
             ledger: LedgerStore::open(&home.join("state").join("f2-ledger"))?,
             f3: ledger3_ops::Core3::open(home, &vault.vault_id)?,
+            device_check: Default::default(),
             clock: clock.clone(),
             // The file holds the end of the last reservation: the values
             // below it may have been handed out before the last exit.
@@ -3897,16 +3902,6 @@ impl Engine {
     /// read the membership (format 3, `members3`).
     fn publish_registry(&mut self) -> Result<()> {
         self.refresh_members()
-    }
-
-    /// Look for the device records other devices published since (a device
-    /// that just joined), without a sync: one listing per storage. True when
-    /// the vault's device list changed. The service asks every few seconds
-    /// after something that may have added a device and backs off.
-    pub fn refresh_devices(&mut self) -> Result<bool> {
-        let before = self.devices.devices.len();
-        self.pull_registry()?;
-        Ok(self.devices.devices.len() != before)
     }
 
     /// Read the membership records: devices, folders, grants to this

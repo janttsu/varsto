@@ -61,6 +61,31 @@ pub use kinds::{KeyId, Kind, RecordName, StreamRef, MAX_KEY_ID};
 /// A binary vault, folder, device or backup id (16 bytes on the wire).
 pub type Id16 = [u8; 16];
 
+/// Why `bytes` are not a signed record with the header its storage name
+/// `name` gives (kind, scope, device, seq and part), or `None` when they are.
+/// Not a verification (the readers do that); it keeps junk out of local
+/// copies.
+pub fn misfit(name: &str, bytes: &[u8]) -> Option<String> {
+    let Some(n) = RecordName::parse(name) else {
+        return Some("not a record name".into());
+    };
+    let r = match SignedRecord::decode(bytes) {
+        Ok(r) => r,
+        Err(e) => return Some(format!("not a record of this version: {e:?}")),
+    };
+    let off: Vec<&str> = [
+        ("kind", n.kind.code() != r.kind),
+        ("scope", n.scope != [0u8; 16] && n.scope != r.scope),
+        ("device", n.device.is_some_and(|d| d != r.device)),
+        ("seq", n.seq != r.seq),
+        ("part", n.part != r.part),
+    ]
+    .into_iter()
+    .filter_map(|(what, differs)| differs.then_some(what))
+    .collect();
+    (!off.is_empty()).then(|| format!("its {} is not the name's", off.join(", ")))
+}
+
 /// The version of the signed record format (spec section 88): hybrid
 /// signatures Ed25519 + ML-DSA-87 and hybrid KEM X25519 + ML-KEM-1024.
 /// Shown by `varsto status` as "records format". Not the storage layout
