@@ -150,6 +150,7 @@ pub fn spawn_worker(state: Shared, home: std::path::PathBuf, stop: Arc<AtomicBoo
                     }
                     std::mem::take(&mut *w)
                 };
+                varsto_core::wakeups::fired(varsto_core::wakeups::Timer::Letters);
                 if !woken && Instant::now() < next {
                     continue;
                 }

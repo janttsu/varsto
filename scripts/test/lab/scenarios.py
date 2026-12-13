@@ -4269,6 +4269,184 @@ def s_update_daily():
         CTX["update_daily"] = {"latest_build": out["latest_build"], "newer": out.get("newer")}
 
 
+# ----- what an idle phone sends ----------------------------------------------------------------
+
+# The goal later changes tighten towards (packets an idle phone on battery sends per hour).
+IDLE_TARGET_PER_HOUR = 12
+# The ceiling today: the measured baseline (7200 to 7400, docs/architecture/battery.md)
+# plus a quarter. Lower it with every change that makes the idle phone quieter.
+IDLE_CEILING_PER_HOUR = 9300
+IDLE_SECS = int(os.environ.get("VARSTO_LAB_IDLE_SECS") or 360)
+IDLE_SETTLE_SECS = 150
+IDLE_PHONE, IDLE_PEER = "vl-desktop", "vl-laptop"
+
+
+def classify_packets(text):
+    """`tcpdump -nn -q` lines into {class: [packets, packets with a payload]}."""
+    out = {}
+    for line in text.splitlines():
+        m = re.search(r" IP6? \S+ > (\S+?): (tcp|UDP,)(?: length)? (\d+)", line)
+        if m:
+            host, port = m.group(1).rsplit(".", 1)
+            port, proto, size = int(port), m.group(2), int(m.group(3))
+            if proto == "tcp":
+                name = {9900: "tcp_storage", lab.RENDEZVOUS_PORT: "tcp_rendezvous"}.get(port, "tcp_other")
+            elif port == lab.RENDEZVOUS_UDP:
+                name = "udp_rendezvous_observe"
+            elif port == 3478:
+                name = "udp_stun"
+            elif host == "239.255.77.77":
+                name = "udp_lan_beacon"
+            elif port in (5351, 1900):
+                name = "udp_portmap"
+            elif port in (53, 67, 123, 5353, 5355):
+                name, size = "system", 0
+            else:
+                name = "udp_peer"  # QUIC and punches
+        elif re.search(r" (ARP,|IP6? .* (igmp|ICMP6?|HBH ICMP6))", line):
+            name, size = "system", 0
+        else:
+            name, size = "unknown", 0
+        c = out.setdefault(name, [0, 0])
+        c[0] += 1
+        c[1] += 1 if size else 0
+    return out
+
+
+def reconcile(seen, sent):
+    """Hold the service's counters against the capture: (total, unattributed, detail).
+
+    UDP is counted datagram for datagram. TCP is counted as requests and
+    messages: each should show as one segment with a payload (an HTTP request
+    with a body may go out as two), and the handshakes and acknowledgements
+    of a connection that carried any belong to it. ARP, IGMP, ICMP and other packets of the system are named, not
+    attributed to Varsto."""
+    udp, tcp = sent["udp_packets"], sent["tcp_sends"]
+    groups = {
+        "udp_rendezvous_observe": udp["rendezvous_observe"],
+        "udp_stun": udp["stun"],
+        "udp_lan_beacon": udp["lan_beacon"],
+        "udp_portmap": udp["portmap"],
+        "udp_peer": udp["quic"] + udp["keeper_punch"] + udp["hole_punch"],
+        "tcp_storage": tcp["storage_request"],
+        "tcp_rendezvous": tcp["rendezvous_control"] + tcp["rendezvous_http"] + tcp["rendezvous_relay"],
+        "tcp_other": tcp["peer_request"] + tcp["peer_answer"] + tcp["portmap_http"],
+    }
+    total = sum(p for p, _ in seen.values())
+    unattributed, detail = 0, {}
+    for name in sorted(set(seen) | set(groups)):
+        packets, data = seen.get(name, [0, 0])
+        counted = groups.get(name)
+        if counted is None:
+            gap = 0 if name == "system" else packets
+        elif name.startswith("udp_"):
+            gap = abs(packets - counted)
+        else:
+            connects = tcp["peer_connect"] if name == "tcp_other" else tcp["rendezvous_connect"] if name == "tcp_rendezvous" else 0
+            bodies = tcp["rendezvous_http"] if name == "tcp_rendezvous" else 0
+            gap = max(0, counted - data, data - counted - bodies) if counted or connects else packets
+        unattributed += gap
+        detail[name] = {"packets": packets, "with_payload": data, "counted": counted, "gap": gap}
+    return total, unattributed, detail
+
+
+def thread_wakeups_cmd():
+    """Shell: `name tid voluntary_context_switches` of every thread of the service."""
+    return ("for t in /proc/$(pgrep -xo varsto)/task/*; do echo \"$(tr ' ' _ < $t/comm) ${t##*/} "
+            "$(awk '/^voluntary/{print $2}' $t/status)\"; done")
+
+
+@scenario("phone-idle-chatter")
+def s_phone_idle():
+    """What an idle phone on battery sends. A device with VARSTO_MOBILE=1 and on-battery
+    conditions, a vault, one peer and the rendezvous, synced and then left alone: every
+    packet it sends (tcpdump, SSH excluded, the lab being driven over it) is held against
+    the service's per-cause counters (`/api/service/counters`), the unattributed rest
+    must stay small and the rate under IDLE_CEILING_PER_HOUR. The goal is
+    IDLE_TARGET_PER_HOUR; it is recorded, not asserted. VARSTO_LAB_IDLE_SECS sets the
+    window (default 360 s, two slot fetches; the 30 min battery sync and the 10 min STUN
+    need a long one)."""
+    phone, peer = IDLE_PHONE, IDLE_PEER
+    check(run(phone, "command -v tcpdump", check_rc=False).returncode == 0, f"{phone}: no tcpdump")
+    check(lab.RENDEZVOUS_BIN.exists(), f"no rendezvous binary at {lab.RENDEZVOUS_BIN}")
+    s_reset()
+    keys = init_vault(peer, "laptop")
+    v(peer, f"storage add-s3 cloud --insecure-http --endpoint {lab.S3['endpoint']} --region us-east-1 --bucket {BUCKET} "
+            f"--access-key-id {lab.S3['key']} --place cloud", json_out=False)
+    run(peer, "mkdir -p ~/data/docs && echo idle > ~/data/docs/note.txt")
+    folder_add(peer, "docs", "/home/varsto/data/docs")
+    v(peer, "push docs")
+    join_s3(phone, "phone", keys["vault_words"])
+    approve_folder(peer, phone, "phone", "docs")
+    v(phone, "folder attach docs /home/varsto/data/docs", json_out=False)
+    stun = " ".join(f"--stun {x}" for x in lab.STUN)
+    for vm in (peer, phone):
+        v(vm, f"p2p enable {stun}", json_out=False)
+    try:
+        # The interval the desktop and the Android app use, not the lab's usual 15 s.
+        start_service(peer, RV_ENV, interval=300)
+        start_service(phone, f"{RV_ENV} VARSTO_MOBILE=1", interval=300)
+        battery = {"network": "wifi", "metered": False, "charging": False, "battery_pct": 80}
+        api(phone, "POST", "/api/device/conditions", battery)
+        rv_wait_on((peer, phone))
+        api(peer, "POST", "/api/sync", {"folder": "docs"})
+        api(phone, "POST", "/api/sync", {"folder": "docs"})
+        for _ in range(30):
+            if run(phone, "cat ~/data/docs/note.txt", check_rc=False).stdout.strip() == "idle":
+                break
+            time.sleep(2)
+        check(run(phone, "cat ~/data/docs/note.txt", check_rc=False).stdout.strip() == "idle", "the phone did not sync")
+        check((api(phone, "GET", "/api/p2p").get("peers") or []), "the phone knows no peer")
+        time.sleep(IDLE_SETTLE_SECS)
+        api(phone, "POST", "/api/device/conditions", battery)  # fresh for the whole window (stale after 20 min)
+        view = api(phone, "GET", "/api/device/conditions")
+        check((view.get("conditions") or {}).get("charging") is False and not view.get("stale"),
+              f"the phone is not on battery: {view}")
+        # One command on the phone for the whole window: no SSH traffic inside it but
+        # its own connection (port 22, filtered out).
+        counters = "varsto --json service counters"
+        # A long window outlives the conditions (stale after 20 min): the app
+        # would post them again, so post them over loopback now and then.
+        repost = ("f=~/.local/share/varsto/service.json; p=$(python3 -c \"import json,os;d=json.load(open(os.path.expanduser('$f')));print(d['port'],d['token'])\"); "
+                  "(while sleep 540; do curl -s -o /dev/null -X POST \"http://127.0.0.1:${p% *}/api/device/conditions\" "
+                  f"-H \"X-Varsto-Token: ${{p#* }}\" -H 'Content-Type: application/json' -d {shlex.quote(json.dumps(battery))}; done) >/dev/null 2>&1 & R=$!")
+        cmd = (f"{repost}; {counters} > /tmp/c0.json; {thread_wakeups_cmd()} > /tmp/w0; "
+               f"sudo rm -f /tmp/idle.pcap; sudo timeout -s INT {IDLE_SECS} tcpdump -i eth0 -Q out -nn -w /tmp/idle.pcap 'not tcp port 22' 2>/tmp/tcpdump.log; "
+               f"{counters} > /tmp/c1.json; {thread_wakeups_cmd()} > /tmp/w1; "
+               "echo ==C0; cat /tmp/c0.json; echo; echo ==C1; cat /tmp/c1.json; echo; echo ==W0; cat /tmp/w0; echo ==W1; cat /tmp/w1; "
+               "echo ==P; sudo tcpdump -nn -q -r /tmp/idle.pcap 2>/dev/null; echo ==D; grep dropped /tmp/tcpdump.log; kill $R")
+        out = run(phone, cmd).stdout
+    finally:
+        api(phone, "POST", "/api/device/conditions", {"clear": True})
+        kill_services(peer, phone)
+    parts = dict(p.split("\n", 1) for p in out.split("==")[1:])
+    check(parts["D"].strip() == "0 packets dropped by kernel", f"the capture lost packets: {parts['D']}")
+    c0, c1 = json.loads(parts["C0"]), json.loads(parts["C1"])
+    delta = {k: {c: n - c0[k][c] for c, n in c1[k].items()} for k in ("udp_packets", "tcp_sends", "timer_fires")}
+    seen = classify_packets(parts["P"])
+    total, unattributed, detail = reconcile(seen, delta)
+    w0 = {line.split()[1]: int(line.split()[2]) for line in parts["W0"].split("\n") if line.strip()}
+    threads = {}
+    for line in parts["W1"].split("\n"):
+        if line.strip():
+            name, tid, n = line.split()
+            threads[name] = threads.get(name, 0) + int(n) - w0.get(tid, 0)
+    per_hour = 3600 / IDLE_SECS
+    result = {"window_secs": IDLE_SECS, "packets": total, "packets_per_hour": round(total * per_hour),
+              "target_per_hour": IDLE_TARGET_PER_HOUR, "ceiling_per_hour": IDLE_CEILING_PER_HOUR,
+              "unattributed": unattributed, "by_class": detail,
+              "counted_per_hour": {k: {c: round(n * per_hour) for c, n in d.items() if n} for k, d in delta.items()},
+              "thread_wakeups_per_hour": {k: round(n * per_hour) for k, n in sorted(threads.items(), key=lambda x: -x[1]) if n}}
+    CTX["phone_idle"] = result
+    for k, val in result.items():
+        print(f"      {k}: {val}", flush=True)
+    check(total > 0, "the capture is empty: the service was not running or the capture was not on its interface")
+    allowed = max(10, total // 20)
+    check(unattributed <= allowed, f"{unattributed} of {total} packets are not explained by the counters (at most {allowed}): {detail}")
+    check(total * per_hour <= IDLE_CEILING_PER_HOUR,
+          f"{total * per_hour:.0f} packets an hour, over the ceiling of {IDLE_CEILING_PER_HOUR}: {detail}")
+
+
 SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, s_repair, s_policy,
              s_strongroom, s_org, s_remove_user, s_revoke,
              s_approval_flow, s_recovery_escrow, s_member_removal,
@@ -4279,7 +4457,8 @@ SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, 
              s_scrub, s_restic, s_ledger_loss, s_ledger_withhold, s_ledger_rollback, s_rollback_warning,
              s_upgrade, s_upgrade17, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
              s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve,
-             s_letters_any_user, s_letters_production, s_key_rotation, s_storage_sharing, s_update_daily]
+             s_letters_any_user, s_letters_production, s_key_rotation, s_storage_sharing, s_update_daily,
+             s_phone_idle]
 
 # What a run must contain (the format 3 switch): the old scenarios, updated, and the new ones.
 REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second-device", "join-with-recovery-words",
@@ -4303,7 +4482,9 @@ REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second
             "rendezvous-setup", "rendezvous-symmetric-nat-without-peer-relay", "rendezvous-relay-when-udp-is-blocked",
             "rendezvous-pair-across-networks", "rendezvous-pair-link", "rendezvous-down",
             # format 4
-            "letters-any-user", "letters-production-rendezvous", "key-rotation", "storage-sharing", "update-daily-dual-signature"}
+            "letters-any-user", "letters-production-rendezvous", "key-rotation", "storage-sharing", "update-daily-dual-signature",
+            # what an idle phone sends
+            "phone-idle-chatter"}
 
 
 def self_check():

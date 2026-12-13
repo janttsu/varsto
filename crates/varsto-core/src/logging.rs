@@ -320,6 +320,7 @@ pub fn init(opts: Options) -> Result<(), String> {
             .name("log-flush".into())
             .spawn(|| loop {
                 std::thread::sleep(Duration::from_secs(1));
+                crate::wakeups::fired(crate::wakeups::Timer::LogFlush);
                 flush();
             });
     });

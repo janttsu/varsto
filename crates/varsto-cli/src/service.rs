@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use varsto_core::engine::{PullReport, PushReport};
 use varsto_core::notify::Category;
+use varsto_core::wakeups;
 use varsto_core::Engine;
 
 static QUIT: AtomicBool = AtomicBool::new(false);
@@ -1938,7 +1939,7 @@ impl P2p {
                             republish.store(true, Ordering::Relaxed);
                         }
                         *status.lock().unwrap() = PortMapStatus::off();
-                        Self::pause(&stop, Duration::from_secs(1));
+                        Self::pause(&stop, Duration::from_secs(1), wakeups::Timer::PortmapLoop);
                         continue;
                     }
                     let now = Instant::now();
@@ -1969,7 +1970,7 @@ impl P2p {
                         republish.store(true, Ordering::Relaxed);
                     }
                     *status.lock().unwrap() = m.status();
-                    Self::pause(&stop, Duration::from_secs(1));
+                    Self::pause(&stop, Duration::from_secs(1), wakeups::Timer::PortmapLoop);
                 }
                 if let Some(mut m) = mapper {
                     m.remove_all();
@@ -1992,10 +1993,11 @@ impl P2p {
     }
 
     /// Sleep in half-second steps so a stop request is honoured promptly.
-    fn pause(stop: &std::sync::atomic::AtomicBool, dur: Duration) {
+    fn pause(stop: &std::sync::atomic::AtomicBool, dur: Duration, timer: wakeups::Timer) {
         let until = Instant::now() + dur;
         while Instant::now() < until && !stop.load(std::sync::atomic::Ordering::Relaxed) {
             std::thread::sleep(Duration::from_millis(500));
+            wakeups::fired(timer);
         }
     }
 
@@ -2014,6 +2016,7 @@ impl P2p {
             .name("p2p-nat".into())
             .spawn(move || {
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    wakeups::fired(wakeups::Timer::NatStun);
                     let probe = node.stun(&cfg.stun, Duration::from_millis(1500));
                     let last_probe = Instant::now();
                     let peers = records.lock().unwrap().clone();
@@ -2047,6 +2050,7 @@ impl P2p {
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(500));
+                        wakeups::fired(wakeups::Timer::NatPoll);
                     }
                 }
             });
@@ -2144,7 +2148,7 @@ impl P2p {
                             }
                         }
                     }
-                    Self::pause(&stop, Duration::from_secs(5));
+                    Self::pause(&stop, Duration::from_secs(5), wakeups::Timer::RelayLoop);
                 }
             });
     }
@@ -2790,6 +2794,7 @@ pub fn run(opts: Options) -> Result<()> {
     // The device's network and battery (`conditions`): posted by the phone
     // app, read here on Linux. The engines of this process decide by them.
     let mobile = std::env::var_os("VARSTO_MOBILE").is_some();
+    wakeups::start();
     let conditions = varsto_core::conditions::process();
     conditions.attach(&opts.home, mobile);
     let mut next_probe = Instant::now();
@@ -2799,6 +2804,7 @@ pub fn run(opts: Options) -> Result<()> {
         // Removable disks: notice what was attached or taken away.
         if Instant::now() >= next_disk_check {
             next_disk_check = Instant::now() + disk_check_every;
+            wakeups::fired(wakeups::Timer::DiskCheck);
             // With the engine out of the state (the mailbox and the moves
             // may wait on disks and storages): the interface answers meanwhile.
             let mut st = desktop::checkout(&state, "disk check");
@@ -3012,6 +3018,7 @@ pub fn run(opts: Options) -> Result<()> {
         // killed, not that nothing happened.
         if Instant::now() >= next_heartbeat {
             next_heartbeat = Instant::now() + HEARTBEAT_EVERY;
+            wakeups::fired(wakeups::Timer::Heartbeat);
             log::info!("alive: {}", heartbeat_text(&state));
         }
         if Instant::now() >= next_probe {
@@ -3084,6 +3091,7 @@ pub fn run(opts: Options) -> Result<()> {
             }
             // The check waits on the conditions that hold the syncs back.
             if due && records_held(&conditions, asked).is_none() {
+                wakeups::fired(wakeups::Timer::DeviceCheck);
                 // The device records and the peer records are read from the
                 // storages: with the engine out of the state, so that the
                 // interface, pause and lock answer while a storage is slow.
@@ -3192,6 +3200,7 @@ pub fn run(opts: Options) -> Result<()> {
             };
             let started = Instant::now();
             varsto_core::events::publish("sync.started", json!({ "reason": why }));
+            wakeups::fired(wakeups::Timer::SyncRound);
             // The records the sync reads are kept until the upkeep after it
             // is done (`round_records`): each is asked of a storage once.
             if let Some(e) = st.engine.as_ref() {
@@ -3318,6 +3327,7 @@ pub fn run(opts: Options) -> Result<()> {
             next_sync = Instant::now() + Duration::from_secs(5);
         }
         std::thread::sleep(Duration::from_millis(500));
+        wakeups::fired(wakeups::Timer::MainLoop);
     }
     activity_stop.store(true, Ordering::Relaxed);
     crate::sse::SHUTDOWN.store(true, Ordering::Relaxed);
@@ -3411,6 +3421,42 @@ pub fn status(home: &Path) -> Option<(ServiceFile, Value)> {
             ))
         }
     }
+}
+
+/// The running service's per-cause counters (`varsto_core::wakeups`), or
+/// `None` when no service runs.
+pub fn counters(home: &Path) -> Result<Option<Value>> {
+    let Some(f) = read_service_file(home) else {
+        return Ok(None);
+    };
+    let url = format!("http://127.0.0.1:{}/api/service/counters", f.port);
+    match http_call_within("GET", &url, &f.token, None, STATUS_WAIT) {
+        Ok(body) => Ok(Some(serde_json::from_str(&body)?)),
+        Err(e) if refused(&e) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// [`counters`] for a person: the causes that counted anything.
+pub fn counters_text(v: &Value) -> String {
+    let mut out = format!(
+        "counted over {} s awake; wake lock held {} s",
+        v["awake_secs"],
+        v["wake_lock_ms"].as_u64().unwrap_or(0) / 1000
+    );
+    for (key, title) in [
+        ("udp_packets", "UDP datagrams sent"),
+        ("tcp_sends", "TCP requests and messages sent"),
+        ("timer_fires", "timer wakeups"),
+    ] {
+        out.push_str(&format!("\n{title}:"));
+        for (cause, n) in v[key].as_object().into_iter().flatten() {
+            if n.as_u64() != Some(0) {
+                out.push_str(&format!("\n  {cause:<24} {n}"));
+            }
+        }
+    }
+    out
 }
 
 /// The connection was refused: nothing listens on the port (the service

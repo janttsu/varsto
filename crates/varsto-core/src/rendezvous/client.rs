@@ -19,6 +19,7 @@ use super::proto::{
     self, Claim, DeleteSlot, ErrorAnswer, ErrorCode, Info, Lookup, LookupAnswer, PutAnswer,
     PutSlot, SlotEntry, Tag, ToClient, ToServer, Token,
 };
+use crate::wakeups;
 use anyhow::{anyhow, bail, Context, Result};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
@@ -221,6 +222,7 @@ impl RvClient {
         body: &T,
     ) -> Result<A, RvError> {
         let text = serde_json::to_vec(body).map_err(|e| RvError::Transport(e.into()))?;
+        wakeups::tcp(wakeups::Tcp::RendezvousHttp);
         let resp = self
             .agent
             .post(&self.base.http(path))
@@ -237,6 +239,7 @@ impl RvClient {
                 return Ok(i.clone());
             }
         }
+        wakeups::tcp(wakeups::Tcp::RendezvousHttp);
         let resp = self
             .agent
             .get(&self.base.http(proto::PATH_INFO))
@@ -303,6 +306,7 @@ impl RvClient {
 
     /// `GET /health`: the counters line.
     pub fn health(&self) -> Result<proto::Health, RvError> {
+        wakeups::tcp(wakeups::Tcp::RendezvousHttp);
         let mut resp = self
             .agent
             .get(&self.base.http(proto::PATH_HEALTH))
@@ -445,6 +449,7 @@ pub fn ws_connect(base: &BaseUrl, path: &str) -> Result<tungstenite::WebSocket<C
     let mut last = None;
     let mut tcp = None;
     for a in addrs {
+        wakeups::tcp(wakeups::Tcp::RendezvousConnect);
         match TcpStream::connect_timeout(&a, WS_CONNECT_TIMEOUT) {
             Ok(s) => {
                 tcp = Some(s);
@@ -587,6 +592,7 @@ impl Control {
     /// Send one message.
     pub fn send(&mut self, m: &ToServer) -> Result<()> {
         let text = serde_json::to_string(m)?;
+        wakeups::tcp(wakeups::Tcp::RendezvousControl);
         self.ws
             .send(tungstenite::Message::text(text))
             .map_err(|e| anyhow!("control send: {e}"))
@@ -607,6 +613,11 @@ impl Control {
                 }
                 Ok(tungstenite::Message::Close(_)) => {
                     bail!("the rendezvous closed the control channel")
+                }
+                Ok(tungstenite::Message::Ping(_)) => {
+                    // tungstenite queued the pong: it is one more message out.
+                    wakeups::tcp(wakeups::Tcp::RendezvousControl);
+                    continue;
                 }
                 Ok(_) => continue,
                 Err(e) if is_timeout(&e) => {
@@ -729,6 +740,7 @@ impl Read for RelayStream {
 impl Write for RelayStream {
     fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
         let n = data.len().min(proto::MAX_RELAY_FRAME);
+        wakeups::tcp(wakeups::Tcp::RendezvousRelay);
         self.ws
             .send(tungstenite::Message::binary(data[..n].to_vec()))
             .map_err(io_err)?;

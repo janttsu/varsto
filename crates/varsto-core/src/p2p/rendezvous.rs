@@ -29,6 +29,7 @@ use crate::rendezvous::{
     fetch_peers, publish_peer_at, BaseUrl, Control, RelayStream, RvClient, Slot, Tag, Token,
     VaultKeys,
 };
+use crate::wakeups;
 use anyhow::{anyhow, bail, Result};
 use ed25519_dalek::SigningKey;
 use serde::{Deserialize, Serialize};
@@ -236,10 +237,14 @@ impl Drop for Rendezvous {
 }
 
 /// Sleep up to `d` in short steps, ending early when `stop` is set.
-fn pause(stop: &AtomicBool, d: Duration) {
+/// `count`: the timer each wakeup of this sleep belongs to.
+fn pause(stop: &AtomicBool, d: Duration, count: Option<wakeups::Timer>) {
     let until = Instant::now() + d;
     while Instant::now() < until && !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(100).min(until - Instant::now()));
+        if let Some(t) = count {
+            wakeups::fired(t);
+        }
     }
 }
 
@@ -605,7 +610,7 @@ fn retry_rate_limited<T>(
             return Err(e.context("still refused after waiting"));
         }
         let jitter = 0.75 + f64::from(rand::random::<u32>() % 1000) / 2000.0;
-        pause(stop, wait.mul_f64(jitter).min(left));
+        pause(stop, wait.mul_f64(jitter).min(left), None);
         wait *= 2;
     }
 }
@@ -659,7 +664,7 @@ fn control_loop(s: &Arc<Shared>, asks: mpsc::Receiver<Ask>) {
         if started.elapsed() > Duration::from_secs(60) {
             wait = RECONNECT_MIN;
         }
-        pause(&s.stop, wait);
+        pause(&s.stop, wait, None);
         wait = (wait * 2).min(RECONNECT_MAX);
     }
     s.connected.store(false, Ordering::Relaxed);
@@ -705,6 +710,7 @@ fn run_control(s: &Arc<Shared>, asks: &mpsc::Receiver<Ask>) -> Result<()> {
     let mut last_ping = Instant::now();
     let mut last_claim: Option<Instant> = None;
     while !s.stop.load(Ordering::Relaxed) {
+        wakeups::fired(wakeups::Timer::ControlPoll);
         // Claim our slot once the worker has written it (again every few
         // seconds while the server has not taken it).
         if !s.claimed.load(Ordering::Relaxed)
@@ -739,6 +745,7 @@ fn run_control(s: &Arc<Shared>, asks: &mpsc::Receiver<Ask>) -> Result<()> {
         }
         if last_ping.elapsed() >= PING_EVERY {
             last_ping = Instant::now();
+            wakeups::fired(wakeups::Timer::Ping);
             let id = ids.fetch_add(1, Ordering::Relaxed);
             c.send(&ToServer::Ping { id })?;
         }
@@ -865,6 +872,7 @@ fn worker_loop(s: &Arc<Shared>) {
         }
         publish_due(s);
         if now >= next_fetch || s.fetch_now.swap(false, Ordering::Relaxed) {
+            wakeups::fired(wakeups::Timer::SlotFetch);
             next_fetch = match fetch(s) {
                 Ok(()) => now + FETCH,
                 Err(()) => now + RETRY.min(FETCH),
@@ -872,9 +880,14 @@ fn worker_loop(s: &Arc<Shared>) {
         }
         if now >= next_observe || s.observe_now.swap(false, Ordering::Relaxed) {
             next_observe = now + OBSERVE_EVERY;
+            wakeups::fired(wakeups::Timer::Observe);
             observe(s);
         }
-        pause(&s.stop, Duration::from_millis(500));
+        pause(
+            &s.stop,
+            Duration::from_millis(500),
+            Some(wakeups::Timer::Worker),
+        );
     }
 }
 

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -34,6 +35,10 @@ class KeepAlive(private val context: Context, private val onCamera: (Boolean) ->
     private var handler: Handler? = null
     private var wake: PowerManager.WakeLock? = null
     private var quietPolls = 0
+    // Wake-lock time, told to the service's counters with the next busy poll.
+    private var heldFrom = 0L
+    private var heldUntil = 0L
+    private var heldUnsent = 0L
     private var lastBeat = 0L
     private var cameraLink = false
     private var answered = false
@@ -101,29 +106,47 @@ class KeepAlive(private val context: Context, private val onCamera: (Boolean) ->
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "varsto:sync")
             .also { it.setReferenceCounted(false); wake = it }
         val was = l.isHeld
+        countHeld()
         l.acquire(LOCK_MS)
+        val now = SystemClock.elapsedRealtime()
+        if (heldFrom == 0L) heldFrom = now
+        heldUntil = now + LOCK_MS
         if (!was) AppLog.i("keepalive", "wake lock held: Varsto is working ($lastJob)")
     }
 
     private fun release(why: String) {
         val l = wake ?: return
+        countHeld()
+        heldFrom = 0L
         if (l.isHeld) {
             try { l.release() } catch (e: Exception) { AppLog.d("keepalive", "release", e) }
             AppLog.i("keepalive", "wake lock released: $why")
         }
     }
 
+    /** Add the time the lock was held since the last call (it may have timed out meanwhile). */
+    private fun countHeld() {
+        if (heldFrom == 0L) return
+        val now = SystemClock.elapsedRealtime()
+        heldUnsent += (minOf(now, heldUntil) - heldFrom).coerceAtLeast(0L)
+        heldFrom = if (now < heldUntil) now else 0L
+    }
+
     private fun ask(): JSONObject {
         val url = VarstoService.serviceUrl(context.filesDir) ?: throw IllegalStateException("service not started")
         val base = url.substringBefore("/?")
         val token = url.substringAfter("token=")
-        val c = URL("$base/api/service/busy").openConnection() as HttpURLConnection
+        countHeld()
+        val held = heldUnsent
+        val c = URL("$base/api/service/busy?wake_lock_ms=$held").openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 2000
             c.readTimeout = 5000
             c.setRequestProperty("X-Varsto-Token", token)
             if (c.responseCode !in 200..299) throw IllegalStateException("HTTP ${c.responseCode}")
-            return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val answer = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            heldUnsent -= held
+            return answer
         } finally {
             c.disconnect()
         }
