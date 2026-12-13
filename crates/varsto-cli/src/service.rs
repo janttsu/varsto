@@ -3170,8 +3170,8 @@ pub fn run(opts: Options) -> Result<()> {
                 "interval"
             };
             let started = Instant::now();
-            wakeups::fired(wakeups::Timer::SyncRound);
             varsto_core::events::publish("sync.started", json!({ "reason": why }));
+            wakeups::fired(wakeups::Timer::SyncRound);
             // The records the sync reads are kept until the upkeep after it
             // is done (`round_records`): each is asked of a storage once.
             if let Some(e) = st.engine.as_ref() {
