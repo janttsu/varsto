@@ -12,8 +12,14 @@
 //! already had. That is found by the reads that have not changed: every
 //! sync round reads the records from the storages, and this check does too
 //! once [`FULL_READ_SECS`] have passed since its last full read.
+//!
+//! A name counts as seen only when its record was got: a read that failed
+//! or found nothing (`read_watch`) is tried again at the next check.
 
+use super::p2p3::DirectoryRead;
+use super::read_watch::ReadFaultHook;
 use super::*;
+use crate::p2p::v3::PeerDirectory;
 
 /// The longest the check goes on listings alone.
 pub(super) const FULL_READ_SECS: i64 = 3600;
@@ -56,11 +62,11 @@ pub(super) struct DeviceCheck {
     seen: BTreeMap<String, Names>,
     /// When the last complete read was (`util::now_utc`).
     full_utc: Option<i64>,
-    /// Peer records may have changed since they were last read.
-    peers_stale: bool,
-    /// The last membership read left something unread: a storage did not
-    /// answer in the middle of it.
-    pub(super) read_gap: bool,
+    /// Storages whose peer records may differ from those last read from
+    /// them, and were not read since.
+    peers_unread: BTreeSet<String>,
+    /// Storages the last check could list.
+    listed: BTreeSet<String>,
 }
 
 impl Engine {
@@ -80,6 +86,7 @@ impl Engine {
         // Listed before the read: what lands during the read is new next
         // time.
         let listed = self.list_record_names()?;
+        self.device_check.listed = listed.iter().map(|(s, _)| s.clone()).collect();
         let now = util::now_utc();
         let check = &self.device_check;
         let changed = |part: fn(&Names) -> &BTreeSet<String>| {
@@ -97,7 +104,7 @@ impl Engine {
         let unfinished = !self.vault.member && self.has_pending_keys();
         if !membership && !old && !unfinished {
             if peers {
-                self.device_check.peers_stale = true;
+                self.mark_peer_records_unread();
                 for (s, n) in listed {
                     self.device_check.seen.entry(s).or_default().peers = n.peers;
                 }
@@ -105,23 +112,32 @@ impl Engine {
             return Ok(false);
         }
         let before = self.devices.devices.len();
-        self.device_check.read_gap = false;
-        self.pull_registry()?;
+        let watch = self.read_watch.clone();
+        let (pulled, gaps) = watch.watch(|| self.pull_registry());
+        pulled?;
         // The trust the peer records are judged by may have changed.
-        self.device_check.peers_stale = true;
-        if !self.device_check.read_gap {
-            // A storage that was listed but then left out of the read
-            // (`health`: it failed in between) has not been read.
-            let read: BTreeSet<String> = self
-                .member_storages()?
-                .iter()
-                .map(|(_, s)| s.name().to_string())
-                .collect();
-            self.device_check
-                .seen
-                .extend(listed.into_iter().filter(|(s, _)| read.contains(s)));
-            self.device_check.full_utc = Some(now);
+        self.mark_peer_records_unread();
+        // A storage that was listed but then left out of the read
+        // (`health`: it failed in between) has not been read.
+        let read: BTreeSet<String> = self
+            .member_storages()?
+            .iter()
+            .map(|(_, s)| s.name().to_string())
+            .collect();
+        for (storage, mut names) in listed {
+            if !read.contains(&storage) {
+                continue;
+            }
+            if gaps.storages.contains(&storage) {
+                self.device_check.seen.remove(&storage);
+                continue;
+            }
+            names
+                .membership
+                .retain(|k| !gaps.objects.contains(&(storage.clone(), k.clone())));
+            self.device_check.seen.insert(storage, names);
         }
+        self.device_check.full_utc = Some(now);
         Ok(self.devices.devices.len() != before)
     }
 
@@ -154,15 +170,39 @@ impl Engine {
         Ok(out)
     }
 
-    /// Whether the peer records may differ from those last read: a storage
-    /// listed new ones, or the membership was read again.
-    pub fn peer_records_stale(&self) -> bool {
-        self.device_check.peers_stale
+    fn mark_peer_records_unread(&mut self) {
+        let all = self.config.storages.iter().map(|s| s.name().to_string());
+        self.device_check.peers_unread.extend(all);
     }
 
-    /// The peer records were read from every storage.
-    pub fn peer_records_read(&mut self) {
-        self.device_check.peers_stale = false;
+    /// Whether a storage the last check could list may hold peer records
+    /// that differ from those last read from it.
+    pub fn peer_records_stale(&self) -> bool {
+        !self
+            .device_check
+            .peers_unread
+            .is_disjoint(&self.device_check.listed)
+    }
+
+    /// `peer_directory_read`, noting which storages gave all their peer
+    /// records. One that was left out (down or resting), failed or did not
+    /// give a record stays unread.
+    pub fn read_peer_records(&mut self) -> (PeerDirectory, DirectoryRead) {
+        let watch = self.read_watch.clone();
+        let ((directory, read), gaps) = watch.watch(|| self.peer_directory_read());
+        if self.vault.member || self.peer_devices().is_empty() {
+            self.device_check.peers_unread.clear();
+        }
+        for storage in read.read.iter().filter(|s| gaps.none_on(s)) {
+            self.device_check.peers_unread.remove(storage);
+        }
+        (directory, read)
+    }
+
+    /// Tests: let `hook` answer reads in a storage's place.
+    #[doc(hidden)]
+    pub fn set_read_fault_hook(&mut self, hook: Option<ReadFaultHook>) {
+        self.read_watch.set_fault(hook);
     }
 
     /// Tests: as if [`FULL_READ_SECS`] had passed since the last full read.

@@ -7,7 +7,9 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use varsto_core::engine::{ReadFault, ReadFaultHook};
 use varsto_core::storage::{StorageCalls, StorageSpec};
 use varsto_core::Engine;
 
@@ -155,9 +157,7 @@ fn another_record_under_a_known_name_on_a_second_storage_is_read() {
     );
     assert_ne!(first, fs::read(root.join("second").join(name)).unwrap());
     let calls = counted(&mut b);
-    calls
-        .log_reads
-        .store(true, std::sync::atomic::Ordering::Relaxed);
+    calls.log_reads.store(true, Ordering::Relaxed);
     let checked = b.refresh_devices();
     let wanted = format!("second get {name}");
     assert!(
@@ -227,7 +227,7 @@ fn the_check_reads_everything_once_an_hour() {
 fn peer_records_are_marked_stale_only_when_their_names_change() {
     let tmp = tempfile::tempdir().unwrap();
     let (mut a, b, _) = pair(tmp.path());
-    a.peer_records_read();
+    a.read_peer_records();
     a.refresh_devices().unwrap();
     assert!(!a.peer_records_stale());
     // A record under another device's peer stream (the listing is all the
@@ -268,4 +268,130 @@ fn an_old_vaults_record_left_on_the_storage_costs_idle_checks_nothing() {
         a.refresh_devices().unwrap();
     }
     assert_eq!(calls.snapshot().gets, 0);
+}
+
+/// While `on`, reads of keys under `prefix` (on `storage`, or any) get
+/// `fault` instead of the storage's answer.
+fn faulty(
+    storage: Option<&'static str>,
+    op: &'static str,
+    prefix: String,
+    missing: bool,
+) -> (ReadFaultHook, Arc<AtomicBool>) {
+    let on = Arc::new(AtomicBool::new(true));
+    let flag = on.clone();
+    let hook: ReadFaultHook = Arc::new(move |s, o, key| {
+        let hit = flag.load(Ordering::Relaxed)
+            && o == op
+            && storage.is_none_or(|w| w == s)
+            && key.starts_with(&prefix);
+        hit.then_some(if missing {
+            ReadFault::Missing
+        } else {
+            ReadFault::Error
+        })
+    });
+    (hook, on)
+}
+
+/// A new record a storage lists but does not give (nothing, or an error) is
+/// read again at the next check, not counted as seen. Once it was got, idle
+/// checks read nothing again.
+#[test]
+fn a_record_that_was_not_got_is_asked_for_again() {
+    for missing in [true, false] {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut a, _b, key) = pair(tmp.path());
+        let c = Engine::join(
+            &tmp.path().join("c-home"),
+            "tablet",
+            PASS,
+            &key,
+            local("box", tmp.path()),
+        )
+        .unwrap();
+        let (hook, on) = faulty(
+            None,
+            "get",
+            format!("vault/devices/{}/", c.device_id().as_str()),
+            missing,
+        );
+        a.set_read_fault_hook(Some(hook));
+        let first = a.refresh_devices();
+        assert!(a.devices_list().len() == 2, "{first:?}");
+        on.store(false, Ordering::Relaxed);
+        assert!(a.refresh_devices().unwrap(), "missing={missing}");
+        assert_eq!(a.devices_list().len(), 3);
+        a.refresh_devices().unwrap();
+        let calls = counted(&mut a);
+        a.refresh_devices().unwrap();
+        assert_eq!(calls.snapshot().gets, 0, "missing={missing}");
+    }
+}
+
+/// The readers of numbered records go on without one they cannot fetch: the
+/// check still asks for it again.
+#[test]
+fn a_new_vault_epoch_that_was_not_got_is_asked_for_again() {
+    for missing in [true, false] {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut a, mut b, key) = pair(tmp.path());
+        let _c = Engine::join(
+            &tmp.path().join("c-home"),
+            "tablet",
+            PASS,
+            &key,
+            local("box", tmp.path()),
+        )
+        .unwrap();
+        settle(&mut a);
+        settle(&mut b);
+        a.revoke_device("tablet", false).unwrap();
+        let (hook, on) = faulty(None, "get", "vault/epochs/".into(), missing);
+        b.set_read_fault_hook(Some(hook));
+        let first = b.refresh_devices();
+        assert_eq!(b.key_epoch(), 0, "{first:?}");
+        on.store(false, Ordering::Relaxed);
+        b.refresh_devices().unwrap();
+        assert_eq!(b.key_epoch(), a.key_epoch(), "missing={missing}");
+    }
+}
+
+/// New peer records stay unread until a read gets them from the storage
+/// that has them.
+#[test]
+fn peer_records_stay_stale_until_they_were_got() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (mut a, mut b, _) = pair(root);
+    a.add_storage(local("second", root)).unwrap();
+    a.sync(None).unwrap();
+    b.add_storage(local("second", root)).unwrap();
+    b.sync(None).unwrap();
+    settle(&mut a);
+    a.read_peer_records();
+    assert!(!a.peer_records_stale());
+
+    let dir = root.join("second/vault/peers").join(b.device_id().as_str());
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("0000000000000009-0000.rec"), b"new").unwrap();
+    a.refresh_devices().unwrap();
+    assert!(a.peer_records_stale());
+
+    for (op, missing) in [("list", false), ("get", false), ("get", true)] {
+        let (hook, _on) = faulty(Some("second"), op, "vault/peers/".into(), missing);
+        a.set_read_fault_hook(Some(hook));
+        a.read_peer_records();
+        assert!(a.peer_records_stale(), "{op} {missing}");
+    }
+    // A storage the check cannot list is not asked for, and keeps its turn.
+    let (hook, on) = faulty(Some("second"), "list", "vault/".into(), false);
+    a.set_read_fault_hook(Some(hook));
+    a.refresh_devices().unwrap();
+    assert!(!a.peer_records_stale());
+    on.store(false, Ordering::Relaxed);
+    a.refresh_devices().unwrap();
+    assert!(a.peer_records_stale());
+    a.read_peer_records();
+    assert!(!a.peer_records_stale());
 }

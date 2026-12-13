@@ -1880,10 +1880,7 @@ impl P2p {
         let Some(e) = st.engine.as_mut() else {
             return false;
         };
-        let (dir, read) = e.peer_directory_read();
-        if read.answered == read.storages {
-            e.peer_records_read();
-        }
+        let (dir, _) = e.read_peer_records();
         let known = self.records.lock().unwrap();
         let now: Vec<_> = dir.bodies().collect();
         now.len() != known.len()
@@ -2178,10 +2175,7 @@ impl P2p {
         // steal our port) and make both servers refuse every peer's
         // certificate. The read starts from the directory saved here; when
         // no storage answered, the entries in use are kept as well.
-        let (mut dir, read) = e.peer_directory_read();
-        if read.answered == read.storages {
-            e.peer_records_read();
-        }
+        let (mut dir, read) = e.read_peer_records();
         let mut wait = self.knock_wait.lock().unwrap();
         if read.ok() {
             *wait = KNOCK_REREAD;

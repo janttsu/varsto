@@ -676,10 +676,6 @@ impl Engine {
             };
             (out, Members3::of(&m), m.vault_keys.clone(), m.lamport())
         };
-        // A storage that stopped answering in the middle of the read.
-        if teed.iter().any(Tee::down) {
-            self.device_check.read_gap = true;
-        }
         let own = snapshot.own_revocation.clone();
         let forks = snapshot.vault_forks.clone();
         self.adopt_members(snapshot, keys)?;
@@ -826,11 +822,7 @@ impl Engine {
             let mirror = self.records_mirror()?;
             let teed: Vec<Tee> = open.iter().map(|(_, b)| Tee::new(&**b, &mirror)).collect();
             let refs: Vec<&dyn Storage> = teed.iter().map(|t| t as &dyn Storage).collect();
-            let read = self.read_member3_checked(&refs, || all_down(&teed));
-            if teed.iter().any(Tee::down) {
-                self.device_check.read_gap = true;
-            }
-            return read;
+            return self.read_member3_checked(&refs, || all_down(&teed));
         }
         // What this device wrote while a storage was away goes out first.
         match self.flush_records3() {
