@@ -243,23 +243,6 @@ fn all_down(teed: &[Tee<'_>]) -> Option<anyhow::Error> {
     teed.iter().find_map(|t| t.take_error())
 }
 
-/// Whether `bytes` decode as a signed record whose header is the one its
-/// storage name `key` gives (kind, scope, device, seq and part). Not a
-/// verification (the readers do that); it keeps junk out of local copies.
-pub(super) fn record_fits_name(key: &str, bytes: &[u8]) -> bool {
-    let (Some(n), Ok(r)) = (
-        crate::record::RecordName::parse(key),
-        crate::record::SignedRecord::decode(bytes),
-    ) else {
-        return false;
-    };
-    n.kind.code() == r.kind
-        && (n.scope == [0u8; 16] || n.scope == r.scope)
-        && n.device.is_none_or(|d| d == r.device)
-        && n.seq == r.seq
-        && n.part == r.part
-}
-
 impl Tee<'_> {
     fn keep(&self, key: &str, got: &Option<Vec<u8>>) {
         if let Some(b) = got {
@@ -267,10 +250,8 @@ impl Tee<'_> {
                 // Bytes that are not a record of that very name (junk from
                 // a storage or a peer) are not kept: a kept copy would
                 // stand in front of the good one later.
-                if !record_fits_name(key, b) {
-                    log::debug!(
-                        "membership record {key}: not a record of that name, not kept locally"
-                    );
+                if let Some(why) = crate::record::misfit(key, b) {
+                    log::debug!("membership record {key} not kept locally: {why}");
                     return;
                 }
                 if let Err(e) = self.mirror.put_if_absent(key, b) {
@@ -435,7 +416,7 @@ impl Engine {
     /// Whether some storages that carry the membership records are not
     /// among the `opened` ones (down or resting in this run, `health`):
     /// what is written now must still reach them later (the outbox).
-    fn member_storages_left_out(&self, opened: usize) -> bool {
+    pub(super) fn member_storages_left_out(&self, opened: usize) -> bool {
         let drained = self.drained_storages();
         let all = self
             .config
@@ -446,7 +427,7 @@ impl Engine {
         opened < all
     }
 
-    fn member_storages(&self) -> Result<OpenStorages> {
+    pub(super) fn member_storages(&self) -> Result<OpenStorages> {
         // Transferrers carry the records too (F-048).
         self.metadata_storages(false)
     }
@@ -817,6 +798,17 @@ impl Engine {
         }
         self.with_members3_reach(Reach::Peers, true, |_| Ok(()))?;
         Ok(true)
+    }
+
+    /// Whether an epoch this device started still waits to be finished.
+    pub(super) fn has_pending_keys(&self) -> bool {
+        membership::load_pending_keys(
+            &self.home,
+            &self.keys,
+            &self.vault.vault_id,
+            &self.vault.device_id,
+        )
+        .is_ok_and(|p| !p.is_empty())
     }
 
     /// Read every membership record again (and publish this device's own

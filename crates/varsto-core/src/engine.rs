@@ -54,6 +54,7 @@ mod backups;
 mod block_cache;
 mod changes_ops;
 mod data_moves;
+mod device_check;
 mod devinfo;
 mod disk_fetch;
 mod disk_groups;
@@ -95,6 +96,7 @@ mod peer_records;
 mod placement;
 mod protection;
 mod quotas;
+mod read_watch;
 mod records3_io;
 mod repair;
 mod restic_mirror;
@@ -181,6 +183,8 @@ pub use org_ops::{
 pub use p2p3::{DirectoryRead, SAVED_PEERS};
 pub use protection::{ClassCoverage, Protection};
 pub use quotas::QuotaStatus;
+#[doc(hidden)]
+pub use read_watch::{ReadFault, ReadFaultHook};
 pub use repair::{
     Damage, DamageKind, RepairOptions, RepairReport, RepairStatus, RepairedCopy, Unrepairable,
 };
@@ -917,6 +921,10 @@ pub struct Engine {
     ledger: LedgerStore,
     /// The format-3 ledger, membership and folder records (`ledger3_ops`).
     f3: ledger3_ops::Core3,
+    /// What the device check saw last (`device_check`).
+    device_check: device_check::DeviceCheck,
+    /// Notes what a read did not get from the storages (`read_watch`).
+    read_watch: std::sync::Arc<read_watch::ReadWatch>,
     /// The current logical clock value (in memory, see `tick`).
     clock: Clock,
     /// The end of the reservation written to `clock.json`: values up to it
@@ -2241,6 +2249,8 @@ impl Engine {
             keyring: Keyring::default(),
             ledger: LedgerStore::open(&home.join("state").join("f2-ledger"))?,
             f3,
+            device_check: Default::default(),
+            read_watch: Default::default(),
             clock: Clock::default(),
             clock_reserved: 0,
             clock_writes: 0,
@@ -2356,6 +2366,8 @@ impl Engine {
             config: Config::load(home)?,
             ledger: LedgerStore::open(&home.join("state").join("f2-ledger"))?,
             f3: ledger3_ops::Core3::open(home, &vault.vault_id)?,
+            device_check: Default::default(),
+            read_watch: Default::default(),
             clock: clock.clone(),
             // The file holds the end of the last reservation: the values
             // below it may have been handed out before the last exit.
@@ -2669,17 +2681,21 @@ impl Engine {
         // count for its health.
         let backend: Box<dyn Storage> =
             Box::new(health::HealthStorage::new(backend, self.health.clone()));
-        // Outermost: record reads kept for the round. A hit never reaches
+        // Outside health: record reads kept for the round. A hit never reaches
         // the health layer, so it is no sign that the storage answers (disk
         // pools come and go: not cached).
-        if matches!(spec, StorageSpec::Pool { .. }) {
-            Ok(backend)
+        let backend: Box<dyn Storage> = if matches!(spec, StorageSpec::Pool { .. }) {
+            backend
         } else {
-            Ok(Box::new(crate::round_records::CachedRecords::new(
+            Box::new(crate::round_records::CachedRecords::new(
                 backend,
                 self.records.clone(),
-            )))
-        }
+            ))
+        };
+        Ok(Box::new(read_watch::WatchedStorage {
+            inner: backend,
+            watch: self.read_watch.clone(),
+        }))
     }
 
     /// Tests: write packs of `bytes` on hot storages instead of 64 MiB
@@ -3897,16 +3913,6 @@ impl Engine {
     /// read the membership (format 3, `members3`).
     fn publish_registry(&mut self) -> Result<()> {
         self.refresh_members()
-    }
-
-    /// Look for the device records other devices published since (a device
-    /// that just joined), without a sync: one listing per storage. True when
-    /// the vault's device list changed. The service asks every few seconds
-    /// after something that may have added a device and backs off.
-    pub fn refresh_devices(&mut self) -> Result<bool> {
-        let before = self.devices.devices.len();
-        self.pull_registry()?;
-        Ok(self.devices.devices.len() != before)
     }
 
     /// Read the membership records: devices, folders, grants to this

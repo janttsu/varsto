@@ -2721,3 +2721,66 @@ fn a_device_removed_before_a_rotation_cannot_endorse_or_freeze_it() {
     ma.refresh().unwrap();
     assert_eq!(ma.devices.rotations_of(&c_id), 1);
 }
+
+/// What the local mirror of the membership keeps (`engine::members3`): every
+/// record every writer of `Membership` produces fits its own storage name.
+#[test]
+fn every_membership_record_fits_its_storage_name() {
+    let s = Mem::default();
+    let st: Vec<&dyn Storage> = vec![&s];
+    let keys = VaultKeys::genesis(SecretKey::random());
+    let (a, b, c) = (Dev::new(), Dev::new(), Dev::new());
+    let k1 = RecoveryKey::generate();
+    let mut ma = device(&st, &a, &keys, "laptop");
+    let mut mb = device(&st, &b, &keys, "phone");
+    let mc = device(&st, &c, &keys, "desktop");
+    ma.refresh().unwrap();
+    let f = ma
+        .create_folder("Docs", BTreeMap::new(), Some(&k1))
+        .unwrap();
+    mb.refresh().unwrap();
+    mb.request_folder(&f, Role::Editor).unwrap();
+    ma.refresh().unwrap();
+    ma.approve(&f, &mb.me.clone(), Role::Editor).unwrap();
+    ma.approve(&f, &mc.me.clone(), Role::Viewer).unwrap();
+    let k13 = SecretKey::random();
+    let strong = ma.strongroom_folder_id(&k13);
+    let wraps = super::strongrooms::StrongroomRecord {
+        folder: strong,
+        epoch: 0,
+        wraps: vec![super::strongrooms::Wrap {
+            method: "software".into(),
+            credential: "invented".into(),
+            salt_hex: "00".into(),
+            wrapped_key_hex: "00".into(),
+            label: "key".into(),
+            added_utc: 1,
+        }],
+        check_hex: "00".into(),
+        updated_utc: 1,
+        stamp: Stamp {
+            lamport: 1,
+            device: ma.me,
+        },
+        escrow: None,
+        converted_from: None,
+        covered: Vec::new(),
+        rekey: false,
+    };
+    ma.create_strongroom("Safe", &k13, wraps, &[]).unwrap();
+    let new = Dev::new();
+    mb.refresh().unwrap();
+    rotate_endorsed(&mut ma, &mut mb, &new);
+    ma.refresh().unwrap();
+    ma.remove_device(&mc.me.clone(), 3, false, Some(&k1))
+        .unwrap();
+
+    let objects = s.0.lock().unwrap();
+    let mut kinds = BTreeSet::new();
+    for (name, bytes) in objects.iter().filter(|(n, _)| n.ends_with(".rec")) {
+        assert_eq!(crate::record::misfit(name, bytes), None, "{name}");
+        kinds.insert(crate::record::RecordName::parse(name).unwrap().kind.name());
+    }
+    eprintln!("kinds written: {kinds:?}");
+    assert!(kinds.len() >= 9, "{kinds:?}");
+}

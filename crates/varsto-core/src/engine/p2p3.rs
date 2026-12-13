@@ -39,12 +39,14 @@ fn peer_body_hash(body: &PeerBody) -> String {
 }
 
 /// How one read of the peer records over the storages went.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DirectoryRead {
     /// Hot metadata storages asked.
     pub storages: usize,
     /// Of them, the ones whose records could be listed.
     pub answered: usize,
+    /// Their names.
+    pub read: Vec<String>,
 }
 
 impl DirectoryRead {
@@ -113,7 +115,7 @@ impl Engine {
 
     /// The trusted full devices of the vault other than this one: whose
     /// peer records count and whose beacons are heard.
-    fn peer_devices(&self) -> Vec<Id16> {
+    pub(super) fn peer_devices(&self) -> Vec<Id16> {
         let me = self.me3();
         self.f3
             .members
@@ -227,6 +229,7 @@ impl Engine {
             match PeerDirectory::read(&store, devices.iter().copied(), me, own, &mut refused) {
                 Ok(d) => {
                     read.answered += 1;
+                    read.read.push(backend.name().to_string());
                     dir.merge(d);
                 }
                 Err(e) => log::warn!(storage = backend.name(); "peer records not read: {e:#}"),

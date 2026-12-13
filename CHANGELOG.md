@@ -21,6 +21,12 @@ spec still names them because sections were written as the work was done.
 - Counters of what keeps a phone busy, per cause: UDP datagrams and TCP requests sent, timer wakeups and the Android app's wake-lock time. `varsto service counters` and `GET /api/service/counters`; in memory only, nothing about devices or files ([docs/architecture/battery.md](docs/architecture/battery.md)). No behaviour changes.
 - Lab scenario `phone-idle-chatter`, which captures what an idle phone on battery sends and holds it against the counters, and `scripts/bench/phone-battery.sh` for measuring battery use on a real phone.
 
+### Fixed
+
+- The service's device check, run up to once a minute between syncs, read every membership record from each storage every time, which on an idle device added up to gigabytes a day. It now lists the record names and reads only when a storage shows a new one (or one it did not give before), and once an hour; the peer records are read only when their names change ([spec section 73](docs/spec/alpha-0-format.md)). A storage that replaces the bytes of a record under its old name is now noticed at the next sync or hourly read instead of at the next check. Sync rounds read the records as before.
+- The device check now waits on the same device conditions as a sync (a camera's Wi-Fi, a hot phone, roaming, the data saver); it consulted none before.
+- The debug line about a record that is not kept locally says what is wrong with it.
+
 ### Changed
 
 - Docs: the release key was described as kept offline; during the alpha it is held by the maintainer's tooling on the build machine, and the offline ceremony starts with the beta. New [docs/release-key-ceremony.md](docs/release-key-ceremony.md): making new release keys on an offline Raspberry Pi, how installed copies move to them (one transitional release signed with the old keys and carrying the new ones; the updater has no key list), signing there, and key loss.
