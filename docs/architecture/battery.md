@@ -35,6 +35,26 @@ ceiling. The ceiling is today's baseline plus headroom; the target is 12
 packets an hour. Virtual machines do not suspend, so this is a regression gate
 and not a battery measurement.
 
+### Baseline
+
+Measured when the gate was added (one 30 minute window; two shorter ones gave
+7300 and 7400 in all), packets sent per hour:
+
+| Cause | Packets per hour |
+| --- | --- |
+| Storage requests (about 1900 an hour, nearly all from looking for new devices once a minute) | 4700 |
+| Rendezvous control channel and HTTP | 1070 |
+| LAN beacon (every 5 s) | 700 |
+| Peer connections (QUIC, keeper punches, TCP) | 390 |
+| Rendezvous observe | 140 |
+| STUN and port mapping | 25 |
+| ARP, IGMP and the like (the system's) | 200 |
+| All | 7200 |
+
+The counters also show what wakes the processor without sending anything: the
+TCP listener polls every 5 ms (about 700 000 wakeups an hour), the rendezvous
+worker every 100 ms, the signal watcher and the control channel every 200 ms.
+
 ## On a phone
 
 `scripts/bench/phone-battery.sh` clears and reads Android's `batterystats` over

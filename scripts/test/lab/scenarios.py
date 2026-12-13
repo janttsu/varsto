@@ -4273,9 +4273,9 @@ def s_update_daily():
 
 # The goal later changes tighten towards (packets an idle phone on battery sends per hour).
 IDLE_TARGET_PER_HOUR = 12
-# The ceiling today: the measured baseline plus headroom. Lower it with every
-# change that makes the idle phone quieter.
-IDLE_CEILING_PER_HOUR = 100000
+# The ceiling today: the measured baseline (7200 to 7400, docs/architecture/battery.md)
+# plus a quarter. Lower it with every change that makes the idle phone quieter.
+IDLE_CEILING_PER_HOUR = 9300
 IDLE_SECS = int(os.environ.get("VARSTO_LAB_IDLE_SECS") or 360)
 IDLE_SETTLE_SECS = 150
 IDLE_PHONE, IDLE_PEER = "vl-desktop", "vl-laptop"
