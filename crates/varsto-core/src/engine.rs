@@ -903,6 +903,9 @@ pub struct Engine {
     early_publish: EarlyPublish,
     /// How long that may go on before this device uploads them itself.
     left_to_peers_limit: std::time::Duration,
+    /// A round's first pass (`announce_first`): pushes publish their
+    /// records and upload nothing.
+    announce_only: bool,
     /// Tests: the pack size of hot storages instead of `packs::HOT_TARGET`.
     pack_target_for_tests: Option<usize>,
     /// Tests: called before every pack write of this engine's storages.
@@ -1022,6 +1025,13 @@ pub struct Engine {
     /// hand) blocks are fetched whatever the conditions.
     pull_gate: Option<FolderId>,
 }
+
+/// A storage is slow for a round's first pass (`Engine::announce_first`)
+/// when its listings take this many times as long as the fastest's, at
+/// least `SLOW_SECS`, over at least `SLOW_SAMPLES` listings.
+const SLOW_FACTOR: f64 = 4.0;
+const SLOW_SECS: f64 = 0.25;
+const SLOW_SAMPLES: u32 = 3;
 
 /// How long a push leaves the upload of blocks another device holds to
 /// that device, while it answers and goes first as the uploader
@@ -2252,6 +2262,7 @@ impl Engine {
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
+            announce_only: false,
             pack_target_for_tests: None,
             pack_write_hook: None,
             pack_caches: Default::default(),
@@ -2374,6 +2385,7 @@ impl Engine {
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
+            announce_only: false,
             pack_target_for_tests: None,
             pack_write_hook: None,
             pack_caches: Default::default(),
@@ -4643,6 +4655,11 @@ impl Engine {
         report.files_unreadable = state.unreadable.len() as u64;
         (report.files_ignored, report.metadata_changed) = self.scan_extra;
         let folder = members3::bin(&rec.folder_id)?;
+        if self.announce_only && !self.may_announce_first(&folder, &state) {
+            // Deletions, or nothing published yet: they go with the full
+            // pass, after its pull (nothing of this scan is kept).
+            return Ok(report);
+        }
         let epoch = self.folder_keys(&rec)?.epoch;
         // Unpublished changes, with peers: the file list goes out before
         // the upload (spec section 77.23). The other devices fetch the new
@@ -4678,7 +4695,7 @@ impl Engine {
         // effort: a storage that cannot take the thumbnail record never
         // holds back the upload (the pictures are tried again next push).
         // Left for later when another request waits for the engine.
-        if report.held_for.is_none() && !crate::yielding::due() {
+        if report.held_for.is_none() && !self.announce_only && !crate::yielding::due() {
             report.thumbnails = self
                 .make_thumbnails(
                     &rec,
@@ -4704,7 +4721,7 @@ impl Engine {
             self.delete_unsealed_packs(&written);
             return Err(e);
         }
-        if report.held_for.is_none() && !report.yielded {
+        if report.held_for.is_none() && !report.yielded && !self.announce_only {
             if crate::yielding::due() {
                 // Another request waits: the pictures go with the next push.
                 report.yielded = true;
@@ -4788,6 +4805,11 @@ impl Engine {
         state: &FolderState,
         report: &mut PushReport,
     ) -> Result<Vec<crate::blockmap::WrittenPack>> {
+        if self.announce_only {
+            // The round's first pass: the records go out, the blocks with
+            // the full pass right after (`announce_first`).
+            return Ok(Vec::new());
+        }
         let storages: OpenStorages = self.open_storages(true)?;
         if storages.is_empty() {
             return Ok(Vec::new());
@@ -7753,6 +7775,120 @@ impl Engine {
         self.peers.as_ref().is_some_and(|p| !p.is_empty())
     }
 
+    /// Whether a round's first pass may publish `state` before the folder
+    /// is pulled: this device published the folder before, and the scan
+    /// found no file it published as present to be gone (an emptied or
+    /// unmounted directory must never go out as deletions unread; the
+    /// full pass publishes deletions after its pull, as always).
+    fn may_announce_first(&self, folder: &crate::record::Id16, state: &FolderState) -> bool {
+        if state.deletions_deferred {
+            return false;
+        }
+        let manifests = self.load_manifests(folder);
+        let Some(own) = manifests.views.get(&self.me3()) else {
+            return false;
+        };
+        !state
+            .files
+            .values()
+            .any(|f| f.deleted && own.files.get(&f.path).is_some_and(|e| !e.deleted))
+            && own
+                .files
+                .iter()
+                .all(|(p, e)| e.deleted || state.files.contains_key(p))
+    }
+
+    /// The hot metadata storages that answer much slower than another one
+    /// (a listing at least `SLOW_FACTOR` times as long as the fastest's and
+    /// at least `SLOW_SECS`, over `SLOW_SAMPLES` listings or more). Empty
+    /// unless at least one such storage is fast.
+    fn slow_storages(&self) -> Vec<String> {
+        let drained = self.drained_storages();
+        let hot: Vec<(String, Option<(f64, u32)>)> = self
+            .config
+            .storages
+            .iter()
+            .filter(|s| !s.is_cold() && !s.is_data_only() && !drained.contains(s.name()))
+            .filter(|s| !self.storage_down(s.name()))
+            .map(|s| (s.name().to_string(), self.health.latency(s.name())))
+            .collect();
+        let Some(fastest) = hot
+            .iter()
+            .filter_map(|(_, l)| l.filter(|(_, n)| *n >= SLOW_SAMPLES).map(|(m, _)| m))
+            .reduce(f64::min)
+        else {
+            return Vec::new();
+        };
+        let bar = (fastest * SLOW_FACTOR).max(SLOW_SECS);
+        let slow: Vec<String> = hot
+            .iter()
+            .filter(|(_, l)| l.is_some_and(|(m, n)| n >= SLOW_SAMPLES && m >= bar))
+            .map(|(n, _)| n.clone())
+            .collect();
+        if slow.len() == hot.len() {
+            return Vec::new();
+        }
+        slow
+    }
+
+    /// The first pass of a sync round when a storage answers slowly and
+    /// peers are in reach: every folder's push runs with the slow storages
+    /// left out (as if they were down for this pass, but nothing counts
+    /// against them) and uploads nothing, so a local change is published
+    /// on the fast storages and announced to the peers within seconds,
+    /// who fetch it from this device. The full round follows at once with
+    /// every storage, exactly as without this pass: its pulls read every
+    /// storage (the ledger is pulled again), the packs go to every storage,
+    /// and the records this pass wrote reach the slow storages through the
+    /// heal queue (`heal_partial_writes`) in the same round. A slow storage
+    /// is therefore read and written every round, only later in it; while
+    /// it is left out it counts as not reached, never as holding nothing.
+    fn announce_first(&mut self, folder: Option<&str>) {
+        if !self.has_peers() {
+            return;
+        }
+        let slow = self.slow_storages();
+        if slow.is_empty() {
+            return;
+        }
+        let names: Vec<String> = match folder {
+            Some(f) => vec![f.to_string()],
+            None => self
+                .folders()
+                .into_iter()
+                .filter(|(r, m)| {
+                    m.is_some()
+                        && (!r.is_strongroom() || self.is_unlocked(&r.folder_id))
+                        && !self.is_held(&r.folder_id)
+                        && !self.share_read_only(r)
+                })
+                .map(|(r, _)| r.folder_id.to_string())
+                .collect(),
+        };
+        if names.is_empty() {
+            return;
+        }
+        log::debug!("sync: first pass without the slow storages {slow:?}");
+        self.health.defer(&slow);
+        self.announce_only = true;
+        let out = crate::yielding::holding(|| {
+            self.one_batch_seq(|e| {
+                for name in &names {
+                    if let Err(err) = e.push_with_scan(name, None) {
+                        log::debug!("{name}: not announced in the first pass: {err:#}");
+                    }
+                }
+                Ok(())
+            })
+        });
+        self.announce_only = false;
+        self.health.undefer();
+        self.health.forget_round_pull();
+        if let Err(e) = out {
+            log::debug!("sync: first pass: {e:#}");
+        }
+    }
+
     /// Where a device stands as the uploader of blocks several devices
     /// hold (lower goes first): a computer before a phone, then the lower
     /// device id. Read from the details the device published, for this
@@ -8477,6 +8613,11 @@ impl Engine {
         self.finish_pending_join()?;
         // Peers opened from the saved directory: read the records now.
         self.refresh_saved_peers();
+        // A storage that answers slowly does not hold up what this device
+        // tells its peers: local changes go out first without it.
+        if cursor.done.is_empty() {
+            self.announce_first(folder);
+        }
         // Every folder's pull and push record into one ledger batch, and the
         // ledger is pulled once.
         let ((mut out, more), seq) = self.one_batch_seq(|e| e.sync_folders(folder, cursor))?;

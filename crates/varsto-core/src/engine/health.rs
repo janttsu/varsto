@@ -85,6 +85,14 @@ struct HealthFile {
 struct Inner {
     /// Storages marked down in this run: name -> why.
     dead: BTreeMap<String, String>,
+    /// Storages left out of a round's first pass because they answer
+    /// slowly (`Engine::announce_first`): left out like a storage that is
+    /// down, but nothing is counted against them, nothing rests and
+    /// nothing is warned about; they are read in the full pass after.
+    deferred: BTreeSet<String>,
+    /// Seconds a listing of each storage took, as a moving mean, and how
+    /// many were measured (`slow_storages`).
+    latency: BTreeMap<String, (f64, u32)>,
     file: Option<HealthFile>,
     /// Tests: storages that fail calls as if unreachable (`Fault`).
     simulated: BTreeMap<String, Fault>,
@@ -111,6 +119,8 @@ pub enum Fault {
     /// The next `n` calls fail like a name that does not resolve (DNS);
     /// `u32::MAX` for every call.
     Resolve(u32),
+    /// Every call answers, after this many milliseconds (a slow link).
+    Slow(u64),
 }
 
 /// The health of the storages of one engine; cheap to clone (shared).
@@ -213,9 +223,52 @@ impl Health {
         self.lock().conditions = Some(c);
     }
 
-    /// Why `storage` is down in this run, if it is.
+    /// Why `storage` is down in this run (or left out of a round's first
+    /// pass), if it is.
     pub(super) fn dead(&self, storage: &str) -> Option<String> {
-        self.lock().dead.get(storage).cloned()
+        let inner = self.lock();
+        if inner.deferred.contains(storage) {
+            return Some("left for the full pass of the round (slow)".into());
+        }
+        inner.dead.get(storage).cloned()
+    }
+
+    /// Leave `storages` out until `undefer` (`Engine::announce_first`).
+    pub(super) fn defer(&self, storages: &[String]) {
+        self.lock().deferred.extend(storages.iter().cloned());
+    }
+
+    pub(super) fn undefer(&self) {
+        self.lock().deferred.clear();
+    }
+
+    /// A listing of `storage` that answered after `secs`.
+    pub(super) fn note_latency(&self, storage: &str, secs: f64) {
+        let mut inner = self.lock();
+        let e = inner
+            .latency
+            .entry(storage.to_string())
+            .or_insert((secs, 0));
+        e.0 = if e.1 == 0 {
+            secs
+        } else {
+            0.7 * e.0 + 0.3 * secs
+        };
+        e.1 = e.1.saturating_add(1);
+    }
+
+    /// Mean seconds per listing of `storage` and how many were measured.
+    pub(super) fn latency(&self, storage: &str) -> Option<(f64, u32)> {
+        self.lock().latency.get(storage).copied()
+    }
+
+    /// The next step of the round pulls the ledger again (after the first
+    /// pass left storages out).
+    pub(super) fn forget_round_pull(&self) {
+        let mut inner = self.lock();
+        if inner.round.is_some() {
+            inner.round = Some(None);
+        }
     }
 
     /// Whether `storage` is not to be asked now: down in this run, resting
@@ -245,7 +298,7 @@ impl Health {
         }
         let offline = self.offline();
         let mut inner = self.lock();
-        if inner.dead.contains_key(storage) {
+        if inner.dead.contains_key(storage) || inner.deferred.contains(storage) {
             return true;
         }
         // Joined to a camera's Wi-Fi the phone has no other network: the
@@ -391,6 +444,11 @@ impl Health {
     fn simulated(&self, storage: &str) -> Option<anyhow::Error> {
         let mut inner = self.lock();
         let fault = inner.simulated.get_mut(storage)?;
+        if let Fault::Slow(ms) = *fault {
+            drop(inner);
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            return None;
+        }
         Some(match fault {
             Fault::Refused => anyhow::Error::new(std::io::Error::new(
                 std::io::ErrorKind::ConnectionRefused,
@@ -401,6 +459,7 @@ impl Health {
                 inner.simulated.remove(storage);
                 return None;
             }
+            Fault::Slow(_) => return None,
             Fault::Resolve(n) => {
                 if *n != u32::MAX {
                     *n -= 1;
@@ -627,10 +686,22 @@ impl Storage for HealthStorage {
         self.call(|s| s.exists(key))
     }
     fn list(&self, prefix: &str) -> Result<Vec<String>> {
-        self.call(|s| s.list(prefix))
+        let t = std::time::Instant::now();
+        let out = self.call(|s| s.list(prefix));
+        if out.is_ok() {
+            self.health
+                .note_latency(&self.name, t.elapsed().as_secs_f64());
+        }
+        out
     }
     fn list_after(&self, prefix: &str, start_after: &str) -> Result<Vec<String>> {
-        self.call(|s| s.list_after(prefix, start_after))
+        let t = std::time::Instant::now();
+        let out = self.call(|s| s.list_after(prefix, start_after));
+        if out.is_ok() {
+            self.health
+                .note_latency(&self.name, t.elapsed().as_secs_f64());
+        }
+        out
     }
     fn delete(&self, key: &str) -> Result<()> {
         self.call(|s| s.delete(key))
