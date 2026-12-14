@@ -35,13 +35,8 @@ const ROUND: Duration = Duration::from_millis(500);
 /// many files looked at and objects fetched per batch.
 pub(super) const PREFETCH_FILES: usize = 64;
 pub(super) const PREFETCH_OBJECTS: usize = 32;
-/// A storage answers faster than the peers only if it beats them by this
-/// factor: peer-to-peer costs nothing per gigabyte.
-const PEER_BIAS: f64 = 1.25;
 /// Statistics older than this describe another moment of the network.
 const STALE: Duration = Duration::from_secs(120);
-/// While the storages have no sample, every n-th object asks them first.
-const EXPLORE_EVERY: u64 = 16;
 
 /// One chunk object as a download looked for it.
 pub(super) enum Fetched {
@@ -83,9 +78,6 @@ impl Speed {
         self.at = Some(now);
         self.misses = 0;
     }
-    fn known(&self) -> bool {
-        self.samples > 0 && self.at.is_some_and(|t| t.elapsed() < STALE)
-    }
     fn resting(&self) -> bool {
         self.resting_until.is_some_and(|t| Instant::now() < t)
     }
@@ -120,9 +112,6 @@ struct Inner {
     last: Option<Instant>,
     peers: Speed,
     storages: Speed,
-    counter: u64,
-    /// Share of objects owed to the storages, paid out one at a time.
-    credit: f64,
 }
 
 /// What the downloads of this engine have seen of their sources.
@@ -145,8 +134,6 @@ impl Default for FetchStats {
                 last: None,
                 peers: Speed::default(),
                 storages: Speed::default(),
-                counter: 0,
-                credit: 0.0,
             }),
         }
     }
@@ -157,6 +144,12 @@ impl FetchStats {
         self.inner.lock().unwrap().window
     }
 
+    /// Peer-to-peer is the way blocks move: a reachable peer is always
+    /// asked first, and a storage only for an object no peer gave (the
+    /// fallback in `fetch_object`) or while the peers rest after misses.
+    /// No share of the objects goes to a storage for being faster: a cloud
+    /// read costs money and the uplink of whoever uploads, and a block a
+    /// peer holds is never fetched from the cloud again.
     fn choose(&self, has_peers: bool, has_storages: bool) -> Source {
         if !has_peers {
             return Source::Storages;
@@ -172,33 +165,9 @@ impl FetchStats {
             s.climb.up = true;
             s.peers = Speed::default();
             s.storages = Speed::default();
-            s.credit = 0.0;
         }
         s.last = Some(Instant::now());
-        s.counter += 1;
-        if s.storages.resting() {
-            return Source::Peers;
-        }
         if s.peers.resting() {
-            return Source::Storages;
-        }
-        if !s.peers.known() {
-            return Source::Peers;
-        }
-        if !s.storages.known() {
-            return if s.counter % EXPLORE_EVERY == 0 {
-                Source::Storages
-            } else {
-                Source::Peers
-            };
-        }
-        // Each source's share follows its speed; peers get the benefit of the doubt.
-        let peer_rate = PEER_BIAS / s.peers.mean.max(1e-4);
-        let storage_rate = 1.0 / s.storages.mean.max(1e-4);
-        let share = storage_rate / (storage_rate + peer_rate);
-        s.credit += share;
-        if s.credit >= 1.0 {
-            s.credit -= 1.0;
             Source::Storages
         } else {
             Source::Peers
@@ -447,28 +416,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn peers_first_then_storages_take_a_share_by_speed() {
+    fn peers_always_first_storages_only_as_the_fallback() {
         let st = FetchStats::default();
         assert_eq!(st.choose(true, true), Source::Peers);
         st.record(Source::Peers, 0.4, Some(1000));
-        // No storage sample yet: every 16th object explores the storages.
-        let picks: Vec<Source> = (0..32).map(|_| st.choose(true, true)).collect();
-        assert!(picks.contains(&Source::Storages));
-        // A storage four times faster takes most objects; peers keep some.
+        // A storage four times faster takes nothing while peers answer.
         st.record(Source::Storages, 0.1, Some(1000));
-        let picks: Vec<Source> = (0..100).map(|_| st.choose(true, true)).collect();
-        let s = picks.iter().filter(|p| **p == Source::Storages).count();
-        assert!((60..90).contains(&s), "storages got {s} of 100");
-        // A storage without the objects (moved away) rests after two misses.
-        st.record(Source::Storages, 0.01, None);
-        st.record(Source::Storages, 0.01, None);
-        assert!((0..20).all(|_| st.choose(true, true) == Source::Peers));
+        assert!((0..100).all(|_| st.choose(true, true) == Source::Peers));
+        // Peers that hold nothing of the folder rest after four misses:
+        // the storages are asked meanwhile.
+        for _ in 0..4 {
+            st.record(Source::Peers, 0.01, None);
+        }
+        assert_eq!(st.choose(true, true), Source::Storages);
         // Without peers, everything goes to the storages and vice versa.
         assert_eq!(st.choose(false, true), Source::Storages);
         assert_eq!(st.choose(true, false), Source::Peers);
     }
 
-    /// A storage that cannot be reached.
     struct Refusing;
 
     fn refused<T>() -> anyhow::Result<T> {

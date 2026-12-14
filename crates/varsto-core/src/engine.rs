@@ -415,6 +415,12 @@ pub struct PushReport {
     /// blocks go with the first push the conditions allow.
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub held_by_conditions: u64,
+    /// Files not uploaded by this push because another device holds them,
+    /// is in reach and uploads them (`Engine::uploads_left_to_peers`).
+    /// Nothing counts them as stored: they have no storage copy until a
+    /// storage holds them.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub files_left_to_peers: u64,
     /// Why they wait.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_for: Option<crate::conditions::Reason>,
@@ -893,6 +899,11 @@ pub struct Engine {
     /// How often a long push with peers publishes what it stored so far
     /// (`EarlyPublish`).
     early_publish: EarlyPublish,
+    /// Per folder: since when a push of this device has left uploads to
+    /// a peer that holds the same blocks (`uploads_left_to_peers`).
+    left_to_peers_since: HashMap<String, std::time::Instant>,
+    /// How long that may go on before this device uploads them itself.
+    left_to_peers_limit: std::time::Duration,
     /// Tests: the pack size of hot storages instead of `packs::HOT_TARGET`.
     pack_target_for_tests: Option<usize>,
     /// Tests: called before every pack write of this engine's storages.
@@ -1012,6 +1023,11 @@ pub struct Engine {
     /// hand) blocks are fetched whatever the conditions.
     pull_gate: Option<FolderId>,
 }
+
+/// How long a push leaves the upload of blocks another device holds to
+/// that device, while it answers and goes first as the uploader
+/// (`Engine::uploads_left_to_peers`); then this device uploads them too.
+pub const LEFT_TO_PEERS_LIMIT: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
 
 /// What the peer-to-peer server serves from (see `Engine::set_snapshot_sink`).
 pub type SnapshotSink =
@@ -2233,6 +2249,8 @@ impl Engine {
             snapshot_sink: None,
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
+            left_to_peers_since: HashMap::new(),
+            left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             pack_target_for_tests: None,
             pack_write_hook: None,
             pack_caches: Default::default(),
@@ -2354,6 +2372,8 @@ impl Engine {
             snapshot_sink: None,
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
+            left_to_peers_since: HashMap::new(),
+            left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             pack_target_for_tests: None,
             pack_write_hook: None,
             pack_caches: Default::default(),
@@ -2718,6 +2738,12 @@ impl Engine {
     /// How often a long push with peers publishes what it stored so far.
     pub fn set_early_publish(&mut self, every: EarlyPublish) {
         self.early_publish = every;
+    }
+
+    /// How long a push leaves the upload of blocks to a peer that holds
+    /// them and is preferred as the uploader (`LEFT_TO_PEERS_LIMIT`).
+    pub fn set_left_to_peers_limit(&mut self, limit: std::time::Duration) {
+        self.left_to_peers_limit = limit;
     }
 
     /// Count every call this engine makes to its storages from now on
@@ -4820,12 +4846,22 @@ impl Engine {
                 .map(|(spec, _)| spec.name().to_string())
                 .collect()
         };
+        // Files another device holds whole and uploads: not read or written
+        // here (one upload of the same blocks, not one per device).
+        let left_to_peers = self.uploads_left_to_peers(&rec.folder_id, state, &held, &|f| {
+            !f.chunks.iter().all(|c| missing_on(c).is_empty())
+        });
+        report.files_left_to_peers = left_to_peers.len() as u64;
         let encrypted_here = self.mount_is_encrypted(&folder_id);
         // Counted by the files' transfers (`progress`) on this thread.
         let (to_upload, mut files_left) = state
             .files
             .values()
-            .filter(|f| !f.deleted && !f.chunks.iter().all(|c| missing_on(c).is_empty()))
+            .filter(|f| {
+                !f.deleted
+                    && !left_to_peers.contains(&f.path)
+                    && !f.chunks.iter().all(|c| missing_on(c).is_empty())
+            })
             .fold((0u64, 0u64), |(b, n), f| (b + f.size, n + 1));
         if report.held_for.is_some() {
             // Held by the device's conditions: nothing is read or written;
@@ -5028,7 +5064,11 @@ impl Engine {
                     }
                     true
                 };
-            'files: for file in state.files.values().filter(|f| !f.deleted) {
+            'files: for file in state
+                .files
+                .values()
+                .filter(|f| !f.deleted && !left_to_peers.contains(&f.path))
+            {
                 if file.chunks.iter().all(|c| missing_on(c).is_empty()) {
                     continue;
                 }
@@ -7708,6 +7748,120 @@ impl Engine {
     /// Whether this device has peers to serve a push's new files to.
     fn has_peers(&self) -> bool {
         self.peers.as_ref().is_some_and(|p| !p.is_empty())
+    }
+
+    /// Where a device stands as the uploader of blocks several devices
+    /// hold (lower goes first): a computer before a phone, then the lower
+    /// device id. Every device computes the same order.
+    fn uploader_rank(&self, device: &crate::record::Id16) -> (u8, crate::record::Id16) {
+        let platform = if *device == self.me3() {
+            self.this_platform()
+        } else {
+            self.device_details(&DeviceId::from_bytes(device))
+                .map(|d| d.platform.clone())
+                .unwrap_or_default()
+        };
+        let phone = matches!(platform.as_str(), "android" | "ios");
+        (u8::from(phone), *device)
+    }
+
+    /// The files of `state` that need an upload (`needs_upload`) and whose
+    /// upload this push leaves to another device: every block of the file
+    /// is held (its `held` flag, design section 4) by a full device of the
+    /// vault that goes before this one as the uploader (`uploader_rank`)
+    /// and answers over peer-to-peer now (asked once per push). Only the
+    /// upload is left out: nothing claims these blocks, status counts them
+    /// without a storage copy, and free, drain and garbage collection see
+    /// no copy of them on a storage. It lasts while such a peer answers,
+    /// and at most `left_to_peers_limit` from the first push that left
+    /// files of the folder to a peer (a peer whose uploads are held or fail
+    /// must not keep the storage copy from being written); then, or when
+    /// the peer is gone, this device uploads them itself.
+    fn uploads_left_to_peers(
+        &mut self,
+        folder: &FolderId,
+        state: &FolderState,
+        held: &crate::manifest3::HeldIndex,
+        needs_upload: &dyn Fn(&FileState) -> bool,
+    ) -> BTreeSet<String> {
+        let mut out = BTreeSet::new();
+        if let Some(peers) = self.peers.clone().filter(|p| !p.is_empty()) {
+            let me = self.me3();
+            let mine = self.uploader_rank(&me);
+            let before: BTreeSet<crate::record::Id16> = self
+                .full_device_keys()
+                .into_keys()
+                .filter(|d| *d != me && self.uploader_rank(d) < mine)
+                .filter(|d| !peers.is_resting(&DeviceId::from_bytes(d)))
+                .collect();
+            // Per file, the devices that go first and hold all of it.
+            let mut wanted: Vec<(&String, BTreeSet<crate::record::Id16>)> = Vec::new();
+            if !before.is_empty() {
+                for f in state
+                    .files
+                    .values()
+                    .filter(|f| !f.deleted && needs_upload(f))
+                {
+                    let mut by: Option<BTreeSet<crate::record::Id16>> = None;
+                    for c in &f.chunks {
+                        let holders: BTreeSet<crate::record::Id16> =
+                            match crate::storages3::object_bin(&c.object) {
+                                Ok(o) => held
+                                    .holders(&o)
+                                    .iter()
+                                    .filter(|d| before.contains(*d))
+                                    .copied()
+                                    .collect(),
+                                Err(_) => BTreeSet::new(),
+                            };
+                        by = Some(match by {
+                            None => holders,
+                            Some(b) => b.intersection(&holders).copied().collect(),
+                        });
+                    }
+                    if let Some(by) = by.filter(|b| !b.is_empty()) {
+                        wanted.push((&f.path, by));
+                    }
+                }
+            }
+            // Only a device that answers now takes the upload over.
+            let mut answers: BTreeMap<crate::record::Id16, bool> = BTreeMap::new();
+            for (path, by) in wanted {
+                let mut live = false;
+                for d in by {
+                    let ok = *answers.entry(d).or_insert_with(|| {
+                        matches!(
+                            peers.ask(&DeviceId::from_bytes(&d), "/p2p/info"),
+                            Some((200, _))
+                        )
+                    });
+                    if ok {
+                        live = true;
+                        break;
+                    }
+                }
+                if live {
+                    out.insert(path.clone());
+                }
+            }
+        }
+        let key = folder.to_string();
+        if out.is_empty() {
+            self.left_to_peers_since.remove(&key);
+            return out;
+        }
+        let since = *self
+            .left_to_peers_since
+            .entry(key)
+            .or_insert_with(std::time::Instant::now);
+        if since.elapsed() >= self.left_to_peers_limit {
+            log::info!(
+                "{} files held by a peer are uploaded here: the peer has not stored them in time",
+                out.len()
+            );
+            return BTreeSet::new();
+        }
+        out
     }
 
     /// During a long push (`EarlyPublish`): the packs stored so far go into
