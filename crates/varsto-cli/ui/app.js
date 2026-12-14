@@ -1698,6 +1698,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // `background` (a poll or an event, not something you did): the same
   // summary as last time is not drawn again.
   var statusIn = null, statusAgain = null, statusAgainLoud = false, statusRaw = null;
+  // When the summary on the page was computed, and when it was last asked for.
+  var statusAt = 0, statusAsked = 0;
   // Set from sync.started until sync.finished. A folder that still lists no
   // files is a first fetch in progress, not an empty folder that is done.
   var syncLive = false;
@@ -1723,6 +1725,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!statusAgain) { statusAgain = statusIn.then(function () { var bg = !statusAgainLoud; statusAgain = null; statusAgainLoud = false; return refreshStatus(null, bg); }); }
       return statusAgain;
     }
+    statusAsked = Date.now();
     var p = drawStatus(api("GET", "/api/status"), !!background).catch(function (e) { if (statusFailed(e) || isBusyError(e)) { return; } throw e; });
     statusIn = p;
     var clear = function () { if (statusIn === p) { statusIn = null; } };
@@ -1734,7 +1737,10 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       pageLoading(false);
       // The same summary as last time, or one from before the service got
       // busy: nothing to draw again, and the lists keep their place.
-      if (lastStatus && (s.__stale || (background && s.__raw && s.__raw === statusRaw))) { return; }
+      // A kept answer is drawn only when it was computed after what is shown.
+      var at = Date.now() - (s.__stale ? s.stale_ms || 0 : 0);
+      if (lastStatus && ((s.__stale && at <= statusAt + 2000) || (background && s.__raw && s.__raw === statusRaw))) { return; }
+      statusAt = at;
       statusRaw = s.__raw || null;
       lastStatus = s;
       setTimeout(function () { helpAfterStatus(s); }, 0);
@@ -3551,6 +3557,10 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   function renderService(sv) {
     if (lastSyncs !== null && sv.syncs !== lastSyncs && busyCount === 0 && lastStatus) {
       refreshStatus(null, true).then(function () { if (currentPage === "files") { loadFiles(); } }).catch(function () {});
+    }
+    else if (sv.busy && lastStatus && busyCount === 0 && Date.now() - statusAsked > 30000) {
+      // A long job: the service renews what it kept when asked.
+      refreshStatus(null, true).catch(function () {});
     }
     lastSyncs = sv.syncs;
     var state = sv.running ? (sv.paused ? "paused" : "running") : "stopped";
