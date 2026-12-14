@@ -19,10 +19,15 @@ spec still names them because sections were written as the work was done.
 ### Added
 
 - Counters of what keeps a phone busy, per cause: UDP datagrams and TCP requests sent, timer wakeups and the Android app's wake-lock time. `varsto service counters` and `GET /api/service/counters`; in memory only, nothing about devices or files ([docs/architecture/battery.md](docs/architecture/battery.md)). No behaviour changes.
+- A server you do not trust can hold one folder in plaintext and the others only as ciphertext: `varsto server invite <folder> --storage <a directory on that server you reach> [--replica]` prints one token, `varsto server join <token> --store <dir> --folder-dir <dir> [--replica-target <dir>]` on the server makes it a member of that folder and, optionally, a keyless replica, in one device directory. The server never gets the vault key or another folder's key ([spec F-045](docs/spec/alpha-0-format.md)). Lab scenario `untrusted-server`.
+- `varsto replica list|approve|remove`, and the same on the Sharing page: a replica waits for the owner's approval; the page also shows a replica this device keeps ("encrypted only, no key here"). The service runs the replica of its device directory after each sync, also while the vault is locked.
 - Lab scenario `phone-idle-chatter`, which captures what an idle phone on battery sends and holds it against the counters, and `scripts/bench/phone-battery.sh` for measuring battery use on a real phone.
 
 ### Fixed
 
+- Replicas could hurt data safety: a replica's claims were accepted on any storage name (also a real storage's or another replica's), its own check of its own copy counted as independent, and freeing files and draining a storage accepted a replica claim as the last copy. Replica claims now count only on `replica:<its id>`, only after a device of the vault approved the replica, and a replica copy lets another copy go only once one of your devices read it back itself. Replicas were also enrolled automatically from their request.
+- A replica and a vault in the same device directory shared the ledger directory and `clock.json`, and `varsto reset` removed the replica's settings; the replica now lives in `<device dir>/replica/`.
+- `varsto replica token` prints only the token on stdout (the explanation goes to stderr), so scripts can capture it.
 - The service's device check, run up to once a minute between syncs, read every membership record from each storage every time, which on an idle device added up to gigabytes a day. It now lists the record names and reads only when a storage shows a new one (or one it did not give before), and once an hour; the peer records are read only when their names change ([spec section 73](docs/spec/alpha-0-format.md)). A storage that replaces the bytes of a record under its old name is now noticed at the next sync or hourly read instead of at the next check. Sync rounds read the records as before.
 - The device check now waits on the same device conditions as a sync (a camera's Wi-Fi, a hot phone, roaming, the data saver); it consulted none before.
 - The debug line about a record that is not kept locally says what is wrong with it.

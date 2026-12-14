@@ -605,7 +605,7 @@ impl Engine {
         own.replicas.dedup_by_key(|e| e.replica);
         own.removed.sort();
         own.removed.dedup();
-        own.replicas.retain(|e| !own.removed.contains(&e.replica));
+        // A removed replica's entry stays, so that the list can name it.
         let me = self.me3();
         let (replicas, removed) = (own.replicas.clone(), own.removed.clone());
         let body = |seq| crate::replica::ReplicaBody {

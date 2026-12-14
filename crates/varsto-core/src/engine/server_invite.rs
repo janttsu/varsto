@@ -27,7 +27,7 @@ use crate::vault::ShareRequest;
 use base64::Engine as _;
 
 /// Prefix of an invitation token.
-pub const SERVER_INVITE_PREFIX: &str = "vst1.";
+pub const SERVER_INVITE_PREFIX: &str = "vsv1.";
 
 /// What an invitation carries.
 #[derive(Clone, Serialize, Deserialize)]
@@ -65,7 +65,7 @@ impl ServerInvite {
         let body = s
             .trim()
             .strip_prefix(SERVER_INVITE_PREFIX)
-            .ok_or_else(|| anyhow!("not a server invitation (expected the vst1. prefix)"))?;
+            .ok_or_else(|| anyhow!("not a server invitation (expected the vsv1. prefix)"))?;
         let json = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(body)
             .map_err(|_| anyhow!("the server invitation is damaged"))?;

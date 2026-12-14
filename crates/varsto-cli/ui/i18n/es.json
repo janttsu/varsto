@@ -1144,6 +1144,9 @@
     ]
   ],
   "strings": {
+  "This device keeps a replica: encrypted only, no key here.": "Este dispositivo guarda una réplica: solo cifrada, sin clave aquí.",
+  "Approved": "Aprobada",
+  "Remove this replica? Nothing it claimed counts any more.": "¿Quitar esta réplica? Nada de lo que declaró cuenta ya.",
   "Unverified name": "Nombre sin verificar",
   "Do not keep": "No conservar",
   "Contacts": "Contactos",

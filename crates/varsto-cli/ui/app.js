@@ -1699,6 +1699,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       setTimeout(function () { if (window.varstoFolders) { window.varstoFolders.update(s); } }, 0);
       renderLedger(s.ledger_health);
       renderStoragesDown(s.storages_down || []);
+      refreshReplicas();
       renderFolderSafety(s);
       $("who").textContent = s.device_name + " · vault " + s.vault_id.slice(0, 8) + " · " + s.ledger_batches + (s.ledger_batches === 1 ? " ledger batch" : " ledger batches");
       var tb = $("folders").querySelector("tbody"); tb.innerHTML = "";
@@ -4537,6 +4538,42 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
 
   $("pairstop").onclick = function () { api("POST", "/api/pair/stop", {}).then(function () { if (pairTimer) { clearInterval(pairTimer); pairTimer = null; } $("pairbox").classList.add("hidden"); pairButtons(false); }).catch(function (e) { alertBox(e.message); }); };
   $("join").onsubmit = function (ev) { ev.preventDefault(); busy(true); api("POST", "/api/join", formData(ev.target)).then(function () { ev.target.reset(); log("joined the vault; attach folders under Files"); nav("files"); return refreshState(); }).catch(function (e) { alertBox(e.message); }).then(function () { busy(false); }); };
+  // Replicas (F-045): this device's own keyless replica, and the vault's
+  // replicas for the owner to approve or remove.
+  function refreshReplicas() {
+    api("GET", "/api/replica/local").then(function (r) {
+      var box = $("replicalocal");
+      box.classList.toggle("hidden", !r.present);
+      if (!r.present) { return; }
+      box.textContent = "";
+      box.appendChild(el("strong", null, "This device keeps a replica: encrypted only, no key here."));
+      var sum = r.summary || {};
+      var line = (sum.storage || "") + (r.last_round_utc ? " · " + new Date(r.last_round_utc * 1000).toLocaleString() : "");
+      if (r.last_report) { line += " · " + r.last_report.chunks_verified + " / " + r.last_report.objects_copied; }
+      if (line) { var sp = el("div", "muted small", line); sp.setAttribute("data-no-i18n", ""); box.appendChild(sp); }
+      if (r.last_error) { box.appendChild(el("div", "muted small", r.last_error)); }
+    }).catch(function () {});
+    api("GET", "/api/replicas").then(function (l) {
+      var ul = $("replicalist"); ul.innerHTML = "";
+      function row(r, pending) {
+        var li = el("li");
+        var name = el("span", null, r.name + " · " + r.id.slice(0, 16)); name.setAttribute("data-no-i18n", "");
+        li.appendChild(name); li.appendChild(document.createTextNode(" "));
+        li.appendChild(pill(pending ? "grey" : "accent", pending ? "Waiting for approval" : "Approved"));
+        if (pending) {
+          var ok = el("button", "secondary small", "Approve");
+          ok.onclick = function () { confirmBox("Approve this replica only when its id is the one it printed: " + r.id).then(function (yes) { if (yes) { api("POST", "/api/replicas/approve", { id: r.id }).then(refreshReplicas).catch(function (e) { alertBox(e.message); }); } }); };
+          li.appendChild(ok);
+        }
+        var rm = el("button", "secondary small", "Remove");
+        rm.onclick = function () { confirmBox("Remove this replica? Nothing it claimed counts any more.", { danger: true }).then(function (yes) { if (yes) { api("POST", "/api/replicas/remove", { id: r.id }).then(refreshReplicas).catch(function (e) { alertBox(e.message); }); } }); };
+        li.appendChild(rm);
+        ul.appendChild(li);
+      }
+      (l.approved || []).forEach(function (r) { row(r, false); });
+      (l.pending || []).forEach(function (r) { row(r, true); });
+    }).catch(function () {});
+  }
   $("replicatoken").onclick = function () { api("GET", "/api/replica/token").then(function (r) { $("replicaout").textContent = "Replica token (give to the device that will hold your encrypted copies without being able to open them): " + r.token; $("replicaout").classList.remove("hidden"); }).catch(function (e) { alertBox(e.message); }); };
   $("sharerequest").onclick = function () {
     var nm = $("acceptshare").querySelector("input[name=name]");

@@ -1,5 +1,8 @@
 {
  "strings": {
+  "This device keeps a replica: encrypted only, no key here.": "Tällä laitteella on replika: vain salattuna, ei avainta täällä.",
+  "Approved": "Hyväksytty",
+  "Remove this replica? Nothing it claimed counts any more.": "Poistetaanko tämä replika? Mikään sen ilmoittama ei enää lasketa.",
   "Unverified name": "Vahvistamaton nimi",
   "Do not keep": "Älä säilytä",
   "Contacts": "Yhteystiedot",

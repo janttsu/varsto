@@ -112,7 +112,7 @@ fn setup(w: &World) -> (Engine, Engine, Engine) {
     let token = a
         .server_invite("docs-shared", "server", "server", true)
         .unwrap();
-    assert!(token.starts_with("vst1."));
+    assert!(token.starts_with("vsv1."));
     let (s, joined) = Engine::server_join(
         &w.p("s-home"),
         PASS,

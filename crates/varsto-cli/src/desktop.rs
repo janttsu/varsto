@@ -969,6 +969,7 @@ pub(crate) fn engine_free(method: &Method, path: &str) -> bool {
                 | "/api/device/conditions"
                 | "/api/service/busy"
                 | "/api/service/counters"
+                | "/api/replica/local"
         ),
         Method::Post => matches!(
             path,
@@ -1884,6 +1885,12 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
             wakeups::wake_lock(ms);
         }
         return Ok(request.respond(json_response(200, &service_busy(fixed)))?);
+    }
+    if method == Method::Get && path == "/api/replica/local" {
+        // This device directory's own replica (F-045): no key, no engine,
+        // also while the vault is locked.
+        let shown = crate::replica_service::shown(&fixed.home);
+        return Ok(request.respond(json_response(200, &serde_json::to_value(shown)?))?);
     }
     if method == Method::Get && path == "/api/service/counters" {
         // Read from atomics: no engine, no state lock, nothing woken.
@@ -3594,6 +3601,21 @@ fn api_unlocked(
         ) => f3_api::route(engine, service, m, path, query, input),
         (Method::Get, "/api/replica/token") => {
             Ok(json!({"token": engine.replica_token()?.encode()}))
+        }
+        // The vault's replicas (owner): approved, waiting, removed.
+        (Method::Get, "/api/replicas") => {
+            if engine.is_member() {
+                return Ok(json!({"approved": [], "pending": [], "removed": [], "member": true}));
+            }
+            Ok(serde_json::to_value(engine.replica_list()?)?)
+        }
+        (Method::Post, "/api/replicas/approve") => {
+            let who = input["id"].as_str().ok_or_else(|| anyhow!("give the replica's id"))?;
+            Ok(serde_json::to_value(engine.replica_approve(who)?)?)
+        }
+        (Method::Post, "/api/replicas/remove") => {
+            let who = input["id"].as_str().ok_or_else(|| anyhow!("give the replica's id"))?;
+            Ok(serde_json::to_value(engine.replica_remove(who)?)?)
         }
         // Organization (section 27). Nothing here exists for a vault without one.
         (Method::Get, "/api/org") => Ok(match engine.org_summary() {

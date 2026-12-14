@@ -1180,6 +1180,8 @@ impl ServiceState {
     }
     pub fn record_sync(&mut self, reports: &[(PullReport, PushReport)]) {
         self.last_sync_utc = Some(varsto_core::util::now_utc());
+        // The replica copies what this sync put on its source.
+        crate::replica_service::wake();
         self.syncs += 1;
         // Blocks held by the device's conditions; the upkeep adds its own.
         self.waiting = Waiting {
@@ -2754,6 +2756,9 @@ pub fn run(opts: Options) -> Result<()> {
     crate::import_jobs::spawn_driver(state.clone(), activity_stop.clone());
     // Letters to other users: delivery and pickup on the rendezvous cycle.
     crate::letters_service::spawn_worker(state.clone(), opts.home.clone(), activity_stop.clone());
+    // The replica of this device directory, if it holds one (no key, no
+    // engine lock; also while the vault is locked).
+    crate::replica_service::spawn_worker(opts.home.clone(), activity_stop.clone());
 
     // File watcher: sends a signal on any change under an attached folder.
     let (tx, rx) = mpsc::channel::<PathBuf>();

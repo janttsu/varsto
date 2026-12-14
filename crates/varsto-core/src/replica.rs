@@ -13,11 +13,17 @@
 //! - At `init` the replica makes its own signing key (K6) and leaves an
 //!   enrolment request on its source and target storages
 //!   (`vault/replicas/<replica id>.enc`: its name and the public part of
-//!   K6, sealed under the replica key). A full device of the vault that
-//!   reads it writes the `replica` record (kind 23) that names the replica
-//!   and its K6 ([`ReplicaBody`]); from then on the replica's batches count,
-//!   within the replica scope (whole-pack claims and verifications with a
-//!   zero folder).
+//!   K6, sealed under the replica key). Full devices only collect requests:
+//!   the owner approves one (`varsto replica approve`), and that device
+//!   writes the `replica` record (kind 23) that names the replica and its K6
+//!   ([`ReplicaBody`]); from then on the replica's batches count, within the
+//!   replica scope (whole-pack claims and verifications with a zero folder,
+//!   on `replica:<its id>` only). A token that carries the replica's signing
+//!   key (`varsto server invite --replica`) was enrolled by the device that
+//!   made it. A removal (`removed` in any full device's record) wins.
+//! - A replica's own check is never independent, and its copy never lets
+//!   the last real copy go until a device of the vault read it back
+//!   (`storages3::safe_block_copies`).
 //! - A round ([`crate::storages3::replicate`]) copies packs whole, checks
 //!   each against its id and reads it back from the target, and copies
 //!   every other object (records, ledger batches) as it is, never opened.
