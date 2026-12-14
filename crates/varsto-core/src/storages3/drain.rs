@@ -89,6 +89,11 @@ pub struct DrainItem {
     pub objects: Vec<ObjectBin>,
     /// Why the copies that stay do not hold even with `copy_to`.
     pub shortfall: Option<String>,
+    /// The copies elsewhere this plan counted on to let the pack go (not
+    /// those of `copy_to`, which the run writes and reads back): the run
+    /// checks each right before the drop and keeps the pack when one does
+    /// not answer ([`super::confirm`]).
+    pub relies_on: Vec<super::confirm::Relied>,
 }
 
 /// A drain worked out from the ledger and the maps.
@@ -330,6 +335,7 @@ pub fn drain_plan(
             needed_blocks: 0,
             objects: Vec::new(),
             shortfall: None,
+            relies_on: Vec::new(),
         };
         let need = folder.and_then(|f| needs.get(&f));
         let name = need.map(|n| n.name.as_str()).unwrap_or("the vault");
@@ -360,6 +366,11 @@ pub fn drain_plan(
                     .filter(|(s, _)| s != storage)
                     .cloned()
                     .collect();
+                // Every copy counted here is checked before the drop.
+                for (s, _) in &after {
+                    item.relies_on
+                        .push(super::confirm::block_on(view, table, &m.object, s));
+                }
                 // Not listed by local state. That state can be older than
                 // the map: omitting the block is not a reason to drop the
                 // pack unless another readable copy is already known.
@@ -387,6 +398,12 @@ pub fn drain_plan(
                 for s in &seen {
                     if s != storage && !names.contains(s) {
                         names.push(s.clone());
+                        // Its members are not known: the whole pack is
+                        // read back there before this copy goes.
+                        item.relies_on.push(super::confirm::Relied::Pack {
+                            storage: s.clone(),
+                            pack,
+                        });
                     }
                 }
             }
@@ -466,6 +483,12 @@ pub fn drain_plan(
         // so may a pack this run copies first (that copy is read back).
         if state_behind && why.is_none() && item.copy_to.is_empty() {
             let (seen, replica) = pack_copies_seen(view, &pack, storage, me);
+            for s in seen.iter().filter(|s| *s != storage) {
+                item.relies_on.push(super::confirm::Relied::Pack {
+                    storage: s.clone(),
+                    pack,
+                });
+            }
             if !unexplained_may_drop(!seen.is_empty(), replica) {
                 why = Some(format!(
                     "local state of {name} is behind the block map: a pack is not deleted until this device has caught up, or a copy it has seen (or a confirmed replica) holds it"
@@ -473,6 +496,11 @@ pub fn drain_plan(
             }
         }
         item.shortfall = why;
+        // The pack copied there is read back by the run itself.
+        let copy_to = item.copy_to.clone();
+        item.relies_on
+            .retain(|r| !copy_to.iter().any(|t| t == r.storage()));
+        item.relies_on.dedup();
         match &item.shortfall {
             Some(w) => {
                 plan.packs_blocked += 1;

@@ -53,6 +53,7 @@ mod access_sync;
 mod backups;
 mod block_cache;
 mod changes_ops;
+mod copy_checks;
 mod data_moves;
 mod device_check;
 mod devinfo;
@@ -7204,13 +7205,17 @@ impl Engine {
             .filter(|s| !s.is_carrier())
             .map(|s| s.name().to_string())
             .collect();
+        // Each block is checked on a storage right now (present and long
+        // enough; read back where the storage is untrusted): the ledger
+        // alone is not enough, a storage can lose packs behind Varsto's back.
+        let mut checker = copy_checks::Checker::default();
         for c in &file.chunks {
-            let ok = self
-                .safe_block_copies3(&view, &rec.folder_id, &c.object)
-                .iter()
-                .any(|k| durable.contains(k) || crate::ledger3::scope::is_replica_storage(k));
-            if !ok {
-                bail!("{path} is not fully stored elsewhere yet; sync first");
+            if let Err(why) =
+                self.check_any_copy(&mut checker, &view, &rec.folder_id, &c.object, &|k| {
+                    durable.contains(k)
+                })
+            {
+                bail!("{}", free_refusal(path, &why));
             }
         }
         let disk = self.disk_of(&root, &state, path);
@@ -9624,6 +9629,16 @@ pub fn ensure_no_vault(home: &Path) -> Result<()> {
     bail!(
         "this device already holds {what} ({}). To start over here, run `varsto reset --yes` first: it removes this device's keys and settings; files in folders stay, and the vault's other devices and storages are not touched",
         home.display()
+    )
+}
+
+/// Why a file stays on this device, and what helps.
+pub(crate) fn free_refusal(path: &str, why: &str) -> String {
+    format!(
+        "{path} stays on this device: a block of it has no copy that checks out on a storage now ({why}). \
+         The copy here may be the only one. If a storage is away, reconnect it and try again; if a \
+         storage lost data, run `varsto repair`: it finds what is missing and writes it again from \
+         this file; if the file is new, run `varsto sync` first"
     )
 }
 

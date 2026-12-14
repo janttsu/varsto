@@ -1777,3 +1777,186 @@ fn another_devices_name_for_a_storage_becomes_this_devices_name() {
     let same = localize(env.view.clone(), &BTreeMap::new());
     assert_eq!(same, env.view);
 }
+
+// ---- copies checked before a removal ------------------------------------------
+
+/// Put `p` on `storage` as this device's upload (map, bytes, claim).
+fn publish_on(env: &mut Env, p: &TestPack, storage: &str) {
+    let seq = env.publish_map(ME, &[p.written(&[storage])], Vec::new());
+    let store = env.stores[storage].clone();
+    env.write(&*store, p);
+    env.claim(ME, storage, p, seq);
+}
+
+#[test]
+fn a_drain_keeps_a_pack_whose_other_copy_vanished_behind_its_back() {
+    let mut env = Env::new();
+    let nas = env.store("nas");
+    let server = env.store("server");
+    let p = env.publish_pack(&[1000, 1000], &["nas", "server"]);
+    let tables: HashMap<FolderBin, &MapTable> = [(FOLDER, &env.table)].into();
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &tables,
+        &needs(&[], None),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    assert_eq!(plan.packs_to_drop, 1, "{plan:?}");
+    assert!(plan.items[0]
+        .relies_on
+        .iter()
+        .all(|r| r.storage() == "server"));
+    assert!(!plan.items[0].relies_on.is_empty());
+    let src = Endpoint {
+        name: "nas",
+        storage: &*nas,
+        cold: false,
+        pool: None,
+    };
+    let dsts = [Endpoint {
+        name: "server",
+        storage: &*server,
+        cold: false,
+        pool: None,
+    }];
+    let key = pack_key(&hex_id(&p.id));
+    // The server lost the pack; the ledger still says it holds it.
+    server.delete(&key).unwrap();
+    let run = run_drain(&env.view, &plan, &src, &dsts, &MoveOptions::default());
+    assert!(run.dropped.is_empty(), "{:?}", run.report);
+    assert!(run.events.is_empty());
+    let why = &run.report.unavailable[0].1;
+    assert!(why.contains("not on server"), "{why}");
+    // Cut short: still kept.
+    server.put_if_absent(&key, &p.bytes[..100]).unwrap();
+    let run = run_drain(&env.view, &plan, &src, &dsts, &MoveOptions::default());
+    assert!(run.dropped.is_empty());
+    assert!(
+        run.report.unavailable[0].1.contains("shorter"),
+        "{:?}",
+        run.report
+    );
+    // Same length but other bytes: a length check passes, a hash check
+    // (an untrusted storage) does not.
+    server.delete(&key).unwrap();
+    let mut bad = p.bytes.clone();
+    let m = &p.members[0].1;
+    bad[m.offset as usize + 3] ^= 0xff;
+    let m = &p.members[1].1;
+    bad[m.offset as usize + 3] ^= 0xff;
+    server.put_if_absent(&key, &bad).unwrap();
+    let hashed = MoveOptions {
+        check: Check::Hash,
+        ..Default::default()
+    };
+    let run = run_drain(&env.view, &plan, &src, &dsts, &hashed);
+    assert!(run.dropped.is_empty());
+    assert!(
+        run.report.unavailable[0].1.contains("does not match"),
+        "{:?}",
+        run.report
+    );
+    // The copy is back whole: the drop goes ahead.
+    server.delete(&key).unwrap();
+    server.put_if_absent(&key, &p.bytes).unwrap();
+    let run = run_drain(&env.view, &plan, &src, &dsts, &hashed);
+    assert_eq!(run.dropped, vec![p.id], "{:?}", run.report);
+    // Without the storage to check, nothing is dropped.
+    let run = run_drain(&env.view, &plan, &src, &[], &MoveOptions::default());
+    assert!(run.dropped.is_empty());
+    assert!(run.report.unavailable[0].1.contains("cannot be checked"));
+}
+
+#[test]
+fn a_move_checks_blocks_the_destination_holds_in_other_packs() {
+    let mut env = Env::new();
+    let hot = env.store("hot");
+    let other = env.store("other");
+    let a = vec![1u8; 3000];
+    let b = vec![2u8; 4000];
+    let p1 = env.pack_of(vec![a.clone(), b]);
+    let p2 = env.pack_of(vec![a]);
+    publish_on(&mut env, &p1, "hot");
+    publish_on(&mut env, &p2, "other");
+    let obj = p2.object(0);
+    let plan = plan_move(&env.view, &env.table, &FOLDER, "hot", "other", &|o| {
+        *o == obj
+    })
+    .unwrap();
+    assert_eq!(plan.actions.len(), 1);
+    match &plan.actions[0] {
+        PackAction::Rebuild {
+            moving, elsewhere, ..
+        } => {
+            assert!(moving.is_empty());
+            assert_eq!(elsewhere.len(), 1);
+        }
+        a => panic!("{a:?}"),
+    }
+    let from = Endpoint {
+        name: "hot",
+        storage: &*hot,
+        cold: false,
+        pool: None,
+    };
+    let to = Endpoint {
+        name: "other",
+        storage: &*other,
+        cold: false,
+        pool: None,
+    };
+    other.delete(&pack_key(&hex_id(&p2.id))).unwrap();
+    let run = run_move(&plan, &from, &to, &MoveOptions::default());
+    assert!(run.dropped.is_empty(), "{:?}", run.report);
+    assert!(run.new_packs.is_empty());
+    assert!(run.report.unavailable[0].1.contains("not on other"));
+    env.write(&*other, &p2);
+    let run = run_move(&plan, &from, &to, &MoveOptions::default());
+    assert_eq!(run.dropped, vec![p1.id], "{:?}", run.report);
+}
+
+#[test]
+fn a_whole_pack_whose_blocks_the_destination_holds_elsewhere_waits_for_them_to_check_out() {
+    let mut env = Env::new();
+    let hot = env.store("hot");
+    let other = env.store("other");
+    let x = vec![5u8; 3000];
+    let y = vec![6u8; 2000];
+    let p1 = env.pack_of(vec![x.clone()]);
+    let p2 = env.pack_of(vec![x, y]);
+    publish_on(&mut env, &p1, "hot");
+    publish_on(&mut env, &p2, "other");
+    let plan = plan_move(&env.view, &env.table, &FOLDER, "hot", "other", &|_| true).unwrap();
+    assert_eq!(plan.actions.len(), 1);
+    assert!(matches!(
+        &plan.actions[0],
+        PackAction::Whole {
+            copy: false,
+            on_destination: false,
+            ..
+        }
+    ));
+    let from = Endpoint {
+        name: "hot",
+        storage: &*hot,
+        cold: false,
+        pool: None,
+    };
+    let to = Endpoint {
+        name: "other",
+        storage: &*other,
+        cold: false,
+        pool: None,
+    };
+    other.delete(&pack_key(&hex_id(&p2.id))).unwrap();
+    let run = run_move(&plan, &from, &to, &MoveOptions::default());
+    assert!(run.dropped.is_empty(), "{:?}", run.report);
+    assert!(run.report.unavailable[0].1.contains("not on other"));
+    env.write(&*other, &p2);
+    let run = run_move(&plan, &from, &to, &MoveOptions::default());
+    assert_eq!(run.dropped, vec![p1.id], "{:?}", run.report);
+}

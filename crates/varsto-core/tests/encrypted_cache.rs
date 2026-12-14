@@ -238,7 +238,7 @@ fn free_refuses_blocks_without_a_storage_copy() {
     let before = objects(&tmp.path().join("home/block-cache"));
     assert!(!before.is_empty());
     let err = c.free_file("notes", "draft.bin").unwrap_err();
-    assert!(err.to_string().contains("not fully stored"), "{err}");
+    assert!(err.to_string().contains("stays on this device"), "{err}");
     assert_eq!(c.free_folder("notes").unwrap(), (0, 1));
     let _ = c.sync(None);
     assert_eq!(objects(&tmp.path().join("home/block-cache")), before);

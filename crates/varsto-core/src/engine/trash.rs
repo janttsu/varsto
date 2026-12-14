@@ -1164,7 +1164,10 @@ impl Engine {
                     cold: ts_spec.is_cold(),
                     pool: None,
                 },
-                &crate::storages3::moves::MoveOptions::default(),
+                &crate::storages3::moves::MoveOptions {
+                    check: self.copy_check(&ts_name),
+                    ..Default::default()
+                },
             );
             failed += (run.report.corrupt.len() + run.report.unavailable.len()) as u64;
             if run.events.is_empty() && run.new_packs.is_empty() {

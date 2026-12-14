@@ -21,6 +21,8 @@
 //!   counting works on pack copies, and a disk group rule counts the places
 //!   that hold a pack.
 //! - [`moves`]: data moves and staged moves at pack granularity.
+//! - [`confirm`]: checking the copies a removal relies on right before it
+//!   removes anything (present, long enough, or read back and hashed).
 //! - [`drain`]: draining or removing a storage, and quota usage, in packs.
 //! - [`carriers`]: transferrer targeting and emptying from the `held`
 //!   flags of manifests (`manifest3::HeldIndex`, or any callback).
@@ -44,6 +46,7 @@
 
 pub mod aliases;
 pub mod carriers;
+pub mod confirm;
 pub mod copies;
 pub mod drain;
 pub mod moves;
@@ -58,6 +61,7 @@ pub use carriers::{
     carrier_delivered, carrier_destinations, carrier_destinations_held, carrier_targets,
     carrier_wants, delivered_packs, drop_events, ObjectHolders,
 };
+pub use confirm::{block_on, confirm, Check, Relied};
 pub use copies::{
     block_copies, block_copy_details, block_facts, file_copies, file_facts, object_bin,
     safe_block_copies, BlockCopy, BlockFacts, CopyEnv, DiskCopy, FileCopies, FileFacts, Standing,

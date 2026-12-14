@@ -814,6 +814,7 @@ impl Engine {
                     on_destination,
                     members: all,
                     missing,
+                    elsewhere,
                 } if vetoed.is_empty() => crate::storages3::PackAction::Whole {
                     pack,
                     class,
@@ -821,11 +822,13 @@ impl Engine {
                     on_destination,
                     members: all,
                     missing,
+                    elsewhere,
                 },
                 crate::storages3::PackAction::Whole {
                     pack,
                     class,
                     missing,
+                    elsewhere,
                     ..
                 } => crate::storages3::PackAction::Rebuild {
                     pack,
@@ -835,12 +838,14 @@ impl Engine {
                         .filter(|m| !vetoed.iter().any(|v| v.object == m.object))
                         .collect(),
                     staying: vetoed.clone(),
+                    elsewhere: not_vetoed(elsewhere, &vetoed),
                 },
                 crate::storages3::PackAction::Rebuild {
                     pack,
                     class,
                     moving,
                     mut staying,
+                    elsewhere,
                 } => {
                     let moving: Vec<_> = moving
                         .into_iter()
@@ -852,6 +857,7 @@ impl Engine {
                         class,
                         moving,
                         staying,
+                        elsewhere: not_vetoed(elsewhere, &vetoed),
                     }
                 }
             };
@@ -1212,6 +1218,7 @@ impl Engine {
             confirm_cold_read: req.confirm_cold_read,
             max_packs: 0,
             split_on_no_room: ex.staged,
+            check: self.copy_check(to_spec.name()),
         };
         let task = crate::activity::start(
             crate::activity::DATA_MOVE,
@@ -1277,6 +1284,8 @@ impl Engine {
                     pack: &pack_source,
                     member: &member_source,
                     read_source,
+                    // A move checks the destination itself (`opts.check`).
+                    confirm: crate::storages3::Sources::source_only().confirm,
                 };
                 let src_ep = crate::storages3::Endpoint {
                     name: from_spec.name(),
@@ -1617,4 +1626,20 @@ impl Engine {
             confirm_cold_read: false,
         })
     }
+}
+
+/// The relied-on copies of blocks that are not kept on the source.
+fn not_vetoed(
+    elsewhere: Vec<crate::storages3::Relied>,
+    vetoed: &[crate::storages3::PackMember],
+) -> Vec<crate::storages3::Relied> {
+    elsewhere
+        .into_iter()
+        .filter(|r| match r {
+            crate::storages3::Relied::Block { object, .. } => {
+                !vetoed.iter().any(|v| v.object == *object)
+            }
+            crate::storages3::Relied::Pack { .. } => true,
+        })
+        .collect()
 }

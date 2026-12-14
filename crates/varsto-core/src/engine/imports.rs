@@ -2499,6 +2499,7 @@ impl Engine {
             policy: rec.effective_policy(),
             storages: self.open_storages(false)?,
             read_back: HashSet::new(),
+            checker: Default::default(),
             now: util::now_utc(),
         })
     }
@@ -2528,6 +2529,32 @@ impl Engine {
             if holders.is_empty() {
                 return Some("not on a storage yet (only on devices or a transferrer)".into());
             }
+            // Copies are checked on their storages now (present and long
+            // enough; read back where untrusted). One that does not check
+            // out stops the removal; one on a storage this device does not
+            // have cannot be checked and is left out of what the policy
+            // below counts.
+            let mut checked: Vec<String> = Vec::new();
+            if let (Some(t), Ok(o)) = (&ck.table, crate::storages3::object_bin(&c.object)) {
+                for h in &holders {
+                    if !self.config.storages.iter().any(|s| s.name() == h) {
+                        continue;
+                    }
+                    let r = {
+                        let t = t.read().unwrap_or_else(|e| e.into_inner());
+                        crate::storages3::block_on(&ck.view, &*t, &o, h)
+                    };
+                    if let Err(why) = self.check_copy(&mut ck.checker, &r) {
+                        return Some(format!(
+                            "a copy on {h} does not check out now ({why}); `varsto repair` writes it again"
+                        ));
+                    }
+                    checked.push(h.clone());
+                }
+            }
+            if checked.is_empty() {
+                return Some("no copy on a storage of this device checks out now".into());
+            }
             if !ck.read_back.contains(&c.object) {
                 let key = chunk_storage_key(&c.object);
                 let ok = ck
@@ -2546,7 +2573,13 @@ impl Engine {
             }
             if let Some(t) = &ck.table {
                 let t = t.read().unwrap_or_else(|e| e.into_inner());
-                facts.push(self.chunk_facts(&mut ck.pctx, &ck.view, &t, &c.object));
+                let mut f = self.chunk_facts(&mut ck.pctx, &ck.view, &t, &c.object);
+                f.copies.retain(|(name, ..)| {
+                    checked
+                        .iter()
+                        .any(|h| name == h || name.starts_with(&format!("{h}:")))
+                });
+                facts.push(f);
             }
         }
         let p = ck.policy.as_ref()?;
@@ -2585,6 +2618,8 @@ pub(super) struct StoredCheck {
     storages: OpenStorages,
     /// Blocks read back intact during this check.
     read_back: HashSet<ObjectName>,
+    /// Storages opened to check the copies the policy counts.
+    checker: super::copy_checks::Checker,
     now: i64,
 }
 

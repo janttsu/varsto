@@ -1312,6 +1312,10 @@ impl Engine {
             ..Default::default()
         };
         let read_source = !spec.is_cold() || confirm_cold_read;
+        // The copies elsewhere each pack's plan counts on are checked right
+        // before its drop (present and long enough, read back where the
+        // storage is untrusted); a pack whose copies do not check out stays.
+        let checker = std::cell::RefCell::new(super::copy_checks::Checker::default());
         for group in plan.items.chunks(DRAIN_GROUP) {
             let view = self.view3()?;
             let sub = crate::storages3::DrainPlan {
@@ -1343,10 +1347,14 @@ impl Engine {
                     }
                     None
                 };
+                let confirm = |r: &crate::storages3::Relied| -> std::result::Result<(), String> {
+                    self.check_copy(&mut checker.borrow_mut(), r)
+                };
                 let sources = crate::storages3::Sources {
                     pack: &pack_source,
                     member: &|_| None,
                     read_source,
+                    confirm: &confirm,
                 };
                 let src = crate::storages3::Endpoint {
                     name: &name,
