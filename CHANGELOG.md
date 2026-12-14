@@ -26,6 +26,7 @@ spec still names them because sections were written as the work was done.
 - The service's device check, run up to once a minute between syncs, read every membership record from each storage every time, which on an idle device added up to gigabytes a day. It now lists the record names and reads only when a storage shows a new one (or one it did not give before), and once an hour; the peer records are read only when their names change ([spec section 73](docs/spec/alpha-0-format.md)). A storage that replaces the bytes of a record under its old name is now noticed at the next sync or hourly read instead of at the next check. Sync rounds read the records as before.
 - The device check now waits on the same device conditions as a sync (a camera's Wi-Fi, a hot phone, roaming, the data saver); it consulted none before.
 - The debug line about a record that is not kept locally says what is wrong with it.
+- First sync in the interface: "busy" answers are no longer written to Activity or name internal requests; a page opened during a long sync shows the status from when it started instead of blank counts; the visualization says it is busy instead of locked; a folder being scanned or uploaded no longer reads as empty; a policy is not shown green before anything is stored; uploads show the time left; the setup forms suggest the computer's name as the device name.
 
 ### Changed
 

@@ -7,7 +7,7 @@
   "use strict";
   var DENSITY_KEY = "varsto-density", OPEN_KEY = "varsto-folders-open", SORT_KEY = "varsto-folders-sort";
   var NS = "http://www.w3.org/2000/svg";
-  var status = null;
+  var status = null, working = {}; // folder name -> the running task (app.js)
 
   function store(k, v) { try { if (v === undefined) { return localStorage.getItem(k); } localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } return null; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text !== undefined) { e.textContent = text; } return e; }
@@ -55,6 +55,8 @@
     var p = f && f.protection;
     if (!p) { return null; }
     if (p.state === "partial") { return { label: "Partly protected: " + whole(p.pct) + " %", short: whole(p.pct) + " %", cls: "partial" }; }
+    var w = working[f.name];
+    if (p.state === "empty" && w) { return { label: w.kind === "upload" ? "First upload running" : w.kind === "download" ? "Fetching files\u2026" : "Looking for files", short: "\u2026", cls: "empty" }; }
     return STATES[p.state] || STATES.empty;
   }
   function svg(parts, w) {
@@ -87,6 +89,12 @@
 
   // The details, shown on hover or focus (and inline in the folder header).
   var POLICY = { ok: "Policy met", at_risk: "Policy at risk", violated: "Policy not met", unknown: "Policy not checked" };
+  // Never "met" while nothing is stored outside the devices yet.
+  function policyText(f) {
+    var p = f.protection, w = working[f.name], running = !!w && w.kind !== "download";
+    if (p.policy_state === "ok" && ((p.total_bytes > 0 && !p.external_bytes) || (!p.total_bytes && (running || f.bytes > 0)))) { return running ? "Not protected yet: first upload running" : "Not protected yet"; }
+    return POLICY[p.policy_state] || POLICY.unknown;
+  }
   function classRow(name, c) {
     var r = el("div", "prot-row"); r.appendChild(el("span", "prot-k", name));
     var v = el("span", "prot-v"); v.appendChild(document.createTextNode(whole(c.pct) + " %"));
@@ -108,7 +116,7 @@
         if (p.missing_bytes > 0) { var m = el("div", "prot-row prot-warn"); m.appendChild(el("span", "prot-k", "Not on any device either")); m.appendChild(el("span", "prot-v", fmtBytes(p.missing_bytes))); box.appendChild(m); }
       }
     }
-    var pr = el("div", "prot-row"); pr.appendChild(el("span", "prot-k", p.policy_state ? POLICY[p.policy_state] || POLICY.unknown : "No policy")); box.appendChild(pr);
+    var pr = el("div", "prot-row"); pr.appendChild(el("span", "prot-k", p.policy_state ? policyText(f) : "No policy")); box.appendChild(pr);
     box.appendChild(el("div", "prot-note", "Shares of the folder's bytes, from the ledger. Verified: another device has read the copy back."));
     return box;
   }
@@ -250,7 +258,11 @@
     addDensityToggle();
     renderOverview(); decorate(); renderHead();
   }
-  window.varstoFolders = { update: update, density: density };
+  function work(map) {
+    working = map;
+    if (status) { renderOverview(); decorate(); renderHead(); }
+  }
+  window.varstoFolders = { update: update, work: work, density: density };
 
   function init() {
     addDensityToggle();
