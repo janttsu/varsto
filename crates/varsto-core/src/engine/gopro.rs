@@ -2557,7 +2557,7 @@ impl Engine {
                     return true;
                 };
                 let t = t.read().unwrap_or_else(|e| e.into_inner());
-                crate::storages3::block_copies(&view, &*t, &o)
+                crate::storages3::safe_block_copies(&view, &*t, &o)
                     .into_iter()
                     .all(|n| carriers.contains(&n))
             })

@@ -9339,7 +9339,17 @@ pub fn reset_device(home: &Path) -> Result<Vec<String>> {
             removed.push(name.to_string());
         }
     }
-    for dir in ["state", "ledger", "trash", BLOCK_CACHE_DIR, EXPORT_DIR] {
+    // A replica's state (its signing key among it) goes too: its copy
+    // directory stays, and a later `server join` or `replica init` starts
+    // again.
+    for dir in [
+        "state",
+        "ledger",
+        "trash",
+        BLOCK_CACHE_DIR,
+        EXPORT_DIR,
+        crate::replica::REPLICA_DIR,
+    ] {
         let p = home.join(dir);
         if p.exists() {
             fs::remove_dir_all(&p).with_context(|| format!("remove {}", p.display()))?;

@@ -1163,6 +1163,66 @@ fn settle_needs_every_writer_in_any_order() {
 /// A replica copy counts as confirmed only once a device of the vault read
 /// it back itself (F-045): the replica's own verification does not do it.
 #[test]
+fn a_member_cannot_cancel_or_stand_in_for_a_copy_of_the_vault() {
+    let owner = [1; 16];
+    let member = [2; 16];
+    // Pack 1 of the member's folder 2: the owner stored it on "cloud"
+    // (relaying the member's change); pack 2 the owner stored and dropped.
+    let owner_b = batch(
+        owner,
+        1,
+        1,
+        &[
+            stored("cloud", 1, 2, 5),
+            stored("cloud", 2, 2, 5),
+            dropped("cloud", 2),
+        ],
+    );
+    let member_b = batch(
+        member,
+        1,
+        9,
+        &[
+            // Hostile: claims pack 1 on "cloud" too, then drops it there,
+            // which would make the owner's copy look gone.
+            stored("cloud", 1, 2, 1),
+            dropped("cloud", 1),
+            // Re-claims the pack the owner dropped, and checks it.
+            stored("cloud", 2, 2, 1),
+            verified("cloud", 1),
+            // Its own pack on its own storage name: a copy for sync.
+            stored("server", 3, 2, 1),
+        ],
+    );
+    let mut v = LedgerView::default();
+    v.apply_scoped(&owner_b, &EventScope::Full);
+    v.apply_scoped(&member_b, &EventScope::Member(fid(2)));
+    let v = v.finish([]);
+    // The member's drop of the owner's place is refused.
+    assert!(v.is_held(&pid(1), "cloud"));
+    assert!(!v.dropped_from(&pid(1), "cloud"));
+    let c1 = &v.copies(&pid(1))[0];
+    assert!(c1.by_full);
+    // A member's check is not an independent verification.
+    assert!(!c1.independently_verified);
+    // Live again through the member's claim alone: a copy for sync, not
+    // one that lets another copy go.
+    let c2 = v.copies(&pid(2));
+    assert_eq!(c2.len(), 1);
+    assert!(!c2[0].by_full);
+    let c3 = v.copies(&pid(3));
+    assert_eq!(c3[0].storage, "server");
+    assert!(!c3[0].by_full);
+    assert!(v.members_seen.contains(&member) && !v.members_seen.contains(&owner));
+    // The same in any order and through a merge of the finished view.
+    let mut w = LedgerView::default();
+    w.apply_scoped(&member_b, &EventScope::Member(fid(2)));
+    w.apply_scoped(&owner_b, &EventScope::Full);
+    let w = w.finish([]);
+    assert_eq!(v.canonical(), w.canonical());
+}
+
+#[test]
 fn a_replica_copy_is_confirmed_only_by_a_device_of_the_vault() {
     let owner = [1; 16];
     let replica = [3; 16];

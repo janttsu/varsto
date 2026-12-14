@@ -5430,7 +5430,7 @@ fn run(cli: &Cli) -> Result<()> {
                         String::new()
                     })?;
                 } else {
-                    eprintln!("server invitation for {} through storage {} (a secret: give it to the server once, over a channel you trust; it carries the key of {} and nothing else). On the server:", show(folder), show(storage), show(folder));
+                    eprintln!("server invitation for {} through storage {} (a secret: give it to the server once, over a channel you trust; it carries the key of {}{} and no other folder key). Keep {} placed on another storage too: never let the server hold a folder's only copy. On the server:", show(folder), show(storage), show(folder), if *replica { " and a keyless replica's signing key" } else { "" }, show(folder));
                     eprintln!("  varsto server join --token-file <file with the token> --store <the directory {} is> --folder-dir <where {} goes>{}", show(storage), show(folder), if *replica { " --replica-target <a second directory>" } else { "" });
                     println!("{token}");
                 }

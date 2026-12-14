@@ -212,7 +212,8 @@ pub fn replica_stream(device: Id16) -> StreamRef {
 /// `<home>/replica/` (`replica.json`, `ledger/`, `clock.json`,
 /// `claimed.json`, `replica.lock`). Kept apart from the device's own
 /// ledger and clock: one home can be a member of a shared folder and a
-/// replica at once, and `varsto reset` leaves the replica alone.
+/// replica at once. `varsto reset` removes this directory with the rest
+/// of the device's keys (the copy directory stays).
 pub const REPLICA_DIR: &str = "replica";
 
 /// Where the replica of device directory `home` keeps its state.

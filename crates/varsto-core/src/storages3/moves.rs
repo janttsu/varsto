@@ -164,10 +164,11 @@ pub fn plan_move(
         plan.blocks += inside.len() as u64;
         plan.bytes += inside.iter().map(|m| u64::from(m.place.len)).sum::<u64>();
         // Members in scope the destination lacks (no live place in a pack
-        // it holds).
+        // it holds that a device of the vault stands behind: a member's or
+        // replica's claim alone does not let the source go, F-045).
         let missing: Vec<PackMember> = inside
             .iter()
-            .filter(|m| !view.block_copies(&m.object, table).contains(to))
+            .filter(|m| !super::copies::safe_block_copies(view, table, &m.object).contains(to))
             .map(|m| **m)
             .collect();
         if outside.is_empty() {

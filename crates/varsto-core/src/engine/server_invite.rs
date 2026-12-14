@@ -126,16 +126,28 @@ impl Engine {
             bail!("{storage} cannot carry a shared folder: it must be a hot storage that keeps records");
         }
         let (signing_hex, kem_hex, code) = ShareRequest::fresh_keys(name);
-        let added = self.share_add(folder, &code, None, ShareRole::Editor)?;
+        // The replica first: a failure there leaves no editor behind; a
+        // failed share takes the replica out again (its key was never
+        // given to anyone).
         let replica = if replica {
             let signer = crypto::SigningKey::generate();
-            self.replica_enrol(&format!("{name} replica"), &signer.public())?;
+            let id = self.replica_enrol(&format!("{name} replica"), &signer.public())?;
             let mut t = replica::token_for(self.root_key(), &self.vault.vault_id);
             t.signing_hex = Some(hex::encode(signer.to_bytes()));
-            Some(t.encode())
+            Some((id, t.encode()))
         } else {
             None
         };
+        let added = match self.share_add(folder, &code, None, ShareRole::Editor) {
+            Ok(a) => a,
+            Err(e) => {
+                if let Some((id, _)) = &replica {
+                    let _ = self.replica_remove(&hex::encode(id));
+                }
+                return Err(e);
+            }
+        };
+        let replica = replica.map(|(_, t)| t);
         Ok(ServerInvite {
             vault_id: self.vault.vault_id.to_string(),
             folder: added.folder,

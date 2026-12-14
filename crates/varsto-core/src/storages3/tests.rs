@@ -1491,6 +1491,89 @@ fn a_drain_does_not_drop_the_last_real_copy_on_a_replica_claim_alone() {
 }
 
 #[test]
+fn a_members_claim_alone_never_lets_a_real_copy_go() {
+    let mut env = Env::new();
+    env.store("nas");
+    env.store("server");
+    let p = env.publish_pack(&[1000, 1000], &["nas"]);
+    // A member of the folder claims and checks the pack on a storage name
+    // of its own, and tries to drop the owner's copy on "nas".
+    env.batch(
+        OTHER,
+        vec![
+            Event::PackStored(PackStored {
+                storage: "server".into(),
+                pack: p.id,
+                class: p.class,
+                folder: FOLDER,
+                map_seq: 0,
+            }),
+            Event::PackVerified(PackOn {
+                storage: "server".into(),
+                pack: p.id,
+            }),
+            Event::PackStored(PackStored {
+                storage: "nas".into(),
+                pack: p.id,
+                class: p.class,
+                folder: FOLDER,
+                map_seq: 0,
+            }),
+            Event::PackDropped(PackOn {
+                storage: "nas".into(),
+                pack: p.id,
+            }),
+        ],
+        &EventScope::Member(FOLDER),
+    );
+    let view = env.view.finish([]);
+    // The owner's copy stands; the member's place is a copy for sync.
+    assert!(view.is_held(&p.id, "nas") && !view.dropped_from(&p.id, "nas"));
+    assert!(view.is_held(&p.id, "server"));
+    // Free, moves, imports: only "nas" stands in for a copy that goes.
+    assert_eq!(
+        super::safe_block_copies(&view, &env.table, &p.object(0)),
+        ["nas".to_string()].into()
+    );
+    let tables: HashMap<FolderBin, &MapTable> = [(FOLDER, &env.table)].into();
+    // Drain: blocked, explained or not.
+    let plan = drain_plan(
+        &view,
+        "nas",
+        &tables,
+        &needs(&[], None),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    assert_eq!((plan.packs_to_drop, plan.packs_blocked), (0, 1), "{plan:?}");
+    let none: HashMap<FolderBin, &MapTable> = HashMap::new();
+    let plan = drain_plan(&view, "nas", &none, &HashMap::new(), &place_name, &[], &ME).unwrap();
+    assert_eq!((plan.packs_to_drop, plan.packs_blocked), (0, 1), "{plan:?}");
+    // A move to the member's storage copies (and reads back) first.
+    let plan = plan_move(&view, &env.table, &FOLDER, "nas", "server", &|_| true).unwrap();
+    assert!(
+        matches!(
+            &plan.actions[0],
+            PackAction::Whole {
+                on_destination: true,
+                ..
+            } | PackAction::Whole { copy: true, .. }
+        ),
+        "{plan:?}"
+    );
+    // Once this device read the member's copy back itself, it counts.
+    drop(tables);
+    env.verify(ME, "server", &p);
+    let view = env.view.finish([]);
+    assert_eq!(
+        super::safe_block_copies(&view, &env.table, &p.object(0)),
+        ["nas".to_string(), "server".to_string()].into()
+    );
+}
+
+#[test]
 fn quota_usage_counts_pack_classes_held() {
     let mut env = Env::new();
     for s in ["nas", "s3"] {
