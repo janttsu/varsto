@@ -47,6 +47,9 @@ varsto_core::redacted_debug!(ServiceFile { pid, port, started_utc, version ; tok
 /// Runtime state of the service, shared with the API.
 #[derive(Default)]
 pub struct ServiceState {
+    /// The API's kept answers, so that a job can keep a status before it
+    /// starts (`desktop::prime_status`).
+    pub(crate) reads: Option<std::sync::Arc<std::sync::Mutex<crate::readcache::ReadCache>>>,
     /// Storage format 3: folder requests already announced to the page
     /// (`folder.request`), as `<folder>/<device>/<words>`.
     pub seen_requests: std::collections::BTreeSet<String>,

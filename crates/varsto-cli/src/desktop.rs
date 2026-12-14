@@ -217,7 +217,7 @@ struct UploadBusy(String);
 
 impl std::fmt::Display for UploadBusy {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Varsto is busy ({}); try again in a moment", self.0)
+        f.write_str("Varsto is busy; try again in a moment")
     }
 }
 
@@ -441,6 +441,10 @@ fn checkin(state: &Shared, mut work: State) {
             log::info!("vault locked (asked for while {} ran)", b.why);
         }
     }
+    // Given to the stand-in while the job had the service's state.
+    if st.service.reads.is_none() {
+        st.service.reads = stand_in.reads;
+    }
     if st.engine.is_none() {
         st.engine = engine;
     } else {
@@ -476,7 +480,42 @@ fn try_checkout_for<'a>(state: &'a Shared, why: &str, service: bool) -> Option<W
     }
     let held = take_out(&mut st, why);
     drop(st);
-    Some(Work::new(state, held, service))
+    let mut work = Work::new(state, held, service);
+    if service || crate::readcache::RUNS.contains(&format!("/api/{why}").as_str()) {
+        prime_status(&mut work);
+    }
+    Some(work)
+}
+
+/// Before a long job (a sync, a check) starts: when no `/api/status` answer
+/// is kept, keep one, so that a page opened while the job runs has something
+/// to show (marked stale) instead of "busy". Without the state lock, and
+/// only after a change emptied the cache.
+fn prime_status(work: &mut State) {
+    let Some(reads) = work.service.reads.clone() else {
+        return;
+    };
+    if work.engine.is_none() {
+        return;
+    }
+    let generation = {
+        let mut c = reads.lock().unwrap_or_else(|e| e.into_inner());
+        if c.get("/api/status", std::time::Instant::now()).is_some() {
+            return;
+        }
+        c.generation()
+    };
+    match api(work, Method::Get, "/api/status", "", &json!({})) {
+        Ok(v) => {
+            reads.lock().unwrap_or_else(|e| e.into_inner()).store(
+                "/api/status",
+                generation,
+                Arc::new(v.to_string()),
+                std::time::Instant::now(),
+            );
+        }
+        Err(e) => log::debug!("status not kept before the job: {e:#}"),
+    }
 }
 
 /// What has the engine out now, if anything.
@@ -715,7 +754,7 @@ pub fn service_summary(st: &State) -> Value {
 
 /// The vault is open: the engine is here, or a job has it out (and no lock
 /// came meanwhile).
-fn unlocked_now(st: &State) -> bool {
+pub(crate) fn unlocked_now(st: &State) -> bool {
     st.engine.is_some() || st.busy.as_ref().is_some_and(|b| b.unlocked && !b.lock)
 }
 
@@ -779,7 +818,8 @@ fn busy_now(st: &State) -> Option<String> {
 /// "Busy, try again" for a request that needed the engine.
 fn busy_answer(why: &str) -> Value {
     json!({
-        "error": format!("Varsto is busy ({why}); try again in a moment"),
+        // What runs stays out of the message people read; it is in `busy`.
+        "error": "Varsto is busy; try again in a moment",
         "busy": why,
     })
 }
@@ -817,16 +857,18 @@ const IO_THREADS: usize = 8;
 /// start, so they are copied here once.
 pub fn serve_arc(server: Arc<Server>, state: Shared) {
     let fixed = {
-        let st = state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut st = state.lock().unwrap_or_else(|e| e.into_inner());
+        let reads = Arc::new(Mutex::new(crate::readcache::ReadCache::with_disk(
+            st.home.join("state").join("readcache"),
+        )));
+        st.service.reads = Some(reads.clone());
         Fixed {
             bound: st.bound.clone(),
             home: st.home.clone(),
             token: st.token.clone(),
             traffic: st.traffic.clone(),
             state: state.clone(),
-            reads: Arc::new(Mutex::new(crate::readcache::ReadCache::with_disk(
-                st.home.join("state").join("readcache"),
-            ))),
+            reads,
         }
     };
     let (tx, rx) = std::sync::mpsc::channel::<Request>();
@@ -1649,11 +1691,8 @@ fn handle(fixed: &Fixed, mut request: Request) -> Result<()> {
         // taken out of the state meanwhile (it may fetch from a storage).
         let (folder, file) = (query_param(&query, "folder"), query_param(&query, "path"));
         let result = match checkout_within(state, "download", ENGINE_WAIT) {
-            Err(why) => {
-                return Ok(request.respond(api_plain(
-                    503,
-                    &format!("Varsto is busy ({why}); try again in a moment"),
-                ))?)
+            Err(_) => {
+                return Ok(request.respond(api_plain(503, "Varsto is busy; try again in a moment"))?)
             }
             Ok(mut work) => match (&mut work.engine, folder, file) {
                 (Some(e), Some(f), Some(p)) => Some(e.read_file(&f, &p).map(|b| (b, p))),
@@ -2360,7 +2399,7 @@ fn pair_join(state: &Shared, input: &Value) -> Result<Value> {
     // With no job holding the engine: a job handing it back would put its
     // own (none) over the new one.
     let mut st = lock_idle_within(state, ENGINE_WAIT)
-        .map_err(|why| anyhow!("Varsto is busy ({why}); try again in a moment"))?;
+        .map_err(|_| anyhow!("Varsto is busy; try again in a moment"))?;
     let (e, notes) = Engine::join_paired(&st.home, &name, &passphrase, &bundle, keys)?;
     st.engine = Some(e);
     st.service.request_sync();
@@ -2841,6 +2880,10 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
         (Method::Get, "/api/state") => Ok(json!({
             "home": st.home.display().to_string(),
             "has_vault": has_vault,
+            // Prefills the setup forms (not on phones, whose name is "localhost").
+            "device_name_default": (!has_vault && !mobile())
+                .then(crate::device_name::default_device_name)
+                .filter(|n| n != "this-device" && n != "localhost"),
             // A job (a sync) may have the engine out of the state meanwhile.
             "unlocked": unlocked_now(st),
             "busy": busy_now(st),
@@ -6212,6 +6255,42 @@ mod tests {
         assert!(kept.exists());
         let _ = raw(port, "POST", "/api/folder/settings", &h, "{}");
         assert!(!kept.exists(), "a change empties the kept answers");
+    }
+
+    /// Nothing was ever asked for and nothing is on disk: the job keeps a
+    /// status before it starts, so the page is not blank meanwhile.
+    #[test]
+    fn a_job_keeps_a_status_before_it_starts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("v");
+        let (e, _) = Engine::init(&home, "dev", "correct horse battery staple").unwrap();
+        let (server, bound) = bind(0).unwrap();
+        let token = random_hex();
+        let state: Shared = Arc::new(Mutex::new(State {
+            home,
+            engine: Some(e),
+            token: token.clone(),
+            bound: bound.clone(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        }));
+        let server = Arc::new(server);
+        let served = state.clone();
+        std::thread::spawn(move || serve_arc(server, served));
+        let port: u16 = bound.rsplit(':').next().unwrap().parse().unwrap();
+        let h = [("X-Varsto-Token", token.as_str())];
+        // Answered only once the server is set up.
+        assert_eq!(raw(port, "GET", "/api/alive", &h, "").0, 200);
+        let w = checkout(&state, "sync");
+        let (st, head, body) = raw(port, "GET", "/api/status", &h, "");
+        drop(w);
+        assert_eq!(st, 200, "{body}");
+        assert!(head.contains("x-varsto-stale"), "{head}");
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["device_name"], "dev", "{v}");
     }
 
     /// The phone's camera upload while a sync round (or an upkeep step) has

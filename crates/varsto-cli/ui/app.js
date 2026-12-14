@@ -93,6 +93,8 @@
   // how it went (failed, finished or under way); at most 200 rows are kept.
   function log(msg) {
     msg = String(msg);
+    // "Busy, try again" is normal while a sync runs, not something that happened.
+    if (/Varsto is busy/.test(msg)) { return; }
     // The same message again (a poll failing while the service restarts):
     // one line with a count and the latest time.
     var top = logEl.firstChild;
@@ -192,7 +194,7 @@
     var n = $("connnote"); if (!n) { return; }
     n.classList.toggle("hidden", kind === "ok");
     n.dataset.kind = kind;
-    n.textContent = kind === "down" ? "Reconnecting to the Varsto service\u2026" : kind === "busy" ? "The service is busy: showing what it last reported" : "";
+    n.textContent = kind === "down" ? "Reconnecting to the Varsto service\u2026" : kind === "busy" ? "The service is busy: showing what it last reported" : kind === "wait" ? "Varsto is working: this page fills in when the current step is done" : "";
   }
   // The engine's "holds no key" error names a command line; the page says it
   // plainly and alertBox offers Request access (see offerAccess).
@@ -213,7 +215,7 @@
         return r.text().then(function (t) {
           var j = null; try { j = t ? JSON.parse(t) : {}; } catch (x) { j = null; }
           // 503 with "busy": a sync has the engine and nothing was kept for this address.
-          connState(stale || (r.status === 503 && j && j.busy) ? "busy" : "ok");
+          connState(stale ? "busy" : r.status === 503 && j && j.busy ? "wait" : "ok");
           if (!r.ok) { var err = new Error(noKeyMessage((j && j.error) || ("The Varsto service answered " + r.status + " to " + what))); err.body = j; throw err; }
           if (j === null) { throw new Error("The Varsto service sent an unreadable answer to " + what); }
           // The answer as sent: a list or summary that did not change is
@@ -567,6 +569,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         removalShown = true;
         alertBox("This device was removed from the vault by " + st.removal.by_name + " on " + fmtDate(st.removal.issued_utc) + (st.removal.wipe ? ". As ordered, its keys, sync state and folder contents were deleted." : ". It no longer syncs; reset it under Settings to start over."), "Device removed");
       }
+      if (st.device_name_default) { document.querySelectorAll("#setup input[name=name]").forEach(function (i) { if (!i.value) { i.value = st.device_name_default; } }); }
       if (!st.has_vault) { show("setup"); showPreHelp(true); takeLink(); return; }
       // A vault of an older records format (0.0.1-alpha.16 and .17): no
       // unlock form, the message and a way to start over instead.
@@ -745,7 +748,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var pol = x.policy || {}; var per = pol.min_per_place || {}; var r = reports[x.folder];
       var tr = el("tr"); tr.dataset.folder = x.folder;
       tr.appendChild(el("td", "policy-folder", x.folder));
-      var stc = el("td", "policy-state"); stc.appendChild(r ? pill(stateClass(r.state), stateLabel(r.state)) : pill("grey", x.policy ? "Unchecked" : "No policy"));
+      var stc = el("td", "policy-state"); stc.appendChild(r ? pill(policyView(r).cls, policyView(r).label) : pill("grey", x.policy ? "Unchecked" : "No policy"));
       stc.appendChild(el("div", "muted small", x.text || "No rule set."));
       (r ? r.reasons.concat(r.warnings) : []).forEach(function (w) { stc.appendChild(el("div", "small", w)); });
       tr.appendChild(stc);
@@ -1455,6 +1458,45 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   function stateLabel(state) { return state === "ok" ? "OK" : state === "at_risk" ? "At risk" : state === "violated" ? "Violated" : "Unknown"; }
   function stateClass(state) { return state === "ok" ? "ok" : state === "at_risk" ? "risk" : state === "violated" ? "bad" : "grey"; }
+  // What a policy report shows. A report can be "ok" while nothing is stored
+  // yet (new data has a grace period, and a folder being scanned has no
+  // blocks): that is never shown green.
+  function policyView(r) {
+    var f = folderByName(r.folder), p = f && f.protection, w = folderWork[r.folder];
+    var running = !!w && w.kind !== "download";
+    var noCopy = !!(p && p.total_bytes > 0 && !p.external_bytes);
+    if (r.state === "ok" && (noCopy || (!r.chunks && (running || !!(f && f.bytes > 0))))) {
+      return { label: running ? "Not protected yet: first upload running" : "Not protected yet", cls: "risk" };
+    }
+    return { label: stateLabel(r.state), cls: stateClass(r.state) };
+  }
+  // The pills only, when what runs changes (the rest of the rows stays).
+  function repaintPolicyPills() {
+    var reports = {}; ((lastPolicy && lastPolicy.reports) || []).forEach(function (r) { reports[r.folder] = r; });
+    function paint(box, name) {
+      var r = reports[name], old = box && box.querySelector(".pill");
+      if (r && old) { var v = policyView(r); old.replaceWith(pill(v.cls, v.label)); }
+    }
+    document.querySelectorAll("[data-policy-for]").forEach(function (c) { paint(c, c.dataset.policyFor); });
+    document.querySelectorAll("[data-policy-row]").forEach(function (c) { paint(c, c.dataset.policyRow); });
+    document.querySelectorAll("#policygrid tbody tr").forEach(function (c) { paint(c.querySelector(".policy-state"), c.dataset.folder); });
+  }
+  // This device's running tasks by the folder they name: an empty list, the
+  // safety badge and the policy pill say what is happening meanwhile.
+  var folderWork = {}, folderWorkKey = "";
+  function noteFolderWork(tasks) {
+    var rank = { upload: 3, download: 2, sync_scan: 1 }, next = {};
+    (tasks || []).forEach(function (t) { if (t.subject && rank[t.kind] && (!next[t.subject] || rank[t.kind] > rank[next[t.subject].kind])) { next[t.subject] = t; } });
+    var current = $("filesfolder").value, ended = !!folderWork[current] && !next[current];
+    folderWork = next;
+    var key = JSON.stringify(Object.keys(next).sort().map(function (n) { return [n, next[n].kind]; }));
+    paintFilesEmpty();
+    if (ended && currentPage === "files") { loadFiles(); }
+    if (key === folderWorkKey) { return; }
+    folderWorkKey = key;
+    if (window.varstoFolders) { window.varstoFolders.work(next); }
+    repaintPolicyPills();
+  }
   function folderByName(name) { if (!lastStatus) { return null; } for (var i = 0; i < lastStatus.folders.length; i++) { if (lastStatus.folders[i].name === name) { return lastStatus.folders[i]; } } return null; }
 
   // The ledger banner: shown only when something is wrong with this
@@ -1660,7 +1702,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // files is a first fetch in progress, not an empty folder that is done.
   var syncLive = false;
   function fetchingFolder(f) {
-    return !!(f && f.path && !f.files && (syncLive || connKind === "busy"));
+    return !!(f && f.path && !f.files && (syncLive || connKind === "busy" || connKind === "wait"));
   }
   // The service answered "busy" (a sync has the engine) and nothing is on the
   // page yet: a placeholder instead of the empty states ("No folders yet"),
@@ -1681,7 +1723,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       if (!statusAgain) { statusAgain = statusIn.then(function () { var bg = !statusAgainLoud; statusAgain = null; statusAgainLoud = false; return refreshStatus(null, bg); }); }
       return statusAgain;
     }
-    var p = drawStatus(api("GET", "/api/status"), !!background).catch(function (e) { if (statusFailed(e)) { return; } throw e; });
+    var p = drawStatus(api("GET", "/api/status"), !!background).catch(function (e) { if (statusFailed(e) || isBusyError(e)) { return; } throw e; });
     statusIn = p;
     var clear = function () { if (statusIn === p) { statusIn = null; } };
     p.then(clear, clear);
@@ -1823,7 +1865,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         renderPolicyGrid(p);
         var lines = [];
         (p.reports || []).forEach(function (r) {
-          var label = stateLabel(r.state); var cls = stateClass(r.state);
+          var shown = policyView(r), label = shown.label, cls = shown.cls;
           var cell = document.querySelector('[data-policy-for="' + r.folder + '"]');
           if (cell) { var old = cell.querySelector(".pill"); if (old) { old.replaceWith(pill(cls, label)); } }
           var row = document.querySelector('[data-policy-row="' + r.folder + '"]');
@@ -1889,7 +1931,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       return api("GET", "/api/service").then(function (sv) { renderService(sv); return api("GET", "/api/ledger"); }).then(function (l) {
         $("ledger").textContent = l.map(function (e) { return e.device.slice(0, 8) + " #" + e.seq + " lamport " + e.lamport + " events " + e.events; }).join("\n") || "(empty)";
       });
-    }).catch(function (e) { log("error: " + e.message); });
+    }).catch(function (e) { if (isBusyError(e)) { throw e; } log("error: " + e.message); });
   }
 
   // Phone: the Files tab opens with one card per folder of the vault.
@@ -4235,13 +4277,33 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       // A sync has the engine and nothing is kept of this list yet: say so
       // (not "This folder is empty") and ask again.
       if (isBusyError(e) && !(filesShown.folder === folder && filesShown.rows)) {
-        var empty = $("files-empty");
-        empty.querySelector(".empty-title").textContent = "Varsto is busy";
-        empty.querySelector(".muted").textContent = "Varsto is busy fetching changes; the list appears in a moment.";
-        empty.classList.remove("hidden");
+        filesEmpty = { folder: folder, has: false, filtered: false, busy: true };
+        paintFilesEmpty();
         setTimeout(function () { if ($("filesfolder").value === folder && currentPage === "files") { loadFiles(); } }, 3000);
       }
     });
+  }
+  // The text in place of an empty list: what is happening to the folder when a
+  // task names it, never "empty" while it is being scanned or uploaded.
+  var filesEmpty = null;
+  function paintFilesEmpty() {
+    var x = filesEmpty; if (!x || $("filesfolder").value !== x.folder) { return; }
+    var empty = $("files-empty"), title = empty.querySelector(".empty-title"), sub = empty.querySelector(".muted");
+    var t = !x.has && !x.filtered ? folderWork[x.folder] : null;
+    if (t) {
+      title.textContent = ""; title.appendChild(actSentence(t));
+      var meta = [], known = t.percent !== null && t.percent !== undefined;
+      if (known) { meta.push(t.percent + " %", actCount(t, t.done) + " / " + actCount(t, t.total)); } else if (t.done > 0) { meta.push(actCount(t, t.done)); }
+      if (t.eta_utc) { meta.push(actLeft(t.eta_utc)); }
+      sub.textContent = ""; sub.appendChild(actRaw(meta.join(" \u00b7 ")));
+    } else if (x.busy) {
+      title.textContent = "Varsto is busy";
+      sub.textContent = "Varsto is busy fetching changes; the list appears in a moment.";
+    } else {
+      title.textContent = x.has ? "" : x.filtered ? "No files match the filter" : "This folder is empty";
+      sub.textContent = x.has || x.filtered ? "" : "Add files here, or put them in " + x.folder + " on any device; they appear after a sync.";
+    }
+    empty.classList.toggle("hidden", x.has);
   }
   // The filter changed: the rows already here, without asking again.
   function refilterFiles() {
@@ -4264,9 +4326,8 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       var tb = $("files").querySelector("tbody"); tb.innerHTML = "";
       var dirs = (newDirs[folder] || []).filter(function (d) { return !rows.some(function (r) { return r.path.indexOf(d + "/") === 0; }); });
       var empty = $("files-empty");
-      empty.querySelector(".empty-title").textContent = rows.length || dirs.length ? "" : filtered ? "No files match the filter" : "This folder is empty";
-      empty.querySelector(".muted").textContent = rows.length || dirs.length || filtered ? "" : "Add files here, or put them in " + folder + " on any device; they appear after a sync.";
-      empty.classList.toggle("hidden", rows.length > 0 || dirs.length > 0);
+      filesEmpty = { folder: folder, has: rows.length > 0 || dirs.length > 0, filtered: filtered, busy: false };
+      paintFilesEmpty();
       dirs.forEach(function (d) {
         var tr = document.createElement("tr"); tr.className = "dir-row";
         var nameCell = document.createElement("td"); var wrap = el("span", "file-name"); var fi = el("span", "file-icon"); fi.appendChild(icon("folders")); wrap.appendChild(fi); wrap.appendChild(document.createTextNode(d + "/")); nameCell.appendChild(wrap); tr.appendChild(nameCell);
@@ -4897,7 +4958,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     else if (t.done > 0) { meta.push(actCount(t, t.done)); }
     if (t.rate > 0) { meta.push(t.unit === "bytes" ? fmtRate(t.rate) : t.rate + "/s"); }
     var m = actRaw(meta.join(" · "), "act-meta"); head.appendChild(m);
-    if (t.eta_utc) { var e = el("span", "act-meta"); e.setAttribute("data-no-i18n", ""); e.textContent = pull.files ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc)); head.appendChild(e); }
+    if (t.eta_utc) { var e = el("span", "act-meta"); e.setAttribute("data-no-i18n", ""); e.textContent = pull.files || t.kind === "upload" ? actLeft(t.eta_utc) : actTr("ready about {t}").replace("{t}", actTime(t.eta_utc)); head.appendChild(e); }
     if (pull.stall) { var st = el("span", "act-meta act-stalled"); st.setAttribute("data-no-i18n", ""); st.textContent = pull.stall; head.appendChild(st); }
     box.appendChild(head);
     var known = t.percent !== null && t.percent !== undefined;
@@ -4982,6 +5043,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
       .then(function () { tbBusy = false; taskbarSchedule(); });
   }
   function taskbarRender(me) {
+    noteFolderWork(me.tasks);
     var now = Date.now() / 1000;
     var long = (me.tasks || []).filter(function (t) { return now - t.started_utc >= TB_AFTER; });
     long.sort(function (a, b) { return a.started_utc - b.started_utc; });

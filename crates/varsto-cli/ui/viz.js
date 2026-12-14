@@ -67,7 +67,7 @@
 
   // ---------------------------------------------------------------- state
   var skew = 0;                 // server clock minus ours, seconds
-  var snap = null, phase = "loading", lastLive = 0, offline = false, errCount = 0;   // phase: loading | live | stale | error | locked (see nextView)
+  var snap = null, phase = "loading", lastLive = 0, offline = false, errCount = 0;   // phase: loading | live | stale | busy | error | locked (see nextView)
   var active = false, dirty = true, raf = 0, timer = 0, pollTimer = 0, abort = null;
   var mode = "auto";
   try { var m0 = localStorage.getItem("varsto-viz-bg"); if (m0 === "light" || m0 === "black" || m0 === "auto") { mode = m0; } } catch (e) { /* not kept */ }
@@ -116,6 +116,8 @@
     if (ev.ok) {
       var j = ev.j;
       if (!j || !j.unlocked) { return { phase: "locked", snap: null, lastLive: 0, offline: false }; }
+      // Unlocked, but a sync has the engine and there is no picture yet.
+      if (j.busy) { return prev.snap ? { phase: "stale", snap: prev.snap, lastLive: prev.lastLive, offline: false } : { phase: "busy", snap: null, lastLive: 0, offline: false }; }
       if (j.stale) { return { phase: "stale", snap: j, lastLive: prev.lastLive || now, offline: false }; }
       return { phase: "live", snap: j, lastLive: now, offline: false };
     }
@@ -912,15 +914,16 @@
   function updateStatus() {
     var age = ageSeconds(lastLive, Date.now());
     var ageText = age > 0 ? " · " + dur(age) + " " + T("ago") : "";
-    dotEl.dataset.s = phase === "loading" || phase === "locked" ? "wait" : phase;
+    dotEl.dataset.s = phase === "loading" || phase === "locked" || phase === "busy" ? "wait" : phase;
     statusEl.txt.textContent = phase === "live" ? T("Live")
       : phase === "stale" ? T(offline ? "No answer from the service" : "Service busy: showing the last data") + ageText
-      : phase === "error" ? T("No answer from the service") : phase === "locked" ? "" : T("Loading");
+      : phase === "error" ? T("No answer from the service") : phase === "locked" || phase === "busy" ? "" : T("Loading");
     root.classList.toggle("viz-dim", phase === "stale");
     // The note over the board: loading, error with retry, locked, or an honest empty vault.
     var msg = "", retry = false;
     if (phase === "loading") { msg = T("Loading…"); }
     else if (phase === "error") { msg = T("No answer from the service"); retry = true; }
+    else if (phase === "busy") { msg = T("Varsto is working: the picture appears when the current step is done."); }
     else if (phase === "locked") { msg = T("The vault is locked. Unlock it to see the picture."); }
     else if (snap && !hasStorages(snap)) { msg = T("No storage added yet. Add one to see where your data goes."); }
     noteEl.dataset.k = phase === "live" || phase === "stale" ? "empty" : phase;

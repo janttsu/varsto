@@ -96,4 +96,10 @@ assert.strictEqual(R.hasStorages(live), true);
 assert.strictEqual(R.nextView(none, { ok: true, j: { unlocked: true, devices: [{ id: "d1" }], storages: [] } }, 1).phase, "live");
 assert.strictEqual(R.ageSeconds(0, 5000), 0);
 
+// Unlocked but busy with nothing computed yet is not "locked".
+{
+  const start = { phase: "loading", snap: null, lastLive: 0, offline: false };
+  assert.strictEqual(R.nextView(start, { ok: true, j: { unlocked: true, busy: true } }, 1).phase, "busy");
+  assert.strictEqual(R.nextView(start, { ok: true, j: { unlocked: false } }, 1).phase, "locked");
+}
 console.log("viz rules: ok");

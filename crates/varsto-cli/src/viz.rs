@@ -21,18 +21,19 @@ pub const LIGHT_TTL: Duration = Duration::from_secs(3);
 pub struct Cache {
     heavy: Option<(Instant, Arc<Heavy>)>,
     light: Option<(Instant, Arc<Light>)>,
-    unlocked: bool,
+    /// Whether the vault was open when last seen; `None`: not known yet.
+    unlocked: Option<bool>,
 }
 
 static CACHE: Mutex<Cache> = Mutex::new(Cache {
     heavy: None,
     light: None,
-    unlocked: false,
+    unlocked: None,
 });
 
 /// The snapshot for the page now.
 pub fn snapshot(state: &Shared, traffic: &varsto_core::p2p::Traffic) -> Value {
-    let (heavy, light, stale) = engine_parts(state);
+    let (heavy, light, stale, unlocked) = engine_parts(state);
     let peers = varsto_core::activity::global();
     peers.watch();
     let here = varsto_core::activity::local_here();
@@ -47,10 +48,18 @@ pub fn snapshot(state: &Shared, traffic: &varsto_core::p2p::Traffic) -> Value {
     };
     let mut v = viz::compose(heavy.as_deref(), light.as_deref(), &live);
     v["stale"] = json!(stale);
+    // A sync has the engine and nothing was computed before it: busy, which
+    // is not the same as locked.
+    if heavy.is_none() && unlocked != Some(false) {
+        v["unlocked"] = json!(true);
+        v["busy"] = json!(true);
+    }
     v
 }
 
-fn engine_parts(state: &Shared) -> (Option<Arc<Heavy>>, Option<Arc<Light>>, bool) {
+type Parts = (Option<Arc<Heavy>>, Option<Arc<Light>>, bool, Option<bool>);
+
+fn engine_parts(state: &Shared) -> Parts {
     let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let need_heavy = c
         .heavy
@@ -64,10 +73,17 @@ fn engine_parts(state: &Shared) -> (Option<Arc<Heavy>>, Option<Arc<Light>>, bool
     if need_heavy || need_light {
         match state.try_lock() {
             // A job (a sync) has the engine out: as busy as a held lock.
-            Ok(st) if st.busy.is_some() => stale = c.heavy.is_some(),
+            Ok(st) if st.busy.is_some() => {
+                c.unlocked = Some(crate::desktop::unlocked_now(&st));
+                if c.unlocked == Some(false) {
+                    c.heavy = None;
+                    c.light = None;
+                }
+                stale = c.heavy.is_some();
+            }
             Ok(st) => match st.engine.as_ref() {
                 Some(engine) => {
-                    c.unlocked = true;
+                    c.unlocked = Some(true);
                     if need_light {
                         match engine.viz_light() {
                             Ok(l) => c.light = Some((Instant::now(), Arc::new(l))),
@@ -85,7 +101,7 @@ fn engine_parts(state: &Shared) -> (Option<Arc<Heavy>>, Option<Arc<Light>>, bool
                     // Locked or no vault: nothing to show.
                     c.heavy = None;
                     c.light = None;
-                    c.unlocked = false;
+                    c.unlocked = Some(false);
                 }
             },
             Err(_) => stale = c.heavy.is_some(),
@@ -95,6 +111,7 @@ fn engine_parts(state: &Shared) -> (Option<Arc<Heavy>>, Option<Arc<Light>>, bool
         c.heavy.as_ref().map(|(_, h)| h.clone()),
         c.light.as_ref().map(|(_, l)| l.clone()),
         stale,
+        c.unlocked,
     )
 }
 

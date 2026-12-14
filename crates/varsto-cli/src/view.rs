@@ -144,11 +144,8 @@ pub fn respond(
         let mut st =
             match crate::desktop::checkout_within(state, "view", crate::desktop::ENGINE_WAIT) {
                 Ok(w) => w,
-                Err(why) => {
-                    return Ok(request.respond(plain(
-                        503,
-                        &format!("Varsto is busy ({why}); try again in a moment"),
-                    ))?)
+                Err(_) => {
+                    return Ok(request.respond(plain(503, "Varsto is busy; try again in a moment"))?)
                 }
             };
         match st.engine.as_mut() {
