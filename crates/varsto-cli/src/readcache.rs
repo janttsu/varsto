@@ -156,6 +156,27 @@ pub struct ReadCache {
     external: u64,
     /// Where [`DISK_ROUTES`] answers are also kept (emptied with the cache).
     disk: Option<PathBuf>,
+    /// [`status_stamp`] of the device directory when the kept `/api/status`
+    /// answer was computed.
+    pub status_stamp: (String, String),
+}
+
+/// What says whether the device directory changed, in this process or
+/// another: the files that hold the configuration and the devices, and the
+/// write counter (`state/home.gen`).
+pub fn status_stamp(home: &Path) -> (String, String) {
+    let files = ["config.json", "keyring.enc", "devices.json"]
+        .map(|name| {
+            let m = std::fs::metadata(home.join(name)).ok();
+            format!(
+                "{:?}/{:?}",
+                m.as_ref().and_then(|m| m.modified().ok()),
+                m.map(|m| m.len())
+            )
+        })
+        .join(" ");
+    let writes = std::fs::read_to_string(home.join("state").join("home.gen")).unwrap_or_default();
+    (files, writes)
 }
 
 impl ReadCache {
@@ -167,6 +188,11 @@ impl ReadCache {
             disk: Some(dir),
             ..Default::default()
         }
+    }
+
+    /// The device directory (the disk cache is `<home>/state/readcache`).
+    pub fn home(&self) -> Option<PathBuf> {
+        Some(self.disk.as_ref()?.parent()?.parent()?.to_path_buf())
     }
 
     /// The answer of `key` the last run (or this one) left on disk, and its

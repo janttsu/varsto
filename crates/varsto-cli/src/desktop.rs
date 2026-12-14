@@ -255,6 +255,15 @@ static HOLDER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0)
 static HANDOVER_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// See [`HANDOVER_SINCE`].
 const HANDOVER_GRACE: std::time::Duration = std::time::Duration::from_secs(180);
+/// A poll was answered with a kept status that predates a change (or is
+/// old): a sync round stops at its next safe point, so that a new one is
+/// computed ([`refresh_status`]).
+static STATUS_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A kept status this old is computed again when a page asks for it.
+const STATUS_KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(120);
+/// Writes to the device directory alone (a sync writes all the time) renew a
+/// kept status at most this often.
+const STATUS_SETTLE: std::time::Duration = std::time::Duration::from_secs(10);
 /// See [`REQUESTS_WAITING`].
 const HANDOVER_MIN_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -303,16 +312,18 @@ pub fn others_waiting(worked: std::time::Duration) -> bool {
     use std::sync::atomic::Ordering;
     match HOLDING.with(|h| h.get()) {
         Some(true) => {
-            let requests = REQUESTS_WAITING.load(Ordering::SeqCst) > 0;
+            let wanted =
+                REQUESTS_WAITING.load(Ordering::SeqCst) > 0 || STATUS_WANTED.load(Ordering::SeqCst);
             // The service's own look for new devices and peers is due
             // (`set_peer_check_due`): a long round stops too, so that a
             // device that joined or turned up on the LAN during a long
             // upload becomes a peer at once (the service checks between
-            // the round's parts), not when the upload ends.
-            if worked >= SERVICE_SLICE && !requests && peer_check_due() {
+            // the round's parts and so ends what made it due), not when
+            // the upload ends. No request waits: no handover grace.
+            if worked >= SERVICE_SLICE && !wanted && peer_check_due() {
                 return true;
             }
-            let stop = worked >= SERVICE_SLICE && requests;
+            let stop = worked >= SERVICE_SLICE && wanted;
             if stop {
                 let _ = HANDOVER_SINCE.compare_exchange(
                     0,
@@ -511,39 +522,64 @@ fn try_checkout_for<'a>(state: &'a Shared, why: &str, service: bool) -> Option<W
     drop(st);
     let mut work = Work::new(state, held, service);
     if service || crate::readcache::RUNS.contains(&format!("/api/{why}").as_str()) {
-        prime_status(&mut work);
+        refresh_status(&mut work, false);
     }
     Some(work)
 }
 
-/// Before a long job (a sync, a check) starts: when no `/api/status` answer
-/// is kept, keep one, so that a page opened while the job runs has something
-/// to show (marked stale) instead of "busy". Without the state lock, and
-/// only after a change emptied the cache.
-fn prime_status(work: &mut State) {
+/// Keep a current `/api/status` answer, for the reads that come while a job
+/// has the engine: before a long job (only when none is kept, the kept one
+/// predates a change, or a page asked for a newer one) and after each sync
+/// round (`force`). Without the state lock.
+pub(crate) fn refresh_status(work: &mut State, force: bool) {
     let Some(reads) = work.service.reads.clone() else {
         return;
     };
     if work.engine.is_none() {
         return;
     }
-    let generation = {
+    let stamp = crate::readcache::status_stamp(&work.home);
+    let (generation, before) = {
         let mut c = reads.lock().unwrap_or_else(|e| e.into_inner());
-        if c.get("/api/status", std::time::Instant::now()).is_some() {
-            return;
+        let wanted = STATUS_WANTED.swap(false, std::sync::atomic::Ordering::SeqCst);
+        let kept = c.get("/api/status", std::time::Instant::now());
+        if let Some((age, _)) = &kept {
+            let settled = c.status_stamp.1 == stamp.1 || *age < STATUS_SETTLE;
+            if !force && !wanted && c.status_stamp.0 == stamp.0 && settled {
+                return;
+            }
         }
-        c.generation()
+        (c.generation(), kept.map(|(_, body)| body))
     };
     match api(work, Method::Get, "/api/status", "", &json!({})) {
         Ok(v) => {
-            reads.lock().unwrap_or_else(|e| e.into_inner()).store(
-                "/api/status",
-                generation,
-                Arc::new(v.to_string()),
-                std::time::Instant::now(),
-            );
+            let body = Arc::new(v.to_string());
+            let changed = before.is_some_and(|b| b != body);
+            {
+                let mut c = reads.lock().unwrap_or_else(|e| e.into_inner());
+                if !c.store("/api/status", generation, body, std::time::Instant::now()) {
+                    return;
+                }
+                c.status_stamp = stamp;
+            }
+            if changed {
+                // Open pages ask again.
+                varsto_core::events::publish("config.changed", json!({"source": "status"}));
+            }
         }
-        Err(e) => log::debug!("status not kept before the job: {e:#}"),
+        Err(e) => log::debug!("status not kept for the job: {e:#}"),
+    }
+}
+
+/// A kept status is about to be sent: ask the running job for a new one when
+/// this one predates a change or is old.
+fn want_newer_status(reads: &Mutex<crate::readcache::ReadCache>, age: std::time::Duration) {
+    let c = reads.lock().unwrap_or_else(|e| e.into_inner());
+    let changed = c
+        .home()
+        .is_some_and(|h| crate::readcache::status_stamp(&h).0 != c.status_stamp.0);
+    if changed || age >= STATUS_KEPT_FOR {
+        STATUS_WANTED.store(true, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -1216,6 +1252,10 @@ fn serve_read(
     ) {
         Got::Fresh(hold) => {
             let generation = reads.lock().unwrap_or_else(|e| e.into_inner()).generation();
+            let stamp = (path == "/api/status")
+                .then(|| reads.lock().unwrap_or_else(|e| e.into_inner()).home())
+                .flatten()
+                .map(|h| readcache::status_stamp(&h));
             let result = match hold {
                 Hold::Lock(mut st) => api(&mut st, Method::Get, path, query, &json!({})),
                 Hold::Work(mut work) => api(&mut work, Method::Get, path, query, &json!({})),
@@ -1229,6 +1269,9 @@ fn serve_read(
                         body.clone(),
                         std::time::Instant::now(),
                     );
+                    if let Some(stamp) = stamp {
+                        reads.lock().unwrap_or_else(|e| e.into_inner()).status_stamp = stamp;
+                    }
                     request.respond(json_text(200, body.as_str()))?;
                 }
                 Err(e) => {
@@ -1238,6 +1281,9 @@ fn serve_read(
             Ok("fresh")
         }
         Got::Cached(age, body) => {
+            if path == "/api/status" {
+                want_newer_status(reads, age);
+            }
             request.respond(
                 json_text(200, &readcache::mark_stale(&body, age))
                     .with_header(header("X-Varsto-Stale", "1"))
@@ -1250,6 +1296,9 @@ fn serve_read(
             // engine: the folder list the job started with, or what an
             // earlier run left on disk (stale, as any kept answer).
             if let Some((age, body)) = read_while_busy(state, reads, path, &key) {
+                if path == "/api/status" {
+                    want_newer_status(reads, age);
+                }
                 request.respond(
                     json_text(200, &readcache::mark_stale(&body, age))
                         .with_header(header("X-Varsto-Stale", "1"))
@@ -3546,6 +3595,15 @@ fn api_unlocked(
 ) -> Result<Value> {
     match (method, path) {
         (Method::Get, "/api/status") => {
+            // The command line may have added a storage, a folder or a device.
+            match engine.catch_up() {
+                Ok(true) => {
+                    service.folders_changed = true;
+                    service.request_sync();
+                }
+                Ok(false) => {}
+                Err(e) => log::debug!("the device directory was not read again: {e:#}"),
+            }
             let mut v = serde_json::to_value(engine.status()?)?;
             // From this device's copy of the records: no network per poll.
             match engine.f3_missing_escrows() {
@@ -6344,6 +6402,58 @@ mod tests {
         assert_eq!(v["device_name"], "dev", "{v}");
     }
 
+    /// Another process (the command line) adds a storage and a folder: the
+    /// status kept for the next job includes them, not the one from before.
+    #[test]
+    fn the_kept_status_follows_changes_of_another_process() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("v");
+        let pass = "correct horse battery staple";
+        let (e, _) = Engine::init(&home, "dev", pass).unwrap();
+        let (server, bound) = bind(0).unwrap();
+        let token = random_hex();
+        let state: Shared = Arc::new(Mutex::new(State {
+            home: home.clone(),
+            engine: Some(e),
+            token: token.clone(),
+            bound: bound.clone(),
+            traffic: Arc::default(),
+            service: ServiceState::default(),
+            pair: None,
+            link: None,
+            busy: None,
+        }));
+        let server = Arc::new(server);
+        let served = state.clone();
+        std::thread::spawn(move || serve_arc(server, served));
+        let port: u16 = bound.rsplit(':').next().unwrap().parse().unwrap();
+        let h = [("X-Varsto-Token", token.as_str())];
+        assert_eq!(raw(port, "GET", "/api/alive", &h, "").0, 200);
+        let during_a_job = || {
+            let w = checkout(&state, "sync");
+            let (st, head, body) = raw(port, "GET", "/api/status", &h, "");
+            drop(w);
+            assert_eq!(st, 200, "{body}");
+            assert!(head.contains("x-varsto-stale"), "{head}");
+            serde_json::from_str::<Value>(&body).unwrap()
+        };
+        assert_eq!(during_a_job()["storages"].as_array().unwrap().len(), 0);
+        std::fs::create_dir_all(tmp.path().join("box")).unwrap();
+        let mut other = Engine::open(&home, pass).unwrap();
+        other
+            .add_storage(StorageSpec::LocalDir {
+                name: "box".into(),
+                path: tmp.path().join("box"),
+                cold: false,
+                carrier: false,
+                place: String::new(),
+                min_free: None,
+            })
+            .unwrap();
+        let v = during_a_job();
+        assert_eq!(v["storages"].as_array().unwrap().len(), 1, "{v}");
+    }
+
     /// The phone's camera upload while a sync round (or an upkeep step) has
     /// the engine out: answered 503 with `Retry-After` within the short
     /// upload wait, not held for minutes and answered 400; and served when
@@ -6537,7 +6647,12 @@ mod tests {
         }));
         HOLDING.with(|h| h.set(Some(true)));
         let long = SERVICE_SLICE + std::time::Duration::from_secs(1);
-        assert!(!others_waiting(long), "nothing is due");
+        // Requests and status polls of tests beside this one stop it too.
+        let others = || {
+            REQUESTS_WAITING.load(std::sync::atomic::Ordering::SeqCst) > 0
+                || STATUS_WANTED.load(std::sync::atomic::Ordering::SeqCst)
+        };
+        assert_eq!(others_waiting(long), others(), "nothing is due");
         due.store(true, std::sync::atomic::Ordering::SeqCst);
         assert!(
             !others_waiting(std::time::Duration::from_millis(10)),

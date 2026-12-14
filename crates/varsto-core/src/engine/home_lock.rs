@@ -216,6 +216,33 @@ impl Engine {
         out
     }
 
+    /// Before a report of this device: read what another process on it (the
+    /// command line) wrote since this engine last looked, without waiting
+    /// for the lock and without marking the directory written. True when
+    /// the local configuration (storages, folders) turned out different.
+    pub fn catch_up(&mut self) -> Result<bool> {
+        if self.home_held {
+            return Ok(false);
+        }
+        let changed = serde_json::to_string(&Config::load(&self.home)?)?
+            != serde_json::to_string(&self.config)?;
+        let found = read_generation(&self.home);
+        let lock = if found != self.home_generation {
+            HomeLock::take_if_free(&self.home)?
+        } else {
+            None
+        };
+        if lock.is_some() {
+            self.refresh_from_disk()?;
+            self.home_generation = found;
+        } else if changed {
+            self.reload_local_inner()?;
+        }
+        // Pairing writes the device list without taking the lock.
+        self.devices = util::read_json_or_default(&self.home.join("devices.json"))?;
+        Ok(changed)
+    }
+
     /// Read again what another engine may have written: the ledger, the
     /// membership, the block map tables, the pack context, the local
     /// configuration. Events not yet in a batch and the session's recovery
