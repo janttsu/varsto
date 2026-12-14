@@ -72,7 +72,7 @@ mod guide;
 mod health;
 mod help;
 mod history;
-mod home_lock;
+pub(crate) mod home_lock;
 mod import_remote;
 mod imports;
 mod ledger3_ops;
@@ -102,6 +102,7 @@ mod repair;
 mod restic_mirror;
 mod rotation;
 mod scrub;
+mod server_invite;
 mod share_ops;
 mod share_roles;
 mod staged_moves;
@@ -191,6 +192,7 @@ pub use repair::{
 pub use restic_mirror::{CheckOptions, SetupReport};
 pub use rotation::RotationReport;
 pub use scrub::ScrubOptions;
+pub use server_invite::{ServerInvite, ServerJoined, SERVER_INVITE_PREFIX};
 pub use share_ops::{ShareMember, ShareMembers, ShareRevokeReport};
 pub use share_roles::{ShareRoleReport, KEPT_ASIDE_DIR};
 pub use staged_moves::{JobRunLimits, MoveJobRequest, MoveJobRun, SERVICE_RUN_GROUPS};
@@ -1839,6 +1841,9 @@ impl Engine {
         if self.config.storages.iter().any(|s| s.name() == spec.name()) {
             bail!("a storage named {} already exists", spec.name());
         }
+        if crate::ledger3::scope::is_replica_storage(spec.name()) {
+            bail!("storage names starting with \"replica:\" are kept for replicas");
+        }
         if let Some(secret) = secret {
             let reference = match &spec {
                 StorageSpec::S3 { secret_ref, .. } if !secret_ref.is_empty() => secret_ref.clone(),
@@ -2864,6 +2869,9 @@ impl Engine {
     ) -> Result<()> {
         if self.config.storages.iter().any(|s| s.name() == spec.name()) {
             bail!("a storage named {} already exists", spec.name());
+        }
+        if crate::ledger3::scope::is_replica_storage(spec.name()) {
+            bail!("storage names starting with \"replica:\" are kept for replicas");
         }
         if spec.is_cold() && spec.is_carrier() {
             bail!("a storage is either a transferrer or cold storage, not both");
@@ -7176,9 +7184,9 @@ impl Engine {
             .collect();
         for c in &file.chunks {
             let ok = self
-                .block_copies3(&view, &rec.folder_id, &c.object)
+                .safe_block_copies3(&view, &rec.folder_id, &c.object)
                 .iter()
-                .any(|k| durable.contains(k) || k.starts_with("replica:"));
+                .any(|k| durable.contains(k) || crate::ledger3::scope::is_replica_storage(k));
             if !ok {
                 bail!("{path} is not fully stored elsewhere yet; sync first");
             }
@@ -9506,7 +9514,17 @@ pub fn reset_device(home: &Path) -> Result<Vec<String>> {
             removed.push(name.to_string());
         }
     }
-    for dir in ["state", "ledger", "trash", BLOCK_CACHE_DIR, EXPORT_DIR] {
+    // A replica's state (its signing key among it) goes too: its copy
+    // directory stays, and a later `server join` or `replica init` starts
+    // again.
+    for dir in [
+        "state",
+        "ledger",
+        "trash",
+        BLOCK_CACHE_DIR,
+        EXPORT_DIR,
+        crate::replica::REPLICA_DIR,
+    ] {
         let p = home.join(dir);
         if p.exists() {
             fs::remove_dir_all(&p).with_context(|| format!("remove {}", p.display()))?;

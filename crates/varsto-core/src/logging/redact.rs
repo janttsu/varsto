@@ -11,9 +11,10 @@
 //!   run whose bytes hash to a registered key, without keeping a copy of the
 //!   key itself here;
 //! - token shapes: `vmk_…` (MCP keys), `vst1.…`/`vst2.…` (sealed share
-//!   tokens), `vot1.…` (organisation approvals), and dotted hex tokens that
+//!   tokens), `vot1.…` (organisation approvals), `vsv1.…` (server
+//!   invitations), and dotted hex tokens that
 //!   carry a 32-byte key (`<vault>.<folder>.<key>.<name>` share tokens,
-//!   `<vault>.<key>` replica tokens);
+//!   `<vault>.<key>[.<signing key>]` replica tokens);
 //! - `name=value` / `name: value` assignments whose name says secret
 //!   (passphrase, password, secret, token, mnemonic, bearer);
 //! - runs of 12 or more BIP-39 words (recovery words and shares).
@@ -199,7 +200,7 @@ pub fn scrub(line: &str) -> Cow<'_, str> {
             }
         }
     }
-    for prefix in ["vmk_", "vst1.", "vst2.", "vot1."] {
+    for prefix in ["vmk_", "vst1.", "vst2.", "vot1.", "vsv1."] {
         if out.contains(prefix) {
             out = Cow::Owned(cut_prefixed(&out, prefix));
         }
@@ -616,11 +617,12 @@ mod tests {
     #[test]
     fn token_shapes_are_cut() {
         let s =
-            scrub("accepted vst2.AbC-123_x.yz and vst1.qqq vmk_0123456789abcdef and vot1.aa.bb");
+            scrub("accepted vst2.AbC-123_x.yz and vst1.qqq vmk_0123456789abcdef and vot1.aa.bb and vsv1.eyJ2");
         assert!(!s.contains("AbC"), "{s}");
         assert!(!s.contains("qqq"), "{s}");
         assert!(!s.contains("0123456789abcdef"), "{s}");
         assert!(!s.contains("aa.bb"), "{s}");
+        assert!(!s.contains("eyJ2"), "{s}");
         assert!(s.contains("vst2.[redacted]"));
         // Not a token: a word that merely contains the prefix.
         assert_eq!(scrub("xvst2.abc"), "xvst2.abc");

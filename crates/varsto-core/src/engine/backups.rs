@@ -758,7 +758,8 @@ impl Engine {
     }
 
     /// Live files of `state` with a block that no storage holds (a place of
-    /// a pack claimed on a storage that is not a transferrer).
+    /// a pack claimed on a storage that is not a transferrer; a replica's
+    /// claim alone does not count).
     fn incomplete_files(
         &self,
         rec: &FolderRecord,
@@ -778,7 +779,7 @@ impl Engine {
             .filter(|f| !f.deleted)
             .filter(|f| {
                 !f.chunks.iter().all(|c| {
-                    self.block_copies3(&view, &rec.folder_id, &c.object)
+                    self.safe_block_copies3(&view, &rec.folder_id, &c.object)
                         .iter()
                         .any(|s| !carriers.contains(s.as_str()))
                 })

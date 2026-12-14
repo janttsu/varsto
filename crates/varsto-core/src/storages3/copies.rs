@@ -34,14 +34,41 @@ pub fn block_copies(
     view.block_copies(object, map)
 }
 
+/// The storages whose copy of a block may stand in for a copy that is
+/// about to be deleted (drain, move, freeing local files, removing import
+/// sources): live copies a device of the vault claimed or read back after
+/// their newest drop, and a replica's only when a device of the vault read
+/// it back itself. A replica's or a member's own claim and check never let
+/// the last real copy go (F-045); they still count for sync and download.
+pub fn safe_block_copies(
+    view: &LedgerView,
+    map: &impl BlockMapView,
+    object: &ObjectBin,
+) -> BTreeSet<String> {
+    block_copy_details(view, map, object)
+        .into_iter()
+        .filter(|c| {
+            if crate::ledger3::scope::is_replica_storage(&c.storage) {
+                c.independently_verified
+            } else {
+                c.by_full
+            }
+        })
+        .map(|c| c.storage)
+        .collect()
+}
+
 /// One storage's standing for one block.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockCopy {
     pub storage: String,
     /// Some live place of the block is in a pack that a device other than
     /// its claimants read back whole after its newest drop (a replica's own
-    /// check counts).
+    /// check does not count).
     pub independently_verified: bool,
+    /// Some pack on this storage with a live place of the block is one a
+    /// device of the vault claimed or checked (not only members).
+    pub by_full: bool,
     /// Newest verification of such a pack (UTC seconds), 0 without.
     pub verified_utc: i64,
     /// When a pack with a live place of the block was first stored there
@@ -67,10 +94,12 @@ pub fn block_copy_details(
             let e = by_storage.entry(pc.storage.clone()).or_insert(BlockCopy {
                 storage: pc.storage.clone(),
                 independently_verified: false,
+                by_full: false,
                 verified_utc: 0,
                 stored_utc: 0,
                 pack: bp.place.pack,
             });
+            e.by_full |= pc.by_full;
             if pc.independently_verified {
                 e.independently_verified = true;
                 e.verified_utc = e.verified_utc.max(pc.verified_utc);

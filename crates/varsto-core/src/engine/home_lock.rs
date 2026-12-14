@@ -95,6 +95,15 @@ impl ClockLock {
     }
 }
 
+/// Take an exclusive lock on `file`, waiting for it (the replica's
+/// `replica.lock`).
+pub(crate) fn lock_file(file: &std::fs::File) -> Result<()> {
+    if !try_lock(file)? {
+        lock(file)?;
+    }
+    Ok(())
+}
+
 #[cfg(unix)]
 fn try_lock(file: &std::fs::File) -> Result<bool> {
     use std::os::unix::io::AsRawFd;
@@ -216,6 +225,7 @@ impl Engine {
         f3.recovery = self.f3.recovery.take();
         f3.pending = std::mem::take(&mut self.f3.pending);
         f3.replicas = std::mem::take(&mut self.f3.replicas);
+        f3.replica_requests = std::mem::take(&mut self.f3.replica_requests);
         self.f3 = f3;
         self.forget_storages();
         self.pack_caches = Default::default();

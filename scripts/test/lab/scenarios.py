@@ -4502,6 +4502,106 @@ def s_phone_idle():
           f"{total * per_hour:.0f} packets an hour, over the ceiling of {IDLE_CEILING_PER_HOUR}: {detail}")
 
 
+def ensure_rclone(vm):
+    """rclone on the VM's PATH (/usr/local/bin): a copy of the host's (a static Go binary;
+    VARSTO_LAB_RCLONE names another). The lab's networks reach no package mirror."""
+    if run(vm, "rclone version", check_rc=False).returncode == 0:
+        return
+    import os
+    import shutil
+    import subprocess
+    src = pathlib.Path(os.environ.get("VARSTO_LAB_RCLONE") or shutil.which("rclone") or "/usr/bin/rclone")
+    check(src.is_file(), f"no rclone for {vm}: set VARSTO_LAB_RCLONE to a static rclone binary")
+    r = subprocess.run(lab.ssh_cmd(vm, "cat > /tmp/rclone && sudo install -m 755 /tmp/rclone /usr/local/bin/rclone"),
+                       input=src.read_bytes(), capture_output=True)
+    check(r.returncode == 0, f"copying rclone to {vm} failed: {r.stderr[-300:]!r}")
+    check(run(vm, "rclone version", check_rc=False).returncode == 0, f"rclone does not run on {vm} (use a static build)")
+
+
+@scenario("untrusted-server")
+def s_untrusted_server():
+    """F-045, an untrusted server of the owner's. "pub" is that server. The laptop reaches a
+    directory on it over sftp (rclone) as the storage "server"; the server uses the same directory
+    locally. Folder "docs" (the private one, from fresh_pair) is placed on the cloud and the server;
+    folder "shared" is shared with the server in plaintext. One owner command (`server invite
+    --replica`) and one server command (`server join`). Checked: two-way sync of "shared" between the
+    server, the laptop and the desktop (which reaches only the cloud: the laptop carries the
+    changes), no plaintext and no key of "docs" anywhere on the server, the replica round in the
+    server's service while its vault is locked (no storage identity copied), the replica enrolled by
+    the invitation and its removal on the owner's side. That a replica claim is bound to its own name
+    and never lets the last real copy go is tested in the Rust suites (`ledger3`, `storages3`)."""
+    fresh_pair()
+    ensure_rclone("vl-laptop")
+    pub_ip = lab.ip_of("vl-pub")
+    # sftp from the laptop to the server: a key of its own, accepted by the server's account.
+    run("vl-laptop", "test -f ~/.ssh/id_srv || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_srv")
+    pubkey = run("vl-laptop", "cat ~/.ssh/id_srv.pub").stdout.strip()
+    run("vl-pub", f"mkdir -p ~/.ssh ~/srv-store ~/srv-copy && grep -qxF {shlex.quote(pubkey)} ~/.ssh/authorized_keys "
+                  f"|| echo {shlex.quote(pubkey)} >> ~/.ssh/authorized_keys")
+    run("vl-pub", "rm -rf ~/srv-store/* ~/srv-copy/* ~/srv-shared ~/.local/share/varsto", check_rc=False)
+    run("vl-laptop", f"rclone config create srv sftp host={pub_ip} user=varsto key_file=$HOME/.ssh/id_srv "
+                     "shell_type=unix >/dev/null")
+    v("vl-laptop", "storage add-rclone server srv:srv-store --place server", json_out=False)
+    run("vl-laptop", "mkdir -p ~/data/shared && echo shared-v1 > ~/data/shared/plan.txt")
+    run("vl-laptop", "echo PRIVATE-DOCS-LINE > ~/data/docs/diary.txt")
+    folder_add("vl-laptop", "shared", "/home/varsto/data/shared")
+    v("vl-laptop", "sync")
+    approve_folder("vl-laptop", "vl-desktop", "desktop", "shared")
+    v("vl-desktop", "folder attach shared /home/varsto/data/shared", json_out=False)
+    wait_file("vl-desktop", "~/data/shared/plan.txt", "shared-v1")
+
+    # One owner command: the token alone on stdout.
+    tok = run("vl-laptop", f"{ENV} varsto server invite shared --storage server --replica").stdout.strip()
+    check(tok.startswith("vsv1.") and len(tok.splitlines()) == 1, f"server invite printed {tok[:80]!r}")
+    # One server command.
+    # One server command; the token goes in a file (never on the command line).
+    run("vl-pub", f"umask 077 && printf '%s\\n' {shlex.quote(tok)} > ~/invite.txt")
+    j = v("vl-pub", "server join --token-file /home/varsto/invite.txt --store /home/varsto/srv-store "
+                    "--folder-dir /home/varsto/srv-shared --replica-target /home/varsto/srv-copy")
+    run("vl-pub", "rm -f ~/invite.txt")
+    check(j.get("storage") == "server" and str(j.get("replica", "")).startswith("replica:"), f"server join: {j}")
+    check(run("vl-pub", "cat ~/srv-shared/plan.txt").stdout.strip() == "shared-v1", "the server did not get the shared folder")
+    st = v("vl-pub", "status")
+    names = [f.get("name") for f in st.get("folders", [])]
+    check(names == ["shared"], f"the server's folders: {names}")
+
+    # The server's service runs the replica, also locked: start it without the passphrase.
+    run("vl-pub", "pkill -f 'varsto service run' || true", check_rc=False)
+    run("vl-pub", f"VARSTO_NO_INSTALL=1 VARSTO_LOG={shlex.quote(LOG_LEVEL)} nohup varsto service run > ~/srv-service.log 2>&1 &")
+    deadline = time.time() + 90
+    while time.time() < deadline and run("vl-pub", "ls ~/srv-copy/packs 2>/dev/null | head -1", check_rc=False).stdout.strip() == "":
+        time.sleep(3)
+    check(run("vl-pub", "ls ~/srv-copy/packs", check_rc=False).returncode == 0, "the locked service ran no replica round")
+    check(run("vl-pub", "test -e ~/srv-copy/vault/storage-id.json", check_rc=False).returncode != 0,
+          "the replica copied the source's storage identity")
+    run("vl-pub", "pkill -f 'varsto service run' || true", check_rc=False)
+
+    # Two-way: server -> laptop -> desktop, desktop -> laptop -> server.
+    run("vl-pub", "echo from-server > ~/srv-shared/from-server.txt")
+    v("vl-pub", "sync")
+    wait_file("vl-laptop", "~/data/shared/from-server.txt", "from-server")
+    wait_file("vl-desktop", "~/data/shared/from-server.txt", "from-server")
+    run("vl-desktop", "echo from-desktop > ~/data/shared/from-desktop.txt")
+    v("vl-desktop", "sync")
+    wait_file("vl-laptop", "~/data/shared/from-desktop.txt", "from-desktop")
+    wait_file("vl-pub", "~/srv-shared/from-desktop.txt", "from-desktop")
+
+    # Nothing of "docs" in plaintext, and no key of it, anywhere on the server.
+    for needle in ("PRIVATE-DOCS-LINE", "diary.txt"):
+        hit = run("vl-pub", f"grep -rl --binary-files=text {shlex.quote(needle)} ~/srv-store ~/srv-copy ~/srv-shared "
+                            "~/.local/share/varsto 2>/dev/null | head -3", check_rc=False).stdout.strip()
+        check(not hit, f"{needle} found on the server: {hit}")
+
+    # Owner side: the invitation enrolled the replica; removal stops its claims counting.
+    lst = v("vl-laptop", "replica list")
+    check(len(lst.get("approved", [])) == 1 and not lst.get("pending"), f"replica list: {lst}")
+    rid = lst["approved"][0]["id"]
+    v("vl-laptop", f"replica remove {rid}")
+    lst = v("vl-laptop", "replica list")
+    check(not lst.get("approved") and len(lst.get("removed", [])) == 1, f"replica list after the removal: {lst}")
+    fsck_clean("vl-laptop", "with an untrusted server", verify=False)
+
+
 SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, s_repair, s_policy,
              s_strongroom, s_org, s_remove_user, s_revoke,
              s_approval_flow, s_recovery_escrow, s_member_removal,
@@ -4513,7 +4613,7 @@ SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, 
              s_upgrade, s_upgrade17, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
              s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve, s_offline_lan_first,
              s_letters_any_user, s_letters_production, s_key_rotation, s_storage_sharing, s_update_daily,
-             s_phone_idle]
+             s_phone_idle, s_untrusted_server]
 
 # What a run must contain (the format 3 switch): the old scenarios, updated, and the new ones.
 REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second-device", "join-with-recovery-words",
@@ -4539,7 +4639,9 @@ REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second
             # format 4
             "letters-any-user", "letters-production-rendezvous", "key-rotation", "storage-sharing", "update-daily-dual-signature",
             # what an idle phone sends
-            "phone-idle-chatter"}
+            "phone-idle-chatter",
+            # F-045: one folder in plaintext on a server you do not trust, the rest only as ciphertext
+            "untrusted-server"}
 
 
 def self_check():

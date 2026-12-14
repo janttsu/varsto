@@ -305,17 +305,20 @@ Why both conditions: with 1 M files a base is ~350 MB (paths compress, the ~4.3 
 | full device, no grant for the folder (K3 only) | request, device, peer, policy, placement (of folders it holds), settings, storage-names; batch | `pack_stored` (copies of whole packs), `pack_verified`, `pack_dropped`, `storage_retired`, `device_enrolled` | vault |
 | member device (another person's), editor | manifest, block-map, trash of that folder; folder-scoped batch | `pack_stored`, `pack_verified`, `pack_dropped` (its packs), `record_published` of those kinds, for that folder | that folder |
 | member device, viewer | folder-scoped batch | `pack_verified` for that folder | that folder |
-| replica | replica batch | `pack_stored` and `pack_verified` with zero folder | none |
+| replica (approved by a full device, not removed) | replica batch | `pack_stored` and `pack_verified` with zero folder, naming only `replica:<its device id hex>` | none |
 | storage, peer, anyone else | nothing | nothing: every object must verify | none |
 
-A member never writes registry kinds, epochs, revocations, `storage_retired`, snapshots, policy, placement or settings. Only owners write folder records, folder epochs and grants of their folders. Only full devices of the vault write vault epochs, revocations and checkpoints.
+A member never writes registry kinds, epochs, revocations, `storage_retired`, snapshots, policy, placement or settings.
+
+Storage names: a `replica:` name is the replica's own. Only the replica with that id claims (`pack_stored`) on it; members and viewers name no `replica:` storage; full devices may verify or drop there. A replica's own `pack_verified` never makes its copy independently verified, and free, drain and move count a replica copy only after a full device verified it (no device of the vault reads a replica's copy today, so in practice never) (F-045 hardening, `alpha-0-format.md`). Only owners write folder records, folder epochs and grants of their folders. Only full devices of the vault write vault epochs, revocations and checkpoints.
 
 ## 10. What each party can learn
 
 - **The storage**: vault id; device ids and how often each writes (record names carry device and sequence, never time); folder ids and the number of writer streams per folder; pack sizes as size classes only, how many packs and when they appear and go; record sizes padded to 64 KiB steps below 4 MiB and 1 MiB steps above (section 5), so manifests, maps and trash records show file and block counts and the size of changes only at that granularity; that a folder has grants to KEM keys of other vaults' devices. Not: file names, file sizes, file counts per pack, where a block starts or ends, chunk ids, object names of blocks (only pack ids), whether a known file is present.
 - **A holder of K3 only**: everything the storage learns, plus device names, folder names, settings and participants, which storage holds which pack, bytes per folder, record announcements (kind, seq, size) and peer addresses. Never chunk ids, object names, block places or contents.
 - **A member of a shared folder**: everything of that folder (K10): file names, contents, maps; the folder's places in packs; nothing of other folders (their packs are listed on the storage, nothing more).
-- **A replica**: pack ids, sizes, its own claims; it copies packs whole and needs no folder key.
+- **A replica**: pack ids, sizes, its own claims; it copies packs whole and needs no folder key. It can claim only on its own name and only after an owner device approved it; its claims never let the last real copy go.
+- **An untrusted server** (a member of one shared folder that is also a replica, `varsto server invite`): what a member of that folder learns, plus what a storage and a replica learn of the rest; never another folder's key.
 - **A peer** (a full device of the vault): what any full device knows; over the wire an eavesdropper learns nothing (TLS 1.3).
 
 ## 11. Migration

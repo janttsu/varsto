@@ -1,5 +1,8 @@
 {
  "strings": {
+  "This device keeps a replica: encrypted only, no key here.": "Den här enheten har en replik: bara krypterat, ingen nyckel här.",
+  "Approved": "Godkänd",
+  "Remove this replica? Nothing it claimed counts any more.": "Ta bort den här repliken? Inget den har uppgett räknas längre.",
   "Unverified name": "Overifierat namn",
   "Do not keep": "Behåll inte",
   "Contacts": "Kontakter",

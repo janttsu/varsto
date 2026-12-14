@@ -65,6 +65,14 @@ pub struct PackPlace {
     /// Newest claim and verification (batch creation time, UTC seconds).
     pub stored_utc: u32,
     pub verified_utc: u32,
+    /// A member's event was applied here (`finish`). Then only `full_at`
+    /// says whether a device of the vault stands behind the place.
+    #[serde(default)]
+    pub member: bool,
+    /// Newest claim or verification by a device of the vault (Lamport
+    /// time), taken before members' events are applied; set with `member`.
+    #[serde(default)]
+    pub full_at: u64,
 }
 
 /// A conditional event of a member device, decided in `finish`.
@@ -409,6 +417,10 @@ pub struct LedgerView {
     pub marks_refused: u64,
     /// `finish` ran: members' events are decided.
     pub finished: bool,
+    /// Devices whose events came in as a member's (`finish`): their claims
+    /// and checks never stand in for a copy that is about to go.
+    #[serde(default)]
+    pub members_seen: BTreeSet<DeviceBin>,
 }
 
 fn utc32(t: i64) -> u32 {
@@ -440,9 +452,13 @@ pub struct PackCopy {
     pub storage: String,
     pub claimed_by: Vec<DeviceBin>,
     pub verified_by: Vec<DeviceBin>,
-    /// Some device other than a claimant read it back (or a replica's own
-    /// check of a replica storage), after the newest drop.
+    /// Some device other than a claimant read it back after the newest
+    /// drop. A replica's own check of its own copy does not count, nor a
+    /// member's.
     pub independently_verified: bool,
+    /// A device of the vault claimed or checked it after its newest drop
+    /// (not only members): it may stand in for a copy that goes.
+    pub by_full: bool,
     pub stored_utc: i64,
     pub verified_utc: i64,
 }
@@ -545,8 +561,9 @@ impl LedgerView {
                 || folder_written(&ev).is_none_or(|f| {
                     roles.writes_at(&batch.device, &f, batch.lamport) != Some(false)
                 });
+            let named_ok = super::scope::storage_allowed(scope, &batch.device, &ev);
             let applied = match scope.allows(&ev) {
-                _ if !role_ok => false,
+                _ if !role_ok || !named_ok => false,
                 Allow::No => false,
                 Allow::Yes => self.apply_event(batch, at, utc, ev),
                 _ => match scope.folder() {
@@ -848,6 +865,8 @@ impl LedgerView {
                 place.dropped_at = place.dropped_at.max(p.dropped_at);
                 place.stored_utc = place.stored_utc.max(p.stored_utc);
                 place.verified_utc = place.verified_utc.max(p.verified_utc);
+                place.member |= p.member;
+                place.full_at = place.full_at.max(p.full_at);
             }
             if !members.is_empty() {
                 let v = rec.member.get_or_insert_with(Default::default);
@@ -945,6 +964,7 @@ impl LedgerView {
         self.events_unknown += other.events_unknown;
         self.marks_refused += other.marks_refused;
         self.finished |= other.finished;
+        self.members_seen.extend(other.members_seen.iter().copied());
     }
 
     /// Only what `signer` itself said, for a checkpoint signed by it: its
@@ -1119,10 +1139,29 @@ impl LedgerView {
                 .map(|m| m.at.dev)
                 .collect();
             for m in &evs {
+                if let Some(d) = self.tables.device(m.at.dev) {
+                    self.members_seen.insert(*d);
+                }
+            }
+            // Places a device of the vault claimed or checked, before any
+            // member's event is applied: a member's drop never cancels
+            // those (it could otherwise make a real copy look dropped).
+            let full: BTreeSet<u16> = rec
+                .places
+                .iter()
+                .filter(|(st, p)| {
+                    !p.member
+                        && (self.has_claim(&id, *st, p)
+                            || p.verified_by != 0
+                            || self.wide.contains_key(&(id, *st, SET_VERIFIED)))
+                })
+                .map(|(st, _)| *st)
+                .collect();
+            for m in &evs {
                 let ok = rec.folder != NO_INDEX
                     && m.folder == rec.folder
                     && (m.code != super::events::code::PACK_DROPPED
-                        || stored_by.contains(&m.at.dev));
+                        || (stored_by.contains(&m.at.dev) && !full.contains(&m.storage)));
                 if !ok {
                     refused += 1;
                     continue;
@@ -1133,6 +1172,10 @@ impl LedgerView {
                     _ => SET_DROPPED,
                 };
                 let place = rec.place_mut(m.storage);
+                if !place.member {
+                    place.member = true;
+                    place.full_at = place.stored_at.max(place.verified_at);
+                }
                 Self::mark(place, &mut self.wide, (id, m.storage, set), m.at, m.utc);
             }
             self.packs.insert(id, rec);
@@ -1253,13 +1296,22 @@ impl LedgerView {
         if p.verified_at <= p.dropped_at {
             return false;
         }
+        // A replica's own check of its own copy is not independent (F-045):
+        // a replica copy counts as confirmed only when a device of the
+        // vault read it back itself.
+        // Nor is a member's: only a device of the vault confirms a copy.
         let verified = self.set_of(id, s, SET_VERIFIED, p.verified_by);
-        let name = self.tables.storage_name(s).unwrap_or_default();
-        if name.starts_with("replica:") && !verified.is_empty() {
-            return true;
-        }
         let claimed = self.set_of(id, s, SET_CLAIMED, p.claimed_by);
-        verified.iter().any(|d| !claimed.contains(d))
+        verified
+            .iter()
+            .any(|d| !claimed.contains(d) && !self.members_seen.contains(d))
+    }
+
+    /// A device of the vault claimed or checked the place after its newest
+    /// drop: it may stand in for a copy that is about to go. A place only
+    /// members speak for stays a copy for sync and download.
+    fn by_full(&self, p: &PackPlace) -> bool {
+        !p.member || p.full_at > p.dropped_at
     }
 
     /// Storages holding a live copy of the pack, sorted.
@@ -1291,6 +1343,7 @@ impl LedgerView {
                 claimed_by: self.set_of(id, *s, SET_CLAIMED, p.claimed_by),
                 verified_by: self.set_of(id, *s, SET_VERIFIED, p.verified_by),
                 independently_verified: self.independently_verified(id, *s, p),
+                by_full: self.by_full(p),
                 stored_utc: p.stored_utc as i64,
                 verified_utc: p.verified_utc as i64,
             })

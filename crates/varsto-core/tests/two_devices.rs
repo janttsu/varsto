@@ -342,14 +342,28 @@ fn untrusted_replica_holds_copies_without_keys() {
             );
         }
     }
-    // The owner's bookkeeping now counts B's verified copies.
+    // Not counted before the owner approves it (F-045): its request waits.
+    a.pull("docs").unwrap();
+    assert_eq!(a.status().unwrap().replicas.len(), 0);
+    let rname = r.storage_name();
+    assert!(a.packs_on_storage(&rname).unwrap().is_empty());
+    let list = a.replica_list().unwrap();
+    assert_eq!(list.pending.len(), 1);
+    assert_eq!(list.pending[0].id, r.device_id().to_string());
+    a.replica_approve(&list.pending[0].id).unwrap();
     a.pull("docs").unwrap();
     let st = a.status().unwrap();
     assert_eq!(st.replicas.len(), 1);
+    // Its claims count now, on its own name (the hardening refuses none of them).
+    let held = a.packs_on_storage(&rname).unwrap();
+    assert!(!held.is_empty());
     assert_eq!(
-        st.folders[0].chunks_verified_elsewhere,
-        st.folders[0].chunks
+        held.len(),
+        a.packs_on_storage(lab.storage.name()).unwrap().len()
     );
+    // The replica's own check of its own copies is not independent: the
+    // owner's devices have not read them back themselves.
+    assert_eq!(st.folders[0].chunks_verified_elsewhere, 0);
     // A second run copies and claims no pack again (records the owner
     // wrote since, its enrolment of the replica among them, are copied as
     // they are).
@@ -357,6 +371,11 @@ fn untrusted_replica_holds_copies_without_keys() {
     assert_eq!(rep2.chunks_verified, 0, "{rep2:?}");
     let rep3 = r.run_once().unwrap();
     assert_eq!(rep3.objects_copied, 0, "{rep3:?}");
+    // Removed: its claims stop counting.
+    a.replica_remove(&r.device_id().to_string()).unwrap();
+    a.pull("docs").unwrap();
+    assert!(a.packs_on_storage(&rname).unwrap().is_empty());
+    assert_eq!(a.status().unwrap().replicas.len(), 0);
 }
 
 #[test]

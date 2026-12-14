@@ -90,6 +90,51 @@ pub fn folder_written(ev: &Event) -> Option<FolderBin> {
     }
 }
 
+/// The prefix of a replica's storage name.
+pub const REPLICA_STORAGE_PREFIX: &str = "replica:";
+
+/// The one storage name a replica's events may carry:
+/// `replica:<device id hex>`. A replica claims and verifies only its own
+/// copies, never another replica's or a real storage's.
+pub fn replica_storage_name(device: &DeviceBin) -> String {
+    format!("{REPLICA_STORAGE_PREFIX}{}", hex::encode(device))
+}
+
+/// Whether `name` is a replica's storage name.
+pub fn is_replica_storage(name: &str) -> bool {
+    name.starts_with(REPLICA_STORAGE_PREFIX)
+}
+
+/// The storage an event names, if it names one.
+pub fn event_storage(ev: &Event) -> Option<&str> {
+    match ev {
+        Event::PackStored(p) => Some(&p.storage),
+        Event::PackVerified(p) | Event::PackDropped(p) => Some(&p.storage),
+        Event::StorageRetired(e) => Some(&e.storage),
+        _ => None,
+    }
+}
+
+/// Whether `signer`, read with `scope`, may name the storage `ev` names
+/// (F-045 hardening). A replica names only `replica:<its own id>`; nobody
+/// else claims a copy on a replica storage; members and viewers do not
+/// name replica storages at all. Full devices (and owners in a folder's
+/// batches) may verify or drop on a replica storage: that is the owner's
+/// own check of a replica's copy.
+pub fn storage_allowed(scope: &EventScope, signer: &DeviceBin, ev: &Event) -> bool {
+    let Some(name) = event_storage(ev) else {
+        return true;
+    };
+    let replica_name = is_replica_storage(name);
+    match scope {
+        EventScope::Replica => name == replica_storage_name(signer),
+        EventScope::Full | EventScope::Owner(_) => {
+            !replica_name || !matches!(ev, Event::PackStored(_))
+        }
+        EventScope::Member(_) | EventScope::Viewer(_) => !replica_name,
+    }
+}
+
 /// What an event in a scope needs before it counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Allow {

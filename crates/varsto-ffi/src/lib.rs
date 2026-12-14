@@ -47,6 +47,8 @@ mod notify_api;
 mod readcache;
 #[path = "../../varsto-cli/src/remember.rs"]
 mod remember;
+#[path = "../../varsto-cli/src/replica_service.rs"]
+mod replica_service;
 #[path = "../../varsto-cli/src/service.rs"]
 mod service;
 #[path = "../../varsto-cli/src/sse.rs"]

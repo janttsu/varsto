@@ -1148,6 +1148,9 @@
     ]
   ],
   "strings": {
+  "This device keeps a replica: encrypted only, no key here.": "На этом устройстве есть реплика: только в зашифрованном виде, ключа здесь нет.",
+  "Approved": "Одобрена",
+  "Remove this replica? Nothing it claimed counts any more.": "Удалить эту реплику? Ничто из заявленного ею больше не учитывается.",
   "Unverified name": "Непроверенное имя",
   "Do not keep": "Не сохранять",
   "Contacts": "Контакты",

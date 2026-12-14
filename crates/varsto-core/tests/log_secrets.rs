@@ -67,6 +67,7 @@ fn no_secret_reaches_the_log() {
     let replica = ReplicaToken {
         vault_id: varsto_core::ids::VaultId::from_hex(&vault).unwrap(),
         replica_key_hex: replica_hex.clone(),
+        signing_hex: None,
     };
     let replica_text = replica.encode();
     let sealed = "vst2.Zm9vYmFyLXNlYWxlZC1jYW5hcnktdG9rZW4";

@@ -771,8 +771,9 @@ fn settle_content(
         let t = ctx.table.read().unwrap_or_else(|e| e.into_inner());
         for (index, c) in chunks.iter().enumerate() {
             let elsewhere = held.contains(&index)
-                || crate::storages3::object_bin(&c.object)
-                    .is_ok_and(|o| !crate::storages3::block_copies(&ctx.view, &*t, &o).is_empty())
+                || crate::storages3::object_bin(&c.object).is_ok_and(|o| {
+                    !crate::storages3::safe_block_copies(&ctx.view, &*t, &o).is_empty()
+                })
                 || ctx.storages.iter().any(|(s, _)| {
                     ctx.stored
                         .contains(&(c.object.clone(), s.name().to_string()))
@@ -2157,7 +2158,7 @@ impl Engine {
                 return BTreeSet::new();
             };
             let t = t.read().unwrap_or_else(|e| e.into_inner());
-            crate::storages3::block_copies(&view, &*t, &o)
+            crate::storages3::safe_block_copies(&view, &*t, &o)
                 .into_iter()
                 .filter(|n| !carriers.contains(n))
                 .collect()
@@ -2517,7 +2518,7 @@ impl Engine {
             let holders: Vec<String> = match (&ck.table, crate::storages3::object_bin(&c.object)) {
                 (Some(t), Ok(o)) => {
                     let t = t.read().unwrap_or_else(|e| e.into_inner());
-                    crate::storages3::block_copies(&ck.view, &*t, &o)
+                    crate::storages3::safe_block_copies(&ck.view, &*t, &o)
                         .into_iter()
                         .filter(|n| !ck.pctx.carriers.contains(n))
                         .collect()

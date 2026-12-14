@@ -39,6 +39,7 @@ mod notify_api;
 mod placing;
 mod readcache;
 mod remember;
+mod replica_service;
 mod restic;
 mod service;
 mod sse;
@@ -409,6 +410,12 @@ enum Cmd {
     Replica {
         #[command(subcommand)]
         cmd: ReplicaCmd,
+    },
+    /// A server of yours you do not trust: one shared folder in plaintext there, the others
+    /// only as ciphertext (owner: `server invite`; on the server: `server join`).
+    Server {
+        #[command(subcommand)]
+        cmd: ServerCmd,
     },
     /// Check for a new release and install it over this binary. With
     /// `--daily`: the newest daily (test) build instead of a release, from a
@@ -1186,9 +1193,10 @@ enum ShareCmd {
 
 #[derive(Subcommand)]
 enum ReplicaCmd {
-    /// (Owner) Print the token to give to a replica device.
+    /// (Owner) Print the token to give to a replica device (only the token on stdout).
     Token,
-    /// (Replica) Set up this directory as a replica of a vault.
+    /// (Replica) Set up a replica of a vault in this device directory (kept under
+    /// `<home>/replica/`; a home that is also a member of a shared folder keeps both).
     Init {
         /// Name of this device (default: the computer's name).
         #[arg(long, default_value_t = default_device_name())]
@@ -1196,12 +1204,27 @@ enum ReplicaCmd {
         #[arg(long)]
         token: String,
         /// Directory the owner writes to (shared folder, synced bucket, USB disk).
+        #[arg(
+            long,
+            conflicts_with = "source_storage",
+            required_unless_present = "source_storage"
+        )]
+        source: Option<PathBuf>,
+        /// A storage configured in this device directory to copy from (one that needs no
+        /// secret: a local directory or an rclone remote).
         #[arg(long)]
-        source: PathBuf,
+        source_storage: Option<String>,
         /// Directory on this device that will hold the encrypted copy.
         #[arg(long)]
         target: PathBuf,
     },
+    /// (Owner) The replicas of the vault: approved, waiting for approval, removed.
+    List,
+    /// (Owner) Approve a replica that asked to be enrolled (its id as `replica init` printed it,
+    /// an id prefix, or its name). Until then nothing it claims counts.
+    Approve { replica: String },
+    /// (Owner) Remove a replica: nothing it claimed counts any more, on every device.
+    Remove { replica: String },
     /// (Replica) Copy new objects, verify them and record the claims.
     Run {
         /// Run once and exit instead of looping.
@@ -1212,6 +1235,47 @@ enum ReplicaCmd {
     },
     /// (Replica) Show what this replica mirrors.
     Status,
+}
+
+#[derive(Subcommand)]
+enum ServerCmd {
+    /// (Owner) Invite a server of yours to hold one folder in plaintext. STORAGE is a storage of
+    /// yours that is a directory on that server (for example an rclone sftp remote). Prints one
+    /// token on stdout: a secret, give it to the server once over a channel you trust. The
+    /// server gets that folder's key and nothing else; your other folders stay ciphertext there.
+    Invite {
+        /// The folder the server holds in plaintext (shared with it as an editor).
+        folder: String,
+        /// Your storage that is a directory on the server.
+        #[arg(long)]
+        storage: String,
+        /// The server's device name.
+        #[arg(long, default_value = "server")]
+        name: String,
+        /// Also enrol a keyless replica on the server that copies that storage to a second
+        /// directory there (`server join --replica-target`).
+        #[arg(long)]
+        replica: bool,
+    },
+    /// (Server) Join with the owner's token: a new device directory that is a member of the
+    /// shared folder, through the local directory the owner reaches as its storage. Asks for a
+    /// new passphrase (or reads VARSTO_PASSPHRASE).
+    Join {
+        /// File with the token of `server invite`. Without it Varsto reads VARSTO_SERVER_INVITE,
+        /// then standard input when it is not a terminal, then asks (hidden). The token carries
+        /// the server's keys and is never taken from the command line.
+        #[arg(long, value_name = "FILE")]
+        token_file: Option<PathBuf>,
+        /// The local directory the owner reaches as its storage.
+        #[arg(long)]
+        store: PathBuf,
+        /// Where the shared folder's files go.
+        #[arg(long)]
+        folder_dir: PathBuf,
+        /// A directory of its own for the replica's copy (with a token made with --replica).
+        #[arg(long)]
+        replica_target: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -5229,24 +5293,45 @@ fn run(cli: &Cli) -> Result<()> {
             ReplicaCmd::Token => {
                 let engine = open_engine(&home)?;
                 let t = engine.replica_token()?;
-                print(cli, &t, |t| {
-                    format!("replica token (share only with the device that will hold your encrypted copies):\n  {}", t.encode())
-                })?;
+                if cli.json {
+                    print(cli, &t, |_| String::new())?;
+                } else {
+                    // Only the token on stdout, so that scripts can capture it.
+                    eprintln!("replica token (share only with the device that will hold your encrypted copies; approve it afterwards with `varsto replica approve <id>`):");
+                    println!("{}", t.encode());
+                }
             }
             ReplicaCmd::Init {
                 name,
                 token,
                 source,
+                source_storage,
                 target,
             } => {
                 let token = varsto_core::replica::ReplicaToken::decode(token)?;
-                let src = StorageSpec::LocalDir {
-                    name: "source".into(),
-                    path: source.clone(),
-                    cold: false,
-                    carrier: false,
-                    place: String::new(),
-                    min_free: None,
+                let src = match (source, source_storage) {
+                    (Some(path), _) => StorageSpec::LocalDir {
+                        name: "source".into(),
+                        path: path.clone(),
+                        cold: false,
+                        carrier: false,
+                        place: String::new(),
+                        min_free: None,
+                    },
+                    (None, Some(n)) => {
+                        let config = varsto_core::vault::Config::load(&home)?;
+                        let spec = config
+                            .storages
+                            .iter()
+                            .find(|s| s.name() == n)
+                            .cloned()
+                            .ok_or_else(|| anyhow!("no storage named {n} in {}", home.display()))?;
+                        if matches!(spec, StorageSpec::S3 { .. }) {
+                            bail_usage::<()>("a replica cannot use an S3 storage that needs a secret; give its directory with --source")?;
+                        }
+                        spec
+                    }
+                    (None, None) => bail_usage("give --source <dir> or --source-storage <name>")?,
                 };
                 let tgt = StorageSpec::LocalDir {
                     name: "target".into(),
@@ -5257,11 +5342,19 @@ fn run(cli: &Cli) -> Result<()> {
                     min_free: None,
                 };
                 let r = varsto_core::replica::Replica::init(&home, name, &token, src, tgt)?;
-                println!(
-                    "replica {} ({}) set up; run `varsto replica run`",
-                    name,
-                    r.device_id().short()
-                );
+                if token.signing_hex.is_some() {
+                    println!(
+                        "replica {name} set up and approved already (id {})",
+                        r.device_id()
+                    );
+                } else {
+                    println!(
+                        "replica {name} set up, id {}: the owner approves it with `varsto replica approve {}` (compare the id)",
+                        r.device_id(),
+                        r.device_id()
+                    );
+                }
+                println!("`varsto service run` (or `varsto replica run`) copies and verifies from now on");
             }
             ReplicaCmd::Run { once, interval } => {
                 let mut r = varsto_core::replica::Replica::open(&home)?;
@@ -5279,6 +5372,107 @@ fn run(cli: &Cli) -> Result<()> {
             ReplicaCmd::Status => {
                 let r = varsto_core::replica::Replica::open(&home)?;
                 println!("{}", serde_json::to_string_pretty(&r.summary())?);
+            }
+            ReplicaCmd::List => {
+                let mut engine = open_engine(&home)?;
+                let list = engine.replica_list()?;
+                print(cli, &list, |l| {
+                    let mut out = String::new();
+                    for (title, rows) in [
+                        ("approved", &l.approved),
+                        ("waiting for approval", &l.pending),
+                        ("removed", &l.removed),
+                    ] {
+                        if rows.is_empty() {
+                            continue;
+                        }
+                        out.push_str(&format!("{title}:\n"));
+                        for r in rows {
+                            out.push_str(&format!("  {}  {}\n", r.id, show(&r.name)));
+                        }
+                    }
+                    if out.is_empty() {
+                        out.push_str("no replicas");
+                    }
+                    out.trim_end().to_string()
+                })?;
+            }
+            ReplicaCmd::Approve { replica } => {
+                let mut engine = open_engine(&home)?;
+                let r = engine.replica_approve(replica)?;
+                print(cli, &r, |r| {
+                    format!("replica {} ({}) approved: its copies count from now on, never as the last copy until one of your devices read them back", show(&r.name), r.id)
+                })?;
+            }
+            ReplicaCmd::Remove { replica } => {
+                let mut engine = open_engine(&home)?;
+                let r = engine.replica_remove(replica)?;
+                print(cli, &r, |r| {
+                    format!(
+                        "replica {} ({}) removed: nothing it claimed counts any more",
+                        show(&r.name),
+                        r.id
+                    )
+                })?;
+            }
+        },
+        Cmd::Server { cmd } => match cmd {
+            ServerCmd::Invite {
+                folder,
+                storage,
+                name,
+                replica,
+            } => {
+                let mut engine = open_engine(&home)?;
+                let token = engine.server_invite(folder, storage, name, *replica)?;
+                if cli.json {
+                    print(cli, &serde_json::json!({ "token": token }), |_| {
+                        String::new()
+                    })?;
+                } else {
+                    eprintln!("server invitation for {} through storage {} (a secret: give it to the server once, over a channel you trust; it carries the key of {}{} and no other folder key). Keep {} placed on another storage too: never let the server hold a folder's only copy. On the server:", show(folder), show(storage), show(folder), if *replica { " and a keyless replica's signing key" } else { "" }, show(folder));
+                    eprintln!("  varsto server join --token-file <file with the token> --store <the directory {} is> --folder-dir <where {} goes>{}", show(storage), show(folder), if *replica { " --replica-target <a second directory>" } else { "" });
+                    println!("{token}");
+                }
+            }
+            ServerCmd::Join {
+                token_file,
+                store,
+                folder_dir,
+                replica_target,
+            } => {
+                // The token first: it may come from standard input.
+                let token = secret_input(
+                    token_file.as_deref(),
+                    "VARSTO_SERVER_INVITE",
+                    "Token of `varsto server invite`: ",
+                    true,
+                )?;
+                let (mut engine, joined) = Engine::server_join(
+                    &home,
+                    &passphrase()?,
+                    &token,
+                    store,
+                    folder_dir,
+                    replica_target.as_deref(),
+                )?;
+                if let Err(e) = engine.sync(None) {
+                    eprintln!("first sync: {e:#} (the service tries again)");
+                }
+                print(cli, &joined, |j| {
+                    let mut out = format!(
+                        "joined as {}: {} in plaintext at {}, through storage {}",
+                        show(&j.device),
+                        show(&j.folder),
+                        j.folder_path,
+                        show(&j.storage)
+                    );
+                    if let Some(r) = &j.replica {
+                        out.push_str(&format!("\nreplica {r} (encrypted only, no key here)"));
+                    }
+                    out.push_str("\nkeep it running with `varsto service run` (VARSTO_PASSPHRASE set for unattended start)");
+                    out
+                })?;
             }
         },
         Cmd::Reset { yes } => {
