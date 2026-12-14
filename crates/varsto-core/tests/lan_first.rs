@@ -234,7 +234,7 @@ fn an_upload_left_to_a_peer_is_made_here_after_the_limit() {
     let out = p.b.sync(None).unwrap();
     assert_eq!(out[0].1.chunks_uploaded, 0, "{:?}", out[0].1);
     assert_eq!(out[0].1.files_left_to_peers, 1, "{:?}", out[0].1);
-    std::thread::sleep(Duration::from_millis(2100));
+    std::thread::sleep(Duration::from_millis(3100));
     let out = p.b.sync(None).unwrap();
     assert!(out[0].1.chunks_uploaded > 0, "{:?}", out[0].1);
     assert_eq!(out[0].1.files_left_to_peers, 0, "{:?}", out[0].1);

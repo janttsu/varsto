@@ -899,9 +899,6 @@ pub struct Engine {
     /// How often a long push with peers publishes what it stored so far
     /// (`EarlyPublish`).
     early_publish: EarlyPublish,
-    /// Per folder: since when a push of this device has left uploads to
-    /// a peer that holds the same blocks (`uploads_left_to_peers`).
-    left_to_peers_since: HashMap<String, std::time::Instant>,
     /// How long that may go on before this device uploads them itself.
     left_to_peers_limit: std::time::Duration,
     /// Tests: the pack size of hot storages instead of `packs::HOT_TARGET`.
@@ -2249,7 +2246,6 @@ impl Engine {
             snapshot_sink: None,
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
-            left_to_peers_since: HashMap::new(),
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             pack_target_for_tests: None,
             pack_write_hook: None,
@@ -2372,7 +2368,6 @@ impl Engine {
             snapshot_sink: None,
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
-            left_to_peers_since: HashMap::new(),
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             pack_target_for_tests: None,
             pack_write_hook: None,
@@ -7752,17 +7747,20 @@ impl Engine {
 
     /// Where a device stands as the uploader of blocks several devices
     /// hold (lower goes first): a computer before a phone, then the lower
-    /// device id. Every device computes the same order.
-    fn uploader_rank(&self, device: &crate::record::Id16) -> (u8, crate::record::Id16) {
-        let platform = if *device == self.me3() {
-            self.this_platform()
-        } else {
-            self.device_details(&DeviceId::from_bytes(device))
-                .map(|d| d.platform.clone())
-                .unwrap_or_default()
-        };
-        let phone = matches!(platform.as_str(), "android" | "ios");
-        (u8::from(phone), *device)
+    /// device id. Read from the details the device published, for this
+    /// device too, so every device computes the same order; `None` while
+    /// they are not known (then nothing is left to anybody).
+    fn uploader_rank(&self, device: &crate::record::Id16) -> Option<(u8, crate::record::Id16)> {
+        let d = self.device_details(&DeviceId::from_bytes(device))?;
+        if d.platform.is_empty() {
+            return None;
+        }
+        let phone = matches!(d.platform.as_str(), "android" | "ios");
+        Some((u8::from(phone), *device))
+    }
+
+    fn left_to_peers_path(&self) -> PathBuf {
+        self.home.join("state").join("left-to-peers.json")
     }
 
     /// The files of `state` that need an upload (`needs_upload`) and whose
@@ -7774,7 +7772,8 @@ impl Engine {
     /// without a storage copy, and free, drain and garbage collection see
     /// no copy of them on a storage. It lasts while such a peer answers,
     /// and at most `left_to_peers_limit` from the first push that left
-    /// files of the folder to a peer (a peer whose uploads are held or fail
+    /// files of the folder to a peer (wall clock, kept in
+    /// `state/left-to-peers.json` across restarts) (a peer whose uploads are held or fail
     /// must not keep the storage copy from being written); then, or when
     /// the peer is gone, this device uploads them itself.
     fn uploads_left_to_peers(
@@ -7791,7 +7790,13 @@ impl Engine {
             let before: BTreeSet<crate::record::Id16> = self
                 .full_device_keys()
                 .into_keys()
-                .filter(|d| *d != me && self.uploader_rank(d) < mine)
+                .filter(|d| {
+                    *d != me
+                        && match (self.uploader_rank(d), mine) {
+                            (Some(theirs), Some(mine)) => theirs < mine,
+                            _ => false,
+                        }
+                })
                 .filter(|d| !peers.is_resting(&DeviceId::from_bytes(d)))
                 .collect();
             // Per file, the devices that go first and hold all of it.
@@ -7845,16 +7850,32 @@ impl Engine {
                 }
             }
         }
+        // Since when (Unix seconds, kept across restarts) files of this
+        // folder have been left to a peer.
         let key = folder.to_string();
+        let path = self.left_to_peers_path();
+        let mut since: BTreeMap<String, i64> =
+            util::read_json_or_default(&path).unwrap_or_default();
         if out.is_empty() {
-            self.left_to_peers_since.remove(&key);
+            if since.remove(&key).is_some() {
+                let _ = util::write_json(&path, &since);
+            }
             return out;
         }
-        let since = *self
-            .left_to_peers_since
-            .entry(key)
-            .or_insert_with(std::time::Instant::now);
-        if since.elapsed() >= self.left_to_peers_limit {
+        let now = util::now_utc();
+        let start = match since.get(&key) {
+            Some(t) => *t,
+            None => {
+                since.insert(key, now);
+                if let Err(e) = util::write_json(&path, &since) {
+                    // Without the mark the limit could not hold: upload.
+                    log::warn!("uploads not left to peers: {e:#}");
+                    return BTreeSet::new();
+                }
+                now
+            }
+        };
+        if now.saturating_sub(start) >= self.left_to_peers_limit.as_secs() as i64 {
             log::info!(
                 "{} files held by a peer are uploaded here: the peer has not stored them in time",
                 out.len()
