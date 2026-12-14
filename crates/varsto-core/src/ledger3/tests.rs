@@ -277,8 +277,20 @@ fn scope_refusals_per_role() {
     let member = [2; 16];
     let replica = [3; 16];
     let viewer = [4; 16];
+    let rname = super::scope::replica_storage_name(&replica);
+    let other_replica = super::scope::replica_storage_name(&[9; 16]);
     let (f1, f2) = (fid(1), fid(2));
-    let owner_b = batch(owner, 1, 1, &[stored("h1", 1, 1, 5), stored("h1", 3, 2, 6)]);
+    let owner_b = batch(
+        owner,
+        1,
+        1,
+        &[
+            stored("h1", 1, 1, 5),
+            stored("h1", 3, 2, 6),
+            // Nobody but the replica claims a copy on its storage.
+            stored(&rname, 3, 2, 6),
+        ],
+    );
     let member_b = batch(
         member,
         1,
@@ -297,6 +309,9 @@ fn scope_refusals_per_role() {
             verified("h1", 3),
             dropped("h1", 2),
             stored("h1", 2, 2, 1),
+            // A member names no replica storage.
+            stored(&rname, 2, 2, 1),
+            verified(&rname, 1),
             published(kind::MANIFEST, 2, 1, 1, 1),
             published(kind::MANIFEST, 1, 1, 1, 1),
             published(kind::SNAPSHOT, 2, 1, 1, 1),
@@ -311,9 +326,15 @@ fn scope_refusals_per_role() {
         1,
         3,
         &[
-            stored("replica:r", 1, 0, 0),
-            stored("replica:r", 1, 1, 0),
-            verified("replica:r", 1),
+            stored(&rname, 1, 0, 0),
+            stored(&rname, 1, 1, 0),
+            verified(&rname, 1),
+            // Only its own storage: not a real storage, not another
+            // replica's.
+            stored("h1", 4, 0, 0),
+            verified("h1", 1),
+            stored(&other_replica, 5, 0, 0),
+            verified(&other_replica, 5),
             published(kind::MANIFEST, 1, 1, 1, 1),
             dropped("h1", 1),
             Event::DeviceEnrolled(DeviceEnrolled { name: "r".into() }),
@@ -347,8 +368,10 @@ fn scope_refusals_per_role() {
         // Member: stored 2 (twice), drop of 2, manifest of folder 2 count.
         // Replica: its zero-folder claim, its verification, its name.
         // Viewer: its verification of pack 3.
-        assert_eq!(v.events_refused, 9 + 3 + 4, "order {order:?}");
-        assert_eq!(v.holders(&pid(1)), vec!["h1", "replica:r"]);
+        assert_eq!(v.events_refused, 1 + 11 + 7 + 4, "order {order:?}");
+        assert_eq!(v.holders(&pid(1)), vec!["h1", rname.as_str()]);
+        assert!(v.holders(&pid(4)).is_empty() && v.holders(&pid(5)).is_empty());
+        assert_eq!(v.holders(&pid(3)), vec!["h1"]);
         assert!(
             !v.is_held(&pid(1), "h2"),
             "member's claim on another folder's pack"
@@ -368,7 +391,6 @@ fn scope_refusals_per_role() {
         // wins (a place counts only when its claim is newer than its drop).
         assert!(v.dropped_from(&pid(2), "h1"));
         assert_eq!(v.copies(&pid(3))[0].verified_by, vec![member, viewer]);
-        assert!(v.holders(&pid(3)) == vec!["h1"]);
         assert!(v.retired.is_empty() && !v.folders.contains(&f2));
         assert!(v.stream(kind::MANIFEST, &f2, &member).is_some());
         assert!(v.stream(kind::MANIFEST, &f1, &member).is_none());
@@ -376,10 +398,11 @@ fn scope_refusals_per_role() {
         assert!(v.stream(kind::MANIFEST, &f1, &replica).is_none());
         assert!(v.stream(kind::MANIFEST, &f2, &viewer).is_none());
         assert_eq!(v.devices.get(&replica).map(String::as_str), Some("r"));
+        // A replica's own check of its own copy is not independent.
         assert!(v
             .copies(&pid(1))
             .iter()
-            .any(|c| c.storage == "replica:r" && c.independently_verified));
+            .any(|c| c.storage == rname && !c.independently_verified));
         results.push(v.canonical());
     }
     assert!(results.windows(2).all(|w| w[0] == w[1]));
@@ -1137,6 +1160,41 @@ fn settle_needs_every_writer_in_any_order() {
     assert!(!v.settled(&folder, &[m], &a, 1));
 }
 
+/// A replica copy counts as confirmed only once a device of the vault read
+/// it back itself (F-045): the replica's own verification does not do it.
+#[test]
+fn a_replica_copy_is_confirmed_only_by_a_device_of_the_vault() {
+    let owner = [1; 16];
+    let replica = [3; 16];
+    let rname = super::scope::replica_storage_name(&replica);
+    let mut v = LedgerView::default();
+    v.apply_scoped(
+        &batch(owner, 1, 1, &[stored("h1", 1, 1, 5)]),
+        &EventScope::Full,
+    );
+    v.apply_scoped(
+        &batch(
+            replica,
+            1,
+            2,
+            &[stored(&rname, 1, 0, 0), verified(&rname, 1)],
+        ),
+        &EventScope::Replica,
+    );
+    let replica_copy = |v: &LedgerView| {
+        v.copies(&pid(1))
+            .into_iter()
+            .find(|c| c.storage == rname)
+            .expect("the replica's copy")
+    };
+    assert!(!replica_copy(&v.clone().finish([])).independently_verified);
+    v.apply_scoped(
+        &batch(owner, 2, 3, &[verified(&rname, 1)]),
+        &EventScope::Full,
+    );
+    assert!(replica_copy(&v.finish([])).independently_verified);
+}
+
 // ---- order independence -----------------------------------------------------
 
 struct Rng(u64);
@@ -1166,7 +1224,8 @@ fn random_event(rng: &mut Rng, role: Role) -> Event {
     let storage = STORAGES[rng.below(3) as usize];
     let folder = 1 + rng.below(3) as u8;
     match (role, rng.below(12)) {
-        (Role::Replica, 0..=5) => stored("replica:r", pack, 0, 0),
+        // The replica of `view_application_is_order_independent` is device [4; 16].
+        (Role::Replica, 0..=5) => stored(&super::scope::replica_storage_name(&[4; 16]), pack, 0, 0),
         (Role::Replica, 6..=9) => verified(storage, pack),
         (_, 0) => Event::DeviceEnrolled(DeviceEnrolled {
             name: format!("n{}", rng.below(4)),
@@ -1174,8 +1233,13 @@ fn random_event(rng: &mut Rng, role: Role) -> Event {
         (_, 1) => Event::FolderAdded(FolderAdded {
             folder: fid(folder),
         }),
+        // Only a replica claims a copy on a replica storage.
         (_, 2 | 3) => stored(
-            storage,
+            if storage.starts_with("replica:") {
+                "h2"
+            } else {
+                storage
+            },
             pack,
             if rng.below(5) == 0 { 0 } else { folder },
             rng.below(9),

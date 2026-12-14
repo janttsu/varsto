@@ -307,6 +307,24 @@ impl Engine {
         crate::storages3::block_copies(view, &*t, &obj)
     }
 
+    /// `block_copies3` without a replica's copies that no device of the
+    /// vault read back itself: the copies that let a local copy go.
+    pub(super) fn safe_block_copies3(
+        &self,
+        view: &View3,
+        folder: &FolderId,
+        object: &ObjectName,
+    ) -> BTreeSet<String> {
+        let (Ok(f), Ok(obj)) = (members3::bin(folder), crate::storages3::object_bin(object)) else {
+            return BTreeSet::new();
+        };
+        let Ok(t) = self.table3(&f) else {
+            return BTreeSet::new();
+        };
+        let t = t.read().unwrap_or_else(|e| e.into_inner());
+        crate::storages3::safe_block_copies(view, &*t, &obj)
+    }
+
     /// Publish this push's map delta: the members of `written` at their
     /// places, to every hot metadata storage; the events go into this
     /// device's next batch.

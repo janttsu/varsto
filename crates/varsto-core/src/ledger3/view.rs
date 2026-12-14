@@ -440,8 +440,8 @@ pub struct PackCopy {
     pub storage: String,
     pub claimed_by: Vec<DeviceBin>,
     pub verified_by: Vec<DeviceBin>,
-    /// Some device other than a claimant read it back (or a replica's own
-    /// check of a replica storage), after the newest drop.
+    /// Some device other than a claimant read it back after the newest
+    /// drop. A replica's own check of its own copy does not count.
     pub independently_verified: bool,
     pub stored_utc: i64,
     pub verified_utc: i64,
@@ -545,8 +545,9 @@ impl LedgerView {
                 || folder_written(&ev).is_none_or(|f| {
                     roles.writes_at(&batch.device, &f, batch.lamport) != Some(false)
                 });
+            let named_ok = super::scope::storage_allowed(scope, &batch.device, &ev);
             let applied = match scope.allows(&ev) {
-                _ if !role_ok => false,
+                _ if !role_ok || !named_ok => false,
                 Allow::No => false,
                 Allow::Yes => self.apply_event(batch, at, utc, ev),
                 _ => match scope.folder() {
@@ -1253,11 +1254,10 @@ impl LedgerView {
         if p.verified_at <= p.dropped_at {
             return false;
         }
+        // A replica's own check of its own copy is not independent (F-045):
+        // a replica copy counts as confirmed only when a device of the
+        // vault read it back itself.
         let verified = self.set_of(id, s, SET_VERIFIED, p.verified_by);
-        let name = self.tables.storage_name(s).unwrap_or_default();
-        if name.starts_with("replica:") && !verified.is_empty() {
-            return true;
-        }
         let claimed = self.set_of(id, s, SET_CLAIMED, p.claimed_by);
         verified.iter().any(|d| !claimed.contains(d))
     }

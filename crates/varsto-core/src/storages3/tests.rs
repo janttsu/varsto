@@ -316,6 +316,7 @@ fn hex_id(id: &PackId) -> String {
 
 #[test]
 fn replica_copies_packs_and_claims_them_without_keys() {
+    let rname = crate::ledger3::scope::replica_storage_name(&OTHER);
     let mut env = Env::new();
     let src = env.store("source");
     let tgt = env.store("replica-disk");
@@ -341,7 +342,7 @@ fn replica_copies_packs_and_claims_them_without_keys() {
     src.put_if_absent("chunks/ab/abcdef", b"x").unwrap();
     src.put_if_absent("packs/ab/not-a-pack", b"x").unwrap();
 
-    let round = replicate(&*src, &*tgt, "replica:r", &|_| false).unwrap();
+    let round = replicate(&*src, &*tgt, &rname, &|_| false).unwrap();
     let r = &round.report;
     assert_eq!(r.packs_copied, 1, "{r:?}");
     assert_eq!(r.records_copied, 2, "{r:?}");
@@ -362,29 +363,30 @@ fn replica_copies_packs_and_claims_them_without_keys() {
         round.events,
         vec![
             Event::PackStored(PackStored {
-                storage: "replica:r".into(),
+                storage: rname.clone(),
                 pack: good.id,
                 class: good.class,
                 folder: [0; 16],
                 map_seq: 0,
             }),
             Event::PackVerified(PackOn {
-                storage: "replica:r".into(),
+                storage: rname.clone(),
                 pack: good.id,
             }),
         ]
     );
     check_replica_events(&round.events).unwrap();
-    // The ledger counts the replica as a copy, verified by itself.
+    // The ledger counts the replica as a copy, checked only by itself.
     env.batch(OTHER, round.events.clone(), &EventScope::Replica);
     assert_eq!(env.view.events_refused, 0);
-    assert_eq!(env.view.holders(&good.id), vec!["replica:r"]);
-    assert!(env.view.copies(&good.id)[0].independently_verified);
+    assert_eq!(env.view.holders(&good.id), vec![rname.as_str()]);
+    // Its own check of its own copy is not independent (F-045).
+    assert!(!env.view.copies(&good.id)[0].independently_verified);
     // A second round has nothing to do; an unclaimed pack that is on the
     // target already (a crash before the batch) is claimed without a copy.
-    let again = replicate(&*src, &*tgt, "replica:r", &|id| *id == good.id).unwrap();
+    let again = replicate(&*src, &*tgt, &rname, &|id| *id == good.id).unwrap();
     assert!(again.events.is_empty(), "{again:?}");
-    let late = replicate(&*src, &*tgt, "replica:r", &|_| false).unwrap();
+    let late = replicate(&*src, &*tgt, &rname, &|_| false).unwrap();
     assert_eq!(late.report.packs_copied, 0);
     assert_eq!(late.report.packs_claimed, 1);
     assert_eq!(late.events.len(), 2);
@@ -392,11 +394,12 @@ fn replica_copies_packs_and_claims_them_without_keys() {
 
 #[test]
 fn a_replica_never_writes_maps_marks_or_claims_a_folder() {
+    let rname = crate::ledger3::scope::replica_storage_name(&OTHER);
     let mut env = Env::new();
     let p = env.make_pack(&[800]);
     let named = |folder: [u8; 16], map_seq: u64| {
         Event::PackStored(PackStored {
-            storage: "replica:r".into(),
+            storage: rname.clone(),
             pack: p.id,
             class: p.class,
             folder,
@@ -407,7 +410,7 @@ fn a_replica_never_writes_maps_marks_or_claims_a_folder() {
     assert!(check_replica_events(&[named(FOLDER, 0)]).is_err());
     assert!(check_replica_events(&[named([0; 16], 3)]).is_err());
     assert!(check_replica_events(&[Event::PackDropped(PackOn {
-        storage: "replica:r".into(),
+        storage: rname.clone(),
         pack: p.id
     })])
     .is_err());
@@ -430,7 +433,7 @@ fn a_replica_never_writes_maps_marks_or_claims_a_folder() {
             named(FOLDER, 0),
             named([0; 16], 3),
             Event::PackDropped(PackOn {
-                storage: "replica:r".into(),
+                storage: rname.clone(),
                 pack: p.id,
             }),
         ],
@@ -1411,6 +1414,80 @@ fn a_drain_does_not_drop_the_only_copy_when_local_state_lags_the_block_map() {
     .unwrap();
     assert_eq!(plan.packs_to_drop, 1, "{plan:?}");
     assert_eq!(plan.packs_blocked, 0, "{plan:?}");
+}
+
+/// F-045: a replica's own claim and check never let the last real copy
+/// go; once a device of the vault read the replica's copy back itself, it
+/// counts.
+#[test]
+fn a_drain_does_not_drop_the_last_real_copy_on_a_replica_claim_alone() {
+    let mut env = Env::new();
+    env.store("nas");
+    let p = env.publish_pack(&[1000, 1000], &["nas"]);
+    let rname = crate::ledger3::scope::replica_storage_name(&OTHER);
+    env.batch(
+        OTHER,
+        vec![
+            Event::PackStored(PackStored {
+                storage: rname.clone(),
+                pack: p.id,
+                class: p.class,
+                folder: [0; 16],
+                map_seq: 0,
+            }),
+            Event::PackVerified(PackOn {
+                storage: rname.clone(),
+                pack: p.id,
+            }),
+        ],
+        &EventScope::Replica,
+    );
+    assert_eq!(env.view.events_refused, 0);
+    assert!(env.view.holders(&p.id).contains(&rname.as_str()));
+    let tables: HashMap<FolderBin, &MapTable> = [(FOLDER, &env.table)].into();
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &tables,
+        &needs(&[], None),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    assert_eq!((plan.packs_to_drop, plan.packs_blocked), (0, 1), "{plan:?}");
+    assert_eq!(
+        super::safe_block_copies(&env.view, &env.table, &p.object(0)),
+        ["nas".to_string()].into()
+    );
+    // An unexplained pack (no map here) is not dropped either.
+    let none: HashMap<FolderBin, &MapTable> = HashMap::new();
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &none,
+        &HashMap::new(),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    assert_eq!((plan.packs_to_drop, plan.packs_blocked), (0, 1), "{plan:?}");
+    drop(tables);
+    // This device read the replica's copy back itself: now it counts.
+    env.verify(ME, &rname, &p);
+    let tables: HashMap<FolderBin, &MapTable> = [(FOLDER, &env.table)].into();
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &tables,
+        &needs(&[], None),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    assert_eq!((plan.packs_to_drop, plan.packs_blocked), (1, 0), "{plan:?}");
 }
 
 #[test]

@@ -151,6 +151,50 @@ impl ShareRequest {
         ))
     }
 
+    /// Keep a request whose keys an owner device made (`varsto server
+    /// join`, from the owner's invitation) in `home`, sealed under
+    /// `passphrase`, as `code_for_named` keeps its own. Refused when `home`
+    /// holds a request already.
+    pub fn import(
+        home: &Path,
+        passphrase: &str,
+        name: &str,
+        signing_hex: &str,
+        secret_hex: &str,
+    ) -> Result<()> {
+        crypto::check_passphrase(passphrase)?;
+        crate::names::check_display_name(name)?;
+        if Self::exists(home) {
+            bail!(
+                "{} holds a share request already; use another directory",
+                home.display()
+            );
+        }
+        let r = ShareRequest {
+            kem_alg: crate::kem::KEM_ALG.to_string(),
+            secret_hex: secret_hex.to_string(),
+            signing_hex: signing_hex.to_string(),
+            name: name.to_string(),
+        };
+        r.keys()?;
+        std::fs::create_dir_all(home)?;
+        r.save(home, passphrase)
+    }
+
+    /// Fresh request keys and their code, made on an owner device for a
+    /// device it invites (`varsto server invite`): (signing hex, KEM secret
+    /// hex, code).
+    pub fn fresh_keys(name: &str) -> (String, String, String) {
+        let sign = SigningKey::generate();
+        let dk = crate::kem::DecapsKey::generate();
+        let code = Self::code_of(&sign.public().to_bytes(), &dk.public().to_bytes(), name);
+        (
+            hex::encode(sign.to_bytes()),
+            hex::encode(dk.to_bytes()),
+            code,
+        )
+    }
+
     /// The text form of a request code: `vsr1.<K6 hex>.<K8 hex>[.<name>]`.
     pub fn code_of(k6: &[u8], k8: &[u8], name: &str) -> String {
         let mut code = format!(

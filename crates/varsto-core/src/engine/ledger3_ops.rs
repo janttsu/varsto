@@ -37,6 +37,9 @@ pub(crate) struct Core3 {
     /// Replicas the vault's `replica` records name (`storages3_ops`):
     /// their batches count in the replica scope.
     pub replicas: BTreeMap<Id16, (String, crypto::VerifyingKey)>,
+    /// Enrolment requests of replicas no full device approved (or removed)
+    /// yet: shown to the owner, never counted.
+    pub replica_requests: BTreeMap<Id16, crate::replica::ReplicaEntry>,
     /// Folder records (manifests, maps, trash) refused in this process,
     /// by kind.
     pub records_refused: std::sync::Mutex<crate::record::RecordsRefused>,
@@ -63,6 +66,7 @@ impl Core3 {
             recovery: None,
             pending: Vec::new(),
             replicas: BTreeMap::new(),
+            replica_requests: BTreeMap::new(),
             records_refused: Default::default(),
             pull_gap: Some("not pulled".into()),
         })

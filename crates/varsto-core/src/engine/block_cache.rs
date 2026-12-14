@@ -857,7 +857,8 @@ impl Engine {
     }
 
     /// The storages whose copy lets a device drop its own: every storage
-    /// that is not a transferrer (and replicas, by their `replica:` name).
+    /// that is not a transferrer (and replicas, by their `replica:` name,
+    /// once a device of the vault read their copy back).
     fn durable_storages(&self) -> HashSet<String> {
         self.config
             .storages
@@ -877,9 +878,11 @@ impl Engine {
         folder: &FolderId,
         object: &ObjectName,
     ) -> bool {
-        self.block_copies3(view, folder, object)
+        // A replica's copy counts only once a device of the vault read it
+        // back itself (`safe_block_copies3`, F-045).
+        self.safe_block_copies3(view, folder, object)
             .iter()
-            .any(|k| durable.contains(k) || k.starts_with("replica:"))
+            .any(|k| durable.contains(k) || crate::ledger3::scope::is_replica_storage(k))
     }
 
     /// Every block of `c` is stored where a copy lets a device drop its own.

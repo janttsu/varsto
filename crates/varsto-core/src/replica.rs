@@ -35,33 +35,56 @@ use crate::record::{Id16, RecordBody, RecordMeta, StreamRef};
 use crate::storage::StorageSpec;
 use crate::util;
 use crate::vault::VaultMeta;
+
+/// The storage identity object a device of the vault writes on each of
+/// its storages (`engine::verify`).
+const STORAGE_ID_KEY: &str = "vault/storage-id.json";
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Token the owner gives to a replica: everything it needs, nothing more.
+/// A token from `varsto replica token` carries the vault id and the replica
+/// key; the replica then makes its own signing key and waits until a full
+/// device approves it (`varsto replica approve`). A token an owner device
+/// made together with the replica's signing key (`varsto server invite
+/// --replica`) is approved already: that device enrolled the key.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ReplicaToken {
     pub vault_id: VaultId,
     pub replica_key_hex: String,
+    /// Hex of the replica's signing key, when the owner made it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_hex: Option<String>,
 }
 
-crate::redacted_debug!(ReplicaToken { vault_id ; replica_key_hex });
+crate::redacted_debug!(ReplicaToken { vault_id ; replica_key_hex, signing_hex });
 
 impl ReplicaToken {
     pub fn encode(&self) -> String {
-        format!("{}.{}", self.vault_id, self.replica_key_hex)
+        match &self.signing_hex {
+            Some(sk) => format!("{}.{}.{sk}", self.vault_id, self.replica_key_hex),
+            None => format!("{}.{}", self.vault_id, self.replica_key_hex),
+        }
     }
     pub fn decode(s: &str) -> Result<Self> {
-        let (v, k) = s
-            .trim()
-            .split_once('.')
-            .ok_or_else(|| anyhow!("replica token must be <vault-id>.<key-hex>"))?;
+        let mut it = s.trim().splitn(3, '.');
+        let (Some(v), Some(k)) = (it.next(), it.next()) else {
+            bail!("replica token must be <vault-id>.<key-hex>");
+        };
         SecretKey::from_hex(k)?;
+        let signing_hex = match it.next() {
+            Some(sk) => {
+                SigningKey::from_bytes(&hex::decode(sk)?)?;
+                Some(sk.to_string())
+            }
+            None => None,
+        };
         Ok(ReplicaToken {
             vault_id: VaultId::from_hex(v)?,
             replica_key_hex: k.to_string(),
+            signing_hex,
         })
     }
 }
@@ -139,6 +162,11 @@ pub struct ReplicaBody {
     pub device: Id16,
     pub seq: u64,
     pub replicas: Vec<ReplicaEntry>,
+    /// Replicas this device removed: once any full device lists a replica
+    /// here, none of its batches count any more (removal wins over every
+    /// enrolment; a replica set up again gets a new id).
+    #[serde(default)]
+    pub removed: Vec<Id16>,
 }
 
 impl RecordBody for ReplicaBody {
@@ -151,6 +179,9 @@ impl RecordBody for ReplicaBody {
         }
         if meta.scope != [0u8; 16] {
             return Err("replica records are vault-wide".into());
+        }
+        if self.removed.len() > 4096 || self.replicas.len() > 4096 {
+            return Err("too many replicas in one record".into());
         }
         for e in &self.replicas {
             let pk = crypto::VerifyingKey::from_bytes(&e.k6).map_err(|e| e.to_string())?;
@@ -170,7 +201,71 @@ pub fn replica_stream(device: Id16) -> StreamRef {
     StreamRef::new(crate::record::Kind::Replica, [0u8; 16], device)
 }
 
-/// Local replica state: `home/replica.json` (+ ledger).
+/// The directory of a replica's state inside a device directory:
+/// `<home>/replica/` (`replica.json`, `ledger/`, `clock.json`,
+/// `claimed.json`, `replica.lock`). Kept apart from the device's own
+/// ledger and clock: one home can be a member of a shared folder and a
+/// replica at once, and `varsto reset` leaves the replica alone.
+pub const REPLICA_DIR: &str = "replica";
+
+/// Where the replica of device directory `home` keeps its state.
+pub fn replica_dir(home: &Path) -> PathBuf {
+    home.join(REPLICA_DIR)
+}
+
+/// Whether device directory `home` holds a replica.
+pub fn exists(home: &Path) -> bool {
+    replica_dir(home).join("replica.json").is_file()
+}
+
+/// Whether two storage settings name the same place (the same local
+/// directory, or the same settings).
+fn same_storage(a: &StorageSpec, b: &StorageSpec) -> bool {
+    match (a, b) {
+        (StorageSpec::LocalDir { path: p, .. }, StorageSpec::LocalDir { path: q, .. }) => {
+            let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+            canon(p) == canon(q)
+        }
+        _ => {
+            let strip = |s: &StorageSpec| {
+                let mut v = serde_json::to_value(s).unwrap_or_default();
+                if let Some(o) = v.as_object_mut() {
+                    o.remove("name");
+                    for inner in o.values_mut() {
+                        if let Some(i) = inner.as_object_mut() {
+                            i.remove("name");
+                        }
+                    }
+                }
+                v
+            };
+            strip(a) == strip(b)
+        }
+    }
+}
+
+/// One replica as the owner's devices see it (`varsto replica list`).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ReplicaInfo {
+    /// Hex of the replica's device id.
+    pub id: String,
+    pub name: String,
+    /// The storage name its copies are known by (`replica:<id>`).
+    pub storage: String,
+    /// `approved`, `pending` or `removed`.
+    pub state: String,
+    pub enrolled_utc: i64,
+}
+
+/// The replicas of a vault.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ReplicaList {
+    pub approved: Vec<ReplicaInfo>,
+    pub pending: Vec<ReplicaInfo>,
+    pub removed: Vec<ReplicaInfo>,
+}
+
+/// Local replica state: `<home>/replica/replica.json` (+ ledger).
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ReplicaLocal {
     pub format_version: u16,
@@ -219,8 +314,15 @@ impl Replica {
         source: StorageSpec,
         target: StorageSpec,
     ) -> Result<Replica> {
-        if home.join("replica.json").exists() {
+        let dir = replica_dir(home);
+        if dir.join("replica.json").exists() {
             bail!("{} already holds a replica", home.display());
+        }
+        if same_storage(&source, &target) {
+            bail!(
+                "the replica's target is its source ({}): a replica keeps a second copy elsewhere",
+                source.name()
+            );
         }
         let src = source.open()?;
         let meta: VaultMeta =
@@ -241,9 +343,22 @@ impl Replica {
             );
         }
         let tgt = target.open()?;
+        // A storage a device of the vault uses already (it carries that
+        // device's storage identity) would count twice: once under its
+        // own name, once as this replica.
+        if tgt.get(STORAGE_ID_KEY)?.is_some() {
+            bail!(
+                "the replica's target {} is a storage of the vault already; give the replica a place of its own",
+                target.name()
+            );
+        }
         tgt.put_if_absent(VaultMeta::STORAGE_KEY, &serde_json::to_vec_pretty(&meta)?)?;
         util::private_dir(home)?;
-        let signer = SigningKey::generate();
+        util::private_dir(&dir)?;
+        let signer = match &token.signing_hex {
+            Some(sk) => SigningKey::from_bytes(&hex::decode(sk)?)?,
+            None => SigningKey::generate(),
+        };
         let me = ledger3::device_bin_for(&signer.public());
         let local = ReplicaLocal {
             format_version: crate::FORMAT_VERSION,
@@ -255,7 +370,7 @@ impl Replica {
             source,
             target,
         };
-        util::write_json(&home.join("replica.json"), &local)?;
+        util::write_json(&dir.join("replica.json"), &local)?;
         let r = Replica::open(home)?;
         let req = EnrolmentRequest {
             device: hex::encode(me),
@@ -269,7 +384,10 @@ impl Replica {
         Ok(r)
     }
 
+    /// Open the replica of device directory `home`.
     pub fn open(home: &Path) -> Result<Replica> {
+        let home = replica_dir(home);
+        let home = home.as_path();
         let local: ReplicaLocal = util::read_json(&home.join("replica.json"))
             .with_context(|| format!("no replica in {}", home.display()))?;
         if local.format_version != crate::FORMAT_VERSION {
@@ -304,8 +422,24 @@ impl Replica {
         &self.local.device_id
     }
 
-    fn storage_name(&self) -> String {
-        format!("replica:{}", self.local.name)
+    /// The one storage name this replica's claims carry:
+    /// `replica:<device id hex>` (bound to the signer, F-045).
+    pub fn storage_name(&self) -> String {
+        ledger3::scope::replica_storage_name(&self.me)
+    }
+
+    /// Hold `replica.lock` (one round at a time: the service and the
+    /// command line may both run one).
+    fn lock(&self) -> Result<std::fs::File> {
+        let path = self.home.join("replica.lock");
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+            .with_context(|| format!("open {}", path.display()))?;
+        crate::engine::home_lock::lock_file(&file)?;
+        Ok(file)
     }
 
     fn claimed_path(&self) -> PathBuf {
@@ -354,6 +488,15 @@ impl Replica {
     /// source (packs checked against their ids and read back), and claim
     /// the packs in the replica's ledger.
     pub fn run_once(&mut self) -> Result<ReplicaReport> {
+        let _lock = self.lock()?;
+        // Another process may have run a round meanwhile.
+        self.lamport = self.lamport.max(
+            util::read_json_or_default::<serde_json::Value>(&self.home.join("clock.json"))?
+                .get("lamport")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+        );
+        self.ledger = ledger3::LedgerStore::open(&self.home.join("ledger"), self.vault)?;
         let src = self.local.source.open()?;
         let tgt = self.local.target.open()?;
         let mut claimed: BTreeSet<String> =
@@ -389,6 +532,8 @@ impl Replica {
             "vault_id": self.local.vault_id.to_string(),
             "device_id": self.local.device_id.to_string(),
             "name": self.local.name,
+            "storage": self.storage_name(),
+            "holds_keys": false,
             "source": self.local.source,
             "target": self.local.target,
             "batches": self.ledger.head(&self.me).seq,
@@ -401,6 +546,7 @@ pub fn token_for(vault_key: &SecretKey, vault_id: &VaultId) -> ReplicaToken {
     ReplicaToken {
         vault_id: vault_id.clone(),
         replica_key_hex: replica_key(vault_key, vault_id).to_hex(),
+        signing_hex: None,
     }
 }
 

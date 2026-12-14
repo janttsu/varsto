@@ -449,58 +449,25 @@ impl Engine {
     // ----- replicas (kind 23) ------------------------------------------------
 
     /// The replicas of the vault: the `replica` records of the full devices
-    /// (kind 23), and the enrolment requests replicas left on the storages,
-    /// which this device enrols by writing its own record (a request opens
-    /// only under the replica key, which only the owner's token carries).
+    /// (kind 23), minus every replica any of them removed. Enrolment
+    /// requests that replicas left on the storages are only collected
+    /// (`Core3::replica_requests`): a replica counts once a full device
+    /// approved it (`replica_approve`), never on its request alone.
     pub(super) fn refresh_replicas(&mut self) {
         if self.vault.member {
             return;
         }
-        let me = self.me3();
         let Ok(vault) = members3::bin(&self.vault.vault_id) else {
             return;
         };
-        let devices: Vec<Id16> = self
-            .f3
-            .members
-            .devices
-            .devices
-            .keys()
-            .filter(|d| !self.f3.members.revoked.contains(*d))
-            .copied()
-            .collect();
-        let mut known: BTreeMap<Id16, (String, crate::crypto::VerifyingKey)> = BTreeMap::new();
-        let mut mine: Vec<crate::replica::ReplicaEntry> = Vec::new();
-        let mut mine_seq = 0u64;
-        let read = self.with_records(|store| {
-            let streams: Vec<_> = devices
-                .iter()
-                .map(|d| crate::replica::replica_stream(*d))
-                .collect();
-            let mut refused = crate::record::RecordsRefused::default();
-            for b in crate::records3::read_newest::<crate::replica::ReplicaBody>(
-                store,
-                &streams,
-                &mut refused,
-            )? {
-                if b.device == me && b.seq > mine_seq {
-                    mine_seq = b.seq;
-                    mine = b.replicas.clone();
-                }
-                for e in &b.replicas {
-                    if let Ok(k) = crate::crypto::VerifyingKey::from_bytes(&e.k6) {
-                        known.insert(e.replica, (e.name.clone(), k));
-                    }
-                }
-            }
-            Ok(())
-        });
-        if let Err(e) = read {
+        let (mut known, removed) = self.replica_records().unwrap_or_else(|e| {
             log::debug!("replica records not read: {e:#}");
-        }
-        // Requests not enrolled yet.
+            Default::default()
+        });
+        known.retain(|id, _| !removed.contains(id));
+        // Requests not enrolled yet: kept for the owner to approve.
         let key = crate::replica::replica_key(self.root_key(), &self.vault.vault_id);
-        let mut fresh: Vec<crate::replica::ReplicaEntry> = Vec::new();
+        let mut pending: BTreeMap<Id16, crate::replica::ReplicaEntry> = BTreeMap::new();
         if let Ok(storages) = self.record_storages() {
             for (_, backend) in &storages {
                 let Ok(names) = backend.list(crate::replica::REPLICA_PREFIX) else {
@@ -515,7 +482,8 @@ impl Engine {
                     else {
                         continue;
                     };
-                    if known.contains_key(&id) || fresh.iter().any(|e| e.replica == id) {
+                    if known.contains_key(&id) || removed.contains(&id) || pending.contains_key(&id)
+                    {
                         continue;
                     }
                     let Ok(Some(blob)) = backend.get_bounded(&name, 1 << 20) else {
@@ -529,41 +497,246 @@ impl Engine {
                     let Ok(k6) = hex::decode(&req.k6) else {
                         continue;
                     };
-                    fresh.push(crate::replica::ReplicaEntry {
-                        replica: id,
-                        name: req.name,
-                        k6,
-                        enrolled_utc: util::now_utc(),
-                    });
-                }
-            }
-        }
-        if !fresh.is_empty() {
-            mine.extend(fresh.iter().cloned());
-            mine.sort_by_key(|e| e.replica);
-            let body = |seq| crate::replica::ReplicaBody {
-                device: me,
-                seq,
-                replicas: mine.clone(),
-            };
-            match self.publish_newest(&crate::replica::replica_stream(me), body) {
-                Ok(()) => {
-                    for e in fresh {
-                        if let Ok(k) = crate::crypto::VerifyingKey::from_bytes(&e.k6) {
-                            log::info!(replica = e.name.as_str(); "replica enrolled");
-                            known.insert(e.replica, (e.name, k));
-                        }
+                    if pending.len() < 256 {
+                        pending.insert(
+                            id,
+                            crate::replica::ReplicaEntry {
+                                replica: id,
+                                name: req.name,
+                                k6,
+                                enrolled_utc: 0,
+                            },
+                        );
                     }
                 }
-                Err(e) => log::warn!("replica not enrolled: {e:#}"),
             }
         }
+        for e in pending.values() {
+            if !self.f3.replica_requests.contains_key(&e.replica) {
+                log::info!(replica = e.name.as_str(); "a replica asks to be approved");
+            }
+        }
+        self.f3.replica_requests = pending;
+        let known: BTreeMap<Id16, (String, crate::crypto::VerifyingKey)> = known
+            .into_iter()
+            .filter_map(|(id, e)| {
+                let k = crate::crypto::VerifyingKey::from_bytes(&e.k6).ok()?;
+                Some((id, (e.name, k)))
+            })
+            .collect();
         let before: BTreeSet<Id16> = self.f3.replicas.keys().copied().collect();
         let after: BTreeSet<Id16> = known.keys().copied().collect();
         self.f3.replicas = known;
         if before != after {
             self.reset_view();
         }
+    }
+
+    /// Every replica the full devices' `replica` records enrol, and every
+    /// replica any of them removed.
+    fn replica_records(
+        &self,
+    ) -> Result<(BTreeMap<Id16, crate::replica::ReplicaEntry>, BTreeSet<Id16>)> {
+        let devices: Vec<Id16> = self
+            .f3
+            .members
+            .devices
+            .devices
+            .keys()
+            .filter(|d| !self.f3.members.revoked.contains(*d))
+            .copied()
+            .collect();
+        let mut known = BTreeMap::new();
+        let mut removed = BTreeSet::new();
+        self.with_records(|store| {
+            let streams: Vec<_> = devices
+                .iter()
+                .map(|d| crate::replica::replica_stream(*d))
+                .collect();
+            let mut refused = crate::record::RecordsRefused::default();
+            for b in crate::records3::read_newest::<crate::replica::ReplicaBody>(
+                store,
+                &streams,
+                &mut refused,
+            )? {
+                removed.extend(b.removed.iter().copied());
+                for e in &b.replicas {
+                    known.entry(e.replica).or_insert_with(|| e.clone());
+                }
+            }
+            Ok(())
+        })?;
+        Ok((known, removed))
+    }
+
+    /// This device's own `replica` record (its newest), or an empty one.
+    fn own_replica_record(&self) -> Result<crate::replica::ReplicaBody> {
+        let me = self.me3();
+        let mut newest = crate::replica::ReplicaBody {
+            device: me,
+            seq: 0,
+            replicas: Vec::new(),
+            removed: Vec::new(),
+        };
+        self.with_records(|store| {
+            let mut refused = crate::record::RecordsRefused::default();
+            for b in crate::records3::read_newest::<crate::replica::ReplicaBody>(
+                store,
+                &[crate::replica::replica_stream(me)],
+                &mut refused,
+            )? {
+                if b.device == me && b.seq > newest.seq {
+                    newest = b;
+                }
+            }
+            Ok(())
+        })?;
+        Ok(newest)
+    }
+
+    /// Publish this device's `replica` record with `change` applied.
+    fn publish_replica_record(
+        &mut self,
+        change: impl Fn(&mut crate::replica::ReplicaBody),
+    ) -> Result<()> {
+        let mut own = self.own_replica_record()?;
+        change(&mut own);
+        own.replicas.sort_by_key(|e| e.replica);
+        own.replicas.dedup_by_key(|e| e.replica);
+        own.removed.sort();
+        own.removed.dedup();
+        own.replicas.retain(|e| !own.removed.contains(&e.replica));
+        let me = self.me3();
+        let (replicas, removed) = (own.replicas.clone(), own.removed.clone());
+        let body = |seq| crate::replica::ReplicaBody {
+            device: me,
+            seq,
+            replicas: replicas.clone(),
+            removed: removed.clone(),
+        };
+        self.publish_newest(&crate::replica::replica_stream(me), body)?;
+        self.refresh_replicas();
+        self.reset_view();
+        Ok(())
+    }
+
+    /// The replicas of the vault: approved, waiting for approval, removed.
+    pub fn replica_list(&mut self) -> Result<crate::replica::ReplicaList> {
+        if self.vault.member {
+            bail!("a member device has no replicas to manage");
+        }
+        self.refresh_replicas();
+        let (known, removed) = self.replica_records()?;
+        let entry = |e: &crate::replica::ReplicaEntry, state: &str| crate::replica::ReplicaInfo {
+            id: hex::encode(e.replica),
+            name: e.name.clone(),
+            storage: crate::ledger3::scope::replica_storage_name(&e.replica),
+            state: state.to_string(),
+            enrolled_utc: e.enrolled_utc,
+        };
+        let mut out = crate::replica::ReplicaList::default();
+        for e in known.values() {
+            if removed.contains(&e.replica) {
+                out.removed.push(entry(e, "removed"));
+            } else {
+                out.approved.push(entry(e, "approved"));
+            }
+        }
+        for e in self.f3.replica_requests.values() {
+            out.pending.push(entry(e, "pending"));
+        }
+        Ok(out)
+    }
+
+    /// Find one replica by id, id prefix (8 hex digits or more) or name.
+    fn find_replica<'a>(
+        list: impl Iterator<Item = &'a crate::replica::ReplicaEntry>,
+        who: &str,
+    ) -> Result<crate::replica::ReplicaEntry> {
+        let who = who.trim();
+        let hits: Vec<&crate::replica::ReplicaEntry> = list
+            .filter(|e| {
+                let id = hex::encode(e.replica);
+                id == who.to_ascii_lowercase()
+                    || (who.len() >= 8 && id.starts_with(&who.to_ascii_lowercase()))
+                    || e.name == who
+            })
+            .collect();
+        match hits.as_slice() {
+            [one] => Ok((*one).clone()),
+            [] => bail!("no replica {who:?} (see `varsto replica list`)"),
+            _ => bail!("several replicas match {who:?}: give the id"),
+        }
+    }
+
+    /// Owner: approve a replica that asked to be enrolled (`who`: its id,
+    /// an id prefix or its name; compare the id the replica printed).
+    pub fn replica_approve(&mut self, who: &str) -> Result<crate::replica::ReplicaInfo> {
+        if self.vault.member {
+            bail!("a member device cannot approve replicas");
+        }
+        self.ensure_active()?;
+        self.refresh_replicas();
+        let e = Self::find_replica(self.f3.replica_requests.values(), who)?;
+        let mut entry = e.clone();
+        entry.enrolled_utc = util::now_utc();
+        let add = entry.clone();
+        self.publish_replica_record(move |b| b.replicas.push(add.clone()))?;
+        log::info!(replica = entry.name.as_str(); "replica approved");
+        Ok(crate::replica::ReplicaInfo {
+            id: hex::encode(entry.replica),
+            name: entry.name,
+            storage: crate::ledger3::scope::replica_storage_name(&entry.replica),
+            state: "approved".into(),
+            enrolled_utc: entry.enrolled_utc,
+        })
+    }
+
+    /// Owner: enrol a replica whose signing key this device made (`server
+    /// invite`): approved at once.
+    pub(crate) fn replica_enrol(
+        &mut self,
+        name: &str,
+        k6: &crate::crypto::VerifyingKey,
+    ) -> Result<Id16> {
+        let id = crate::ledger3::device_bin_for(k6);
+        let entry = crate::replica::ReplicaEntry {
+            replica: id,
+            name: name.to_string(),
+            k6: k6.to_bytes(),
+            enrolled_utc: util::now_utc(),
+        };
+        self.publish_replica_record(move |b| b.replicas.push(entry.clone()))?;
+        Ok(id)
+    }
+
+    /// Owner: remove a replica (approved or waiting): its batches stop
+    /// counting on every full device that reads this record, and a request
+    /// with its id is never approved again.
+    pub fn replica_remove(&mut self, who: &str) -> Result<crate::replica::ReplicaInfo> {
+        if self.vault.member {
+            bail!("a member device cannot remove replicas");
+        }
+        self.ensure_active()?;
+        self.refresh_replicas();
+        let (known, removed) = self.replica_records()?;
+        let candidates: Vec<crate::replica::ReplicaEntry> = known
+            .values()
+            .filter(|e| !removed.contains(&e.replica))
+            .chain(self.f3.replica_requests.values())
+            .cloned()
+            .collect();
+        let e = Self::find_replica(candidates.iter(), who)?;
+        let id = e.replica;
+        self.publish_replica_record(move |b| b.removed.push(id))?;
+        log::info!(replica = e.name.as_str(); "replica removed");
+        Ok(crate::replica::ReplicaInfo {
+            id: hex::encode(e.replica),
+            name: e.name,
+            storage: crate::ledger3::scope::replica_storage_name(&e.replica),
+            state: "removed".into(),
+            enrolled_utc: e.enrolled_utc,
+        })
     }
 
     // ----- storage names (kind 19) -------------------------------------------

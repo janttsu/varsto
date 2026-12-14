@@ -59,8 +59,8 @@ pub use carriers::{
     carrier_wants, delivered_packs, drop_events, ObjectHolders,
 };
 pub use copies::{
-    block_copies, block_copy_details, block_facts, file_copies, file_facts, object_bin, BlockCopy,
-    BlockFacts, CopyEnv, DiskCopy, FileCopies, FileFacts, Standing,
+    block_copies, block_copy_details, block_facts, file_copies, file_facts, object_bin,
+    safe_block_copies, BlockCopy, BlockFacts, CopyEnv, DiskCopy, FileCopies, FileFacts, Standing,
 };
 pub use drain::{drain_plan, shortfall, storage_usage, DrainItem, DrainNeeds, DrainPlan, Usage};
 pub use moves::{

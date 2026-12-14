@@ -57,8 +57,16 @@ fn pack_id(hex_id: &str) -> Option<PackId> {
     Some(id)
 }
 
+/// Whether a non-pack object of the source is copied to the target.
+fn copied_as_is(key: &str) -> bool {
+    key != "vault/storage-id.json"
+        && !key.contains("-leases/")
+        && !key.split('/').any(|p| p.starts_with('.'))
+}
+
 /// One replication round from `src` to `tgt`. `storage_name` is the name
-/// the claims carry (the replica's storage, `replica:<name>`); `claimed`
+/// the claims carry (the replica's storage, `replica:<device id hex>`, the
+/// only name the ledger accepts from it); `claimed`
 /// says whether the replica's own ledger already claims a pack there.
 ///
 /// Packs are checked before they are written (id, size class) and read
@@ -88,8 +96,11 @@ pub fn replicate(
             continue;
         }
         let Some(id) = pack else {
-            // A record, a map, a batch: as it is, never opened.
-            if have.contains(&key) {
+            // A record, a map, a batch: as it is, never opened. Not the
+            // source's own identity, leases or hidden names: the target is
+            // a storage of its own (a copy of the identity would make it
+            // look like the source to the owner's devices).
+            if !copied_as_is(&key) || have.contains(&key) {
                 continue;
             }
             let Some(data) = src.get(&key)? else { continue };

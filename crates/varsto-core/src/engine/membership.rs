@@ -983,14 +983,14 @@ impl Engine {
             wipe_root(&m.path, &self.home, &tracked);
         }
         reset_device(&self.home)?;
-        let mut extra: Vec<PathBuf> = [
-            crate::p2p::quic::CERT_FILE,
-            crate::p2p::quic::KEY_FILE,
-            "replica.json",
-        ]
-        .iter()
-        .map(|f| self.home.join(f))
-        .collect();
+        let mut extra: Vec<PathBuf> = [crate::p2p::quic::CERT_FILE, crate::p2p::quic::KEY_FILE]
+            .iter()
+            .map(|f| self.home.join(f))
+            .collect();
+        // The replica of this device directory goes with a wipe (its
+        // signing key; it holds no key of the vault). `varsto reset`
+        // leaves it alone (`reset_device`).
+        let _ = fs::remove_dir_all(crate::replica::replica_dir(&self.home));
         if let Ok(rd) = fs::read_dir(&self.home) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();

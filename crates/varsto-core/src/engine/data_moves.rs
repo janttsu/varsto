@@ -749,7 +749,7 @@ impl Engine {
             let mut afters: Vec<(crate::storages3::PackMember, Vec<(String, String)>)> = Vec::new();
             for m in &inside {
                 let before: BTreeSet<String> =
-                    crate::storages3::block_copies(&view, &*t, &m.object)
+                    crate::storages3::safe_block_copies(&view, &*t, &m.object)
                         .into_iter()
                         .filter(|n| !carriers.contains(n))
                         .collect();

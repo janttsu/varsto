@@ -345,14 +345,16 @@ pub fn drain_plan(
         if let (true, Some(f), Some(live)) = (explained, folder, rows) {
             let table = tables[&f];
             for m in live {
-                let before: Vec<(String, String)> = view
-                    .block_copies(&m.object, table)
-                    .into_iter()
-                    .map(|s| {
-                        let p = place_of(&s);
-                        (s, p)
-                    })
-                    .collect();
+                // A replica's copy that no device of the vault read back
+                // itself does not count (F-045).
+                let before: Vec<(String, String)> =
+                    super::copies::safe_block_copies(view, table, &m.object)
+                        .into_iter()
+                        .map(|s| {
+                            let p = place_of(&s);
+                            (s, p)
+                        })
+                        .collect();
                 let after: Vec<(String, String)> = before
                     .iter()
                     .filter(|(s, _)| s != storage)

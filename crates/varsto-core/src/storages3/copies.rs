@@ -34,13 +34,31 @@ pub fn block_copies(
     view.block_copies(object, map)
 }
 
+/// The storages whose copy of a block may stand in for a copy that is
+/// about to be deleted (drain, move, freeing local files): every live copy
+/// except a replica's that no device of the vault read back itself. A
+/// replica's own claim and check never let the last real copy go (F-045).
+pub fn safe_block_copies(
+    view: &LedgerView,
+    map: &impl BlockMapView,
+    object: &ObjectBin,
+) -> BTreeSet<String> {
+    block_copy_details(view, map, object)
+        .into_iter()
+        .filter(|c| {
+            !crate::ledger3::scope::is_replica_storage(&c.storage) || c.independently_verified
+        })
+        .map(|c| c.storage)
+        .collect()
+}
+
 /// One storage's standing for one block.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockCopy {
     pub storage: String,
     /// Some live place of the block is in a pack that a device other than
     /// its claimants read back whole after its newest drop (a replica's own
-    /// check counts).
+    /// check does not count).
     pub independently_verified: bool,
     /// Newest verification of such a pack (UTC seconds), 0 without.
     pub verified_utc: i64,
