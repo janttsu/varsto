@@ -191,6 +191,12 @@ fn a_server_holds_one_folder_in_plaintext_and_another_only_as_ciphertext() {
     assert_eq!(list.approved.len(), 1, "enrolled by the invitation");
     assert!(list.pending.is_empty());
     assert_eq!(list.approved[0].storage, r.storage_name());
+    // The owner sees the replica's claims on its own name, also of the
+    // private folder's packs (it copies whole packs, keyless).
+    let on_replica = a.packs_on_storage(&r.storage_name()).unwrap();
+    assert!(!on_replica.is_empty());
+    let on_server = a.packs_on_storage("server").unwrap();
+    assert!(on_server.keys().all(|p| on_replica.contains_key(p)));
 
     // docs-private: ciphertext on the server, nothing in plaintext, no key.
     assert_eq!(

@@ -1261,7 +1261,11 @@ enum ServerCmd {
     /// shared folder, through the local directory the owner reaches as its storage. Asks for a
     /// new passphrase (or reads VARSTO_PASSPHRASE).
     Join {
-        token: String,
+        /// File with the token of `server invite`. Without it Varsto reads VARSTO_SERVER_INVITE,
+        /// then standard input when it is not a terminal, then asks (hidden). The token carries
+        /// the server's keys and is never taken from the command line.
+        #[arg(long, value_name = "FILE")]
+        token_file: Option<PathBuf>,
         /// The local directory the owner reaches as its storage.
         #[arg(long)]
         store: PathBuf,
@@ -5427,20 +5431,27 @@ fn run(cli: &Cli) -> Result<()> {
                     })?;
                 } else {
                     eprintln!("server invitation for {} through storage {} (a secret: give it to the server once, over a channel you trust; it carries the key of {} and nothing else). On the server:", show(folder), show(storage), show(folder));
-                    eprintln!("  varsto server join <token> --store <the directory {} is> --folder-dir <where {} goes>{}", show(storage), show(folder), if *replica { " --replica-target <a second directory>" } else { "" });
+                    eprintln!("  varsto server join --token-file <file with the token> --store <the directory {} is> --folder-dir <where {} goes>{}", show(storage), show(folder), if *replica { " --replica-target <a second directory>" } else { "" });
                     println!("{token}");
                 }
             }
             ServerCmd::Join {
-                token,
+                token_file,
                 store,
                 folder_dir,
                 replica_target,
             } => {
+                // The token first: it may come from standard input.
+                let token = secret_input(
+                    token_file.as_deref(),
+                    "VARSTO_SERVER_INVITE",
+                    "Token of `varsto server invite`: ",
+                    true,
+                )?;
                 let (mut engine, joined) = Engine::server_join(
                     &home,
                     &passphrase()?,
-                    token,
+                    &token,
                     store,
                     folder_dir,
                     replica_target.as_deref(),

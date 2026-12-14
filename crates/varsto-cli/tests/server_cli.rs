@@ -82,12 +82,19 @@ fn a_server_joins_with_one_token_and_the_replica_waits_for_nothing_else() {
     );
     assert!(invite.starts_with("vsv1."), "{invite}");
 
+    // The token is a secret: from a file (or VARSTO_SERVER_INVITE, or stdin), never argv.
+    let (refused, _, err) = run(&server, true, &["server", "join", &invite]);
+    assert!(!refused);
+    assert!(err.contains("unexpected argument"), "{err}");
+    let invite_file = root.join("invite.txt");
+    fs::write(&invite_file, format!("{invite}\n")).unwrap();
     let joined = ok(
         &server,
         &[
             "server",
             "join",
-            &invite,
+            "--token-file",
+            invite_file.to_str().unwrap(),
             "--store",
             store.to_str().unwrap(),
             "--folder-dir",

@@ -187,6 +187,29 @@ impl Engine {
                 store.display()
             );
         }
+        // The replica's token and target are checked before anything is
+        // written too: a refusal after the join would leave a member home
+        // that a second run refuses.
+        let replica_plan = match (replica_target, &inv.replica) {
+            (Some(target), Some(tok)) => {
+                let tok = replica::ReplicaToken::decode(tok)?;
+                let target = StorageSpec::LocalDir {
+                    name: "replica-target".into(),
+                    path: target.to_path_buf(),
+                    cold: false,
+                    carrier: false,
+                    place: String::new(),
+                    min_free: None,
+                };
+                fs::create_dir_all(target_path(&target))?;
+                replica::Replica::check_target(&spec, &target)?;
+                if replica::exists(home) {
+                    bail!("{} already holds a replica", home.display());
+                }
+                Some((tok, target))
+            }
+            _ => None,
+        };
         ShareRequest::import(home, passphrase, &inv.name, &inv.signing_hex, &inv.kem_hex)?;
         let mut engine = match Engine::accept_share(
             home,
@@ -205,17 +228,7 @@ impl Engine {
         };
         engine.attach_folder(&inv.folder, folder_path, false)?;
         let mut replica_name = None;
-        if let (Some(target), Some(tok)) = (replica_target, &inv.replica) {
-            let tok = replica::ReplicaToken::decode(tok)?;
-            let target = StorageSpec::LocalDir {
-                name: "replica-target".into(),
-                path: target.to_path_buf(),
-                cold: false,
-                carrier: false,
-                place: String::new(),
-                min_free: None,
-            };
-            fs::create_dir_all(target_path(&target))?;
+        if let Some((tok, target)) = replica_plan {
             let r =
                 replica::Replica::init(home, &format!("{} replica", inv.name), &tok, spec, target)?;
             replica_name = Some(r.storage_name());

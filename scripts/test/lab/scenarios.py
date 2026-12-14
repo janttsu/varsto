@@ -4448,18 +4448,19 @@ def s_phone_idle():
 
 
 def ensure_rclone(vm):
-    """rclone on the VM in ~/bin: a copy of the host's (a static Go binary; VARSTO_LAB_RCLONE names
-    another). The lab's networks reach no package mirror."""
-    if run(vm, "test -x ~/bin/rclone && ~/bin/rclone version", check_rc=False).returncode == 0:
+    """rclone on the VM's PATH (/usr/local/bin): a copy of the host's (a static Go binary;
+    VARSTO_LAB_RCLONE names another). The lab's networks reach no package mirror."""
+    if run(vm, "rclone version", check_rc=False).returncode == 0:
         return
     import os
     import shutil
     import subprocess
     src = pathlib.Path(os.environ.get("VARSTO_LAB_RCLONE") or shutil.which("rclone") or "/usr/bin/rclone")
     check(src.is_file(), f"no rclone for {vm}: set VARSTO_LAB_RCLONE to a static rclone binary")
-    r = subprocess.run(lab.ssh_cmd(vm, "mkdir -p ~/bin && cat > ~/bin/rclone && chmod +x ~/bin/rclone"),
+    r = subprocess.run(lab.ssh_cmd(vm, "cat > /tmp/rclone && sudo install -m 755 /tmp/rclone /usr/local/bin/rclone"),
                        input=src.read_bytes(), capture_output=True)
     check(r.returncode == 0, f"copying rclone to {vm} failed: {r.stderr[-300:]!r}")
+    check(run(vm, "rclone version", check_rc=False).returncode == 0, f"rclone does not run on {vm} (use a static build)")
 
 
 @scenario("untrusted-server")
@@ -4483,24 +4484,26 @@ def s_untrusted_server():
     run("vl-pub", f"mkdir -p ~/.ssh ~/srv-store ~/srv-copy && grep -qxF {shlex.quote(pubkey)} ~/.ssh/authorized_keys "
                   f"|| echo {shlex.quote(pubkey)} >> ~/.ssh/authorized_keys")
     run("vl-pub", "rm -rf ~/srv-store/* ~/srv-copy/* ~/srv-shared ~/.local/share/varsto", check_rc=False)
-    run("vl-laptop", f"~/bin/rclone config create srv sftp host={pub_ip} user=varsto key_file=$HOME/.ssh/id_srv "
+    run("vl-laptop", f"rclone config create srv sftp host={pub_ip} user=varsto key_file=$HOME/.ssh/id_srv "
                      "shell_type=unix >/dev/null")
-    rc = "VARSTO_RCLONE=$HOME/bin/rclone"
-    v("vl-laptop", "storage add-rclone server srv:srv-store --place server", json_out=False, env=rc)
+    v("vl-laptop", "storage add-rclone server srv:srv-store --place server", json_out=False)
     run("vl-laptop", "mkdir -p ~/data/shared && echo shared-v1 > ~/data/shared/plan.txt")
     run("vl-laptop", "echo PRIVATE-DOCS-LINE > ~/data/docs/diary.txt")
     folder_add("vl-laptop", "shared", "/home/varsto/data/shared")
-    v("vl-laptop", "sync", env=rc)
+    v("vl-laptop", "sync")
     approve_folder("vl-laptop", "vl-desktop", "desktop", "shared")
     v("vl-desktop", "folder attach shared /home/varsto/data/shared", json_out=False)
     wait_file("vl-desktop", "~/data/shared/plan.txt", "shared-v1")
 
     # One owner command: the token alone on stdout.
-    tok = run("vl-laptop", f"{ENV} {rc} varsto server invite shared --storage server --replica").stdout.strip()
+    tok = run("vl-laptop", f"{ENV} varsto server invite shared --storage server --replica").stdout.strip()
     check(tok.startswith("vsv1.") and len(tok.splitlines()) == 1, f"server invite printed {tok[:80]!r}")
     # One server command.
-    j = v("vl-pub", f"server join {shlex.quote(tok)} --store /home/varsto/srv-store --folder-dir /home/varsto/srv-shared "
-                    "--replica-target /home/varsto/srv-copy")
+    # One server command; the token goes in a file (never on the command line).
+    run("vl-pub", f"umask 077 && printf '%s\\n' {shlex.quote(tok)} > ~/invite.txt")
+    j = v("vl-pub", "server join --token-file /home/varsto/invite.txt --store /home/varsto/srv-store "
+                    "--folder-dir /home/varsto/srv-shared --replica-target /home/varsto/srv-copy")
+    run("vl-pub", "rm -f ~/invite.txt")
     check(j.get("storage") == "server" and str(j.get("replica", "")).startswith("replica:"), f"server join: {j}")
     check(run("vl-pub", "cat ~/srv-shared/plan.txt").stdout.strip() == "shared-v1", "the server did not get the shared folder")
     st = v("vl-pub", "status")
@@ -4535,11 +4538,11 @@ def s_untrusted_server():
         check(not hit, f"{needle} found on the server: {hit}")
 
     # Owner side: the invitation enrolled the replica; removal stops its claims counting.
-    lst = v("vl-laptop", "replica list", env=rc)
+    lst = v("vl-laptop", "replica list")
     check(len(lst.get("approved", [])) == 1 and not lst.get("pending"), f"replica list: {lst}")
     rid = lst["approved"][0]["id"]
-    v("vl-laptop", f"replica remove {rid}", env=rc)
-    lst = v("vl-laptop", "replica list", env=rc)
+    v("vl-laptop", f"replica remove {rid}")
+    lst = v("vl-laptop", "replica list")
     check(not lst.get("approved") and len(lst.get("removed", [])) == 1, f"replica list after the removal: {lst}")
     fsck_clean("vl-laptop", "with an untrusted server", verify=False)
 

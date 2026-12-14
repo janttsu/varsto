@@ -136,8 +136,8 @@ varsto storage add-local stick /media/usb --carrier       # a transferrer: carri
 varsto replica token                                      # give to an untrusted backup device
 varsto --home ~/.varsto-replica replica init --name nas --token <t> --source /mnt/shared --target /mnt/nas/varsto
 varsto replica list && varsto replica approve <id the replica printed>   # nothing a replica claims counts before this
-varsto server invite docs --storage my-server --replica    # a server you do not trust: docs in plaintext there, the rest only as ciphertext; prints one token
-varsto server join <token> --store /srv/varsto-store --folder-dir /srv/docs --replica-target /srv/varsto-copy   # on that server
+varsto server invite docs --storage my-server --replica > invite.txt   # a server you do not trust: docs in plaintext there, the rest only as ciphertext; prints one token
+varsto server join --token-file invite.txt --store /srv/varsto-store --folder-dir /srv/docs --replica-target /srv/varsto-copy   # on that server
 varsto --home ~/.varsto-shared share request --name ville   # another Varsto user: a request code and six words, sent to you by any channel
 varsto share create docs --to <request code> --fingerprint "<their six words>"   # a grant on the storage; prints your six words
 varsto --home ~/.varsto-shared share accept --name laptop --owner-words "<your six words>" --storage-path /mnt/shared

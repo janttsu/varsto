@@ -22,8 +22,9 @@
 //!   key (`varsto server invite --replica`) was enrolled by the device that
 //!   made it. A removal (`removed` in any full device's record) wins.
 //! - A replica's own check is never independent, and its copy never lets
-//!   the last real copy go until a device of the vault read it back
-//!   (`storages3::safe_block_copies`).
+//!   another copy go until a device of the vault read it back
+//!   (`storages3::safe_block_copies`); no device reads a replica's copy
+//!   today, so it never does.
 //! - A round ([`crate::storages3::replicate`]) copies packs whole, checks
 //!   each against its id and reads it back from the target, and copies
 //!   every other object (records, ledger batches) as it is, never opened.
@@ -313,6 +314,27 @@ pub struct Replica {
 
 impl Replica {
     /// Set up a replica directory for the vault described by `token`.
+    /// The checks of `target` that [`Replica::init`] makes before it writes
+    /// anything, for callers that write other things first.
+    pub fn check_target(source: &StorageSpec, target: &StorageSpec) -> Result<()> {
+        if same_storage(source, target) {
+            bail!(
+                "the replica's target is its source ({}): a replica keeps a second copy elsewhere",
+                source.name()
+            );
+        }
+        // A storage a device of the vault uses already (it carries that
+        // device's storage identity) would count twice: once under its
+        // own name, once as this replica.
+        if target.open()?.get(STORAGE_ID_KEY)?.is_some() {
+            bail!(
+                "the replica's target {} is a storage of the vault already; give the replica a place of its own",
+                target.name()
+            );
+        }
+        Ok(())
+    }
+
     pub fn init(
         home: &Path,
         name: &str,
@@ -324,12 +346,7 @@ impl Replica {
         if dir.join("replica.json").exists() {
             bail!("{} already holds a replica", home.display());
         }
-        if same_storage(&source, &target) {
-            bail!(
-                "the replica's target is its source ({}): a replica keeps a second copy elsewhere",
-                source.name()
-            );
-        }
+        Self::check_target(&source, &target)?;
         let src = source.open()?;
         let meta: VaultMeta =
             serde_json::from_slice(&src.get(VaultMeta::STORAGE_KEY)?.ok_or_else(|| {
@@ -349,15 +366,6 @@ impl Replica {
             );
         }
         let tgt = target.open()?;
-        // A storage a device of the vault uses already (it carries that
-        // device's storage identity) would count twice: once under its
-        // own name, once as this replica.
-        if tgt.get(STORAGE_ID_KEY)?.is_some() {
-            bail!(
-                "the replica's target {} is a storage of the vault already; give the replica a place of its own",
-                target.name()
-            );
-        }
         tgt.put_if_absent(VaultMeta::STORAGE_KEY, &serde_json::to_vec_pretty(&meta)?)?;
         util::private_dir(home)?;
         util::private_dir(&dir)?;

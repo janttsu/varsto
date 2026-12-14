@@ -310,7 +310,7 @@ Why both conditions: with 1 M files a base is ~350 MB (paths compress, the ~4.3 
 
 A member never writes registry kinds, epochs, revocations, `storage_retired`, snapshots, policy, placement or settings.
 
-Storage names: a `replica:` name is the replica's own. Only the replica with that id claims (`pack_stored`) on it; members and viewers name no `replica:` storage; full devices may verify or drop there. A replica's own `pack_verified` never makes its copy independently verified, and free, drain and move count a replica copy only after a full device verified it (F-045 hardening, `alpha-0-format.md`). Only owners write folder records, folder epochs and grants of their folders. Only full devices of the vault write vault epochs, revocations and checkpoints.
+Storage names: a `replica:` name is the replica's own. Only the replica with that id claims (`pack_stored`) on it; members and viewers name no `replica:` storage; full devices may verify or drop there. A replica's own `pack_verified` never makes its copy independently verified, and free, drain and move count a replica copy only after a full device verified it (no device of the vault reads a replica's copy today, so in practice never) (F-045 hardening, `alpha-0-format.md`). Only owners write folder records, folder epochs and grants of their folders. Only full devices of the vault write vault epochs, revocations and checkpoints.
 
 ## 10. What each party can learn
 
