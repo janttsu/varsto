@@ -4034,6 +4034,61 @@ def letters_flow(cmd, label, ann, bob, eve):
         raise Fail(f"{label}: the letter held back by policy nobody never arrived after the policy changed back")
 
 
+@scenario("offline-lan-first-one-upload")
+def s_offline_lan_first():
+    """Spec 79.5: peer-to-peer first. The home LAN has no internet (WAN black-holed);
+    a new 40 MiB file on the laptop reaches the desktop over the LAN while nothing can
+    be uploaded, read from the laptop (it served blocks). When the link comes back the
+    blocks are uploaded once, not by both devices that now hold them: the new pack bytes
+    in the bucket stay below twice the file, and both devices end with every block
+    stored and fsck clean."""
+    fresh_pair()
+    for vm in ("vl-laptop", "vl-desktop"):
+        start_service(vm)
+    try:
+        time.sleep(20)  # LAN discovery and a first sync on both
+        before = {p.name: p.stat().st_size for p in bucket_packs()}
+        block_wan()
+        try:
+            run("vl-laptop", "head -c $((40<<20)) /dev/urandom > ~/data/docs/lan-first.bin")
+            want = run("vl-laptop", "sha256sum ~/data/docs/lan-first.bin").stdout.split()[0]
+            t0 = time.time()
+            got_at = None
+            while time.time() - t0 < 120:
+                have = run("vl-desktop", "sha256sum ~/data/docs/lan-first.bin 2>/dev/null || true").stdout.split()
+                if have and have[0] == want:
+                    got_at = time.time() - t0
+                    break
+                time.sleep(1)
+            served = (api("vl-laptop", "GET", "/api/p2p/traffic").get("totals") or {}).get("objects_out", 0)
+            check(got_at is not None, "the desktop did not get the file over the LAN within 120 s without internet")
+            check(served > 0, "the laptop served no blocks to the desktop")
+            new_packs = [n for n in (p.name for p in bucket_packs()) if n not in before]
+            check(not new_packs, f"packs reached the bucket while the WAN was blocked: {new_packs}")
+        finally:
+            unblock_wan()
+        # Both devices hold the file now; the storages answer again.
+        t0 = time.time()
+        stored = False
+        while time.time() - t0 < 300:
+            sts = [v(vm, "status") for vm in ("vl-laptop", "vl-desktop")]
+            if all(st["folders"] and st["folders"][0].get("chunks_without_storage_copy") == 0 for st in sts):
+                stored = True
+                break
+            time.sleep(5)
+        check(stored, "the blocks did not reach the bucket within 300 s after the link came back")
+        new_bytes = sum(p.stat().st_size for p in bucket_packs() if p.name not in before)
+        CTX["lan_first"] = {"desktop_has_it_after_s": round(got_at, 1), "blocks_served_by_laptop": served,
+                            "new_pack_mib": round(new_bytes / (1 << 20), 1)}
+        print("      lan first:", CTX["lan_first"], flush=True)
+        check(new_bytes < 96 << 20, f"{new_bytes >> 20} MiB of new packs for a 40 MiB file: both devices uploaded it")
+    finally:
+        kill_services("vl-laptop", "vl-desktop")
+    for vm in ("vl-laptop", "vl-desktop"):
+        v(vm, "sync")
+        fsck_clean(vm, "after the LAN-first transfer and the upload")
+
+
 @scenario("letters-any-user")
 def s_letters_any_user():
     """Format 4, spec section 93: three devices with three separate vaults (no shared storage,
@@ -4456,7 +4511,7 @@ SCENARIOS = [s_reset, s_init, s_pair, s_sync, s_words, s_conflict, s_selective, 
              s_backup, s_gc_settling, s_activity, s_disk_init, s_disk_fetch_plan, s_staged_move, s_mailbox_offline_disk,
              s_scrub, s_restic, s_ledger_loss, s_ledger_withhold, s_ledger_rollback, s_rollback_warning,
              s_upgrade, s_upgrade17, s_forward, s_pair_fallback, s_torrent_spool, s_youtube_spool, s_gopro_card,
-             s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve,
+             s_offline_storage_down, s_offline_lan_only, s_offline_pair_join, s_offline_approve, s_offline_lan_first,
              s_letters_any_user, s_letters_production, s_key_rotation, s_storage_sharing, s_update_daily,
              s_phone_idle]
 
@@ -4477,7 +4532,7 @@ REQUIRED = {"reset", "init-and-s3-through-nat", "pair-over-lan", "sync-to-second
             "torrent-spool", "youtube-spool", "gopro-card",
             # working offline (spec 79, 77.8 "Offline", 77.6 "Offline", 68)
             "offline-storage-down-mid-sync", "offline-lan-only", "offline-pair-join-without-storage",
-            "offline-approve-then-flush",
+            "offline-approve-then-flush", "offline-lan-first-one-upload",
             # the rendezvous service (spec 83)
             "rendezvous-setup", "rendezvous-symmetric-nat-without-peer-relay", "rendezvous-relay-when-udp-is-blocked",
             "rendezvous-pair-across-networks", "rendezvous-pair-link", "rendezvous-down",

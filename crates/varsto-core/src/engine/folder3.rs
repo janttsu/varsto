@@ -7,7 +7,10 @@
 //!
 //! A push writes its packs, then one map record listing their members, then
 //! its manifest record, then one batch that claims the packs and announces
-//! both records (`push_inner`). A pull reads the records the view announces
+//! both records (`push_inner`). With peers in reach the manifest record and
+//! its batch go first, before the upload, and peers fetch the new files
+//! from this device while the storages receive them (spec sections 77.23
+//! and 79.5). A pull reads the records the view announces
 //! past what was applied, through the acceptance rule of every record
 //! (`record::Acceptor` with the engine's keys and trust).
 
