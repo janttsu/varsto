@@ -4770,12 +4770,20 @@ fn run(cli: &Cli) -> Result<()> {
                     println!("{line}");
                 }
             }
+            // A kept answer (a job has the engine) is not the current state:
+            // read it here when that needs no question, else say how old it is.
+            let from_service = from_service.filter(|v| {
+                stale_note(v).is_none() || std::env::var_os("VARSTO_PASSPHRASE").is_none()
+            });
             if let Some(mut v) = from_service {
                 if cli.json {
                     v["move_jobs"] =
                         serde_json::to_value(varsto_core::staged_move::list_active(&home))?;
                     println!("{}", serde_json::to_string_pretty(&v)?);
                 } else {
+                    if let Some(note) = stale_note(&v) {
+                        println!("{note}");
+                    }
                     println!("{}", status_from_value(&v));
                     for l in placing::status_lines(&home) {
                         println!("{l}");
@@ -7149,6 +7157,33 @@ fn status_head(
         "vault {vault_id} device {device_name} ({device_id8}) storage layout {layout} records format {} lamport {lamport} batches {batches}\n",
         varsto_core::record::FORMAT
     )
+}
+
+/// The line that goes before an answer the service kept from earlier
+/// (`stale`), or `None` for a current one.
+fn stale_note(v: &serde_json::Value) -> Option<String> {
+    if v["stale"].as_bool() != Some(true) {
+        return None;
+    }
+    let secs = v["stale_ms"].as_u64().unwrap_or(0) / 1000;
+    let age = match secs {
+        0..=89 => format!("{secs} s"),
+        90..=5399 => format!("{} min", secs / 60),
+        _ => format!("{} h", secs / 3600),
+    };
+    Some(format!(
+        "NOT CURRENT: the service is busy; this is what it reported {age} ago (set VARSTO_PASSPHRASE to have it read now)"
+    ))
+}
+
+#[cfg(test)]
+mod stale_note_tests {
+    #[test]
+    fn a_kept_answer_says_its_age() {
+        assert!(super::stale_note(&serde_json::json!({"vault_id": "x"})).is_none());
+        let note = super::stale_note(&serde_json::json!({"stale": true, "stale_ms": 5_400_000}));
+        assert!(note.unwrap().contains(" 1 h ago"));
+    }
 }
 
 fn status_from_value(v: &serde_json::Value) -> String {

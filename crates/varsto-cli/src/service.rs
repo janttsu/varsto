@@ -3265,6 +3265,9 @@ pub fn run(opts: Options) -> Result<()> {
                 p.refresh_after_sync(&mut st);
             }
             st.service.check_space();
+            // What the pages and the command line read during the upkeep and
+            // the next round is from after this one.
+            desktop::refresh_status(&mut st, true);
             match result {
                 Some(Ok(reports)) => {
                     st.service.record_sync(&reports);
