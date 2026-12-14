@@ -140,7 +140,7 @@ impl Engine {
     }
 
     /// `StorageSpec::location_key`, with rclone aliases followed.
-    fn location_key_resolved(&self, spec: &StorageSpec) -> Option<String> {
+    pub(super) fn location_key_resolved(&self, spec: &StorageSpec) -> Option<String> {
         match spec {
             StorageSpec::Rclone {
                 name,

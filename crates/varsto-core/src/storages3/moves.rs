@@ -364,6 +364,10 @@ pub struct Sources<'a> {
     /// Check a copy elsewhere that a drain counts on, right before the
     /// drop (`Err`: why it does not count; the pack stays).
     pub confirm: &'a dyn Fn(&super::confirm::Relied) -> std::result::Result<(), String>,
+    /// Where a storage keeps its objects: two names of one directory or
+    /// bucket give one key, so they count as one copy and never as a copy
+    /// of the source itself.
+    pub same: &'a dyn Fn(&str) -> String,
 }
 
 impl Sources<'_> {
@@ -374,6 +378,7 @@ impl Sources<'_> {
             member: &|_| None,
             read_source: true,
             confirm: &|r| Err(format!("{} cannot be checked here", r.storage())),
+            same: &|s| s.to_string(),
         }
     }
 }
@@ -1100,18 +1105,13 @@ pub fn run_drain_with(
             r.run.report.stopped_early = true;
             break;
         }
-        // The copies elsewhere the plan counted on are still there.
-        if let Some(why) = item
-            .relies_on
-            .iter()
-            .find_map(|c| (sources.confirm)(c).err())
-        {
+        // The copies elsewhere the plan counted on are still there: only
+        // those that check out count, and they must still keep the rules.
+        if let Err(why) = item.recheck(src.name, sources.confirm, sources.same) {
             r.hold(
                 &item.pack,
                 item.class,
-                Hold::Unavailable(format!(
-                    "kept: a copy it relies on does not check out ({why})"
-                )),
+                Hold::Unavailable(format!("kept: {why}")),
             );
             continue;
         }

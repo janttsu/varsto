@@ -245,3 +245,60 @@ fn an_import_source_stays_while_the_storage_copy_is_gone() {
     let done = a.import_cleanup("archive", true).unwrap();
     assert_eq!(done.removed.len(), 1, "{done:#?}");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_second_name_for_the_same_directory_is_not_another_copy() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    let (local, files) = (root.join("local"), root.join("files"));
+    for d in [&local, &files] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let home = root.join("home");
+    {
+        let (mut a, _) = Engine::init(&home, "laptop", PASS).unwrap();
+        a.add_storage(dir("local", &local)).unwrap();
+    }
+    // A second name for the same directory, through a link (a config made
+    // before adding one was refused): the same identity file.
+    std::os::unix::fs::symlink(&local, root.join("mirror-link")).unwrap();
+    let cfg = home.join("config.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&cfg).unwrap()).unwrap();
+    let storages = v["storages"].as_array_mut().unwrap();
+    let mut alias = storages[0].clone();
+    let text = alias
+        .to_string()
+        .replace("\"local\"", "\"mirror\"")
+        .replace(
+            &local.display().to_string(),
+            &root.join("mirror-link").display().to_string(),
+        );
+    alias = serde_json::from_str(&text).unwrap();
+    storages.push(alias);
+    fs::write(&cfg, serde_json::to_vec(&v).unwrap()).unwrap();
+    let mut a = Engine::open(&home, PASS).unwrap();
+    a.chunker = ChunkerParams::SMALL;
+    a.add_folder("docs", &files).unwrap();
+    fs::write(files.join("f.bin"), noise(60_000, 7)).unwrap();
+    a.sync(None).unwrap();
+    a.set_policy(
+        "docs",
+        Some(Policy {
+            min_copies: 1,
+            ..Default::default()
+        }),
+    )
+    .unwrap();
+    let before = pack_files(&local).len();
+    assert!(before > 0);
+    a.drain_start("local", &DrainOptions::default()).unwrap();
+    let (drained, kept, dropped) = drain_all(&mut a, "local");
+    assert!(!drained && dropped == 0, "{kept:?}");
+    assert!(
+        kept.iter().any(|k| k.contains("same storage as local")),
+        "{kept:?}"
+    );
+    assert_eq!(pack_files(&local).len(), before);
+    a.fetch_file("docs", "f.bin").unwrap();
+}

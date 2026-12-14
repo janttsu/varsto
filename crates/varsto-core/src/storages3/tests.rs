@@ -1960,3 +1960,145 @@ fn a_whole_pack_whose_blocks_the_destination_holds_elsewhere_waits_for_them_to_c
     let run = run_move(&plan, &from, &to, &MoveOptions::default());
     assert_eq!(run.dropped, vec![p1.id], "{:?}", run.report);
 }
+
+#[test]
+fn a_drain_counts_the_copies_that_check_out_and_skips_those_it_cannot_check() {
+    let mut env = Env::new();
+    let nas = env.store("nas");
+    let s3 = env.store("s3");
+    env.store("b2");
+    let p = env.publish_pack(&[1500], &["nas", "s3", "b2"]);
+    let tables: HashMap<FolderBin, &MapTable> = [(FOLDER, &env.table)].into();
+    let src = Endpoint {
+        name: "nas",
+        storage: &*nas,
+        cold: false,
+        pool: None,
+    };
+    // b2 is not a storage this run can open: it is left out, not waited for.
+    let dsts = [Endpoint {
+        name: "s3",
+        storage: &*s3,
+        cold: false,
+        pool: None,
+    }];
+    let two = Policy {
+        min_copies: 2,
+        ..Default::default()
+    };
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &tables,
+        &needs(&[], Some(two)),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    assert_eq!(plan.refusal(), None, "{plan:?}");
+    // Two copies wanted, only s3's checks out: kept, and the reason says so.
+    let run = run_drain(&env.view, &plan, &src, &dsts, &MoveOptions::default());
+    assert!(run.dropped.is_empty(), "{:?}", run.report);
+    let why = &run.report.unavailable[0].1;
+    assert!(
+        why.contains("counting only the copies that check out") && why.contains("b2"),
+        "{why}"
+    );
+    // One copy wanted: s3's is enough although b2 cannot be checked.
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &tables,
+        &needs(&[], None),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    let run = run_drain(&env.view, &plan, &src, &dsts, &MoveOptions::default());
+    assert_eq!(run.dropped, vec![p.id], "{:?}", run.report);
+}
+
+#[test]
+fn a_second_name_of_the_draining_storage_never_confirms_its_own_copy() {
+    let mut env = Env::new();
+    let nas = env.store("nas");
+    // "alias" is the same directory as "nas" under another name.
+    let alias = Arc::new(
+        LocalDirStorage::new("alias".into(), env.dir.path().join("stores").join("nas")).unwrap(),
+    );
+    env.stores.insert("alias".into(), alias.clone());
+    let s3 = env.store("s3");
+    let p = env.make_pack(&[1200]);
+    let seq = env.publish_map(ME, &[p.written(&["nas", "alias", "s3"])], Vec::new());
+    env.write(&*nas, &p);
+    for s in ["nas", "alias", "s3"] {
+        env.claim(ME, s, &p, seq);
+    }
+    env.write(&*s3, &p);
+    let tables: HashMap<FolderBin, &MapTable> = [(FOLDER, &env.table)].into();
+    let plan = drain_plan(
+        &env.view,
+        "nas",
+        &tables,
+        &needs(&[], None),
+        &place_name,
+        &[],
+        &ME,
+    )
+    .unwrap();
+    let src = Endpoint {
+        name: "nas",
+        storage: &*nas,
+        cold: false,
+        pool: None,
+    };
+    let dsts = [
+        Endpoint {
+            name: "alias",
+            storage: &*alias,
+            cold: false,
+            pool: None,
+        },
+        Endpoint {
+            name: "s3",
+            storage: &*s3,
+            cold: false,
+            pool: None,
+        },
+    ];
+    let confirm = |r: &Relied| -> Result<(), String> {
+        let d = dsts.iter().find(|d| d.name == r.storage()).unwrap();
+        confirm(d.storage, r, Check::Length)
+    };
+    let same = |s: &str| -> String { if s == "alias" { "nas" } else { s }.to_string() };
+    let sources = Sources {
+        confirm: &confirm,
+        same: &same,
+        ..Sources::source_only()
+    };
+    // s3 lost its copy: the alias would "confirm" the very copy that goes.
+    s3.delete(&pack_key(&hex_id(&p.id))).unwrap();
+    let run = run_drain_with(
+        &env.view,
+        &plan,
+        &src,
+        &[],
+        &sources,
+        &MoveOptions::default(),
+    );
+    assert!(run.dropped.is_empty(), "{:?}", run.report);
+    let why = &run.report.unavailable[0].1;
+    assert!(why.contains("alias is the same storage as nas"), "{why}");
+    env.write(&*s3, &p);
+    let run = run_drain_with(
+        &env.view,
+        &plan,
+        &src,
+        &[],
+        &sources,
+        &MoveOptions::default(),
+    );
+    assert_eq!(run.dropped, vec![p.id], "{:?}", run.report);
+}

@@ -21,6 +21,21 @@ pub(crate) struct Checker {
     open: BTreeMap<String, std::result::Result<Box<dyn Storage>, String>>,
     /// Copies already checked in this removal.
     done: BTreeSet<(String, String)>,
+    /// Each storage's place on disk ([`Engine::place_key`]).
+    keys: BTreeMap<String, String>,
+    /// The storage whose copy is about to go: a copy on the same directory
+    /// or bucket under another name is that copy, never another one.
+    pub(crate) source: Option<String>,
+}
+
+impl Checker {
+    /// For removing a copy from `source`.
+    pub(crate) fn removing_from(source: &str) -> Checker {
+        Checker {
+            source: Some(source.to_string()),
+            ..Default::default()
+        }
+    }
 }
 
 impl Engine {
@@ -50,7 +65,26 @@ impl Engine {
         if checker.done.contains(&(name.clone(), key.clone())) {
             return Ok(());
         }
-        let st = checker.open.entry(name.clone()).or_insert_with(|| {
+        if let Some(src) = checker.source.clone() {
+            if src != name && self.same_place(checker, &src, &name) {
+                return Err(format!(
+                    "{name} is the same storage as {src} under another name: it is not another copy"
+                ));
+            }
+        }
+        let st = self.opened(checker, &name)?;
+        crate::storages3::confirm(st, relied, self.copy_check(&name))?;
+        checker.done.insert((name, key));
+        Ok(())
+    }
+
+    /// `name` opened once per `checker` (a failure is kept as the reason).
+    fn opened<'c>(
+        &self,
+        checker: &'c mut Checker,
+        name: &str,
+    ) -> std::result::Result<&'c dyn Storage, String> {
+        let st = checker.open.entry(name.to_string()).or_insert_with(|| {
             match self.config.storages.iter().find(|s| s.name() == name) {
                 Some(spec) => self
                     .open_spec(spec)
@@ -58,13 +92,56 @@ impl Engine {
                 None => Err(format!("{name} is not a storage of this device")),
             }
         });
-        let st: &dyn Storage = match st {
-            Ok(s) => &**s,
-            Err(why) => return Err(why.clone()),
+        match st {
+            Ok(s) => Ok(&**s),
+            Err(why) => Err(why.clone()),
+        }
+    }
+
+    /// Where `name` keeps its objects: its identity (`vault/storage-id.json`)
+    /// when it can be read, else its location (directory, bucket and
+    /// prefix, rclone remote and path), else its name. Two names of one
+    /// directory or bucket give one key.
+    pub(crate) fn place_key(&self, checker: &mut Checker, name: &str) -> String {
+        if let Some(k) = checker.keys.get(name) {
+            return k.clone();
+        }
+        let id = self.opened(checker, name).ok().and_then(|st| {
+            st.get(super::verify::STORAGE_ID_KEY)
+                .ok()
+                .flatten()
+                .and_then(|raw| serde_json::from_slice::<super::verify::StorageIdentity>(&raw).ok())
+                .map(|i| format!("id:{}", i.storage_id))
+        });
+        let key = id.unwrap_or_else(|| {
+            self.config
+                .storages
+                .iter()
+                .find(|s| s.name() == name)
+                .and_then(|s| self.location_key_resolved(s))
+                .map(|l| format!("at:{l}"))
+                .unwrap_or_else(|| format!("name:{name}"))
+        });
+        checker.keys.insert(name.to_string(), key.clone());
+        key
+    }
+
+    /// `a` and `b` keep their objects in one place: the same identity or
+    /// the same location.
+    pub(crate) fn same_place(&self, checker: &mut Checker, a: &str, b: &str) -> bool {
+        let loc = |n: &str| {
+            self.config
+                .storages
+                .iter()
+                .find(|s| s.name() == n)
+                .and_then(|s| self.location_key_resolved(s))
         };
-        crate::storages3::confirm(st, relied, self.copy_check(&name))?;
-        checker.done.insert((name, key));
-        Ok(())
+        if let (Some(x), Some(y)) = (loc(a), loc(b)) {
+            if x == y {
+                return true;
+            }
+        }
+        self.place_key(checker, a) == self.place_key(checker, b)
     }
 
     /// Some copy of the block `object` of `folder` on one of `durable` is

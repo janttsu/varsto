@@ -1116,6 +1116,18 @@ impl Engine {
                 .ok_or_else(|| anyhow!("unknown storage {name}"))
         };
         let (from_spec, to_spec) = (find(&req.from)?, find(&req.to)?);
+        // A copy "on the destination" would be the source's own copy.
+        if self.same_place(
+            &mut super::copy_checks::Checker::default(),
+            from_spec.name(),
+            to_spec.name(),
+        ) {
+            bail!(
+                "{} and {} are the same storage under two names: keep one of them",
+                from_spec.name(),
+                to_spec.name()
+            );
+        }
         let folder = members3::bin(&rec.folder_id)?;
         let epoch = self.folder_keys(rec)?.epoch;
         let from = self.open_spec(&from_spec)?;
@@ -1286,6 +1298,7 @@ impl Engine {
                     read_source,
                     // A move checks the destination itself (`opts.check`).
                     confirm: crate::storages3::Sources::source_only().confirm,
+                    same: crate::storages3::Sources::source_only().same,
                 };
                 let src_ep = crate::storages3::Endpoint {
                     name: from_spec.name(),

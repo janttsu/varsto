@@ -2549,7 +2549,14 @@ impl Engine {
                             "a copy on {h} does not check out now ({why}); `varsto repair` writes it again"
                         ));
                     }
-                    checked.push(h.clone());
+                    // Two names of one directory or bucket are one copy.
+                    let key = self.place_key(&mut ck.checker, h);
+                    if !checked
+                        .iter()
+                        .any(|c| self.place_key(&mut ck.checker, c) == key)
+                    {
+                        checked.push(h.clone());
+                    }
                 }
             }
             if checked.is_empty() {
