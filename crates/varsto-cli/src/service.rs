@@ -2746,6 +2746,9 @@ pub fn run(opts: Options) -> Result<()> {
     // phone or a tray app starts locked, so the node often comes up only after
     // the user unlocks; a failed start is retried every 30 seconds.
     let mut p2p = P2p::start(&state);
+    track_p2p(&p2p);
+    // A long round stops now and then to look for new devices and peers.
+    desktop::set_peer_check_due(Arc::new(peer_check_due));
     let mut p2p_retry_at = Instant::now();
     // Whether the vault was open at the last look, while p2p is not running.
     let mut p2p_unlocked = state.lock().unwrap().engine.is_some();
@@ -2924,6 +2927,7 @@ pub fn run(opts: Options) -> Result<()> {
                 if let Some(p) = p2p.take() {
                     p.stop.store(true, std::sync::atomic::Ordering::SeqCst);
                 }
+                track_p2p(&p2p);
                 let mut st = desktop::lock_idle(&state);
                 if let Some(e) = st.engine.as_mut() {
                     e.set_peers(None);
@@ -2960,6 +2964,7 @@ pub fn run(opts: Options) -> Result<()> {
             };
             if wanted {
                 p2p = P2p::start(&state);
+                track_p2p(&p2p);
                 if p2p.is_some() {
                     log::info!("p2p started after unlock");
                 } else {
@@ -3098,6 +3103,7 @@ pub fn run(opts: Options) -> Result<()> {
                 // storages: with the engine out of the state, so that the
                 // interface, pause and lock answer while a storage is slow.
                 let mut st = desktop::checkout(&state, "device check");
+                note_peer_check();
                 let found = st.engine.as_mut().map(|e| e.refresh_devices());
                 let mut grew = false;
                 match found {
@@ -3242,7 +3248,8 @@ pub fn run(opts: Options) -> Result<()> {
             };
             // The sync lets waiting requests have the engine between its
             // parts (`sync_handing_over`).
-            let (back, result) = sync_handing_over(st, only);
+            let (back, result) =
+                sync_handing_over(st, only, &|w| peer_check_between_parts(w, p2p.as_ref()));
             st = back;
             if let Some(Ok(reports)) = &result {
                 {
@@ -3591,6 +3598,83 @@ type RoundReports = Vec<(
     varsto_core::engine::PushReport,
 )>;
 
+/// How often a long sync round of the service stops at a safe point to
+/// look for new devices and peers (`peer_check_between_parts`).
+const ROUND_PEER_CHECK: Duration = Duration::from_secs(180);
+
+/// The LAN flag of the running peer-to-peer node (`P2p::lan_new`), for
+/// the round's probe; `None` while peer-to-peer is off.
+static PEER_LAN_NEW: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+/// When the service last looked for new devices and peers.
+static LAST_PEER_CHECK: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Follow the running peer-to-peer node (after it started or stopped).
+fn track_p2p(p2p: &Option<P2p>) {
+    *PEER_LAN_NEW.lock().unwrap_or_else(|e| e.into_inner()) =
+        p2p.as_ref().map(|p| p.lan_new.clone());
+}
+
+fn note_peer_check() {
+    *LAST_PEER_CHECK.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+}
+
+/// Whether a long round should stop to look for new devices and peers:
+/// peer-to-peer runs and a LAN device nobody had heard appeared, or the
+/// last look is `ROUND_PEER_CHECK` ago.
+fn peer_check_due() -> bool {
+    let Some(lan_new) = PEER_LAN_NEW
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+    else {
+        return false;
+    };
+    lan_new.load(Ordering::Relaxed)
+        || LAST_PEER_CHECK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_none_or(|t| t.elapsed() >= ROUND_PEER_CHECK)
+}
+
+/// Between two parts of a sync round (a long upload stops at a safe point
+/// for it, `desktop::others_waiting`): when due, look for new devices and
+/// peers as the service does between rounds, rebuild the peer table and
+/// tell the peers. The next part's push then has peers: it publishes what
+/// it stores on the way and the new device fetches the files from this
+/// one while the upload goes on (the part that stopped published the file
+/// list through the push's normal end).
+fn peer_check_between_parts(st: &mut desktop::Work<'_>, p2p: Option<&P2p>) {
+    let Some(p) = p2p else { return };
+    if !peer_check_due() {
+        return;
+    }
+    note_peer_check();
+    let lan_new = p.take_lan_new();
+    let knocked = p.take_unknown_knock();
+    let grew = match st.engine.as_mut().map(|e| e.refresh_devices()) {
+        Some(Ok(grew)) => grew,
+        Some(Err(e)) => {
+            log::debug!("device check during the sync failed: {e:#}");
+            false
+        }
+        None => false,
+    };
+    let stale = st.engine.as_ref().is_some_and(|e| e.peer_records_stale());
+    if grew || lan_new || knocked || (stale && p.records_changed(st)) {
+        p.refresh_before_sync(st);
+        crate::readcache::invalidate_all();
+        varsto_core::events::publish("peers.changed", json!({}));
+        if let Some(e) = st.engine.as_ref() {
+            e.notify_peers_changed();
+        }
+        log::info!("peers looked for during a long sync: the table was built again");
+    }
+    if grew {
+        st.service.folders_changed = true;
+        varsto_core::events::publish("devices.changed", json!({}));
+    }
+}
+
 /// Sync every folder (or the folders named in `only`) on the engine out of
 /// the state. When a request waits for the engine (a phone's upload, a
 /// file being opened, a button in the interface), the sync stops at its
@@ -3598,10 +3682,11 @@ type RoundReports = Vec<(
 /// a moment so the request gets it first ([`desktop::requeue`]), and the
 /// sync goes on where it stopped. The parts make one round: one result
 /// with every part's reports. `None` when the vault is locked.
-fn sync_handing_over(
-    mut st: desktop::Work<'_>,
+fn sync_handing_over<'a>(
+    mut st: desktop::Work<'a>,
     only: Option<Vec<String>>,
-) -> (desktop::Work<'_>, Option<Result<RoundReports>>) {
+    between: &dyn Fn(&mut desktop::Work<'a>),
+) -> (desktop::Work<'a>, Option<Result<RoundReports>>) {
     let targets: Vec<Option<String>> = match only {
         None => vec![None],
         Some(names) => names.into_iter().map(Some).collect(),
@@ -3644,6 +3729,9 @@ fn sync_handing_over(
                 Err(err) => return (st, Some(Err(err))),
             }
             parts += 1;
+            // New devices and peers are looked for when due, so that one
+            // that joined during a long upload gets the files from here.
+            between(&mut st);
             let handed = Instant::now();
             st = desktop::requeue(st, "sync");
             log::debug!(
