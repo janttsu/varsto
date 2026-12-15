@@ -4,6 +4,10 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Two names of one storage (`fix/cli-busy-wait`, 2026-12-15)
+
+`Engine::other_name_of` (identity or location): `remove_storage(delete_data)` refuses such a name (it deleted the only copy), and `records_blocker` keeps its drain from ending as "drained" (the ledger may claim the packs only under the other name). `copies_checked::a_second_name_for_the_same_directory_is_not_another_copy` covers claims under either name and both. Why the old test varied: the two writers share the block locator, so the second one may find the first one's pack in the shared directory and claim nothing under its own name (reproduced under load: only "local" claimed). Open: GC, repair and moves were not checked for aliases beyond their existing refusals.
+
 ## Commands and a busy service (`fix/cli-busy-wait`, 2026-12-15)
 
 A command asks again for up to 30 s when the service answers its "busy" 503 (`service::retry_busy`, in `http_call_within`, so every `http_get`/`http_post` caller; a shorter request wait bounds it). The tray and the `status`/`counters` probes stay single-shot (`http_call_once`). The error keeps the `service answered` prefix that callers match. `serve_read`: a read with a fallback (`/api/folders`, disk-kept answers) that turns out to be missing now waits `BUSY_WAIT` like any read instead of answering 503 after `FRESH_WAIT` (the macOS `analysis_cli` `search` failure: the engine came back between the two looks). Open: cached reads do not count as waiting requests, so a round does not stop for them; during a long upload a read with nothing kept still ends in "busy".

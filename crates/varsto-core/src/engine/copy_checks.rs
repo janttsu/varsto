@@ -144,6 +144,18 @@ impl Engine {
         self.place_key(checker, a) == self.place_key(checker, b)
     }
 
+    /// Another configured name of the directory or bucket `name` keeps its
+    /// objects in, if there is one.
+    pub(crate) fn other_name_of(&self, name: &str) -> Option<String> {
+        let mut checker = Checker::default();
+        self.config
+            .storages
+            .iter()
+            .map(|s| s.name())
+            .find(|n| *n != name && self.same_place(&mut checker, name, n))
+            .map(str::to_string)
+    }
+
     /// Some copy of the block `object` of `folder` on one of `durable` is
     /// there now: `Ok` names the storage, `Err` says why none counts.
     pub(crate) fn check_any_copy(
