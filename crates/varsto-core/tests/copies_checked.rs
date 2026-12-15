@@ -328,7 +328,6 @@ fn two_names(root: &Path, claimed: Claimed) -> (Engine, PathBuf) {
     (a, local)
 }
 
-#[cfg(unix)]
 fn contents(packs: &[PathBuf]) -> Vec<Vec<u8>> {
     packs.iter().map(|p| fs::read(p).unwrap()).collect()
 }
@@ -404,4 +403,52 @@ fn data_is_not_deleted_while_another_storage_may_be_the_same_place() {
     fs::write(&keys, serde_json::to_vec(&kept).unwrap()).unwrap();
     let mut a = Engine::open(&home, PASS).unwrap();
     assert!(a.remove_storage("local", true).unwrap().objects_deleted > 0);
+}
+
+#[test]
+fn a_storage_is_not_emptied_without_checked_copies_elsewhere() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    let (local, server, files) = (root.join("local"), root.join("server"), root.join("files"));
+    for d in [&local, &server, &files] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let (mut a, _) = Engine::init(&root.join("home"), "laptop", PASS).unwrap();
+    a.chunker = ChunkerParams::SMALL;
+    a.add_storage(dir("local", &local)).unwrap();
+    a.add_storage(dir("server", &server)).unwrap();
+    a.add_folder("docs", &files).unwrap();
+    fs::write(files.join("f.bin"), noise(60_000, 3)).unwrap();
+    a.sync(None).unwrap();
+    let ours = pack_files(&local);
+    let before = contents(&ours);
+    let theirs = pack_files(&server);
+    let saved = contents(&theirs);
+    let refused = |a: &mut Engine, why: &str| {
+        let err = a.remove_storage("local", true).unwrap_err().to_string();
+        assert!(
+            err.contains("was not deleted") && err.contains(why),
+            "{err}"
+        );
+        assert_eq!(contents(&ours), before, "{err}");
+    };
+    // The server lost its packs behind Varsto's back.
+    for p in &theirs {
+        fs::remove_file(p).unwrap();
+    }
+    refused(&mut a, "not on server");
+    // Other bytes of the right length: only a read-back tells.
+    for (p, b) in theirs.iter().zip(&saved) {
+        let mut bad = b.clone();
+        bad.iter_mut().for_each(|x| *x ^= 0xff);
+        fs::write(p, bad).unwrap();
+    }
+    a.set_storage_untrusted("server", true).unwrap();
+    refused(&mut a, "server");
+    // With its copies back the data may go.
+    for (p, b) in theirs.iter().zip(&saved) {
+        fs::write(p, b).unwrap();
+    }
+    assert!(a.remove_storage("local", true).unwrap().objects_deleted > 0);
+    assert!(pack_files(&local).is_empty());
 }

@@ -210,6 +210,46 @@ impl Engine {
         Ok(())
     }
 
+    /// Right before what is on `name` is deleted: every block the ledger
+    /// places there has the copies the removal counts on, checked now, as
+    /// before a drain drops a pack.
+    pub(crate) fn ensure_copies_elsewhere(&self, name: &str) -> Result<()> {
+        let view = self.view3()?;
+        let gate = self.quota_gate(&view);
+        let plan = self.drain_work_for_removal(name, &gate)?;
+        let checker = std::cell::RefCell::new(Checker::removing_from(name));
+        let confirm = |r: &Relied| self.check_copy(&mut checker.borrow_mut(), r);
+        let same = |s: &str| self.place_key(&mut checker.borrow_mut(), s);
+        let mut reasons: Vec<String> = Vec::new();
+        let mut packs = 0u64;
+        for item in &plan.items {
+            let why = match &item.shortfall {
+                Some(w) => Err(w.clone()),
+                None if !item.copy_to.is_empty() => Err(format!(
+                    "a block of {} is still to be copied to {}",
+                    item.folder_name,
+                    item.copy_to.join(", ")
+                )),
+                None => item.recheck(name, &confirm, &same),
+            };
+            if let Err(why) = why {
+                packs += 1;
+                if reasons.len() < 5 && !reasons.contains(&why) {
+                    reasons.push(why);
+                }
+            }
+        }
+        if packs > 0 {
+            anyhow::bail!(
+                "the data on {name} was not deleted: {packs} pack{} there {} no checked copy elsewhere: {}. Reconnect what is missing or run `varsto repair`, then try again, or remove {name} without deleting its data",
+                if packs == 1 { "" } else { "s" },
+                if packs == 1 { "has" } else { "have" },
+                reasons.join("; ")
+            );
+        }
+        Ok(())
+    }
+
     /// Some copy of the block `object` of `folder` on one of `durable` is
     /// there now: `Ok` names the storage, `Err` says why none counts.
     pub(crate) fn check_any_copy(

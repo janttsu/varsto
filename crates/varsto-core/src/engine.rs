@@ -3086,6 +3086,11 @@ impl Engine {
                 bail!("{name} still holds blocks without enough copies elsewhere; nothing was removed");
             }
         }
+        if delete_data {
+            // Before anything is changed, so that a refusal leaves the
+            // storage as it was.
+            self.ensure_copies_elsewhere(name)?;
+        }
         self.pending.push(Event::StorageRetired {
             storage: name.to_string(),
         });

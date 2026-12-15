@@ -4,6 +4,10 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## Deleting a removed storage's data (`fix/cli-busy-wait`, 2026-12-15)
+
+`remove_storage(delete_data)` runs `Engine::ensure_copies_elsewhere` (the removal plan's items through `DrainItem::recheck`, as a drain) before the storage is retired; no force option exists. Removal without deleting data is unchanged and does not check. Records and manifests on the storage are not checked. Test: `copies_checked::a_storage_is_not_emptied_without_checked_copies_elsewhere`.
+
 ## Two names of one storage (`fix/cli-busy-wait`, 2026-12-15)
 
 `remove_storage(delete_data)` (`Engine::ensure_only_name`) refuses such a name (it deleted the only copy), also while any other storage has neither a readable nor a cached identity (fails closed); `Engine::other_name_of` (identity or location): `records_blocker` keeps its drain from ending as "drained" (the ledger may claim the packs only under the other name). `copies_checked::a_second_name_for_the_same_directory_is_not_another_copy` covers claims under either name and both. Why the old test varied: the two writers share the block locator, so the second one may find the first one's pack in the shared directory and claim nothing under its own name (reproduced under load: only "local" claimed). Open: GC, repair and moves were not checked for aliases beyond their existing refusals.
