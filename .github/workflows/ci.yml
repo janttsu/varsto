@@ -79,7 +79,7 @@ jobs:
           # The storage-sharing tests need `rclone serve s3` (1.65+): a failed install fails the job
           # instead of letting those tests skip silently.
           for i in 1 2 3; do curl -fsS https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 && break; echo "rclone install failed (try $i)"; sleep 10; done
-          rclone version | head -1
+          rclone version | sed -n 1p
           rclone serve s3 --help >/dev/null
       - uses: taiki-e/install-action@v2.87.28
         with:
@@ -457,7 +457,7 @@ jobs:
       - name: rclone (the phone's S3 bucket for the screenshot vault)
         run: |
           curl -fsS https://rclone.org/install.sh | sudo bash >/dev/null 2>&1 || true
-          rclone version | head -1
+          rclone version | sed -n 1p
       - name: Emulator - install, start, vault, screenshots
         uses: reactivecircus/android-emulator-runner@v2
         with:

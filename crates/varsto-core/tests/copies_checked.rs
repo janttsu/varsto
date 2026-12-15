@@ -246,42 +246,68 @@ fn an_import_source_stays_while_the_storage_copy_is_gone() {
     assert_eq!(done.removed.len(), 1, "{done:#?}");
 }
 
+/// Which name the pack is claimed under when a directory has two names.
 #[cfg(unix)]
-#[test]
-fn a_second_name_for_the_same_directory_is_not_another_copy() {
-    let t = tempfile::tempdir().unwrap();
-    let root = t.path();
-    let (local, files) = (root.join("local"), root.join("files"));
-    for d in [&local, &files] {
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Claimed {
+    Local,
+    Mirror,
+    Both,
+}
+
+/// Change the storage list in the config file (configs that adding a
+/// storage would refuse).
+#[cfg(unix)]
+fn edit_storages(home: &Path, edit: impl FnOnce(&mut Vec<serde_json::Value>)) {
+    let cfg = home.join("config.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&cfg).unwrap()).unwrap();
+    edit(v["storages"].as_array_mut().unwrap());
+    fs::write(&cfg, serde_json::to_vec(&v).unwrap()).unwrap();
+}
+
+/// One directory known as "local" and "mirror", one file in it, claimed as
+/// `claimed` says. Syncing with both names at once would not do: which of
+/// the two gets a claim then depends on which writer is first.
+#[cfg(unix)]
+fn two_names(root: &Path, claimed: Claimed) -> (Engine, PathBuf) {
+    let (local, apart, files) = (root.join("local"), root.join("apart"), root.join("files"));
+    for d in [&local, &apart, &files] {
         fs::create_dir_all(d).unwrap();
     }
+    let link = root.join("mirror-link");
+    std::os::unix::fs::symlink(&local, &link).unwrap();
     let home = root.join("home");
     {
         let (mut a, _) = Engine::init(&home, "laptop", PASS).unwrap();
-        a.add_storage(dir("local", &local)).unwrap();
+        match claimed {
+            Claimed::Local => a.add_storage(dir("local", &local)).unwrap(),
+            Claimed::Mirror => a.add_storage(dir("mirror", &link)).unwrap(),
+            // Two directories while syncing, so that both get the pack.
+            Claimed::Both => {
+                a.add_storage(dir("local", &local)).unwrap();
+                a.add_storage(dir("mirror", &apart)).unwrap();
+            }
+        }
+        a.chunker = ChunkerParams::SMALL;
+        a.add_folder("docs", &files).unwrap();
+        fs::write(files.join("f.bin"), noise(60_000, 7)).unwrap();
+        a.sync(None).unwrap();
     }
-    // A second name for the same directory, through a link (a config made
-    // before adding one was refused): the same identity file.
-    std::os::unix::fs::symlink(&local, root.join("mirror-link")).unwrap();
-    let cfg = home.join("config.json");
-    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&cfg).unwrap()).unwrap();
-    let storages = v["storages"].as_array_mut().unwrap();
-    let mut alias = storages[0].clone();
-    let text = alias
-        .to_string()
-        .replace("\"local\"", "\"mirror\"")
-        .replace(
-            &local.display().to_string(),
-            &root.join("mirror-link").display().to_string(),
-        );
-    alias = serde_json::from_str(&text).unwrap();
-    storages.push(alias);
-    fs::write(&cfg, serde_json::to_vec(&v).unwrap()).unwrap();
+    edit_storages(&home, |s| {
+        if claimed == Claimed::Both {
+            s[1]["path"] = link.display().to_string().into();
+        } else {
+            let mut second = s[0].clone();
+            let (name, path) = match claimed {
+                Claimed::Local => ("mirror", &link),
+                _ => ("local", &local),
+            };
+            second["name"] = name.into();
+            second["path"] = path.display().to_string().into();
+            s.push(second);
+        }
+    });
     let mut a = Engine::open(&home, PASS).unwrap();
-    a.chunker = ChunkerParams::SMALL;
-    a.add_folder("docs", &files).unwrap();
-    fs::write(files.join("f.bin"), noise(60_000, 7)).unwrap();
-    a.sync(None).unwrap();
     a.set_policy(
         "docs",
         Some(Policy {
@@ -290,15 +316,139 @@ fn a_second_name_for_the_same_directory_is_not_another_copy() {
         }),
     )
     .unwrap();
-    let before = pack_files(&local).len();
-    assert!(before > 0);
-    a.drain_start("local", &DrainOptions::default()).unwrap();
-    let (drained, kept, dropped) = drain_all(&mut a, "local");
-    assert!(!drained && dropped == 0, "{kept:?}");
-    assert!(
-        kept.iter().any(|k| k.contains("same storage as local")),
-        "{kept:?}"
+    let v = a.ledger_view().unwrap();
+    assert_eq!(
+        (
+            v.packs_on("local").count() > 0,
+            v.packs_on("mirror").count() > 0
+        ),
+        (claimed != Claimed::Mirror, claimed != Claimed::Local),
+        "{claimed:?}"
     );
-    assert_eq!(pack_files(&local).len(), before);
-    a.fetch_file("docs", "f.bin").unwrap();
+    (a, local)
+}
+
+fn contents(packs: &[PathBuf]) -> Vec<Vec<u8>> {
+    packs.iter().map(|p| fs::read(p).unwrap()).collect()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_name_for_the_same_directory_is_not_another_copy() {
+    for claimed in [Claimed::Local, Claimed::Mirror, Claimed::Both] {
+        for name in ["local", "mirror"] {
+            let t = tempfile::tempdir().unwrap();
+            let (mut a, local) = two_names(t.path(), claimed);
+            let packs = pack_files(&local);
+            assert!(!packs.is_empty());
+            let before = contents(&packs);
+            a.drain_start(name, &DrainOptions::default()).unwrap();
+            let (drained, kept, dropped) = drain_all(&mut a, name);
+            let what = format!("{claimed:?}, drain {name}: {kept:?}");
+            assert!(!drained && dropped == 0, "{what}");
+            assert_eq!(contents(&packs), before, "{what}");
+            // Nor does removing that name with its data.
+            let err = a.remove_storage(name, true).unwrap_err().to_string();
+            assert!(err.contains("under another name"), "{what}: {err}");
+            assert_eq!(contents(&packs), before, "{what}");
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn data_is_not_deleted_while_another_storage_may_be_the_same_place() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    let (local, server, files) = (root.join("local"), root.join("server"), root.join("files"));
+    for d in [&local, &server, &files] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let home = root.join("home");
+    {
+        let (mut a, _) = Engine::init(&home, "laptop", PASS).unwrap();
+        a.add_storage(dir("local", &local)).unwrap();
+        a.add_storage(dir("server", &server)).unwrap();
+        a.add_folder("docs", &files).unwrap();
+        fs::write(files.join("f.bin"), noise(60_000, 7)).unwrap();
+        a.sync(None).unwrap();
+    }
+    // "server" becomes an address that does not answer now (as an sftp
+    // alias of a local directory would when the network is away).
+    fs::write(root.join("not-a-directory"), b"").unwrap();
+    let away = root.join("not-a-directory").join("server");
+    edit_storages(&home, |s| s[1]["path"] = away.display().to_string().into());
+    let refused = |why: &str| {
+        let mut a = Engine::open(&home, PASS).unwrap();
+        let packs = pack_files(&local);
+        let before = contents(&packs);
+        let err = a.remove_storage("local", true).unwrap_err().to_string();
+        assert!(err.contains(why), "{err}");
+        assert_eq!(contents(&packs), before, "{err}");
+    };
+    // Its identity kept from before says it was this very directory.
+    let keys = home.join("state").join("storage-keys.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&keys).unwrap()).unwrap();
+    let kept = v.clone();
+    v["server"] = v["local"].clone();
+    fs::write(&keys, serde_json::to_vec(&v).unwrap()).unwrap();
+    refused("under another name");
+    // Nothing kept: it may be.
+    fs::remove_file(&keys).unwrap();
+    refused("identity of server cannot be read");
+    // Back and somewhere else: the data may go.
+    edit_storages(&home, |s| {
+        s[1]["path"] = server.display().to_string().into()
+    });
+    fs::write(&keys, serde_json::to_vec(&kept).unwrap()).unwrap();
+    let mut a = Engine::open(&home, PASS).unwrap();
+    assert!(a.remove_storage("local", true).unwrap().objects_deleted > 0);
+}
+
+#[test]
+fn a_storage_is_not_emptied_without_checked_copies_elsewhere() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    let (local, server, files) = (root.join("local"), root.join("server"), root.join("files"));
+    for d in [&local, &server, &files] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let (mut a, _) = Engine::init(&root.join("home"), "laptop", PASS).unwrap();
+    a.chunker = ChunkerParams::SMALL;
+    a.add_storage(dir("local", &local)).unwrap();
+    a.add_storage(dir("server", &server)).unwrap();
+    a.add_folder("docs", &files).unwrap();
+    fs::write(files.join("f.bin"), noise(60_000, 3)).unwrap();
+    a.sync(None).unwrap();
+    let ours = pack_files(&local);
+    let before = contents(&ours);
+    let theirs = pack_files(&server);
+    let saved = contents(&theirs);
+    let refused = |a: &mut Engine, why: &str| {
+        let err = a.remove_storage("local", true).unwrap_err().to_string();
+        assert!(
+            err.contains("was not deleted") && err.contains(why),
+            "{err}"
+        );
+        assert_eq!(contents(&ours), before, "{err}");
+    };
+    // The server lost its packs behind Varsto's back.
+    for p in &theirs {
+        fs::remove_file(p).unwrap();
+    }
+    refused(&mut a, "not on server");
+    // Other bytes of the right length: only a read-back tells.
+    for (p, b) in theirs.iter().zip(&saved) {
+        let mut bad = b.clone();
+        bad.iter_mut().for_each(|x| *x ^= 0xff);
+        fs::write(p, bad).unwrap();
+    }
+    a.set_storage_untrusted("server", true).unwrap();
+    refused(&mut a, "server");
+    // With its copies back the data may go.
+    for (p, b) in theirs.iter().zip(&saved) {
+        fs::write(p, b).unwrap();
+    }
+    assert!(a.remove_storage("local", true).unwrap().objects_deleted > 0);
+    assert!(pack_files(&local).is_empty());
 }

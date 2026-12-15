@@ -3066,6 +3066,9 @@ impl Engine {
         delete_data: bool,
     ) -> Result<StorageRemovalReport> {
         self.org_allows(|p| p.members_may_add_storages, "remove storages")?;
+        if delete_data {
+            self.ensure_only_name(name)?;
+        }
         let plan = self.plan_storage_removal(name)?;
         if let Some(why) = plan.blocked {
             bail!("{why}");
@@ -3082,6 +3085,11 @@ impl Engine {
             if again.blocked.is_some() || !again.copies.is_empty() {
                 bail!("{name} still holds blocks without enough copies elsewhere; nothing was removed");
             }
+        }
+        if delete_data {
+            // Before anything is changed, so that a refusal leaves the
+            // storage as it was.
+            self.ensure_copies_elsewhere(name)?;
         }
         self.pending.push(Event::StorageRetired {
             storage: name.to_string(),

@@ -780,6 +780,12 @@ impl Engine {
     /// Why the records on `name` cannot be moved now, if they cannot.
     fn records_blocker(&self, name: &str) -> Option<String> {
         let spec = self.config.storages.iter().find(|s| s.name() == name)?;
+        // Empty under this name says nothing about what the other holds.
+        if let Some(other) = self.other_name_of(name) {
+            return Some(format!(
+                "{name} is the same storage as {other} under another name: it is not drained, remove one of the names instead"
+            ));
+        }
         if spec.is_data_only() {
             return None;
         }

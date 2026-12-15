@@ -7,11 +7,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use super::Engine;
-use crate::ids::{FolderId, ObjectName};
-use crate::storage::Storage;
+use crate::ids::{FolderId, Id, ObjectName};
+use crate::storage::{Storage, StorageSpec};
 use crate::storages3::{Check, Relied};
 
 /// Storages opened for checks during one removal (a failure to open is
@@ -142,6 +142,112 @@ impl Engine {
             }
         }
         self.place_key(checker, a) == self.place_key(checker, b)
+    }
+
+    /// Another configured name of the directory or bucket `name` keeps its
+    /// objects in, if there is one.
+    pub(crate) fn other_name_of(&self, name: &str) -> Option<String> {
+        let mut checker = Checker::default();
+        self.config
+            .storages
+            .iter()
+            .map(|s| s.name())
+            .find(|n| *n != name && self.same_place(&mut checker, name, n))
+            .map(str::to_string)
+    }
+
+    /// Refuse to delete what is on `name` unless every other storage is
+    /// known to be somewhere else: by location, and by identity, read now
+    /// or kept from before. One whose identity is unknown may be the same
+    /// directory or bucket under another address.
+    pub(crate) fn ensure_only_name(&self, name: &str) -> Result<()> {
+        let same = |other: &str| {
+            anyhow::anyhow!("{name} is the same storage as {other} under another name: deleting its data would delete theirs; remove it without deleting")
+        };
+        if let Some(other) = self.other_name_of(name) {
+            return Err(same(&other));
+        }
+        let pool = |s: &&StorageSpec| matches!(s, StorageSpec::Pool { .. });
+        let Some(spec) = self.config.storages.iter().find(|s| s.name() == name) else {
+            anyhow::bail!("unknown storage {name}");
+        };
+        if pool(&spec) {
+            return Ok(());
+        }
+        let own =
+            super::verify::storage_identity(self.open_spec(spec)?.as_ref()).with_context(|| {
+                format!("{name} must be reachable to delete what Varsto wrote there")
+            })?;
+        let own = Id::from_hex(&own).ok();
+        let cached = self.cached_storage_keys();
+        let mut unknown = Vec::new();
+        for s in self.config.storages.iter().filter(|s| s.name() != name) {
+            if pool(&s) {
+                continue;
+            }
+            // Read only: a directory whose disk is not mounted must not
+            // get an identity of its own and pass as somewhere else.
+            let live = self
+                .open_spec(s)
+                .ok()
+                .and_then(|b| b.get(super::verify::STORAGE_ID_KEY).ok().flatten())
+                .and_then(|raw| serde_json::from_slice::<super::verify::StorageIdentity>(&raw).ok())
+                .and_then(|i| Id::from_hex(&i.storage_id).ok());
+            let kept = cached.get(s.name());
+            if own.is_some() && (live.as_ref() == own.as_ref() || kept == own.as_ref()) {
+                return Err(same(s.name()));
+            }
+            if live.is_none() && kept.is_none() {
+                unknown.push(s.name());
+            }
+        }
+        if !unknown.is_empty() {
+            anyhow::bail!(
+                "the data on {name} was not deleted: the identity of {} cannot be read, so it may be the same storage. Connect it and run `varsto sync`, or remove {name} without deleting its data",
+                unknown.join(", ")
+            );
+        }
+        Ok(())
+    }
+
+    /// Right before what is on `name` is deleted: every block the ledger
+    /// places there has the copies the removal counts on, checked now, as
+    /// before a drain drops a pack.
+    pub(crate) fn ensure_copies_elsewhere(&self, name: &str) -> Result<()> {
+        let view = self.view3()?;
+        let gate = self.quota_gate(&view);
+        let plan = self.drain_work_for_removal(name, &gate)?;
+        let checker = std::cell::RefCell::new(Checker::removing_from(name));
+        let confirm = |r: &Relied| self.check_copy(&mut checker.borrow_mut(), r);
+        let same = |s: &str| self.place_key(&mut checker.borrow_mut(), s);
+        let mut reasons: Vec<String> = Vec::new();
+        let mut packs = 0u64;
+        for item in &plan.items {
+            let why = match &item.shortfall {
+                Some(w) => Err(w.clone()),
+                None if !item.copy_to.is_empty() => Err(format!(
+                    "a block of {} is still to be copied to {}",
+                    item.folder_name,
+                    item.copy_to.join(", ")
+                )),
+                None => item.recheck(name, &confirm, &same),
+            };
+            if let Err(why) = why {
+                packs += 1;
+                if reasons.len() < 5 && !reasons.contains(&why) {
+                    reasons.push(why);
+                }
+            }
+        }
+        if packs > 0 {
+            anyhow::bail!(
+                "the data on {name} was not deleted: {packs} pack{} there {} no checked copy elsewhere: {}. Reconnect what is missing or run `varsto repair`, then try again, or remove {name} without deleting its data",
+                if packs == 1 { "" } else { "s" },
+                if packs == 1 { "has" } else { "have" },
+                reasons.join("; ")
+            );
+        }
+        Ok(())
     }
 
     /// Some copy of the block `object` of `folder` on one of `durable` is

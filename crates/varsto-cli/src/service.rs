@@ -3405,7 +3405,7 @@ const ALIVE_WAIT: Duration = Duration::from_secs(3);
 pub fn status(home: &Path) -> Option<(ServiceFile, Value)> {
     let f = read_service_file(home)?;
     let base = format!("http://127.0.0.1:{}", f.port);
-    match http_call_within(
+    match http_call_once(
         "GET",
         &format!("{base}/api/service"),
         &f.token,
@@ -3442,7 +3442,7 @@ pub fn counters(home: &Path) -> Result<Option<Value>> {
         return Ok(None);
     };
     let url = format!("http://127.0.0.1:{}/api/service/counters", f.port);
-    match http_call_within("GET", &url, &f.token, None, STATUS_WAIT) {
+    match http_call_once("GET", &url, &f.token, None, STATUS_WAIT) {
         Ok(body) => Ok(Some(serde_json::from_str(&body)?)),
         Err(e) if refused(&e) => Ok(None),
         Err(e) => Err(e),
@@ -3829,7 +3829,66 @@ pub fn http_get_within(url: &str, token: &str, secs: u64) -> Result<String> {
     http_call_within("GET", url, token, None, Duration::from_secs(secs))
 }
 
+/// How long a command asks again when the service answers "busy".
+const BUSY_RETRY: Duration = Duration::from_secs(30);
+
+/// [`http_call_once`], asking again while the service answers "busy" (503),
+/// for at most [`BUSY_RETRY`] (less when `wait` is shorter).
 fn http_call_within(
+    method: &str,
+    url: &str,
+    token: &str,
+    body: Option<&str>,
+    wait: Duration,
+) -> Result<String> {
+    retry_busy(method, url, token, body, wait, BUSY_RETRY.min(wait))
+}
+
+/// The "busy" answer of the service: its 503 that names the running job. It
+/// is sent before anything of the request is done, so sending a change
+/// again is safe.
+fn busy_job(e: &anyhow::Error) -> Option<String> {
+    let msg = e.to_string();
+    let body = msg.strip_prefix("service answered 503: ")?;
+    let v: Value = serde_json::from_str(body).ok()?;
+    v["busy"].as_str().map(str::to_string)
+}
+
+fn retry_busy(
+    method: &str,
+    url: &str,
+    token: &str,
+    body: Option<&str>,
+    wait: Duration,
+    retry_for: Duration,
+) -> Result<String> {
+    let start = Instant::now();
+    let mut pause = Duration::from_millis(100);
+    let mut told = false;
+    loop {
+        let answer = http_call_once(method, url, token, body, wait);
+        let Some(job) = answer.as_ref().err().and_then(busy_job) else {
+            return answer;
+        };
+        if start.elapsed() + pause > retry_for {
+            // "service answered" stays in the text: callers tell an answer
+            // from a service that is not there by it.
+            return Err(anyhow!(
+                "service answered 503: the background service is still busy ({job}); \
+                 nothing was changed, try again in a moment"
+            ));
+        }
+        if !told && start.elapsed() >= Duration::from_secs(2) {
+            eprintln!("The background service is busy ({job}); waiting...");
+            told = true;
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(Duration::from_secs(2));
+    }
+}
+
+/// One request, whatever the answer.
+pub fn http_call_once(
     method: &str,
     url: &str,
     token: &str,
@@ -4895,5 +4954,56 @@ mod tests {
         );
         assert!(interval > 10, "default 10s window would not fill");
         assert_eq!(linux::UNIT, "varsto.service");
+    }
+
+    /// A listener that answers with `statuses` in turn (the last one again
+    /// and again), each 503 as the service says "busy".
+    fn scripted(statuses: &'static [u16]) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/api/folders", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for (i, s) in l.incoming().enumerate() {
+                let mut s = s.unwrap();
+                // The whole request (no body): closing with some of it
+                // unread would reset the connection.
+                let mut head = Vec::new();
+                let mut byte = [0u8];
+                while !head.ends_with(b"\r\n\r\n") && s.read(&mut byte).unwrap_or(0) == 1 {
+                    head.push(byte[0]);
+                }
+                let status = statuses[i.min(statuses.len() - 1)];
+                let body = if status == 503 {
+                    r#"{"busy":"sync","error":"Varsto is busy"}"#
+                } else {
+                    "[]"
+                };
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status} x\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        url
+    }
+
+    #[test]
+    fn a_busy_service_is_asked_again_for_a_while() {
+        let ask = |url: &str, for_ms| {
+            let wait = Duration::from_secs(5);
+            retry_busy("GET", url, "t", None, wait, Duration::from_millis(for_ms))
+        };
+        assert_eq!(ask(&scripted(&[503, 503, 200]), 5000).unwrap(), "[]");
+        let t = Instant::now();
+        let e = ask(&scripted(&[503]), 300).unwrap_err().to_string();
+        assert!(t.elapsed() < Duration::from_secs(5));
+        assert!(
+            e.starts_with("service answered 503: ") && e.contains("still busy (sync)"),
+            "{e}"
+        );
+        // Any other answer is final.
+        let e = ask(&scripted(&[400, 200]), 5000).unwrap_err().to_string();
+        assert!(e.starts_with("service answered 400: "), "{e}");
     }
 }
