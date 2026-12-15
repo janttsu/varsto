@@ -24,20 +24,19 @@
     if (b) {
       b.setAttribute("aria-pressed", d === "compact" ? "true" : "false");
       b.title = d === "compact" ? "Compact rows (click for comfortable rows)" : "Comfortable rows (click for compact rows)";
-      b.querySelector(".sr-only").textContent = d === "compact" ? "Compact rows" : "Comfortable rows";
+      b.lastChild.textContent = d === "compact" ? "Compact rows" : "Comfortable rows";
     }
   }
   applyDensity(density());
   function addDensityToggle() {
-    var bar = document.querySelector(".files-toolbar");
-    if (!bar || byId("density-toggle")) { return; }
-    var b = el("button", "secondary icon-btn"); b.type = "button"; b.id = "density-toggle";
+    var menu = byId("files-menu");
+    if (!menu || byId("density-toggle")) { return; }
+    var b = el("button", "menu-item"); b.type = "button"; b.id = "density-toggle"; b.setAttribute("role", "menuitem");
     var s = document.createElementNS(NS, "svg"); s.setAttribute("class", "icon"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
     var p = document.createElementNS(NS, "path"); p.setAttribute("d", "M4 6h16M4 10h16M4 14h16M4 18h16"); s.appendChild(p);
-    b.appendChild(s); b.appendChild(el("span", "sr-only", ""));
+    b.appendChild(s); b.appendChild(el("span", "", ""));
     b.onclick = function () { var next = density() === "compact" ? "comfortable" : "compact"; store(DENSITY_KEY, next); applyDensity(next); };
-    var spacer = bar.querySelector(".toolbar-spacer");
-    bar.insertBefore(b, spacer || null);
+    menu.insertBefore(b, byId("files-settings"));
     applyDensity(density());
   }
 
