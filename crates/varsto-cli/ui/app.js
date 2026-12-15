@@ -495,7 +495,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (page === "more" && !isMobile()) { page = "settings"; }
     if (page !== "policies") { policyReturn = null; } else if (!policyEdited()) { policyReturn = null; policyButtons(); }
     if (page !== currentPage && !navFromBack) { pageStack.push(currentPage); if (pageStack.length > 30) { pageStack.shift(); } }
-    currentPage = page;
+    currentPage = page; document.body.dataset.page = page;
     try { sessionStorage.setItem("varsto-page", page); } catch (e) {}
     document.querySelectorAll(".page").forEach(function (d) { d.classList.toggle("hidden", d.dataset.page !== page); });
     var tab = page === "help" || page === "contacts" || page === "shared" || page === "backups" || page === "import" || page === "trash" || page === "policies" || page === "peers" || page === "viz" || page === "organization" || page === "settings" || page === "recovery" ? "more" : page;
@@ -542,7 +542,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (scan) { closeScanner(null); return true; }
     if (viewer.open) { closeViewer(false); return true; }
     if (document.body.dataset.view !== "app") { return false; }
-    if (currentPage === "files" && $("filesmain").dataset.screen === "folder") { showFolderList(); return true; }
+    if (currentPage === "files" && $("filesmain").dataset.screen === "folder") { if (!goUp()) { showFolderList(); } return true; }
     if (pageStack.length) { navFromBack = true; try { nav(pageStack.pop()); } finally { navFromBack = false; } return true; }
     return false;
   };
@@ -3816,9 +3816,9 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("lock").onclick = function () { api("POST", "/api/lock").then(function (r) { if (r.exports_removed) { log("removed " + r.exports_removed + " decrypted cop" + (r.exports_removed === 1 ? "y" : "ies") + " made for other apps"); } return refreshState(); }).catch(function (e) { log("error: " + e.message); }); };
   // Files view: folder header, tree selection, rows, details pane and toolbar. On a phone the
   // card has two screens: the folder list and one folder (#filesmain[data-screen]).
-  function setScreen(sc) { $("filesmain").dataset.screen = sc; }
+  function setScreen(sc) { $("filesmain").dataset.screen = sc; document.body.dataset.fscreen = sc; }
   function showFolderList() { setScreen("list"); clearSelection(); }
-  $("files-back").onclick = showFolderList;
+  $("files-back").onclick = function () { if (!goUp()) { showFolderList(); } };
   function markTree(name) { document.querySelectorAll("#foldertree .tree-item").forEach(function (b) { if (b.dataset.folder === name && name) { b.setAttribute("aria-current", "true"); } else { b.removeAttribute("aria-current"); } }); }
   // Where the folder's files are on a phone, in the user's words.
   function whereLine(f) {
@@ -3842,7 +3842,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     $("files-mkdir").disabled = !f;
     updateToolbar();
   }
-  function openFolder(name) { if (fsEdit && fsEdit.folder !== name) { closeFolderSettings(); } $("filesfolder").value = name; markTree(name); updateFilesHead(); showFolderForms(false); setScreen("folder"); nav("files"); loadFiles(); }
+  function openFolder(name) { if (fsEdit && fsEdit.folder !== name) { closeFolderSettings(); } filesPath[name] = ""; $("filesfolder").value = name; markTree(name); updateFilesHead(); showFolderForms(false); setScreen("folder"); nav("files"); loadFiles(); if (!isMobile()) { var fm = $("filesmain"); if (fm.getBoundingClientRect().top > 100) { fm.scrollIntoView({ block: "start", behavior: "smooth" }); } } }
   function showFolderForms(on, byUser) { $("folderforms").classList.toggle("hidden", !on); if (byUser) { $("folderforms").dataset.user = on ? "1" : "0"; } if (on && byUser) { var inp = $("addfolder").querySelector("input[name=name]"); setTimeout(function () { inp.focus(); }, 50); } }
   $("treeadd").onclick = function () { nav("files"); showFolderForms(true, true); window.scrollTo(0, document.body.scrollHeight); };
   $("filesadd").onclick = function () { var open = $("folderforms").classList.contains("hidden"); showFolderForms(open, true); if (open) { $("folderforms").scrollIntoView({ block: "start", behavior: "smooth" }); } };
@@ -3917,7 +3917,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   $("viewer-next").onclick = function () { stepViewer(1); };
   $("viewer-open").onclick = function () { handOff(viewer.folder, viewer.list[viewer.i], false); };
   $("viewer-share").onclick = function () { handOff(viewer.folder, viewer.list[viewer.i], true); };
-  $("viewer-details").onclick = function () { var f = viewer.list[viewer.i]; closeViewer(false); document.querySelectorAll("#files tbody tr").forEach(function (tr) { if (tr.dataset.path === f.path) { selectFile(f, tr); tr.scrollIntoView({ block: "center" }); } }); };
+  $("viewer-details").onclick = function () { var f = viewer.list[viewer.i]; closeViewer(false); if (!($("files-filter").value || "").trim()) { var di = f.path.lastIndexOf("/"); filesPath[viewer.folder || $("filesfolder").value] = di < 0 ? "" : f.path.slice(0, di); redrawFiles(); } document.querySelectorAll("#files tbody tr").forEach(function (tr) { if (tr.dataset.path === f.path) { selectFile(f, tr); tr.scrollIntoView({ block: "center" }); } }); };
   // Android's back button goes back in the web view's history: it closes the viewer first.
   window.addEventListener("popstate", function () { closeViewer(true); });
   document.addEventListener("keydown", function (ev) { if (!viewer.open) { return; } if (ev.key === "Escape") { closeViewer(false); } else if (ev.key === "ArrowLeft") { stepViewer(-1); } else if (ev.key === "ArrowRight") { stepViewer(1); } });
@@ -3952,7 +3952,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     var folder = $("filesfolder").value; var fs = folderByName(folder);
     var d = $("filedetails"); d.classList.remove("hidden"); document.querySelector(".files-layout").classList.add("with-details");
     var pv = $("fd-preview"); pv.innerHTML = "";
-    if (f.media) { var im = document.createElement("img"); im.alt = showName(f.path.split("/").pop()); im.onerror = function () { im.remove(); pv.appendChild(icon("image")); }; pv.appendChild(im); thumbSrc(im, folder, f.path); } else { pv.appendChild(icon("files")); }
+    if (f.media) { var im = document.createElement("img"); im.alt = ""; im.onerror = function () { im.remove(); pv.appendChild(icon(fileGlyph(f))); }; pv.appendChild(im); thumbSrc(im, folder, f.path); } else { pv.appendChild(icon("files")); }
     $("fd-name").textContent = showName(f.path);
     var st = $("fd-state"); st.innerHTML = ""; st.appendChild(stateSquare(f)); st.appendChild(document.createTextNode(fileStateLabel(f)));
     $("fd-size").textContent = fmtBytes(f.size);
@@ -4202,7 +4202,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   // this session are shown as rows (the ledger lists files only) so files can be added into them.
   var uploadPrefix = "";
   var newDirs = {};
-  $("files-upload").onclick = function () { uploadPrefix = ""; $("fileinput").click(); };
+  $("files-upload").onclick = function () { uploadPrefix = curPath($("filesfolder").value); $("fileinput").click(); };
   $("fileinput").onchange = function () { var files = Array.prototype.slice.call($("fileinput").files || []); $("fileinput").value = ""; uploadFiles($("filesfolder").value, files, uploadPrefix); };
   // Adding files: a line per file ("Adding 2 of 6: name") and a bar for that
   // file. The bar first follows the file going to the service on this device,
@@ -4257,26 +4257,160 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
   }
   $("files-mkdir").onclick = function () {
     var folder = $("filesfolder").value; if (!folder) { return; }
-    dialog({ title: "New folder in " + folder, fields: [{ name: "name", label: "Name", placeholder: "Receipts", required: true }], ok: "Create" }).then(function (r) {
+    dialog({ title: "New folder in " + (curPath(folder) ? folder + "/" + curPath(folder) : folder), fields: [{ name: "name", label: "Name", placeholder: "Receipts", required: true }], ok: "Create" }).then(function (r) {
       if (!r) { return; }
       var name = r.values.name.trim().replace(/^\/+|\/+$/g, "");
       if (!name || name.indexOf("..") >= 0) { return alertBox("Please give a plain folder name."); }
-      return api("POST", "/api/mkdir", { folder: folder, path: name }).then(function () {
-        (newDirs[folder] = newDirs[folder] || []).push(name);
-        log("created " + name + " in " + folder + "; it is listed on other devices once a file is in it");
+      var full = curPath(folder) ? curPath(folder) + "/" + name : name;
+      return api("POST", "/api/mkdir", { folder: folder, path: full }).then(function () {
+        (newDirs[folder] = newDirs[folder] || []).push(full);
+        log("created " + full + " in " + folder + "; it is listed on other devices once a file is in it");
         loadFiles();
       });
     }).catch(function (e) { alertBox(e.message); });
   };
   // What the file list shows: the folder, the answer it was drawn from, the
-  // filter and how many rows are drawn. A big folder is drawn a few hundred
-  // rows at a time as you scroll, and an answer equal to the drawn one (the
-  // list asked again after a sync) changes nothing on screen.
+  // filter, the sub-folder and the order, and how many rows are drawn. The
+  // service answers with every file of the folder in one flat list; the
+  // sub-folders are derived from the paths here (buildFileIndex), one level
+  // at a time. A big level is drawn a few hundred rows at a time as you
+  // scroll, and an answer equal to the drawn one (the list asked again after
+  // a sync) changes nothing on screen.
   var FILES_CHUNK = 300;
   var filesShown = { folder: null, raw: null, words: null, count: 0, rows: null };
   var filesMoreSeen = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting && en.target.__more) { filesMoreSeen.unobserve(en.target); en.target.__more(); } });
   }, { rootMargin: "600px" });
+  // The folder's directory tree from the flat file rows: one node per
+  // directory with its files, its sub-directories and the totals of
+  // everything below it. `extra` are empty directories known only here.
+  function buildFileIndex(rows, extra) {
+    var nodes = Object.create(null);
+    function parentOf(p) { var i = p.lastIndexOf("/"); return i < 0 ? "" : p.slice(0, i); }
+    function node(p) {
+      var n = nodes[p];
+      if (!n) {
+        n = nodes[p] = { path: p, name: p.slice(p.lastIndexOf("/") + 1), files: [], dirs: [], count: 0, bytes: 0, mtime: 0 };
+        if (p !== "") { node(parentOf(p)).dirs.push(n); }
+      }
+      return n;
+    }
+    node("");
+    rows.forEach(function (f) {
+      var n = node(parentOf(f.path));
+      n.files.push(f);
+      for (;;) {
+        n.count++; n.bytes += f.size || 0;
+        if ((f.modified_utc || 0) > n.mtime) { n.mtime = f.modified_utc; }
+        if (n.path === "") { break; }
+        n = nodes[parentOf(n.path)];
+      }
+    });
+    (extra || []).forEach(function (d) { if (d) { node(d); } });
+    return nodes;
+  }
+  var fileCollator = typeof Intl !== "undefined" && Intl.Collator ? new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }) : null;
+  function nameCmp(a, b) { return fileCollator ? fileCollator.compare(a, b) : (a < b ? -1 : a > b ? 1 : 0); }
+  // Problems first when sorting by state: unavailable, not here, here, kept here.
+  function stateRank(f) { return f.state === "missing" || f.state === "awaiting_import" ? 0 : f.state === "placeholder" ? 1 : f.pinned ? 3 : 2; }
+  var FILE_SORTS = { name: "Name", size: "Size", modified: "Modified", state: "State", used: "Last used here" };
+  var FILE_SORT_FIRST = { name: "asc", size: "desc", modified: "desc", state: "asc", used: "desc" };
+  function fileBase(p) { return p.slice(p.lastIndexOf("/") + 1); }
+  function fileKeyOf(f, key) { return key === "size" ? f.size || 0 : key === "modified" ? f.modified_utc || 0 : key === "used" ? f.last_accessed_utc || 0 : key === "state" ? stateRank(f) : 0; }
+  // Files in the chosen order; equal values fall back to the name.
+  function sortFiles(list, key, dir, byPath) {
+    var m = dir === "desc" ? -1 : 1;
+    return list.slice().sort(function (a, b) {
+      var c = key === "name" ? nameCmp(byPath ? a.path : fileBase(a.path), byPath ? b.path : fileBase(b.path)) * m : (fileKeyOf(a, key) - fileKeyOf(b, key)) * m;
+      return c || nameCmp(byPath ? a.path : fileBase(a.path), byPath ? b.path : fileBase(b.path));
+    });
+  }
+  // Sub-folders always come before the files; by size or date their totals count.
+  function sortDirs(list, key, dir) {
+    var m = dir === "desc" ? -1 : 1;
+    return list.slice().sort(function (a, b) {
+      var c = key === "name" ? nameCmp(a.name, b.name) * m : key === "size" ? (a.bytes - b.bytes) * m : key === "modified" ? (a.mtime - b.mtime) * m : 0;
+      return c || nameCmp(a.name, b.name);
+    });
+  }
+  // Breadcrumb segments of a path: [{ name, path }] from the first level down.
+  function pathCrumbs(p) { var out = [], acc = ""; (p ? p.split("/") : []).forEach(function (s) { acc = acc ? acc + "/" + s : s; out.push({ name: s, path: acc }); }); return out; }
+  // The deepest directory of `p` that exists in the index (the folder's top when none).
+  function nearestDir(nodes, p) { while (p && !nodes[p]) { var i = p.lastIndexOf("/"); p = i < 0 ? "" : p.slice(0, i); } return p; }
+  var SORT_KEY = "varsto-files-sort";
+  var filesSort = (function () {
+    var v = ""; try { v = localStorage.getItem(SORT_KEY) || ""; } catch (e) { /* storage blocked */ }
+    var m = /^(name|size|modified|state|used):(asc|desc)$/.exec(v);
+    return m ? { key: m[1], dir: m[2] } : { key: "name", dir: "asc" };
+  })();
+  var filesPath = {};   // folder name -> the sub-folder shown ("" is the top)
+  var filesIdx = null;  // the directory tree of the drawn answer
+  var kbWanted = null;  // a directory to put the keyboard cursor on after the next draw
+  function curPath(folder) { return filesPath[folder] || ""; }
+  function redrawFiles() { var folder = $("filesfolder").value; if (folder && filesShown.folder === folder && filesShown.rows) { drawFiles(folder, filesShown.rows, true); } }
+  function openDir(path, focusName) {
+    var folder = $("filesfolder").value; if (!folder) { return; }
+    filesPath[folder] = path; kbWanted = focusName || null;
+    clearSelection(); redrawFiles();
+    var bar = $("files-toolbar"); if (bar && bar.getBoundingClientRect().top < 0) { window.scrollTo(0, 0); }
+  }
+  function goUp() {
+    var folder = $("filesfolder").value, cur = curPath(folder); if (!cur) { return false; }
+    var i = cur.lastIndexOf("/"); openDir(i < 0 ? "" : cur.slice(0, i), cur.slice(i + 1)); return true;
+  }
+  $("files-up").onclick = goUp;
+  function setSort(key) {
+    if (filesSort.key === key) { filesSort.dir = filesSort.dir === "asc" ? "desc" : "asc"; } else { filesSort = { key: key, dir: FILE_SORT_FIRST[key] }; }
+    try { localStorage.setItem(SORT_KEY, filesSort.key + ":" + filesSort.dir); } catch (e) { /* storage blocked */ }
+    redrawFiles();
+  }
+  // The column headers (wide screens) and the sort menu (narrow ones) show the same choice.
+  function paintSortUi() {
+    document.querySelectorAll("#files th[data-sort]").forEach(function (th) {
+      var on = th.dataset.sort === filesSort.key;
+      th.setAttribute("aria-sort", on ? (filesSort.dir === "asc" ? "ascending" : "descending") : "none");
+      th.classList.toggle("sorted", on); th.classList.toggle("desc", on && filesSort.dir === "desc");
+    });
+    var menu = $("files-sort-menu"); menu.textContent = "";
+    Object.keys(FILE_SORTS).forEach(function (k) {
+      var b = el("button", "menu-item" + (k === filesSort.key ? " on" : ""), FILE_SORTS[k]); b.type = "button"; b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", k === filesSort.key ? "true" : "false");
+      if (k === filesSort.key) { b.appendChild(el("span", "menu-mark", filesSort.dir === "asc" ? "↑" : "↓")); }
+      b.onclick = function () { setSort(k); };
+      menu.appendChild(b);
+    });
+  }
+  document.querySelectorAll("#files th[data-sort]").forEach(function (th) { th.tabIndex = 0; th.onclick = function () { setSort(th.dataset.sort); }; th.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setSort(th.dataset.sort); } }; });
+  // Popup menus of the toolbar: one open at a time, closed by a click elsewhere, Escape or a choice.
+  function closeFileMenus(except) {
+    [["files-sort", "files-sort-menu"], ["files-more", "files-menu"]].forEach(function (m) {
+      if (m[1] === except) { return; }
+      $(m[1]).classList.add("hidden"); $(m[0]).setAttribute("aria-expanded", "false");
+    });
+  }
+  [["files-sort", "files-sort-menu"], ["files-more", "files-menu"]].forEach(function (m) {
+    $(m[0]).onclick = function (ev) {
+      ev.stopPropagation();
+      var menu = $(m[1]), open = menu.classList.contains("hidden");
+      closeFileMenus(open ? m[1] : null);
+      menu.classList.toggle("hidden", !open); $(m[0]).setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { var first = menu.querySelector("button:not([disabled]), input"); if (first && ev.detail === 0) { first.focus(); } }
+    };
+    // A choice closes the menu (the checkbox stays open for a second look).
+    $(m[1]).addEventListener("click", function (ev) { if (ev.target.closest("button")) { closeFileMenus(null); } });
+  });
+  document.addEventListener("click", function (ev) { if (!ev.target.closest || !ev.target.closest(".menu-wrap")) { closeFileMenus(null); } });
+  window.addEventListener("scroll", function () { closeFileMenus(null); }, { passive: true });
+  // Narrow screens: the search button swaps the path line for the filter and back.
+  function setSearching(on) {
+    $("files-toolbar").classList.toggle("searching", on);
+    $("files-find").setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) { $("files-filter").focus(); } else if ($("files-filter").value) { $("files-filter").value = ""; refilterFiles(); }
+  }
+  $("files-find").onclick = function () { setSearching(!$("files-toolbar").classList.contains("searching")); };
+  // The banners above the list may be one or two lines: the toolbar sticks below them.
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(function () { var t = $("taskbar"); document.documentElement.style.setProperty("--tb-h", (t.classList.contains("hidden") ? 0 : t.offsetHeight) + "px"); }).observe($("taskbar"));
+  }
   function loadFiles() {
     var folder = $("filesfolder").value; if (!folder) { return; }
     filesLoadedFor = folder;
@@ -4321,56 +4455,120 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     var folder = $("filesfolder").value;
     if (folder && filesShown.folder === folder && filesShown.rows) { drawFiles(folder, filesShown.rows, true); } else { loadFiles(); }
   }
+  // The thumbnail of a media file, or the icon of its type: the icon is there
+  // from the start and the picture covers it once it has loaded, so a picture
+  // that is slow, missing or cannot be made (a video without a preview) never
+  // shows a broken image or its alt text.
+  function fileGlyph(f) { var k = viewKind(f.path); return k === "video" ? "video" : f.media || k === "image" ? "image" : "files"; }
+  function fileThumb(folder, f, box, imgClass) {
+    box.appendChild(icon(fileGlyph(f)));
+    if (!f.media) { return; }
+    var im = document.createElement("img"); im.alt = ""; im.setAttribute("aria-hidden", "true"); im.className = imgClass + " pending";
+    im.onload = function () { im.classList.remove("pending"); };
+    im.onerror = function () { im.remove(); };
+    box.appendChild(im); thumbSrc(im, folder, f.path);
+  }
+  // Only a state that needs a look gets a mark: a file that is here shows nothing.
+  function stateMark(f) {
+    var k = f.state === "missing" || f.state === "awaiting_import" ? "warn" : f.state === "placeholder" ? "cloud" : f.pinned ? "check" : null;
+    if (!k) { return null; }
+    var m = el("span", "state-mark s-" + fileStateKey(f)); m.title = fileStateLabel(f); m.appendChild(icon(k)); return m;
+  }
+  function fileCount(n) { return n + " file" + (n === 1 ? "" : "s"); }
+  // The path line: the folder, then the sub-folders down to the one shown (each a link up).
+  function paintPath(folder, cur, filtered) {
+    var nav = $("files-path"); nav.textContent = "";
+    var parts = filtered ? [] : pathCrumbs(cur);
+    function crumb(name, path, last) {
+      var c;
+      if (last && !filtered) { c = el("span", "path-seg current", name); c.setAttribute("aria-current", "location"); }
+      else { c = el("button", "path-seg", name); c.type = "button"; c.onclick = function () { if (filtered) { $("files-filter").value = ""; } openDir(path); }; }
+      c.setAttribute("data-no-i18n", ""); return c;
+    }
+    nav.appendChild(crumb(folder, "", parts.length === 0));
+    parts.forEach(function (p, i) { nav.appendChild(icon("chevron", "crumb-sep")); nav.appendChild(crumb(p.name, p.path, i === parts.length - 1)); });
+    if (filtered) { nav.appendChild(icon("chevron", "crumb-sep")); nav.appendChild(el("span", "path-seg current", "Searching all folders")); }
+    $("files-up").classList.toggle("hidden", !cur || filtered);
+    nav.scrollLeft = nav.scrollWidth;
+  }
   function drawFiles(folder, rows, refilter) {
     var keep = selectedFile ? selectedFile.path : null;
     (function () {
       var all = rows;
       var words = ($("files-filter").value || "").toLowerCase().split(/\s+/).filter(Boolean);
-      // The filter and the empty folders made here (not in the answer).
-      var wkey = words.join(" ") + "\u0000" + (newDirs[folder] || []).join("\u0000");
+      // The filter, the empty folders made here (not in the answer), the sub-folder and the order.
+      var dkey = (newDirs[folder] || []).join("\u0000");
+      var wkey = words.join(" ") + "\u0000" + dkey + "\u0001" + curPath(folder) + "\u0001" + filesSort.key + filesSort.dir;
       var same = filesShown.folder === folder;
       if (!refilter && same && (rows.__stale || (rows.__raw && rows.__raw === filesShown.raw && wkey === filesShown.words))) { return; }
-      var keepCount = same ? filesShown.count : 0;
-      filesShown = { folder: folder, raw: rows.__stale ? filesShown.raw : (rows.__raw || null), words: wkey, count: 0, rows: all };
+      var keepCount = same && filesShown.cur === curPath(folder) ? filesShown.count : 0;
       var filtered = words.length > 0;
-      if (filtered) { rows = rows.filter(function (f) { return matchesFilter(f, words); }); }
+      // The tree is made once for an answer (and the empty folders), not for each draw.
+      if (!filesIdx || filesIdx.rows !== all || filesIdx.dkey !== dkey || filesIdx.folder !== folder) { filesIdx = { rows: all, dkey: dkey, folder: folder, nodes: buildFileIndex(all, newDirs[folder]) }; }
+      var nodes = filesIdx.nodes;
+      var cur = nearestDir(nodes, curPath(folder)); filesPath[folder] = cur;
+      wkey = words.join(" ") + "\u0000" + dkey + "\u0001" + cur + "\u0001" + filesSort.key + filesSort.dir;
+      filesShown = { folder: folder, raw: rows.__stale ? filesShown.raw : (rows.__raw || null), words: wkey, count: 0, rows: all, cur: cur };
+      // What is listed: every matching file of every level when filtering, otherwise one level.
+      var dirs = [], files;
+      if (filtered) { files = sortFiles(all.filter(function (f) { return matchesFilter(f, words); }), filesSort.key, filesSort.dir, true); }
+      else { var nd = nodes[cur]; dirs = sortDirs(nd.dirs, filesSort.key, filesSort.dir); files = sortFiles(nd.files, filesSort.key, filesSort.dir, false); }
+      var entries = dirs.map(function (d) { return { dir: d }; }).concat(files.map(function (f) { return { file: f }; }));
       var tb = $("files").querySelector("tbody"); tb.innerHTML = "";
-      var dirs = (newDirs[folder] || []).filter(function (d) { return !rows.some(function (r) { return r.path.indexOf(d + "/") === 0; }); });
-      var empty = $("files-empty");
-      filesEmpty = { folder: folder, has: rows.length > 0 || dirs.length > 0, filtered: filtered, busy: false };
+      filesEmpty = { folder: folder, has: entries.length > 0, filtered: filtered, busy: false };
       paintFilesEmpty();
-      dirs.forEach(function (d) {
-        var tr = document.createElement("tr"); tr.className = "dir-row";
-        var nameCell = document.createElement("td"); var wrap = el("span", "file-name"); var fi = el("span", "file-icon"); fi.appendChild(icon("folders")); wrap.appendChild(fi); wrap.appendChild(document.createTextNode(d + "/")); nameCell.appendChild(wrap); tr.appendChild(nameCell);
-        var sz = document.createElement("td"); sz.className = "num muted"; sz.textContent = "–"; tr.appendChild(sz);
-        var st = document.createElement("td"); st.appendChild(pill("grey", "Empty folder")); tr.appendChild(st);
-        var lu = document.createElement("td"); lu.className = "muted"; lu.textContent = "New"; tr.appendChild(lu);
-        var act = document.createElement("td"); var ab = el("button", "secondary"); ab.type = "button"; ab.appendChild(icon("upload")); ab.appendChild(document.createTextNode("Add files")); ab.onclick = function (ev) { ev.stopPropagation(); uploadPrefix = d; $("fileinput").click(); }; act.appendChild(ab); tr.appendChild(act);
-        tb.appendChild(tr);
-      });
+      paintPath(folder, cur, filtered); paintSortUi();
       var reselect = null;
-      var viewable = isMobile() && encryptedHere(folder) ? rows.filter(function (r) { return r.state !== "missing" && viewKind(r.path); }) : [];
+      var viewable = isMobile() && encryptedHere(folder) ? files.filter(function (r) { return r.state !== "missing" && viewKind(r.path); }) : [];
+      var viewAt = new Map(); viewable.forEach(function (f, i) { viewAt.set(f, i); });
       var compact = isMobile();
-      multi.rows = rows;
-      Object.keys(multi.sel).forEach(function (p) { var still = rows.filter(function (r) { return r.path === p; })[0]; if (still) { multi.sel[p] = still; } else { delete multi.sel[p]; } });
+      multi.rows = files;
+      var present = {}; files.forEach(function (r) { present[r.path] = r; });
+      Object.keys(multi.sel).forEach(function (p) { if (present[p]) { multi.sel[p] = present[p]; } else { delete multi.sel[p]; } });
       $("files").classList.toggle("compact", compact);
-      function fileRow(f) {
-        var tr = document.createElement("tr"); tr.dataset.path = f.path;
+      function dirRow(d) {
+        var tr = document.createElement("tr"); tr.className = "dir-row frow"; tr.dataset.dir = d.path; tr.tabIndex = -1;
+        var empty = d.count === 0;
+        var open = function () { if (multi.on) { return; } openDir(d.path); };
+        tr.onclick = open;
         if (compact) {
-          tr.className = "mrow";
+          tr.classList.add("mrow");
+          var cell = document.createElement("td"); var row = el("div", "mrow-in");
+          row.appendChild(el("span", "mrow-pick"));
+          var media = el("span", "mrow-thumb dir"); media.appendChild(icon("folders")); row.appendChild(media);
+          var body = el("div", "mrow-body"); var nm = el("div", "mrow-name", showName(d.name)); nm.setAttribute("data-no-i18n", ""); body.appendChild(nm);
+          var sub = el("div", "mrow-sub"); if (empty) { sub.textContent = "Empty folder"; } else { sub.appendChild(el("span", null, [fileCount(d.count), fmtBytes(d.bytes), d.mtime ? fmtDate(d.mtime) : null].filter(Boolean).join(" · "))); }
+          body.appendChild(sub); row.appendChild(body);
+          if (empty) { var ab = el("button", "secondary icon-btn", ""); ab.type = "button"; ab.title = "Add files"; ab.appendChild(icon("upload")); ab.onclick = function (ev) { ev.stopPropagation(); uploadPrefix = d.path; $("fileinput").click(); }; row.appendChild(ab); } else { row.appendChild(icon("chevron", "fc-chev")); }
+          cell.appendChild(row); tr.appendChild(cell); tb.appendChild(tr); return;
+        }
+        var nameCell = document.createElement("td"); var wrap = el("span", "file-name"); var fi = el("span", "file-icon"); fi.appendChild(icon("folders")); wrap.appendChild(fi);
+        var fname = el("span", "dir-name", showName(d.name)); fname.setAttribute("data-no-i18n", ""); wrap.appendChild(fname); nameCell.appendChild(wrap); tr.appendChild(nameCell);
+        var sz = document.createElement("td"); sz.className = "num muted"; sz.textContent = empty ? "–" : fmtBytes(d.bytes); tr.appendChild(sz);
+        var md = document.createElement("td"); md.className = "muted"; md.textContent = d.mtime ? fmtDate(d.mtime) : ""; tr.appendChild(md);
+        var st = document.createElement("td"); if (empty) { st.appendChild(pill("grey", "Empty folder")); } else { st.className = "muted"; st.textContent = fileCount(d.count); } tr.appendChild(st);
+        var act = document.createElement("td");
+        if (empty) { var ab2 = el("button", "secondary", ""); ab2.type = "button"; ab2.appendChild(icon("upload")); ab2.appendChild(document.createTextNode("Add files")); ab2.onclick = function (ev) { ev.stopPropagation(); uploadPrefix = d.path; $("fileinput").click(); }; act.appendChild(ab2); }
+        tr.appendChild(act); tb.appendChild(tr);
+      }
+      function fileRow(f) {
+        var tr = document.createElement("tr"); tr.dataset.path = f.path; tr.className = "frow"; tr.tabIndex = -1;
+        var shownName = filtered ? f.path : fileBase(f.path);
+        if (compact) {
+          tr.classList.add("mrow");
           var cell = document.createElement("td"); var row = el("div", "mrow-in");
           var pick = el("span", "mrow-pick"); pick.setAttribute("aria-hidden", "true"); row.appendChild(pick);
-          var media = el("span", "mrow-thumb");
-          if (f.media) { var mi = document.createElement("img"); mi.alt = showName(f.path.split("/").pop()); mi.onerror = function () { mi.replaceWith(icon("image")); }; media.appendChild(mi); thumbSrc(mi, folder, f.path); } else { media.appendChild(icon("files")); }
+          var media = el("span", "mrow-thumb"); fileThumb(folder, f, media, "mthumb");
           row.appendChild(media);
           var slash = f.path.lastIndexOf("/");
           var body = el("div", "mrow-body");
-          body.appendChild(el("div", "mrow-name", showName(slash >= 0 ? f.path.slice(slash + 1) : f.path)));
-          body.appendChild(el("div", "mrow-sub", [slash >= 0 ? showName(f.path.slice(0, slash)) : null, fmtBytes(f.size), fileStateLabel(f)].filter(Boolean).join(" · ")));
+          var nm = el("div", "mrow-name", showName(fileBase(f.path))); nm.setAttribute("data-no-i18n", ""); body.appendChild(nm);
+          var sm = el("span", null, [filtered && slash >= 0 ? showName(f.path.slice(0, slash)) : null, fmtBytes(f.size), f.modified_utc ? fmtDate(f.modified_utc) : null].filter(Boolean).join(" · "));
+          var sub = el("div", "mrow-sub"); sub.appendChild(sm); body.appendChild(sub);
           row.appendChild(body);
-          row.appendChild(stateSquare(f));
+          var mk = stateMark(f); if (mk) { sub.appendChild(document.createTextNode(" · ")); sub.appendChild(el("span", "mrow-state s-" + fileStateKey(f), fileStateLabel(f))); row.appendChild(mk); }
           cell.appendChild(row); tr.appendChild(cell); tb.appendChild(tr);
-          var mvi = viewable.indexOf(f);
+          var mvi = viewAt.has(f) ? viewAt.get(f) : -1;
           var wasLong = onLongPress(tr, function () { multi.on = true; togglePick(f); });
           tr.onclick = function () {
             if (wasLong()) { return; }
@@ -4382,45 +4580,73 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
         }
         function td(t, cls, label) { var d = document.createElement("td"); d.textContent = t; if (cls) { d.className = cls; } if (label) { d.dataset.label = label; } tr.appendChild(d); }
         var nameCell = document.createElement("td"); var wrap = el("span", "file-name");
-        wrap.appendChild(stateSquare(f));
-        if (f.media) { var im = document.createElement("img"); im.className = "thumb"; im.alt = showName(f.path.split("/").pop()); im.onerror = function () { var fi = el("span", "file-icon"); fi.appendChild(icon("image")); im.replaceWith(fi); }; wrap.appendChild(im); thumbSrc(im, folder, f.path); }
-        else { var fi = el("span", "file-icon"); fi.appendChild(icon("files")); wrap.appendChild(fi); }
-        var fname = el("span", null, showName(f.path)); fname.setAttribute("data-no-i18n", ""); wrap.appendChild(fname);
+        var box = el("span", "file-icon"); fileThumb(folder, f, box, "thumb"); wrap.appendChild(box);
+        var fname = el("span", "file-label", showName(shownName)); fname.setAttribute("data-no-i18n", ""); wrap.appendChild(fname);
         if (f.analysis) { var ap = pill(f.analysis_stale ? "risk" : "accent", f.analysis_stale ? "Analysis stale" : "Analysed"); ap.title = f.analysis.slice(0, 200); ap.classList.add("analysis-pill"); wrap.appendChild(ap); }
         nameCell.appendChild(wrap); tr.appendChild(nameCell);
         td(fmtBytes(f.size), "num");
-        var st = document.createElement("td"); st.appendChild(pill(f.state === "placeholder" ? "grey" : f.state === "missing" ? "bad" : "ok", fileStateLabel(f))); tr.appendChild(st);
-        td(f.last_accessed_utc ? fmtDate(f.last_accessed_utc) : "Never here", f.last_accessed_utc ? "" : "muted", "Last used");
+        td(f.modified_utc ? fmtDate(f.modified_utc) : "", "muted", "Modified");
+        var st = document.createElement("td"); if (stateMark(f)) { st.appendChild(pill(f.state === "placeholder" ? "grey" : f.state === "local" ? "ok" : "bad", fileStateLabel(f))); } tr.appendChild(st);
         var act = document.createElement("td");
         fileActions(folder, f, false).forEach(function (b) { act.appendChild(b); });
         tr.appendChild(act); tb.appendChild(tr);
-        var vi = viewable.indexOf(f);
+        var vi = viewAt.has(f) ? viewAt.get(f) : -1;
         tr.onclick = vi >= 0 ? function () { openViewer(folder, viewable, vi); } : function () { if (selectedFile && selectedFile.path === f.path && tr.classList.contains("selected")) { clearSelection(); } else { selectFile(f, tr); } };
         if (keep && f.path === keep) { reselect = { f: f, tr: tr }; }
       }
       // The first rows (as many as were drawn before, and the selected file);
       // the rest as the end of the list comes into view.
       var shown = 0, keepAt = -1;
-      if (keep) { for (var k = 0; k < rows.length; k++) { if (rows[k].path === keep) { keepAt = k; break; } } }
+      if (keep) { for (var k = 0; k < entries.length; k++) { if (entries[k].file && entries[k].file.path === keep) { keepAt = k; break; } } }
       function more(n) {
-        var end = Math.min(rows.length, shown + n);
-        for (; shown < end; shown++) { fileRow(rows[shown]); }
+        var end = Math.min(entries.length, shown + n);
+        for (; shown < end; shown++) { if (entries[shown].dir) { dirRow(entries[shown].dir); } else { fileRow(entries[shown].file); } }
         if (filesShown.rows === all) { filesShown.count = shown; }
-        if (shown < rows.length) {
+        if (shown < entries.length) {
           var tr = el("tr", "files-more"); var td = el("td"); td.colSpan = 5;
           var b = el("button", "secondary", "Show more files"); b.type = "button";
           var go = function () { if (!tr.parentNode) { return; } tr.remove(); more(FILES_CHUNK); renderSel(); };
-          b.onclick = go; td.appendChild(b); td.appendChild(el("span", "muted small", " " + shown + " / " + rows.length));
+          b.onclick = go; td.appendChild(b); td.appendChild(el("span", "muted small", " " + shown + " / " + entries.length));
           tr.appendChild(td); tb.appendChild(tr);
           if (filesMoreSeen) { tr.__more = go; filesMoreSeen.observe(tr); }
         }
       }
       more(Math.max(FILES_CHUNK, keepCount, keepAt + 1));
       if (reselect) { selectFile(reselect.f, reselect.tr); } else { clearSelection(); }
+      if (kbWanted) { var kr = Array.prototype.filter.call(tb.querySelectorAll("tr[data-dir]"), function (r) { return r.dataset.dir.slice(r.dataset.dir.lastIndexOf("/") + 1) === kbWanted; })[0]; kbWanted = null; if (kr) { setKbRow(kr, true); } }
       renderSel();
     })();
   }
-  $("filesfolder").onchange = function () { multi.sel = {}; multi.on = false; markTree($("filesfolder").value); updateFilesHead(); clearSelection(); setScreen("folder"); loadFiles(); if (!$("recentchanges").classList.contains("hidden")) { loadRecentChanges(); } };
+  // Keyboard on a wide screen: arrows move a cursor through the rows, Enter
+  // opens the row (a folder opens, a file shows its details), Backspace goes
+  // up one folder, / jumps to the filter and Escape leaves it.
+  function kbRows() { return Array.prototype.slice.call($("files").querySelectorAll("tbody tr.frow")); }
+  function setKbRow(tr, scroll) {
+    document.querySelectorAll("#files tbody tr.kb").forEach(function (r) { r.classList.remove("kb"); });
+    if (!tr) { return; }
+    tr.classList.add("kb"); if (scroll !== false) { tr.scrollIntoView({ block: "nearest" }); }
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (currentPage !== "files" || modalResolve || scan || viewer.open || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+    if ($("filesmain").dataset.screen !== "folder" && isMobile()) { return; }
+    var t = ev.target, tag = t && t.tagName, filter = $("files-filter");
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!(t && t.isContentEditable);
+    if (typing) {
+      if (t === filter && ev.key === "Escape") { ev.preventDefault(); if (filter.value) { filter.value = ""; refilterFiles(); } else { filter.blur(); setSearching(false); } }
+      else if (t === filter && ev.key === "ArrowDown") { var first = kbRows()[0]; if (first) { ev.preventDefault(); filter.blur(); setKbRow(first); } }
+      return;
+    }
+    if (ev.key === "/") { ev.preventDefault(); if (!filter.offsetParent) { setSearching(true); } filter.focus(); filter.select(); return; }
+    if (ev.key === "Escape" && !$("files-menu").classList.contains("hidden") || ev.key === "Escape" && !$("files-sort-menu").classList.contains("hidden")) { closeFileMenus(null); return; }
+    var inList = t === document.body || t === document.documentElement || $("files").contains(t);
+    if (!inList || !$("filesfolder").value) { return; }
+    var rows = kbRows(), at = rows.indexOf(document.querySelector("#files tbody tr.kb"));
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); if (!rows.length) { return; } setKbRow(rows[ev.key === "ArrowDown" ? Math.min(rows.length - 1, at + 1) : Math.max(0, at < 0 ? 0 : at - 1)]); }
+    else if (ev.key === "Home" || ev.key === "End") { if (rows.length) { ev.preventDefault(); setKbRow(rows[ev.key === "Home" ? 0 : rows.length - 1]); } }
+    else if (ev.key === "Enter" && at >= 0 && tag !== "BUTTON" && tag !== "A") { ev.preventDefault(); rows[at].click(); }
+    else if (ev.key === "Backspace") { if (goUp()) { ev.preventDefault(); } }
+  });
+  $("filesfolder").onchange = function () { filesPath[$("filesfolder").value] = ""; multi.sel = {}; multi.on = false; markTree($("filesfolder").value); updateFilesHead(); clearSelection(); setScreen("folder"); loadFiles(); if (!$("recentchanges").classList.contains("hidden")) { loadRecentChanges(); } };
   $("selectivetoggle").onchange = function () { api("POST", "/api/selective", { folder: $("filesfolder").value, on: $("selectivetoggle").checked }).then(function () { log("selective sync " + ($("selectivetoggle").checked ? "on" : "off")); return refreshStatus(); }).catch(function (e) { log("error: " + e.message); }); };
   // ----- Folder settings: ignore rules and file metadata -----
   // The shared rules are the folder's .varstoignore (synced like any file);
@@ -5320,6 +5546,15 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     f3Owned = list.filter(function (f) { return f.your_role === "owner"; }).length;
     var any = list.length > 0 || missing.length > 0;
     card.classList.toggle("hidden", !any);
+    // Open only when something needs a decision: a request to answer, a folder with no
+    // recovery copy, two epochs to choose from, or a folder this device cannot open.
+    // Otherwise a one-line summary with the count; it opens again when the need changes.
+    var need = missing.length;
+    list.forEach(function (f) { need += f.pending.length + f.unresolved_epochs.length + (f.your_role ? 0 : 1); });
+    var cnt = $("f3-count"); cnt.classList.remove("hidden"); cnt.textContent = need ? need + " to review" : list.length + " folder" + (list.length === 1 ? "" : "s");
+    cnt.classList.toggle("risk", need > 0); cnt.classList.toggle("grey", need === 0);
+    if (card.dataset.need !== String(need > 0 ? need : 0) && (need > 0 || card.dataset.need !== undefined)) { card.open = need > 0; }
+    card.dataset.need = String(need);
     var rec = $("f3recovery");
     rec.classList.toggle("hidden", !missing.length);
     if (missing.length) {
