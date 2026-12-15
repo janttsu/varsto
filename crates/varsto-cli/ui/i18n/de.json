@@ -234,6 +234,10 @@
     ]
   ],
   "patterns": [
+  [
+   "^(\\d+) to review$",
+   "$1 zu prüfen"
+  ],
    ["^(.+) asks for the credentials of (.+)$", "$1 bittet um die Zugangsdaten für $2"],
    ["^Approve only if you can read six words on the screen of (.+) right now; you will type them\\.$", "Bestätige nur, wenn du jetzt sechs Wörter auf dem Bildschirm von $1 lesen kannst; du gibst sie anschließend ein."],
    ["^(.+) will be able to read, write and delete on (.+) until you replace the credentials at the storage provider\\.$", "$1 kann auf $2 lesen, schreiben und löschen, bis du die Zugangsdaten beim Speicheranbieter ersetzt."],
@@ -1184,6 +1188,10 @@
     ]
   ],
   "strings": {
+  "Up one folder": "Einen Ordner nach oben",
+  "Search in this folder": "In diesem Ordner suchen",
+  "Sort files": "Dateien sortieren",
+  "Searching all folders": "Suche in allen Ordnern",
   "This device keeps a replica: encrypted only, no key here.": "Dieses Gerät hält eine Replik: nur verschlüsselt, kein Schlüssel hier.",
   "Approved": "Freigegeben",
   "Remove this replica? Nothing it claimed counts any more.": "Diese Replik entfernen? Nichts, was sie gemeldet hat, zählt mehr.",

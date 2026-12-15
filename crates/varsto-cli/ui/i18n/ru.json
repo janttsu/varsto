@@ -198,6 +198,10 @@
     ]
   ],
   "patterns": [
+  [
+   "^(\\d+) to review$",
+   "$1 на проверку"
+  ],
    ["^(.+) asks for the credentials of (.+)$", "$1 запрашивает учётные данные $2"],
    ["^Approve only if you can read six words on the screen of (.+) right now; you will type them\\.$", "Подтверждайте, только если сейчас видите шесть слов на экране $1; затем вы их введёте."],
    ["^(.+) will be able to read, write and delete on (.+) until you replace the credentials at the storage provider\\.$", "$1 сможет читать, записывать и удалять в $2, пока вы не замените учётные данные у провайдера хранилища."],
@@ -1148,6 +1152,10 @@
     ]
   ],
   "strings": {
+  "Up one folder": "На одну папку вверх",
+  "Search in this folder": "Искать в этой папке",
+  "Sort files": "Сортировка файлов",
+  "Searching all folders": "Поиск по всем папкам",
   "This device keeps a replica: encrypted only, no key here.": "На этом устройстве есть реплика: только в зашифрованном виде, ключа здесь нет.",
   "Approved": "Одобрена",
   "Remove this replica? Nothing it claimed counts any more.": "Удалить эту реплику? Ничто из заявленного ею больше не учитывается.",

@@ -1,5 +1,9 @@
 {
  "strings": {
+  "Up one folder": "Ylös yhtä kansiota",
+  "Search in this folder": "Hae tästä kansiosta",
+  "Sort files": "Lajittele tiedostot",
+  "Searching all folders": "Haetaan kaikista kansioista",
   "This device keeps a replica: encrypted only, no key here.": "Tällä laitteella on replika: vain salattuna, ei avainta täällä.",
   "Approved": "Hyväksytty",
   "Remove this replica? Nothing it claimed counts any more.": "Poistetaanko tämä replika? Mikään sen ilmoittama ei enää lasketa.",
@@ -2288,6 +2292,10 @@
   "This removes this device's keys and settings of the old vault, so this device no longer holds it. The files in your folders and the old vault's storages stay. The recovery words of the old vault still open it with Varsto 0.0.1-alpha.17. Then create a new vault and add your folders again.": "Tämä poistaa tämän laitteen avaimet ja asetukset vanhasta holvista, joten laitteella ei enää ole sitä. Kansioidesi tiedostot ja vanhan holvin tallennuspaikat säilyvät. Vanhan holvin palautussanat avaavat sen edelleen Varston versiolla 0.0.1-alpha.17. Luo sen jälkeen uusi holvi ja lisää kansiosi uudelleen."
  },
  "patterns": [
+  [
+   "^(\\d+) to review$",
+   "$1 tarkistettavaa"
+  ],
   ["^(.+) asks for the credentials of (.+)$", "$1 pyytää tallennuspaikan $2 tunnuksia"],
   ["^Approve only if you can read six words on the screen of (.+) right now; you will type them\\.$", "Hyväksy vain, jos näet kuusi sanaa laitteen $1 näytöllä juuri nyt; kirjoitat ne seuraavaksi."],
   ["^(.+) will be able to read, write and delete on (.+) until you replace the credentials at the storage provider\\.$", "$1 voi lukea, kirjoittaa ja poistaa tallennuspaikassa $2, kunnes vaihdat tunnukset palveluntarjoajalla."],

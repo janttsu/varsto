@@ -1,5 +1,9 @@
 {
  "strings": {
+  "Up one folder": "Upp en mapp",
+  "Search in this folder": "Sök i den här mappen",
+  "Sort files": "Sortera filer",
+  "Searching all folders": "Söker i alla mappar",
   "This device keeps a replica: encrypted only, no key here.": "Den här enheten har en replik: bara krypterat, ingen nyckel här.",
   "Approved": "Godkänd",
   "Remove this replica? Nothing it claimed counts any more.": "Ta bort den här repliken? Inget den har uppgett räknas längre.",
@@ -2288,6 +2292,10 @@
   "This removes this device's keys and settings of the old vault, so this device no longer holds it. The files in your folders and the old vault's storages stay. The recovery words of the old vault still open it with Varsto 0.0.1-alpha.17. Then create a new vault and add your folders again.": "Det här tar bort enhetens nycklar och inställningar för det gamla valvet, så enheten har det inte längre. Filerna i dina mappar och det gamla valvets lagringsplatser finns kvar. Det gamla valvets återställningsord öppnar det fortfarande med Varsto 0.0.1-alpha.17. Skapa sedan ett nytt valv och lägg till dina mappar igen."
  },
  "patterns": [
+  [
+   "^(\\d+) to review$",
+   "$1 att granska"
+  ],
   ["^(.+) asks for the credentials of (.+)$", "$1 ber om inloggningsuppgifterna för $2"],
   ["^Approve only if you can read six words on the screen of (.+) right now; you will type them\\.$", "Godkänn bara om du kan läsa sex ord på skärmen på $1 just nu; du skriver dem sedan."],
   ["^(.+) will be able to read, write and delete on (.+) until you replace the credentials at the storage provider\\.$", "$1 kan läsa, skriva och radera på $2 tills du byter inloggningsuppgifterna hos lagringsleverantören."],
