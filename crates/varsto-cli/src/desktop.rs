@@ -312,9 +312,18 @@ pub fn others_waiting(worked: std::time::Duration) -> bool {
     use std::sync::atomic::Ordering;
     match HOLDING.with(|h| h.get()) {
         Some(true) => {
-            let stop = worked >= SERVICE_SLICE
-                && (REQUESTS_WAITING.load(Ordering::SeqCst) > 0
-                    || STATUS_WANTED.load(Ordering::SeqCst));
+            let wanted =
+                REQUESTS_WAITING.load(Ordering::SeqCst) > 0 || STATUS_WANTED.load(Ordering::SeqCst);
+            // The service's own look for new devices and peers is due
+            // (`set_peer_check_due`): a long round stops too, so that a
+            // device that joined or turned up on the LAN during a long
+            // upload becomes a peer at once (the service checks between
+            // the round's parts and so ends what made it due), not when
+            // the upload ends. No request waits: no handover grace.
+            if worked >= SERVICE_SLICE && !wanted && peer_check_due() {
+                return true;
+            }
+            let stop = worked >= SERVICE_SLICE && wanted;
             if stop {
                 let _ = HANDOVER_SINCE.compare_exchange(
                     0,
@@ -330,6 +339,26 @@ pub fn others_waiting(worked: std::time::Duration) -> bool {
                 || SERVICE_WAITING.load(Ordering::SeqCst) > 0
         }
     }
+}
+
+/// Whether the service's check for new devices and peers is due now,
+/// asked by a sync round of the service at its safe points
+/// ([`others_waiting`]); installed by the service.
+type PeerCheckDue = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
+static PEER_CHECK_DUE: std::sync::Mutex<Option<PeerCheckDue>> = std::sync::Mutex::new(None);
+
+/// Install what says that the service's check for new devices and peers
+/// is due.
+pub fn set_peer_check_due(f: PeerCheckDue) {
+    *PEER_CHECK_DUE.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+}
+
+fn peer_check_due() -> bool {
+    let f = PEER_CHECK_DUE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    f.is_some_and(|f| f())
 }
 
 /// The engine and the service's state, taken out of the shared state for
@@ -6600,6 +6629,47 @@ mod tests {
             .and_then(|s| s.parse().ok())
             .unwrap_or(0);
         (status, head.to_lowercase(), body.to_string())
+    }
+
+    /// A sync round of the service stops at its next safe point when the
+    /// service's look for new devices and peers is due, after its slice,
+    /// also with no request waiting (a device that joined during a long
+    /// upload is then noticed between the parts); a request does not stop
+    /// for it.
+    #[test]
+    fn a_long_round_stops_for_the_peer_check() {
+        let me = std::thread::current().id();
+        let due = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let d = due.clone();
+        // Only this test's thread sees it due (other tests run beside it).
+        set_peer_check_due(std::sync::Arc::new(move || {
+            std::thread::current().id() == me && d.load(std::sync::atomic::Ordering::SeqCst)
+        }));
+        HOLDING.with(|h| h.set(Some(true)));
+        let long = SERVICE_SLICE + std::time::Duration::from_secs(1);
+        // Requests and status polls of tests beside this one stop it too.
+        let others = || {
+            REQUESTS_WAITING.load(std::sync::atomic::Ordering::SeqCst) > 0
+                || STATUS_WANTED.load(std::sync::atomic::Ordering::SeqCst)
+        };
+        assert_eq!(others_waiting(long), others(), "nothing is due");
+        due.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(
+            !others_waiting(std::time::Duration::from_millis(10)),
+            "before the slice"
+        );
+        assert!(
+            others_waiting(long),
+            "the round must stop for the peer check"
+        );
+        // A request (an upload's push) stops only for others waiting for
+        // the engine, never for the peer check.
+        HOLDING.with(|h| h.set(Some(false)));
+        let others = REQUESTS_WAITING.load(std::sync::atomic::Ordering::SeqCst) > 0
+            || SERVICE_WAITING.load(std::sync::atomic::Ordering::SeqCst) > 0;
+        assert_eq!(others_waiting(long), others);
+        HOLDING.with(|h| h.set(None));
+        set_peer_check_due(std::sync::Arc::new(|| false));
     }
 
     #[test]
