@@ -1433,7 +1433,6 @@ impl Engine {
         let book = self.load_book(&rec.folder_id).unwrap_or_default();
         let state = self.load_state(&rec.folder_id)?;
         let view = self.view3()?;
-        let table = self.folder_table(rec)?;
         let carriers: BTreeSet<String> = self
             .config
             .storages
@@ -1441,14 +1440,13 @@ impl Engine {
             .filter(|s| s.is_carrier())
             .map(|s| s.name().to_string())
             .collect();
+        // A copy on a storage (not a transferrer) that checks out now.
+        let checker = std::cell::RefCell::new(super::copy_checks::Checker::default());
         let stored = |o: &ObjectName| -> bool {
-            let (Some(t), Ok(o)) = (&table, crate::storages3::object_bin(o)) else {
-                return false;
-            };
-            let t = t.read().unwrap_or_else(|e| e.into_inner());
-            crate::storages3::safe_block_copies(&view, &*t, &o)
-                .into_iter()
-                .any(|n| !carriers.contains(&n))
+            self.check_any_copy(&mut checker.borrow_mut(), &view, &rec.folder_id, o, &|n| {
+                !carriers.contains(n)
+            })
+            .is_ok()
         };
         let mut problems = Vec::new();
         for f in job

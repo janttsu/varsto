@@ -125,6 +125,11 @@ impl Engine {
         if spec.is_data_only() || spec.is_cold() || spec.is_carrier() {
             bail!("{storage} cannot carry a shared folder: it must be a hot storage that keeps records");
         }
+        // Its copies count for removing another only once read back and
+        // hashed: the server may delete or change what it holds.
+        if !self.storage_settings(storage).untrusted {
+            self.set_storage_untrusted(storage, true)?;
+        }
         let (signing_hex, kem_hex, code) = ShareRequest::fresh_keys(name);
         // The replica first: a failure there leaves no editor behind; a
         // failed share takes the replica out again (its key was never

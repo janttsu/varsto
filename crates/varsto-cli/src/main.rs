@@ -1463,6 +1463,15 @@ enum StorageCmd {
         #[arg(long)]
         background: bool,
     },
+    /// Mark a storage as on a machine you do not trust (or trusted again). Its copies then count
+    /// for draining, moving or freeing another copy only after they were read back and hashed;
+    /// every device follows the setting. `server invite` marks its storage so.
+    Untrusted {
+        name: String,
+        /// Trust the storage again (copies checked by presence and length).
+        #[arg(long)]
+        off: bool,
+    },
     /// Show or set a storage's quota, which every device respects.
     Quota {
         name: String,
@@ -3896,6 +3905,14 @@ fn run(cli: &Cli) -> Result<()> {
                     *clear,
                     *measure,
                 )?,
+                StorageCmd::Untrusted { name, off } => {
+                    engine.set_storage_untrusted(name, !*off)?;
+                    if *off {
+                        println!("{name}: trusted (copies there are checked by presence and length before another goes)");
+                    } else {
+                        println!("{name}: untrusted (copies there are read back and hashed before another goes)");
+                    }
+                }
                 StorageCmd::Set { .. } | StorageCmd::Share(_) => unreachable!("handled above"),
                 StorageCmd::MarkRotated { name } => {
                     engine.mark_credentials_rotated(name)?;

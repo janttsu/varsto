@@ -885,11 +885,6 @@ impl Engine {
             .any(|k| durable.contains(k) || crate::ledger3::scope::is_replica_storage(k))
     }
 
-    /// Every block of `c` is stored where a copy lets a device drop its own.
-    pub(super) fn durable_copy(&self, view: &View3, folder: &FolderId, c: &ChunkRef) -> bool {
-        self.durably_stored(view, &self.durable_storages(), folder, &c.object)
-    }
-
     /// Drop the cached blocks of `paths` of a folder kept encrypted here.
     /// A file is freed only when every block is on a storage; the others are
     /// returned with the reason. Freeing makes the folder selective, as
@@ -903,20 +898,22 @@ impl Engine {
         let mut state = self.load_state(&rec.folder_id)?;
         let mut kept = Vec::new();
         let mut freed = 0usize;
+        let durable = self.durable_storages();
+        let mut checker = super::copy_checks::Checker::default();
         for p in paths {
             let Some(file) = state.files.get(p).filter(|f| !f.deleted) else {
                 kept.push((p.clone(), format!("unknown file {p}")));
                 continue;
             };
-            if !file
-                .chunks
-                .iter()
-                .all(|c| self.durable_copy(&view, &rec.folder_id, c))
-            {
-                kept.push((
-                    p.clone(),
-                    format!("{p} is not fully stored elsewhere yet; sync first"),
-                ));
+            // Each block checked on a storage now, not only in the ledger.
+            let missing = file.chunks.iter().find_map(|c| {
+                self.check_any_copy(&mut checker, &view, &rec.folder_id, &c.object, &|k| {
+                    durable.contains(k)
+                })
+                .err()
+            });
+            if let Some(why) = missing {
+                kept.push((p.clone(), super::free_refusal(p, &why)));
                 continue;
             }
             state.local_index.remove(p);
@@ -957,6 +954,8 @@ impl Engine {
         // Object name -> whether a storage that keeps it holds a live place
         // of it (through the block maps of the folders that name it).
         let mut stored: HashMap<String, bool> = HashMap::new();
+        // Where each object came from, to check its copy before it goes.
+        let mut folder_of: HashMap<String, (FolderId, ObjectName)> = HashMap::new();
         let mut keep: HashSet<String> = HashSet::new();
         for m in &self.config.folders {
             let state = self.load_state(&m.folder_id)?;
@@ -972,6 +971,9 @@ impl Engine {
                     let here = *stored.entry(name.clone()).or_insert_with(|| {
                         self.durably_stored(&view, &durable, &m.folder_id, &c.object)
                     });
+                    folder_of
+                        .entry(name.clone())
+                        .or_insert_with(|| (m.folder_id.clone(), c.object.clone()));
                     if cached || !here {
                         keep.insert(name);
                     }
@@ -986,6 +988,7 @@ impl Engine {
                 .is_some_and(|age| age.as_secs() > STAGING_GRACE_SECS)
         };
         let mut removed = 0u64;
+        let mut checker = super::copy_checks::Checker::default();
         for e in walkdir::WalkDir::new(&dir)
             .min_depth(2)
             .max_depth(2)
@@ -1000,7 +1003,11 @@ impl Engine {
                 false
             } else {
                 match stored.get(&name) {
-                    Some(true) => true,
+                    // A copy on a storage checks out now: this one may go.
+                    Some(true) => folder_of.get(&name).is_some_and(|(f, o)| {
+                        self.check_any_copy(&mut checker, &view, f, o, &|k| durable.contains(k))
+                            .is_ok()
+                    }),
                     Some(false) => false, // known, on no storage: maybe the only copy
                     None => old(&e),
                 }

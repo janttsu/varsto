@@ -88,6 +88,10 @@ pub enum PackAction {
         /// a pack it holds): what a rebuild writes when the pack itself
         /// cannot be read.
         missing: Vec<PackMember>,
+        /// The other members' places in other packs on the destination,
+        /// which the run checks before the source goes when it neither
+        /// copies the pack nor finds it there.
+        elsewhere: Vec<super::confirm::Relied>,
     },
     /// Live members outside the scope remain: `moving` go into new packs on
     /// the destination (members the destination lacks only), `staying` into
@@ -97,6 +101,9 @@ pub enum PackAction {
         class: u8,
         moving: Vec<PackMember>,
         staying: Vec<PackMember>,
+        /// Members in scope the destination holds in other packs already:
+        /// checked there before the source goes.
+        elsewhere: Vec<super::confirm::Relied>,
     },
 }
 
@@ -171,6 +178,11 @@ pub fn plan_move(
             .filter(|m| !super::copies::safe_block_copies(view, table, &m.object).contains(to))
             .map(|m| **m)
             .collect();
+        let elsewhere: Vec<super::confirm::Relied> = inside
+            .iter()
+            .filter(|m| !missing.iter().any(|x| x.object == m.object))
+            .map(|m| super::confirm::block_on(view, table, &m.object, to))
+            .collect();
         if outside.is_empty() {
             let on_destination = view.is_held(&pack, to);
             plan.actions.push(PackAction::Whole {
@@ -180,6 +192,7 @@ pub fn plan_move(
                 on_destination,
                 members: live.clone(),
                 missing,
+                elsewhere,
             });
         } else {
             plan.actions.push(PackAction::Rebuild {
@@ -187,6 +200,7 @@ pub fn plan_move(
                 class,
                 moving: missing,
                 staying: outside.into_iter().copied().collect(),
+                elsewhere,
             });
         }
     }
@@ -217,6 +231,9 @@ pub struct MoveOptions {
     /// A destination without room for a whole pack gets its members in
     /// smaller packs (staged moves to pools).
     pub split_on_no_room: bool,
+    /// How copies already on the destination are checked before the
+    /// source goes (a cold destination is checked by name only).
+    pub check: super::confirm::Check,
 }
 
 /// What a run did.
@@ -344,15 +361,24 @@ pub struct Sources<'a> {
     /// The source itself may be read (not cold, or the cold read is
     /// confirmed).
     pub read_source: bool,
+    /// Check a copy elsewhere that a drain counts on, right before the
+    /// drop (`Err`: why it does not count; the pack stays).
+    pub confirm: &'a dyn Fn(&super::confirm::Relied) -> std::result::Result<(), String>,
+    /// Where a storage keeps its objects: two names of one directory or
+    /// bucket give one key, so they count as one copy and never as a copy
+    /// of the source itself.
+    pub same: &'a dyn Fn(&str) -> String,
 }
 
 impl Sources<'_> {
-    /// The source storage alone.
+    /// The source storage alone: no copy elsewhere can be checked.
     pub fn source_only() -> Sources<'static> {
         Sources {
             pack: &|_| None,
             member: &|_| None,
             read_source: true,
+            confirm: &|r| Err(format!("{} cannot be checked here", r.storage())),
+            same: &|s| s.to_string(),
         }
     }
 }
@@ -762,6 +788,7 @@ impl Runner<'_> {
         true
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn whole(
         &mut self,
         pack: &PackId,
@@ -770,12 +797,47 @@ impl Runner<'_> {
         on_destination: bool,
         live: &[PackMember],
         missing: &[PackMember],
+        elsewhere: &[super::confirm::Relied],
     ) {
+        if !copy && !on_destination && !self.confirm_on_destination(pack, class, elsewhere) {
+            return;
+        }
         if self.ensure(pack, class, copy, on_destination, live, missing) {
             self.run.report.blocks_moved += live.len() as u64;
             self.run.report.bytes_moved += live.iter().map(|m| u64::from(m.place.len)).sum::<u64>();
             self.drop_source(pack);
         }
+    }
+
+    /// The members the destination holds in other packs are still there
+    /// (checked as `opts.check` says; by name on a cold destination).
+    /// False: the pack is held back with the reason.
+    fn confirm_on_destination(
+        &mut self,
+        pack: &PackId,
+        class: u8,
+        elsewhere: &[super::confirm::Relied],
+    ) -> bool {
+        // Cold storage is checked by name unless it is untrusted: then a
+        // copy that cannot be read back does not count.
+        let check = if self.dst.cold && self.opts.check != super::confirm::Check::Hash {
+            super::confirm::Check::Presence
+        } else {
+            self.opts.check
+        };
+        for r in elsewhere {
+            if let Err(why) = super::confirm::confirm(self.dst.storage, r, check) {
+                self.hold(
+                    pack,
+                    class,
+                    Hold::Unavailable(format!(
+                        "kept: a copy it relies on does not check out ({why})"
+                    )),
+                );
+                return false;
+            }
+        }
+        true
     }
 
     /// The disks of a pool destination that hold `pack` now (reported as
@@ -935,13 +997,26 @@ pub fn run_move_with(
                 on_destination,
                 members,
                 missing,
-            } => r.whole(pack, *class, *copy, *on_destination, members, missing),
+                elsewhere,
+            } => r.whole(
+                pack,
+                *class,
+                *copy,
+                *on_destination,
+                members,
+                missing,
+                elsewhere,
+            ),
             PackAction::Rebuild {
                 pack,
                 class,
                 moving,
                 staying,
+                elsewhere,
             } => {
+                if !r.confirm_on_destination(pack, *class, elsewhere) {
+                    continue;
+                }
                 let all: Vec<&PackMember> = moving.iter().chain(staying.iter()).collect();
                 let bytes = match r.member_bytes(pack, &all) {
                     Ok(b) => b,
@@ -983,7 +1058,23 @@ pub fn run_drain(
     dsts: &[Endpoint],
     opts: &MoveOptions,
 ) -> MoveRun {
-    run_drain_with(view, plan, src, dsts, &Sources::source_only(), opts)
+    let confirm = |r: &super::confirm::Relied| -> std::result::Result<(), String> {
+        let d = dsts
+            .iter()
+            .find(|d| d.name == r.storage())
+            .ok_or_else(|| format!("{} cannot be checked here", r.storage()))?;
+        let check = if d.cold {
+            super::confirm::Check::Presence
+        } else {
+            opts.check
+        };
+        super::confirm::confirm(d.storage, r, check)
+    };
+    let sources = Sources {
+        confirm: &confirm,
+        ..Sources::source_only()
+    };
+    run_drain_with(view, plan, src, dsts, &sources, opts)
 }
 
 /// [`run_drain`] reading packs from other storages that hold them first
@@ -1013,6 +1104,16 @@ pub fn run_drain_with(
         if opts.max_packs > 0 && done >= opts.max_packs {
             r.run.report.stopped_early = true;
             break;
+        }
+        // The copies elsewhere the plan counted on are still there: only
+        // those that check out count, and they must still keep the rules.
+        if let Err(why) = item.recheck(src.name, sources.confirm, sources.same) {
+            r.hold(
+                &item.pack,
+                item.class,
+                Hold::Unavailable(format!("kept: {why}")),
+            );
+            continue;
         }
         let mut ready = true;
         for t in &item.copy_to {

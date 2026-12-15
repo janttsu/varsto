@@ -1760,3 +1760,91 @@ fn wp7_references_count_like_the_manifests_and_wait_for_unread_writers() {
     assert!(fr.is_referenced(&o));
     assert!(fr.behind(&w.view, &FOLDER, &writers).is_empty());
 }
+
+/// A storage that says it wrote a pack but kept nothing of it.
+struct Forgetful(Arc<dyn Storage>);
+
+impl Storage for Forgetful {
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+    fn put_if_absent(&self, key: &str, data: &[u8]) -> anyhow::Result<bool> {
+        if key.starts_with("packs/") {
+            return Ok(true);
+        }
+        self.0.put_if_absent(key, data)
+    }
+    fn get(&self, key: &str) -> anyhow::Result<Option<Vec<u8>>> {
+        self.0.get(key)
+    }
+    fn exists(&self, key: &str) -> anyhow::Result<bool> {
+        self.0.exists(key)
+    }
+    fn list(&self, prefix: &str) -> anyhow::Result<Vec<String>> {
+        self.0.list(prefix)
+    }
+    fn delete(&self, key: &str) -> anyhow::Result<()> {
+        self.0.delete(key)
+    }
+}
+
+#[test]
+fn a_rewrite_whose_new_pack_does_not_read_back_drops_nothing() {
+    let a = 0;
+    let mut w = World::new(&[Class::Owner]);
+    let gone: Vec<Vec<u8>> = (0..3).map(|_| w.block(100 << 10)).collect();
+    let kept = vec![w.block(100 << 10)];
+    let packs = w.push(a, &[("gone.bin", &gone), ("kept.bin", &kept)], &[hot()]);
+    let old = packs[0].id;
+    w.delete(a, "gone.bin");
+    assert_eq!(w.mark(a).dead, 3);
+    let h1 = w.set.storages.get(H1).unwrap().clone();
+    w.set
+        .storages
+        .insert(H1.into(), (Arc::new(Forgetful(h1.0.clone())), h1.1));
+    let now = w.now;
+    let writers = w.writers();
+    let mut sink = w.sink();
+    let World {
+        devs,
+        keys,
+        meta,
+        view,
+        set,
+        ..
+    } = &mut w;
+    let dev = &mut devs[a];
+    let signer = DeviceSigner {
+        device: dev.id,
+        key: &dev.sk,
+    };
+    let rw = RecordWriter {
+        vault: VAULT,
+        signer: &signer,
+        keys: &*keys,
+    };
+    let metas = [&**meta as &dyn Storage];
+    let out = MapOut {
+        writer: &rw,
+        meta: &metas,
+    };
+    let standing = dev.standing();
+    let res = collect(
+        &standing,
+        &mut dev.map,
+        &mut dev.table,
+        view,
+        &out,
+        &*set,
+        &dev.manifests,
+        &writers,
+        &mut sink,
+        &GcOptions {
+            now_utc: now,
+            ..GcOptions::default()
+        },
+    );
+    let err = format!("{:#}", res.unwrap_err());
+    assert!(err.contains("does not read back"), "{err}");
+    assert!(w.has_pack(H1, &old) && w.has_pack(H2, &old));
+}

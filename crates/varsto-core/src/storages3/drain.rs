@@ -89,6 +89,156 @@ pub struct DrainItem {
     pub objects: Vec<ObjectBin>,
     /// Why the copies that stay do not hold even with `copy_to`.
     pub shortfall: Option<String>,
+    /// The copies elsewhere this plan counted on to let the pack go (not
+    /// those of `copy_to`, which the run writes and reads back): the run
+    /// checks each right before the drop and keeps the pack when one does
+    /// not answer ([`super::confirm`]).
+    pub relies_on: Vec<super::confirm::Relied>,
+    /// Per block, the copies elsewhere the plan counted and the rules they
+    /// must keep: right before the drop only the copies that check out
+    /// count ([`DrainItem::recheck`]).
+    pub needs_after: Vec<CopyNeed>,
+    /// The storages the run copies the pack to first, with their places.
+    pub copy_places: Vec<(String, String)>,
+    /// The folder's name, for reasons.
+    pub folder_name: String,
+    /// Local state is behind the block map: a copy this device has seen
+    /// must check out too.
+    pub seen_needed: bool,
+}
+
+/// One block's copies elsewhere as the plan counted them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CopyNeed {
+    /// The block (none when the map does not explain the pack: then the
+    /// whole pack is checked on each storage).
+    pub object: Option<ObjectBin>,
+    /// (storage, place) of each copy that stays.
+    pub after: Vec<(String, String)>,
+    /// The folder's rules as they apply to this block (none: one copy).
+    pub rules: Option<Policy>,
+}
+
+impl DrainItem {
+    /// Right before the drop: check the copies the plan counted (`check`)
+    /// and count only those that check out, as one per place on disk
+    /// (`same`: two names of one directory or bucket give one key, and the
+    /// draining storage's own key never counts), plus the storages the run
+    /// copies to first. A copy that cannot be checked here (a storage this
+    /// device does not have, a disk away) is left out, not waited for.
+    /// `Err` says why the pack stays.
+    pub fn recheck(
+        &self,
+        source: &str,
+        check: &dyn Fn(&super::confirm::Relied) -> Result<(), String>,
+        same: &dyn Fn(&str) -> String,
+    ) -> Result<(), String> {
+        use super::confirm::Relied;
+        let mut cache: Vec<(Relied, Result<(), String>)> = Vec::new();
+        let mut failures: Vec<String> = Vec::new();
+        let mut run = |r: Relied, failures: &mut Vec<String>| -> bool {
+            if let Some((_, res)) = cache.iter().find(|(c, _)| *c == r) {
+                return res.is_ok();
+            }
+            let res = check(&r);
+            if let Err(why) = &res {
+                if !failures.contains(why) {
+                    failures.push(why.clone());
+                }
+            }
+            let ok = res.is_ok();
+            cache.push((r, res));
+            ok
+        };
+        let own = same(source);
+        let why_not = |failures: &[String]| -> String {
+            if failures.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", failures.join("; "))
+            }
+        };
+        for need in &self.needs_after {
+            let mut have: Vec<(String, String)> = Vec::new();
+            let mut keys: Vec<String> = Vec::new();
+            for (s, place) in &need.after {
+                let key = same(s);
+                if key == own {
+                    let why = format!(
+                        "{s} is the same storage as {source} under another name: it is not another copy"
+                    );
+                    if !failures.contains(&why) {
+                        failures.push(why);
+                    }
+                    continue;
+                }
+                if keys.contains(&key) {
+                    continue;
+                }
+                let ok = if self.copy_to.contains(s) {
+                    true
+                } else {
+                    let relied = match need.object {
+                        Some(o) => self
+                            .relies_on
+                            .iter()
+                            .find(|r| {
+                                matches!(r, Relied::Block { storage, object, .. } if storage == s && *object == o)
+                            })
+                            .cloned(),
+                        None => Some(Relied::Pack {
+                            storage: s.clone(),
+                            pack: self.pack,
+                        }),
+                    };
+                    match relied {
+                        Some(r) => run(r, &mut failures),
+                        None => false,
+                    }
+                };
+                if ok {
+                    keys.push(key);
+                    have.push((s.clone(), place.clone()));
+                }
+            }
+            for (s, place) in &self.copy_places {
+                let key = same(s);
+                if key != own && !keys.contains(&key) {
+                    keys.push(key);
+                    have.push((s.clone(), place.clone()));
+                }
+            }
+            if have.is_empty() {
+                return Err(format!(
+                    "no other copy of a block of {} checks out now{}",
+                    self.folder_name,
+                    why_not(&failures)
+                ));
+            }
+            if let Some(w) = shortfall(&self.folder_name, &have, need.rules.as_ref()) {
+                return Err(format!(
+                    "counting only the copies that check out now, {w}{}",
+                    why_not(&failures)
+                ));
+            }
+        }
+        if self.seen_needed {
+            let seen: Vec<Relied> = self
+                .relies_on
+                .iter()
+                .filter(|r| matches!(r, Relied::Pack { .. }) && same(r.storage()) != own)
+                .cloned()
+                .collect();
+            if !seen.into_iter().any(|r| run(r, &mut failures)) {
+                return Err(format!(
+                    "local state of {} is behind the block map and no copy this device has seen checks out now{}",
+                    self.folder_name,
+                    why_not(&failures)
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A drain worked out from the ledger and the maps.
@@ -330,9 +480,17 @@ pub fn drain_plan(
             needed_blocks: 0,
             objects: Vec::new(),
             shortfall: None,
+            relies_on: Vec::new(),
+            needs_after: Vec::new(),
+            copy_places: Vec::new(),
+            folder_name: String::new(),
+            seen_needed: false,
         };
         let need = folder.and_then(|f| needs.get(&f));
         let name = need.map(|n| n.name.as_str()).unwrap_or("the vault");
+        item.folder_name = name.to_string();
+        // The block of each entry of `afters` (none: the whole pack).
+        let mut sides_of: Vec<Option<ObjectBin>> = Vec::new();
         let state_behind = need.is_some_and(|n| n.state_behind);
         let referenced = need.and_then(|n| n.referenced.as_ref());
         // The copies each needed block keeps without this storage.
@@ -360,6 +518,11 @@ pub fn drain_plan(
                     .filter(|(s, _)| s != storage)
                     .cloned()
                     .collect();
+                // Every copy counted here is checked before the drop.
+                for (s, _) in &after {
+                    item.relies_on
+                        .push(super::confirm::block_on(view, table, &m.object, s));
+                }
                 // Not listed by local state. That state can be older than
                 // the map: omitting the block is not a reason to drop the
                 // pack unless another readable copy is already known.
@@ -368,10 +531,17 @@ pub fn drain_plan(
                     let seen = after.iter().any(|(s, _)| !s.starts_with("replica:"));
                     let replica = replica_confirmed(view, table, &m.object, &after);
                     if unreferenced_may_drop(state_behind, seen, replica) {
+                        // Unused: one copy that checks out is enough.
+                        item.needs_after.push(CopyNeed {
+                            object: Some(m.object),
+                            after,
+                            rules: None,
+                        });
                         continue;
                     }
                 }
                 afters.push((before, after));
+                sides_of.push(Some(m.object));
                 needed_objects.push(m.object);
             }
         } else {
@@ -387,6 +557,12 @@ pub fn drain_plan(
                 for s in &seen {
                     if s != storage && !names.contains(s) {
                         names.push(s.clone());
+                        // Its members are not known: the whole pack is
+                        // read back there before this copy goes.
+                        item.relies_on.push(super::confirm::Relied::Pack {
+                            storage: s.clone(),
+                            pack,
+                        });
                     }
                 }
             }
@@ -403,6 +579,7 @@ pub fn drain_plan(
                 .cloned()
                 .collect();
             afters.push((before, after));
+            sides_of.push(None);
         }
         item.needed_blocks = if folder.is_some() {
             afters.len() as u64
@@ -418,6 +595,13 @@ pub fn drain_plan(
             continue;
         }
         let rules = need.and_then(|n| n.rules.as_ref());
+        for ((before, after), object) in afters.iter().zip(&sides_of) {
+            item.needs_after.push(CopyNeed {
+                object: *object,
+                after: after.clone(),
+                rules: rules.map(|r| capped(r, before)),
+            });
+        }
         let candidates: &[String] = need
             .map(|n| n.targets.as_slice())
             .unwrap_or(fallback_targets);
@@ -466,6 +650,13 @@ pub fn drain_plan(
         // so may a pack this run copies first (that copy is read back).
         if state_behind && why.is_none() && item.copy_to.is_empty() {
             let (seen, replica) = pack_copies_seen(view, &pack, storage, me);
+            for s in seen.iter().filter(|s| *s != storage) {
+                item.relies_on.push(super::confirm::Relied::Pack {
+                    storage: s.clone(),
+                    pack,
+                });
+            }
+            item.seen_needed = !replica;
             if !unexplained_may_drop(!seen.is_empty(), replica) {
                 why = Some(format!(
                     "local state of {name} is behind the block map: a pack is not deleted until this device has caught up, or a copy it has seen (or a confirmed replica) holds it"
@@ -473,6 +664,12 @@ pub fn drain_plan(
             }
         }
         item.shortfall = why;
+        item.copy_places = added;
+        // The pack copied there is read back by the run itself.
+        let copy_to = item.copy_to.clone();
+        item.relies_on
+            .retain(|r| !copy_to.iter().any(|t| t == r.storage()));
+        item.relies_on.dedup();
         match &item.shortfall {
             Some(w) => {
                 plan.packs_blocked += 1;

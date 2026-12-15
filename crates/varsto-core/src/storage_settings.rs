@@ -71,11 +71,19 @@ pub struct StorageSettings {
     pub quota_objects: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drain: Option<DrainSetting>,
+    /// The machine behind the storage is not trusted (a server of yours
+    /// you do not trust, `varsto server invite`): a copy there counts for
+    /// removing another only after it was read back and hashed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub untrusted: bool,
 }
 
 impl StorageSettings {
     pub fn is_empty(&self) -> bool {
-        self.quota_bytes.is_none() && self.quota_objects.is_none() && self.drain.is_none()
+        self.quota_bytes.is_none()
+            && self.quota_objects.is_none()
+            && self.drain.is_none()
+            && !self.untrusted
     }
     /// No new blocks go to the storage (draining or drained).
     pub fn closed(&self) -> bool {

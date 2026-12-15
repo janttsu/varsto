@@ -2541,7 +2541,6 @@ impl Engine {
             )));
         };
         let view = self.view3()?;
-        let table = self.folder_table(&rec)?;
         let carriers: BTreeSet<String> = self
             .config
             .storages
@@ -2549,24 +2548,20 @@ impl Engine {
             .filter(|s| s.is_carrier())
             .map(|s| s.name().to_string())
             .collect();
-        let missing = file
-            .chunks
-            .iter()
-            .filter(|c| {
-                let (Some(t), Ok(o)) = (&table, crate::storages3::object_bin(&c.object)) else {
-                    return true;
-                };
-                let t = t.read().unwrap_or_else(|e| e.into_inner());
-                crate::storages3::safe_block_copies(&view, &*t, &o)
-                    .into_iter()
-                    .all(|n| carriers.contains(&n))
-            })
-            .count();
-        if missing > 0 {
-            return Ok(Some(format!(
-                "{} in folder {} has {missing} block(s) on no storage yet (run a sync)",
-                r.path, r.folder
-            )));
+        // Each block checked on a storage now (not a transferrer): the
+        // camera's copy goes on the strength of it.
+        let mut checker = super::copy_checks::Checker::default();
+        for c in &file.chunks {
+            if let Err(why) =
+                self.check_any_copy(&mut checker, &view, &rec.folder_id, &c.object, &|n| {
+                    !carriers.contains(n) && self.config.storages.iter().any(|s| s.name() == n)
+                })
+            {
+                return Ok(Some(format!(
+                    "{} in folder {} has a block with no copy that checks out on a storage now ({why}); run a sync, or `varsto repair` if a storage lost it",
+                    r.path, r.folder
+                )));
+            }
         }
         if !policy.contains_key(&rec.name) {
             let why = self

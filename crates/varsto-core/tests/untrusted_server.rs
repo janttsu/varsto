@@ -113,6 +113,8 @@ fn setup(w: &World) -> (Engine, Engine, Engine) {
         .server_invite("docs-shared", "server", "server", true)
         .unwrap();
     assert!(token.starts_with("vsv1."));
+    // Copies on the server count for removing another only once read back.
+    assert!(a.storage_settings("server").untrusted);
     let (s, joined) = Engine::server_join(
         &w.p("s-home"),
         PASS,

@@ -413,6 +413,15 @@ pub(crate) fn write_packs(
                 .open(s)
                 .ok_or_else(|| anyhow::anyhow!("storage {s} is not reachable"))?;
             st.put_if_absent(&pack_key(&id_hex), &data)?;
+            // The old packs go on the strength of this one: read it back
+            // (a write the storage acknowledged is not yet a copy).
+            let back = st.get_bounded(&pack_key(&id_hex), crate::storage::MAX_PACK)?;
+            if !back.is_some_and(|b| crate::crypto::hash(&b) == id) {
+                anyhow::bail!(
+                    "pack {} written to {s} does not read back: nothing is dropped",
+                    &id_hex[..12]
+                );
+            }
         }
         let members = bin
             .iter()

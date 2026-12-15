@@ -814,6 +814,7 @@ impl Engine {
                     on_destination,
                     members: all,
                     missing,
+                    elsewhere,
                 } if vetoed.is_empty() => crate::storages3::PackAction::Whole {
                     pack,
                     class,
@@ -821,11 +822,13 @@ impl Engine {
                     on_destination,
                     members: all,
                     missing,
+                    elsewhere,
                 },
                 crate::storages3::PackAction::Whole {
                     pack,
                     class,
                     missing,
+                    elsewhere,
                     ..
                 } => crate::storages3::PackAction::Rebuild {
                     pack,
@@ -835,12 +838,14 @@ impl Engine {
                         .filter(|m| !vetoed.iter().any(|v| v.object == m.object))
                         .collect(),
                     staying: vetoed.clone(),
+                    elsewhere: not_vetoed(elsewhere, &vetoed),
                 },
                 crate::storages3::PackAction::Rebuild {
                     pack,
                     class,
                     moving,
                     mut staying,
+                    elsewhere,
                 } => {
                     let moving: Vec<_> = moving
                         .into_iter()
@@ -852,6 +857,7 @@ impl Engine {
                         class,
                         moving,
                         staying,
+                        elsewhere: not_vetoed(elsewhere, &vetoed),
                     }
                 }
             };
@@ -1110,6 +1116,18 @@ impl Engine {
                 .ok_or_else(|| anyhow!("unknown storage {name}"))
         };
         let (from_spec, to_spec) = (find(&req.from)?, find(&req.to)?);
+        // A copy "on the destination" would be the source's own copy.
+        if self.same_place(
+            &mut super::copy_checks::Checker::default(),
+            from_spec.name(),
+            to_spec.name(),
+        ) {
+            bail!(
+                "{} and {} are the same storage under two names: keep one of them",
+                from_spec.name(),
+                to_spec.name()
+            );
+        }
         let folder = members3::bin(&rec.folder_id)?;
         let epoch = self.folder_keys(rec)?.epoch;
         let from = self.open_spec(&from_spec)?;
@@ -1212,6 +1230,7 @@ impl Engine {
             confirm_cold_read: req.confirm_cold_read,
             max_packs: 0,
             split_on_no_room: ex.staged,
+            check: self.copy_check(to_spec.name()),
         };
         let task = crate::activity::start(
             crate::activity::DATA_MOVE,
@@ -1277,6 +1296,9 @@ impl Engine {
                     pack: &pack_source,
                     member: &member_source,
                     read_source,
+                    // A move checks the destination itself (`opts.check`).
+                    confirm: crate::storages3::Sources::source_only().confirm,
+                    same: crate::storages3::Sources::source_only().same,
                 };
                 let src_ep = crate::storages3::Endpoint {
                     name: from_spec.name(),
@@ -1617,4 +1639,20 @@ impl Engine {
             confirm_cold_read: false,
         })
     }
+}
+
+/// The relied-on copies of blocks that are not kept on the source.
+fn not_vetoed(
+    elsewhere: Vec<crate::storages3::Relied>,
+    vetoed: &[crate::storages3::PackMember],
+) -> Vec<crate::storages3::Relied> {
+    elsewhere
+        .into_iter()
+        .filter(|r| match r {
+            crate::storages3::Relied::Block { object, .. } => {
+                !vetoed.iter().any(|v| v.object == *object)
+            }
+            crate::storages3::Relied::Pack { .. } => true,
+        })
+        .collect()
 }
