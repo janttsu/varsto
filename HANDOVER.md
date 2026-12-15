@@ -6,7 +6,7 @@ English only, no personal data, no secrets.
 
 ## Two names of one storage (`fix/cli-busy-wait`, 2026-12-15)
 
-`Engine::other_name_of` (identity or location): `remove_storage(delete_data)` refuses such a name (it deleted the only copy), and `records_blocker` keeps its drain from ending as "drained" (the ledger may claim the packs only under the other name). `copies_checked::a_second_name_for_the_same_directory_is_not_another_copy` covers claims under either name and both. Why the old test varied: the two writers share the block locator, so the second one may find the first one's pack in the shared directory and claim nothing under its own name (reproduced under load: only "local" claimed). Open: GC, repair and moves were not checked for aliases beyond their existing refusals.
+`remove_storage(delete_data)` (`Engine::ensure_only_name`) refuses such a name (it deleted the only copy), also while any other storage has neither a readable nor a cached identity (fails closed); `Engine::other_name_of` (identity or location): `records_blocker` keeps its drain from ending as "drained" (the ledger may claim the packs only under the other name). `copies_checked::a_second_name_for_the_same_directory_is_not_another_copy` covers claims under either name and both. Why the old test varied: the two writers share the block locator, so the second one may find the first one's pack in the shared directory and claim nothing under its own name (reproduced under load: only "local" claimed). Open: GC, repair and moves were not checked for aliases beyond their existing refusals.
 
 ## Commands and a busy service (`fix/cli-busy-wait`, 2026-12-15)
 

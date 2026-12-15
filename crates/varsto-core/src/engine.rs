@@ -3067,9 +3067,7 @@ impl Engine {
     ) -> Result<StorageRemovalReport> {
         self.org_allows(|p| p.members_may_add_storages, "remove storages")?;
         if delete_data {
-            if let Some(other) = self.other_name_of(name) {
-                bail!("{name} is the same storage as {other} under another name: deleting its data would delete theirs; remove it without deleting");
-            }
+            self.ensure_only_name(name)?;
         }
         let plan = self.plan_storage_removal(name)?;
         if let Some(why) = plan.blocked {

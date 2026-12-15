@@ -246,6 +246,12 @@ fn full_message(storage: &str, used: u64, quota: u64) -> String {
 impl Engine {
     // ----- storage keys --------------------------------------------------------
 
+    /// The storage identities read earlier, by name (`storage_keys` keeps
+    /// only identities that were really read).
+    pub(super) fn cached_storage_keys(&self) -> BTreeMap<String, Id> {
+        util::read_json_or_default(&self.home.join("state").join(KEYS_FILE)).unwrap_or_default()
+    }
+
     /// The key every device uses for a storage in shared settings: its
     /// identity, a pool's identity, or a keyed hash of its name.
     pub(super) fn storage_keys(&self) -> BTreeMap<String, Id> {

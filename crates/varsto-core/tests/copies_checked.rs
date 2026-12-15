@@ -355,3 +355,53 @@ fn a_second_name_for_the_same_directory_is_not_another_copy() {
         }
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn data_is_not_deleted_while_another_storage_may_be_the_same_place() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    let (local, server, files) = (root.join("local"), root.join("server"), root.join("files"));
+    for d in [&local, &server, &files] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let home = root.join("home");
+    {
+        let (mut a, _) = Engine::init(&home, "laptop", PASS).unwrap();
+        a.add_storage(dir("local", &local)).unwrap();
+        a.add_storage(dir("server", &server)).unwrap();
+        a.add_folder("docs", &files).unwrap();
+        fs::write(files.join("f.bin"), noise(60_000, 7)).unwrap();
+        a.sync(None).unwrap();
+    }
+    // "server" becomes an address that does not answer now (as an sftp
+    // alias of a local directory would when the network is away).
+    fs::write(root.join("not-a-directory"), b"").unwrap();
+    let away = root.join("not-a-directory").join("server");
+    edit_storages(&home, |s| s[1]["path"] = away.display().to_string().into());
+    let refused = |why: &str| {
+        let mut a = Engine::open(&home, PASS).unwrap();
+        let packs = pack_files(&local);
+        let before = contents(&packs);
+        let err = a.remove_storage("local", true).unwrap_err().to_string();
+        assert!(err.contains(why), "{err}");
+        assert_eq!(contents(&packs), before, "{err}");
+    };
+    // Its identity kept from before says it was this very directory.
+    let keys = home.join("state").join("storage-keys.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&keys).unwrap()).unwrap();
+    let kept = v.clone();
+    v["server"] = v["local"].clone();
+    fs::write(&keys, serde_json::to_vec(&v).unwrap()).unwrap();
+    refused("under another name");
+    // Nothing kept: it may be.
+    fs::remove_file(&keys).unwrap();
+    refused("identity of server cannot be read");
+    // Back and somewhere else: the data may go.
+    edit_storages(&home, |s| {
+        s[1]["path"] = server.display().to_string().into()
+    });
+    fs::write(&keys, serde_json::to_vec(&kept).unwrap()).unwrap();
+    let mut a = Engine::open(&home, PASS).unwrap();
+    assert!(a.remove_storage("local", true).unwrap().objects_deleted > 0);
+}

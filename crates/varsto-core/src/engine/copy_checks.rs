@@ -7,11 +7,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use super::Engine;
-use crate::ids::{FolderId, ObjectName};
-use crate::storage::Storage;
+use crate::ids::{FolderId, Id, ObjectName};
+use crate::storage::{Storage, StorageSpec};
 use crate::storages3::{Check, Relied};
 
 /// Storages opened for checks during one removal (a failure to open is
@@ -154,6 +154,60 @@ impl Engine {
             .map(|s| s.name())
             .find(|n| *n != name && self.same_place(&mut checker, name, n))
             .map(str::to_string)
+    }
+
+    /// Refuse to delete what is on `name` unless every other storage is
+    /// known to be somewhere else: by location, and by identity, read now
+    /// or kept from before. One whose identity is unknown may be the same
+    /// directory or bucket under another address.
+    pub(crate) fn ensure_only_name(&self, name: &str) -> Result<()> {
+        let same = |other: &str| {
+            anyhow::anyhow!("{name} is the same storage as {other} under another name: deleting its data would delete theirs; remove it without deleting")
+        };
+        if let Some(other) = self.other_name_of(name) {
+            return Err(same(&other));
+        }
+        let pool = |s: &&StorageSpec| matches!(s, StorageSpec::Pool { .. });
+        let Some(spec) = self.config.storages.iter().find(|s| s.name() == name) else {
+            anyhow::bail!("unknown storage {name}");
+        };
+        if pool(&spec) {
+            return Ok(());
+        }
+        let own =
+            super::verify::storage_identity(self.open_spec(spec)?.as_ref()).with_context(|| {
+                format!("{name} must be reachable to delete what Varsto wrote there")
+            })?;
+        let own = Id::from_hex(&own).ok();
+        let cached = self.cached_storage_keys();
+        let mut unknown = Vec::new();
+        for s in self.config.storages.iter().filter(|s| s.name() != name) {
+            if pool(&s) {
+                continue;
+            }
+            // Read only: a directory whose disk is not mounted must not
+            // get an identity of its own and pass as somewhere else.
+            let live = self
+                .open_spec(s)
+                .ok()
+                .and_then(|b| b.get(super::verify::STORAGE_ID_KEY).ok().flatten())
+                .and_then(|raw| serde_json::from_slice::<super::verify::StorageIdentity>(&raw).ok())
+                .and_then(|i| Id::from_hex(&i.storage_id).ok());
+            let kept = cached.get(s.name());
+            if own.is_some() && (live.as_ref() == own.as_ref() || kept == own.as_ref()) {
+                return Err(same(s.name()));
+            }
+            if live.is_none() && kept.is_none() {
+                unknown.push(s.name());
+            }
+        }
+        if !unknown.is_empty() {
+            anyhow::bail!(
+                "the data on {name} was not deleted: the identity of {} cannot be read, so it may be the same storage. Connect it and run `varsto sync`, or remove {name} without deleting its data",
+                unknown.join(", ")
+            );
+        }
+        Ok(())
     }
 
     /// Some copy of the block `object` of `folder` on one of `durable` is
