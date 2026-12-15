@@ -337,11 +337,11 @@ impl Supervisor {
     pub fn call(&self, method: &str, path: &str, body: &str) -> Result<serde_json::Value> {
         let f = self.file().ok_or_else(|| anyhow!("service not running"))?;
         let url = format!("http://127.0.0.1:{}{}", f.port, path);
-        let text = if method == "GET" {
-            service::http_get(&url, &f.token)?
-        } else {
-            service::http_post(&url, &f.token, body)?
-        };
+        // One try: the menu does not wait for a busy service.
+        let body = (method != "GET").then_some(body);
+        let method = if body.is_none() { "GET" } else { "POST" };
+        let wait = std::time::Duration::from_secs(600);
+        let text = service::http_call_once(method, &url, &f.token, body, wait)?;
         Ok(serde_json::from_str(&text)?)
     }
 

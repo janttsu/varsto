@@ -1237,19 +1237,40 @@ fn serve_read(
             try_checkout(state, path).map(|w| Hold::Work(Box::new(w)))
         }
     };
-    match readcache::take_or_cached(
-        take,
+    let mut take = take;
+    // With a fallback (the job's folder list, an answer on disk) there is no
+    // reason to wait for "busy" ...
+    let fallback = path == "/api/folders" || readcache::kept_on_disk(&key);
+    let mut got = readcache::take_or_cached(
+        &mut take,
         reads,
         &key,
         readcache::FRESH_WAIT,
-        // With a fallback (the job's folder list, an answer on disk) there is
-        // no reason to wait for "busy".
-        if path == "/api/folders" || readcache::kept_on_disk(&key) {
+        if fallback {
             readcache::FRESH_WAIT
         } else {
             readcache::BUSY_WAIT
         },
-    ) {
+    );
+    // ... but the fallback may not be there (nothing on disk yet, or the job
+    // handed the engine back just now): then wait as any read does.
+    let mut kept = None;
+    if matches!(got, Got::Busy) {
+        kept = read_while_busy(state, reads, path, &key);
+        if kept.is_none() && fallback {
+            got = readcache::take_or_cached(
+                &mut take,
+                reads,
+                &key,
+                readcache::FRESH_WAIT,
+                readcache::BUSY_WAIT,
+            );
+            if matches!(got, Got::Busy) {
+                kept = read_while_busy(state, reads, path, &key);
+            }
+        }
+    }
+    match got {
         Got::Fresh(hold) => {
             let generation = reads.lock().unwrap_or_else(|e| e.into_inner()).generation();
             let stamp = (path == "/api/status")
@@ -1295,7 +1316,7 @@ fn serve_read(
             // Nothing kept in memory for this address and a job has the
             // engine: the folder list the job started with, or what an
             // earlier run left on disk (stale, as any kept answer).
-            if let Some((age, body)) = read_while_busy(state, reads, path, &key) {
+            if let Some((age, body)) = kept {
                 if path == "/api/status" {
                     want_newer_status(reads, age);
                 }
