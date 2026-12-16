@@ -542,6 +542,7 @@ function miniMap(f) { var m = el("span", "minimap"); var b = folderBlocks(f); va
     if (scan) { closeScanner(null); return true; }
     if (viewer.open) { closeViewer(false); return true; }
     if (document.body.dataset.view !== "app") { return false; }
+    if (currentPage === "files" && selectedFile) { clearSelection(); return true; }
     if (currentPage === "files" && $("filesmain").dataset.screen === "folder") { if (!goUp()) { showFolderList(); } return true; }
     if (pageStack.length) { navFromBack = true; try { nav(pageStack.pop()); } finally { navFromBack = false; } return true; }
     return false;

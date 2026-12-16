@@ -26,6 +26,10 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- On a phone and other narrow screens, tapping a file now shows its details in
+  a sheet over the lower part of the list instead of below the whole list. The
+  Back button closes it.
+
 - `varsto storage remove <name> --delete-data` trusted the ledger alone: a storage that had lost or changed its copies did not stop the deletion. The copies elsewhere are now checked first, as before a drain, and the data stays when one is missing.
 - Data loss with one directory or bucket configured under two names: `varsto storage remove <name> --delete-data` deleted the only copy, and draining the name with nothing recorded on it reported that it held nothing Varsto needs. Both are now refused; remove one of the names without deleting data.
 - Commands that ask the running service no longer fail at once when it is busy: they ask again for up to 30 s and then say what it is doing. A list of folders asked for just as a sync part ended is no longer answered "busy".
