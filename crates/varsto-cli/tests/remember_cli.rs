@@ -54,8 +54,12 @@ fn remember_without_a_desktop_session_names_the_store_and_forget_removes_it() {
             stdout.contains("systemd-creds") || stdout.contains("kernel keyring"),
             "{stdout}"
         );
-        // The keyring was skipped for a reason and the text says so.
-        assert!(stdout.contains("not used: desktop keyring"), "{stdout}");
+        // With linger systemd-creds comes first and the keyring is not
+        // tried; otherwise it was skipped for a reason and the text says so.
+        assert!(
+            stdout.contains("systemd-creds") || stdout.contains("not used: desktop keyring"),
+            "{stdout}"
+        );
         if cred.exists() {
             assert!(stdout.contains("systemd-creds"), "{stdout}");
             let raw = std::fs::read(&cred).unwrap();

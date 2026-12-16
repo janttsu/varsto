@@ -3015,6 +3015,7 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
                     "send {{\"confirm\": \"reset\"}} to wipe this device's vault configuration"
                 ));
             }
+            crate::service::keep_locked();
             st.engine = None;
             let removed = varsto_core::engine::reset_device(&st.home)?;
             st.service.policies.clear();
@@ -3188,6 +3189,7 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
             Ok(json!({"ok": true}))
         }
         (Method::Post, "/api/lock") => {
+            crate::service::keep_locked();
             // The keys go. Folders kept "encrypted on this device" hold only
             // encrypted blocks; the decrypted copies handed to other apps go.
             // While a job (a sync) has the engine out, the keys go the
