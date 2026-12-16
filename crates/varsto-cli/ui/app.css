@@ -635,8 +635,22 @@ body[data-mobile="1"] .viewer-foot .actions button { width: auto; flex: 1 1 40%;
   .form-grid { grid-template-columns: 1fr; }
   .stat { padding: 14px 16px; }
   .stat-value { font-size: 22px; }
-  .files-layout.with-details { grid-template-columns: 1fr; }
-  .details { position: static; }
+}
+
+/* Narrow screens have no room beside the list: the file details are a sheet over its lower part,
+   in view as soon as a file is tapped. */
+@media (max-width: 900px) {
+  .files-layout.with-details { grid-template-columns: 1fr; padding-bottom: 60vh; }
+  .details { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 30; margin: 0; max-height: 75vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 -8px 28px rgba(0,0,0,.35); }
+  .details.hidden { display: none; }
+  .details > * { flex: none; }
+  .details-head { position: sticky; top: -16px; z-index: 1; background: var(--surface); margin: -16px 0 8px; padding: 12px 0 4px; }
+  .details .fd-preview { aspect-ratio: auto; height: 22vh; }
+  .details .fd-preview:not(:has(img)) { display: none; }
+  .details .fd-actions { flex-wrap: nowrap; margin: 0 0 14px; order: 1; }
+  .details .fd-actions button { flex: none; min-height: 44px; }
+  .details .fd-analysis, .details .fd-changes, .details .fd-history { order: 2; }
+  body[data-mobile="1"] .details { bottom: calc(60px + env(safe-area-inset-bottom)); max-height: 70vh; }
 }
 
 /* Mobile mode: set by the app (state.mobile) or by a phone-sized viewport */
@@ -725,7 +739,6 @@ body[data-mobile="1"] .modal-actions button { flex: 1 1 40%; height: 44px; }
 body[data-mobile="1"] .modal-actions .toolbar-spacer { display: none; }
 body[data-mobile="1"] .vaultkey button { width: 100%; height: 44px; }
 body[data-mobile="1"] .files-layout, body[data-mobile="1"] .files-layout.with-details { grid-template-columns: 1fr; }
-body[data-mobile="1"] .details { position: static; }
 body[data-mobile="1"] .legend-note { margin-left: 0; width: 100%; }
 body[data-mobile="1"] td .sub { max-width: 100%; }
 body[data-mobile="1"] #sharedlist .li-actions, body[data-mobile="1"] ul.list .li-actions { margin-left: 0; width: 100%; }
