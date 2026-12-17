@@ -26,6 +26,11 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- Linux: with a service that runs without a login (systemd linger),
+  `varsto service remember` now keeps the passphrase with `systemd-creds`
+  before trying the desktop keyring, so the service unlocks at boot. A service
+  that found only a locked keyring unlocks once the keyring opens at login.
+
 - On a phone and other narrow screens, tapping a file now shows its details in
   a sheet over the lower part of the list instead of below the whole list. The
   Back button closes it.

@@ -1294,7 +1294,7 @@ enum ServiceCmd {
     },
     /// Stop starting at login.
     Uninstall,
-    /// Keep the passphrase so the service unlocks itself after a restart: in the desktop keyring, else (also over SSH) encrypted with systemd-creds, else in the kernel keyring (until restart). Says which one was used.
+    /// Keep the passphrase so the service unlocks itself after a restart: on Linux with a service that runs without a login, encrypted with systemd-creds, else in the desktop keyring; without linger the other way round; last the kernel keyring (until restart). Says which one was used.
     Remember,
     /// Remove the remembered passphrase from every place `remember` may have put it.
     Forget,

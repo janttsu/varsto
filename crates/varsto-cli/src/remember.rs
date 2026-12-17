@@ -140,9 +140,20 @@ pub fn remember_with(chain: &[Box<dyn Backend>], home: &Path, pass: &str) -> Res
     Err(anyhow!(failure_text(&tried)))
 }
 
+/// How long reading a store can take: a locked keyring waits for a window.
+fn read_cost(s: Store) -> u8 {
+    match s {
+        Store::SystemdCreds => 0,
+        Store::KernelKeyring => 1,
+        Store::Keyring | Store::Keychain => 2,
+    }
+}
+
 /// The remembered passphrase, reading cheap stores before the keyring.
 pub fn load_with(chain: &[Box<dyn Backend>], home: &Path) -> Option<String> {
-    chain.iter().rev().find_map(|b| b.load(home))
+    let mut order: Vec<&Box<dyn Backend>> = chain.iter().collect();
+    order.sort_by_key(|b| read_cost(b.kind()));
+    order.into_iter().find_map(|b| b.load(home))
 }
 
 /// Where the passphrase is remembered, if anywhere.
@@ -183,11 +194,32 @@ pub fn system_chain() -> Vec<Box<dyn Backend>> {
     v.push(Box::new(Keychain));
     #[cfg(target_os = "linux")]
     {
-        v.push(Box::new(SecretService));
-        v.push(Box::new(SystemdCreds::new()));
+        // With lingering the service starts at boot with nobody logged in,
+        // when the desktop keyring is still locked.
+        if lingering() {
+            v.push(Box::new(SystemdCreds::new()));
+            v.push(Box::new(SecretService));
+        } else {
+            v.push(Box::new(SecretService));
+            v.push(Box::new(SystemdCreds::new()));
+        }
         v.push(Box::new(KernelKeyring));
     }
     v
+}
+
+/// Whether this user's services run without a login (systemd linger).
+#[cfg(target_os = "linux")]
+fn lingering() -> bool {
+    // SAFETY: getuid has no preconditions and cannot fail.
+    let uid = unsafe { libc::getuid() }.to_string();
+    run_with_timeout(
+        "loginctl",
+        &["show-user", &uid, "--property=Linger", "--value"],
+        None,
+        Duration::from_secs(5),
+    )
+    .is_ok_and(|o| o.status.success() && o.stdout.starts_with(b"yes"))
 }
 
 /// Remember the passphrase in the best store here; the text to show.
@@ -196,6 +228,12 @@ pub fn remember(home: &Path, pass: &str) -> Result<String> {
     let mut text = format!("Passphrase {}", r.store.kept_text(home));
     if !r.skipped.is_empty() {
         text.push_str(&format!("\n(not used: {})", r.skipped.join("; ")));
+    }
+    #[cfg(target_os = "linux")]
+    if r.store == Store::Keyring && lingering() {
+        text.push_str(
+            "\nThe keyring opens at login: after a restart the service stays locked until then.",
+        );
     }
     Ok(text)
 }
@@ -891,6 +929,25 @@ mod tests {
         assert_eq!(r.store, Store::Keyring);
         assert!(r.skipped.is_empty());
         assert_eq!(where_with(&c, Path::new("/h")), Some(Store::Keyring));
+    }
+
+    #[test]
+    fn reads_systemd_creds_before_the_keyring_whatever_the_order() {
+        for first in [Store::Keyring, Store::SystemdCreds] {
+            let second = if first == Store::Keyring {
+                Store::SystemdCreds
+            } else {
+                Store::Keyring
+            };
+            let c = vec![Fake::boxed(first, None), Fake::boxed(second, None)];
+            for b in &c {
+                b.store(Path::new("/h"), b.kind().name()).unwrap();
+            }
+            assert_eq!(
+                load_with(&c, Path::new("/h")).as_deref(),
+                Some(Store::SystemdCreds.name())
+            );
+        }
     }
 
     #[test]

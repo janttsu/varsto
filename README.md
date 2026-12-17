@@ -50,7 +50,7 @@ varsto --home ~/.varsto-laptop folder add docs ~/Documents/synced   # asks for t
 varsto --home ~/.varsto-laptop sync
 varsto install                             # Linux: varsto on PATH, tray at login, menu entry. Background sync (systemd user unit / macOS launch agent) is set up by any command once a vault exists; varsto uninstall turns it off
 varsto tray                                # Linux/Windows: tray icon + background service (macOS: Varsto.app; Windows: use the installer, docs/windows.md)
-varsto service remember                # keep the passphrase so the service unlocks itself after a restart: desktop keyring, else (also over SSH) systemd-creds, else the kernel keyring until reboot; says which one. varsto service forget removes it
+varsto service remember                # keep the passphrase so the service unlocks itself after a restart: systemd-creds (Linux with linger) or the desktop keyring, else the kernel keyring until reboot; says which one. varsto service forget removes it
 varsto update --check                      # self-update from the download page (also checked automatically)
 varsto update --daily                      # the newest daily (test) build instead of a release; signed with its own key, never automatic
 varsto transfers --watch                   # uploads, downloads and peer traffic running now

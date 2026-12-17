@@ -2517,6 +2517,65 @@ pub fn quit() {
     QUIT.store(true, Ordering::SeqCst);
 }
 
+/// Set once someone locks or resets the vault: it then stays as they left it.
+static KEEP_LOCKED: AtomicBool = AtomicBool::new(false);
+
+/// Called by every request that locks or resets the vault.
+pub fn keep_locked() {
+    KEEP_LOCKED.store(true, Ordering::SeqCst);
+}
+
+/// A service started at boot cannot read a passphrase kept in the desktop
+/// keyring, which opens at login. Look until it does, then unlock once.
+#[cfg(target_os = "linux")]
+fn unlock_after_login(state: &Shared) {
+    let home = {
+        let st = state.lock().unwrap();
+        if st.engine.is_some() || !st.home.join("vault.json").exists() {
+            return;
+        }
+        st.home.clone()
+    };
+    let state = state.clone();
+    let done = move |state: &Shared| {
+        let st = state.lock().unwrap();
+        st.engine.is_some() || KEEP_LOCKED.load(Ordering::SeqCst)
+    };
+    let look = move || loop {
+        std::thread::sleep(Duration::from_secs(30));
+        if done(&state) {
+            return;
+        }
+        // Only an open keyring: a lookup in a locked one asks for a window.
+        if keyring_locked() != Some(false) {
+            continue;
+        }
+        let Some(p) = passphrase_from_system(&home) else {
+            continue;
+        };
+        let opened = Engine::open(&home, &p);
+        let mut st = state.lock().unwrap();
+        if st.engine.is_some() || st.busy.is_some() || KEEP_LOCKED.load(Ordering::SeqCst) {
+            return;
+        }
+        match opened {
+            Ok(e) => {
+                st.engine = Some(e);
+                st.service.request_sync();
+                log::info!("unlocked with the passphrase in the desktop keyring");
+            }
+            Err(e) => log::warn!("unlock with the stored passphrase failed: {e:#}"),
+        }
+        return;
+    };
+    if let Err(e) = std::thread::Builder::new()
+        .name("unlock-after-login".into())
+        .spawn(look)
+    {
+        log::warn!("cannot wait for the desktop keyring: {e}");
+    }
+}
+
 /// Passphrase from the environment or the macOS login keychain.
 pub fn passphrase_from_system(home: &Path) -> Option<String> {
     if let Ok(p) = std::env::var("VARSTO_PASSPHRASE") {
@@ -2707,6 +2766,10 @@ pub fn run(opts: Options) -> Result<()> {
         link: None,
         busy: None,
     }));
+    #[cfg(target_os = "linux")]
+    if old_records.is_none() {
+        unlock_after_login(&state);
+    }
     // The token is not printed: stdout ends up in service.log under the
     // tray and launchd. `varsto desktop` reads it from the service file.
     println!("Varsto service: {url} (open it with `varsto desktop`)");
