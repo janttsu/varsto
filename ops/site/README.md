@@ -13,7 +13,7 @@
   systemctl --user daemon-reload && systemctl --user enable --now screenshots-sync.timer
   ```
 
-  The package has `en/`, `fi/`, `sv/`, `de/`, `es/`, `ru/`, `viz/` and `shots.json`; the script
+  The package has `en/`, `fi/`, `sv/`, `da/`, `de/`, `es/`, `ru/`, `viz/` and `shots.json`; the script
   writes them to `assets/img/screenshots/`, `screenshots-fi/`,
   `screenshots-sv/`, `screenshots-de/`, `screenshots-es/`, `screenshots-ru/`
   and `assets/img/viz-tv.png`. French pages keep the English set. Nothing changes in the

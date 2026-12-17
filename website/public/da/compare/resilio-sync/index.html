@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resilio Sync-alternativ: Varsto og Resilio Sync sammenlignet</title>
+<meta name="description" content="Leder du efter et Resilio Sync-alternativ med ende-til-ende-kryptering på din egen lagring (S3, NAS, diske, rclone)? Hvad Resilio Sync er til, hvordan det virker, og hvordan det kan sammenlignes med Varsto.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/da/compare/resilio-sync/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Resilio Sync-alternativ: Varsto og Resilio Sync sammenlignet">
+<meta property="og:description" content="Leder du efter et Resilio Sync-alternativ med ende-til-ende-kryptering på din egen lagring (S3, NAS, diske, rclone)? Hvad Resilio Sync er til, hvordan det virker, og hvordan det kan sammenlignes med Varsto.">
+<meta property="og:url" content="https://varsto.net/da/compare/resilio-sync/">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="da_DK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/compare/resilio-sync/">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/compare/resilio-sync/">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/compare/resilio-sync/">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/compare/resilio-sync/">
+<link rel="alternate" hreflang="da" href="https://varsto.net/da/compare/resilio-sync/">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/compare/resilio-sync/">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/compare/resilio-sync/">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/compare/resilio-sync/">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/compare/resilio-sync/">
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../../da/blog/feed.xml">
+<link rel="stylesheet" href="../../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Gå til indholdet</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../../da/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../../da/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Hovedmenu">
+      <a href="../../../da/features/">Funktioner</a>
+      <a href="../../../da/how-it-works/">Sådan virker det</a>
+      <a href="../../../da/compare/" aria-current="page">Sammenligning</a>
+      <a href="../../../docs/">Dokumentation (en)</a>
+      <a href="../../../da/blog/">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Sprog">DA</summary>
+        <nav class="pop-body langs" aria-label="Sprog"><a href="../../../compare/resilio-sync/" hreflang="en" lang="en">English</a><a href="../../../fi/compare/resilio-sync/" hreflang="fi" lang="fi">Suomi</a><a href="../../../sv/compare/resilio-sync/" hreflang="sv" lang="sv">Svenska</a><a href="../../../da/compare/resilio-sync/" hreflang="da" lang="da" aria-current="true">Dansk</a><a href="../../../fr/compare/resilio-sync/" hreflang="fr" lang="fr">Français</a><a href="../../../de/compare/resilio-sync/" hreflang="de" lang="de">Deutsch</a><a href="../../../es/compare/resilio-sync/" hreflang="es" lang="es">Español</a><a href="../../../ru/compare/resilio-sync/" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../../da/downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../../da/">Projekt</a><a href="../../../da/features/">Funktioner</a><a href="../../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../../da/compare/" aria-current="page">Sammenligning</a><a href="../../../da/how-it-works/">Sådan virker det</a><a href="../../../da/screenshots/">Skærmbilleder</a><a href="../../../docs/">Dokumentation (en)</a><a href="../../../da/downloads/">Downloads</a><a href="../../../da/blog/">Blog</a><a href="../../../forum/">Forum (en)</a><a href="../../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+    <p class="back-link"><a href="../../compare/">Alle sammenligninger</a></p>
+    <h1>Varsto og Resilio Sync</h1>
+    <p class="lead">Resilio Sync synkroniserer og deler mapper mellem enheder peer-to-peer, bygget på BitTorrent-teknologi. Den gratis udgave Sync Home er til privatpersoner; virksomhedens hovedforretning er filoverførsel for erhvervslivet. Resilio blev købt af Nasuni i marts 2026.</p>
+
+    <h2>Hvor Varsto adskiller sig</h2>
+    <ul>
+      <li>Open source med et offentliggjort lagringsformat: dine data kan gendannes uden udbyderen.</li>
+      <li>Hybrid post-kvantekryptografi til hver gemt signatur og hver forseglet nøgle (designet til; ikke revideret).</li>
+      <li>Dine lagringspladser er den altid tilgængelige kopi, så der behøves ingen peer, der altid er tændt; enhederne udveksler stadig blokke direkte, når de kan nå hinanden.</li>
+      <li>En signeret hovedbog tæller og bekræfter hver kopi, og lagringsregler advarer, før en regel brydes.</li>
+      <li>Ingen trackere eller relays fra en udbyder: enhederne finder hinanden via dine lagringspladser og på LAN og går via en af dine egne enheder, når NAT ikke kan gennembrydes.</li>
+    </ul>
+
+    <h2>Sådan virker Resilio Sync</h2>
+    <p>Enheder forbinder sig direkte; der er ingen konto, og mapper deles med nøgler eller links (skrivebeskyttede eller med skriveadgang). Trackere og relays drevet af Resilio hjælper peers med at finde hinanden. Data findes kun på peers; Sync Home har ingen S3- eller rclone-backend. Selektiv synkronisering med pladsholderfiler er tilgængelig, og en "krypteret mappe" lader en peer på en ikke-betroet maskine gemme data, den ikke kan læse (den peer er skrivebeskyttet og har ikke selektiv synkronisering).</p>
+
+    <h2>Side om side</h2>
+    <table class="compare-table">
+      <thead><tr><th scope="col"></th><th scope="col">Resilio Sync</th><th scope="col">Varsto</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Hvor dine filer findes</th><td>Kun på peers (en NAS eller server tæller med, hvis den kører Resilio).</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale eller netværksmapper og diskpuljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Ingen konto; trackere og relays drevet af Resilio.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden via dine lagringspladser og på LAN.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>Krypteret under overførsel; krypterede mapper til ikke-betroede peers. Lukket kildekode, så det kan ikke verificeres uafhængigt.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til delingsnøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt revideret.</td></tr>
+      <tr><th scope="row">Enheder online samtidig</th><td>Ja, medmindre man har en peer, der altid er tændt.</td><td>Ikke nødvendigt: enhederne synkroniserer via dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi er</th><td>Ingen sporing af kopier eller antal kopier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Flytbare og offline diske</th><td>Intet workflow til flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om netop den disk.</td></tr>
+      <tr><th scope="row">Sikkerhedskopier</th><td>En arkivmappe på hver enhed gemmer slettede og erstattede filer, som standard i 30 dage på computere; ingen separat sikkerhedskopi uden for stedet.</td><td>Ja: vælg en mappe på en vilkårlig enhed, så gemmer Varsto krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (90 som standard), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
+            <tr><th scope="row">Licens</th><td>Proprietær.</td><td>Open source (AGPL-3.0-only)</td></tr>
+      <tr><th scope="row">Pris</th><td>Sync Home er gratis.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Modent kommercielt produkt; dets fremtid efter opkøbet i 2026 er endnu ikke oplyst.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="measured">Målt mod Resilio Sync (november 2026)</h2>
+    <p>Den 10. november 2026 flyttede begge værktøjer de samme data mellem de samme tre lejede maskiner (en skriver i Paris, læsere i Amsterdam og Warszawa, 2 vCPU hver), ét værktøj ad gangen, med relays og trackere slået fra, og hver fil blev bagefter kontrolleret med SHA-256. Varsto var den daglige build 20261109-c1cf5c2; Resilio Sync var 2.8.1, fordi 3.1.2 slet ikke synkroniserede ud fra en konfigurationsfil. Medianer af to kørsler. "Bytes" er det, læseren udvekslede med de andre maskiner. Metoden, dens begrænsninger, rådata og scripts til at gentage det findes i <a href="../../../docs/resilio-vs-varsto.html">måleraporten</a>.</p>
+    <table class="compare-table bench-vs">
+      <thead><tr><th>Scenarie</th><th>Varsto</th><th>Resilio Sync 2.8.1</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">10 000 små filer (313 MB)</th><td class="win">25 s · 292 MB</td><td class="win">25 s · 313 MB</td></tr>
+        <tr><th scope="row">To filer på 1 GiB</th><td class="win">44 s · 2 178 MB</td><td>90 s · 2 226 MB</td></tr>
+        <tr><th scope="row">537 MB logagtig tekst</th><td class="win">17 s · 169 MB</td><td>47 s · 563 MB</td></tr>
+        <tr><th scope="row">816 MB, halvdelen kopier</th><td class="win">13 s · 419 MB</td><td>62 s · 856 MB</td></tr>
+        <tr><th scope="row">To læsere på én gang (Amsterdam, Warszawa)</th><td class="win">Amsterdam 70 s, Warszawa 118 s; skriveren sendte 3 685 MB</td><td class="win">Amsterdam 76 s, Warszawa 118 s; skriveren sendte 3 636 MB</td></tr>
+        <tr><th scope="row">11 MiB ændret i 1,13 GiB</th><td class="win">12 s · 26 MB, én kørsel</td><td>15 s · 12 MB</td></tr>
+        <tr><th scope="row">En mappe på 1,13 GiB omdøbt</th><td class="win">10 s · 0 MB fildata</td><td>67 s · 1 269 MB</td></tr>
+        <tr><th scope="row">100 Mbit/s, 40 ms, 1 % tab, afbrudt 0,3 s hvert 4. s (de små filer)</th><td class="win">432 s · 336 MB</td><td>934 s · 328 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Grøn markerer den hurtigste afslutning. Hvis den langsommere tid ligger inden for 10 % af den hurtigere, er begge kolonner grønne.</p>
+    <ul>
+      <li><strong>Varsto var hurtigere</strong> med de to store filer, med logtekst, med kopier og på den forbindelse, der med vilje blev afbrudt. Tekst koster omkring en tredjedel af bytes, fordi blokke komprimeres, før de krypteres. Kopier flytter færre data, fordi blokke, der allerede ligger på læserens disk, genbruges.</li>
+      <li><strong>Små filer endte uafgjort</strong> på 25 s, og ingen af Resilio Sync-kørslerne gik i stå. For den lille ændring og omdøbningen er Resilio Syncs tal fra den 8. november, mens det tilfælde køres igen: 15 s og 12 MB for ændringen, 67 s og 1 269 MB for omdøbningen. Varstos ændring den 10. november, én talt kørsel, tog 12 s og 26 MB.</li>
+      <li><strong>To læsere</strong> blev færdige sammen på omkring to minutter med begge værktøjer. Warszawa var den langsomme. Skriverne sendte omkring 3,6 GB hver.</li>
+      <li><strong>Hukommelse:</strong> Varstos skrivertjeneste toppede på 360–800 MiB mod Resilio Syncs 70–250 MiB.</li>
+    </ul>
+    <p class="note">Én dag, én udbyder, to kørsler pr. tilfælde og en alfa: det er fingerpeg, ikke en dom. Rapporten opregner alt, der begrænser dem.</p>
+
+    <div class="pace-set" data-play="Afspil">
+      <div class="pace-top" role="tablist" aria-label="Scenarier">
+      <button type="button" role="tab" data-tab="files" aria-selected="true">10 000 små filer</button>
+      <button type="button" role="tab" data-tab="pair" aria-selected="false">To filer på 1 GiB</button>
+      <button type="button" role="tab" data-tab="text" aria-selected="false">Logagtig tekst</button>
+      <button type="button" role="tab" data-tab="dup" aria-selected="false">Halvdelen kopier</button>
+      <button type="button" role="tab" data-tab="readers" aria-selected="false">To læsere på én gang</button>
+      <button type="button" role="tab" data-tab="edit" aria-selected="false">En lille ændring</button>
+      <button type="button" role="tab" data-tab="rename" aria-selected="false">En mappe omdøbt</button>
+      <button type="button" role="tab" data-tab="slow" aria-selected="false">En langsom forbindelse med tab</button>
+      </div>
+    <div class="pace-panel" role="tabpanel" data-panel="files">
+    <figure class="pace" data-play="Afspil" data-pace data-scene="files" data-resilio="25 s · 313 MB" data-varsto="25 s · 292 MB">
+      <h3>10 000 små filer</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Ingen af værktøjerne var tydeligt hurtigere. Medianerne er 25 s for begge. Resilio Sync flyttede 313 MB og Varsto 292 MB, og ingen af kørslerne gik i stå. Ti tusind små filer betyder stadig en forespørgsel pr. fil: Varsto beder om hver krypteret blok for sig, så håndtrykket kan koste mere end bytes, mens Resilio Sync holder mange stykker i gang med mindre opsætning pr. fil. Denne dag afgjorde den forskel ikke uret.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="pair" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="pair" data-resilio="90 s · 2 226 MB" data-varsto="44 s · 2 178 MB">
+      <h3>To filer på 1 GiB</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Varsto var hurtigere, 44 s mod 90 s, og begge værktøjer flyttede omkring 2,2 GB. Filerne er store, så forbindelsen er begrænsningen, ikke opsætningen pr. fil. Varsto holder forbindelsen til peeren åben og har mange blokforespørgsler undervejs, så forbindelsen forbliver fuld. Resilio Sync brugte længere tid på at flytte de samme to filer på denne vej.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="text" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="text" data-resilio="47 s · 563 MB" data-varsto="17 s · 169 MB">
+      <h3>Logagtig tekst</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Varsto var hurtigere, 17 s mod 47 s, fordi det komprimerer hver blok, før den krypteres. Logtekst skrumper, så omkring 169 MB krydser forbindelsen i stedet for 563 MB. Resilio Sync sender teksten, som den er gemt.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="dup" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="dup" data-resilio="62 s · 856 MB" data-varsto="13 s · 419 MB">
+      <h3>Halvdelen kopier</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Varsto var hurtigere, 13 s mod 62 s, fordi halvdelen af filerne er kopier af den anden halvdel. Disse blokke ligger allerede på læserens disk, og Varsto genbruger dem i stedet for at hente dem igen. Resilio Sync sender kopierne en gang til, så det flytter omkring 856 MB i stedet for 419 MB.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="readers" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="readers" data-resilio="118 s · 3 636 MB" data-varsto="118 s · 3 685 MB">
+      <h3>To læsere på én gang</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Den langsomste læser blev færdig på omkring 118 s med begge værktøjer. Amsterdam var hurtigere end Warszawa for begge. Hver skriver sendte omkring 3,6 GB. To læsere hentede de samme store filer på én gang, og bytes flyttede sig også mellem læserne, så skriverens samlede mængde er mere end én kopi af filerne.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="edit" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="edit" data-resilio="15 s · 12 MB" data-varsto="12 s · 26 MB, én kørsel">
+      <h3>En lille ændring</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Resilio Syncs tal er fra den 8. november, mens dette tilfælde køres igen. Dengang blev det færdigt på 15 s og flyttede 12 MB: det sender det ændrede stykke og stopper. Varstos ene talte kørsel den 10. november flyttede 26 MB på 12 s. Varsto overfører også kun de ændrede blokke, men skriveren synkroniserer hver mappe, den har, og læseren hasher igen blokke, den allerede har, hvilket kan koste mere end selve overførslen. Den anden Varsto-kørsel flyttede ingenting og blev ikke talt med.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="rename" data-resilio="67 s · 1 269 MB" data-varsto="10 s · 0 MB fildata">
+      <h3>En mappe omdøbt</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Resilio Syncs tal er fra den 8. november, mens dette tilfælde køres igen. Dengang behandlede det den nye mappe som nye data og sendte den igen, 67 s og 1 269 MB. Varstos omdøbning den 10. november blev færdig på 10 s, og læseren hentede ingen fildata: en omdøbning er et nyt navn til blokke, der allerede er gemt, og Varsto flytter de lokale filer.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="slow" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="slow" data-resilio="934 s · 328 MB" data-varsto="432 s · 336 MB">
+      <h3>En langsom forbindelse med tab</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Resilio Sync</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Læserens forbindelse blev holdt på 100 Mbit/s med 40 ms forsinkelse og 1 % tilfældigt tabte pakker, og den blev med vilje afbrudt i 0,3 sekunder hvert 4. sekund. Pakker, der er undervejs under en afbrydelse, forsvinder, og TCP venter og sender dem igen. De små filer lader sig næsten ikke komprimere, så begge værktøjer flyttede omkring 330 MB. Varsto blev færdig på 432 s og Resilio Sync på 934 s. På billedet skrumper de kuber, der når hullet, mens forbindelsen er afbrudt, og forsvinder, og så starter de forfra.</p>
+    </div>
+    </div>
+    <h2>Hvilken passer</h2>
+    <div class="grid two">
+      <div class="card"><h3>Resilio Sync</h3><p>Vælg Resilio Sync, når du vil have hurtig overførsel i BitTorrent-stil mellem maskiner, der altid er tændt, og nem deling med nøgle eller link, og et produkt med lukket kildekode fra en udbyder er acceptabelt.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Varstos peer-to-peer-overførsel er modelleret efter den samme idé (krypterede blokke fra flere peers på én gang), men tilføjer dine egne lagringspladser som den altid tilgængelige kopi, en oversigt over, hvor hver kopi er, lagringsregler og en åben specifikation af formaterne.</p></div>
+    </div>
+    <p class="note">Varsto er alfasoftware: stol ikke på det med data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt revideret. De andre produkter her er modne. Fakta om dem blev kontrolleret i deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser modtages gerne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+
+    <h2>Kilder</h2>
+    <ul>
+      <li><a href="https://www.resilio.com/sync/">Resilio Syncs websted</a></li>
+      <li><a href="https://www.resilio.com/blog/understanding-the-sync-encrypted-folder">Krypterede mapper</a></li>
+      <li><a href="https://www.resilio.com/news/nasuni-acquires-resilio/">Nasuni køber Resilio</a></li>
+      <li><a href="https://help.resilio.com/hc/en-us/articles/204754239-Does-Sync-support-versioning-">Understøtter Sync versionering?</a></li>
+    </ul>
+
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../../da/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../../da/">Projekt</a><a href="../../../da/features/">Funktioner</a><a href="../../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../../da/screenshots/">Skærmbilleder</a><a href="../../../da/downloads/">Downloads</a></nav></div>
+    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../../da/how-it-works/">Sådan virker det</a><a href="../../../da/compare/" aria-current="page">Sammenligning</a><a href="../../../docs/">Dokumentation (en)</a><a href="../../../da/blog/">Blog</a></nav></div>
+    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../../forum/">Forum (en)</a><a href="../../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto er et arbejdsnavn. Kildekode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.</span>
+    <span>Ingen cookies, ingen sporing. Webserveren gemmer en almindelig adgangslog i højst syv dage.</span>
+    <span><a href="../../../docs/security-policy.html">Sikkerhedspolitik</a> · <a href="../../../docs/licence.html">Licens</a> · <a href="../../../docs/trademark.html">Varemærke</a> (på engelsk)</span>
+  </div>
+</footer>
+<script src="../../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../../assets/js/motion.js?v=a547492b3b" defer></script>
+<script src="../../../assets/js/pace.js?v=3443691729" defer></script>
+</body>
+</html>

@@ -42,6 +42,7 @@ CAPTION = {
     "en": ("Captured automatically from version {v}{c} on {d}{s}.", "GitHub Actions run"),
     "fi": ("Kuvattu automaattisesti versiosta {v}{c}, {d}{s}.", "GitHub Actions -ajo"),
     "sv": ("Tagna automatiskt från version {v}{c} den {d}{s}.", "GitHub Actions-körning"),
+    "da": ("Taget automatisk fra version {v}{c} den {d}{s}.", "GitHub Actions-kørsel"),
     "fr": ("Capturées automatiquement depuis la version {v}{c} le {d}{s}.", "exécution GitHub Actions"),
     "de": ("Automatisch aufgenommen von Version {v}{c} am {d}{s}.", "GitHub-Actions-Lauf"),
     "es": ("Capturadas automáticamente de la versión {v}{c} el {d}{s}.", "ejecución de GitHub Actions"),
@@ -56,7 +57,7 @@ def stamp(lang, version, commit, date, source, esc=lambda s: s):
 sizes = meta["sizes"]
 if sizes and not all(isinstance(v, dict) for v in sizes.values()):
     sizes = {"en": sizes}  # flat package
-DIRS = {"en": "screenshots", "fi": "screenshots-fi", "sv": "screenshots-sv",
+DIRS = {"en": "screenshots", "fi": "screenshots-fi", "sv": "screenshots-sv", "da": "screenshots-da",
         "de": "screenshots-de", "es": "screenshots-es", "ru": "screenshots-ru", "viz": ""}
 img = dest.parent
 for group, table in sizes.items():

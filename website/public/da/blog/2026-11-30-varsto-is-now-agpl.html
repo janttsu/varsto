@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varsto er nu open source under AGPL</title>
+<meta name="description" content="Fra i dag er Varsto-koden licenseret under GNU AGPL-3.0 med nogle få yderligere vilkår. Ældre udgivelser forbliver under den PolyForm Shield-licens, de udkom med.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/da/blog/2026-11-30-varsto-is-now-agpl.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Varsto er nu open source under AGPL">
+<meta property="og:description" content="Fra i dag er Varsto-koden licenseret under GNU AGPL-3.0 med nogle få yderligere vilkår. Ældre udgivelser forbliver under den PolyForm Shield-licens, de udkom med.">
+<meta property="og:url" content="https://varsto.net/da/blog/2026-11-30-varsto-is-now-agpl.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="da_DK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="da" href="https://varsto.net/da/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-11-30-varsto-is-now-agpl.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-11-30-varsto-is-now-agpl.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Varsto er nu open source under AGPL","description":"Fra i dag er Varsto-koden licenseret under GNU AGPL-3.0 med nogle få yderligere vilkår. Ældre udgivelser forbliver under den PolyForm Shield-licens, de udkom med.","datePublished":"2026-11-30","url":"https://varsto.net/da/blog/2026-11-30-varsto-is-now-agpl.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Gå til indholdet</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../da/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Hovedmenu">
+      <a href="../../da/features/">Funktioner</a>
+      <a href="../../da/how-it-works/">Sådan virker det</a>
+      <a href="../../da/compare/">Sammenligning</a>
+      <a href="../../docs/">Dokumentation (en)</a>
+      <a href="../../da/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Sprog">DA</summary>
+        <nav class="pop-body langs" aria-label="Sprog"><a href="../../blog/2026-11-30-varsto-is-now-agpl.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="sv" lang="sv">Svenska</a><a href="../../da/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="da" lang="da" aria-current="true">Dansk</a><a href="../../fr/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-11-30-varsto-is-now-agpl.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../da/downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/compare/">Sammenligning</a><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/downloads/">Downloads</a><a href="../../da/blog/" aria-current="page">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Varsto er nu open source under AGPL</h1><p class="note"><time datetime="2026-11-30">2026-11-30</time></p>
+<p>Indtil nu var Varsto source-available. Du kunne læse koden, bygge den og bruge den, men PolyForm Shield-licensen, den brugte, er ikke en open source-licens: den tillod dig ikke at lave et produkt, der konkurrerer med Varsto. Fra i dag er koden licenseret under <a href="../../docs/licence.html">GNU Affero General Public License, version 3</a> (<code>AGPL-3.0-only</code>) med nogle få yderligere vilkår, der beskrives nedenfor.</p>
+<p>Det gælder koden fra denne ændring og frem. Udgivelser offentliggjort før den, alpha.17 og tidligere, forbliver under den PolyForm Shield License 1.0.0, de blev udgivet under.</p>
+<h2 id="hvorfor">Hvorfor</h2>
+<p>Varsto opbevarer folks filer. Sådan software bør være åben: alle bør kunne læse den, kontrollere den, ændre den og holde den i live uden først at spørge projektet. En open source-licens siger det tydeligere end en source-available-licens.</p>
+<p>AGPL holder også forbedringer i det åbne. Enhver, der bygger videre på Varsto og giver resultatet til andre, skal også give dem kildekoden. På den måde kan en rettelse, der er lavet i én fork, finde vej tilbage til alle andre.</p>
+<h2 id="hvad-agpl-betyder-for-dig">Hvad AGPL betyder for dig</h2>
+<ul>
+<li><strong>At bruge Varsto</strong> er gratis, til hvad som helst, privat eller i en virksomhed. Intet ændrer sig for dig, hvis du bare bruger det.</li>
+<li><strong>At ændre det til eget brug</strong> er også gratis. Du behøver ikke offentliggøre ændringer, du beholder for dig selv.</li>
+<li><strong>At give en ændret version til andre</strong>, som download eller app, betyder, at du også giver dem dens kildekode under den samme licens.</li>
+<li><strong>At køre en ændret version som netværkstjeneste</strong> for andre, for eksempel en hostet synkroniserings- eller rendezvous-tjeneste, betyder, at du tilbyder de brugere kildekoden til det, du kører. Det er den del, der gør AGPL anderledes end den almindelige GPL.</li>
+</ul>
+<h2 id="de-yderligere-vilkår">De yderligere vilkår</h2>
+<p>AGPL tillader et projekt at tilføje nogle få slags egne vilkår (afsnit 7). Varsto tilføjer fire i <a href="../../docs/licence-additional-terms.html">LICENSE-ADDITIONAL-TERMS.md</a>:</p>
+<ul>
+<li><strong>En kreditlinje.</strong> En ændret version beholder linjen «Based on Varsto, <a href="https://github.com/janttsu/varsto»">https://github.com/janttsu/varsto»</a> blandt sine juridiske meddelelser, for eksempel i <code>--version</code> eller på en Om-side. Én linje tekst, intet logo.</li>
+<li><strong>Markeret som ændret.</strong> En ændret version skal være markeret som forskellig fra originalen, så ingen forveksler den med Varsto.</li>
+<li><strong>App Store.</strong> Apples App Store-vilkår er svære at forene med GPL-familien. Efter et eksempel, Signal gav i 2016, giver Varsto en udtrykkelig tilladelse til at udgive det gennem App Store, så længe alt andet i AGPL overholdes, kildekoden inklusive. Det lader iOS-appen udkomme der, og forks også.</li>
+<li><strong>Ingen varemærkerettigheder.</strong> Licensen dækker koden, ikke navnet eller logoet. <a href="../../docs/trademark.html">Varemærkepolitikken</a> siger, hvordan navnet må bruges.</li>
+</ul>
+<p>Disse vilkår kan stadig blive justeret.</p>
+<h2 id="bidrag">Bidrag</h2>
+<p>Bidrag er velkomne, under AGPL og de yderligere vilkår. Med en pull request accepterer du også en kort <a href="../../docs/cla.html">bidragsyderlicensaftale</a>: du beholder ophavsretten til det, du har skrevet, og du giver projektet en licens til at bruge det, også på andre vilkår, så det for eksempel kan udgive apps i App Store. Det er nok at skrive «I agree to CLA.md» i pull requesten.</p>
+<h2 id="send-det-tilbage">Send det tilbage</h2>
+<p>Licensen kræver, at kildekoden er tilgængelig. Den kan ikke kræve, at du sender dine forbedringer tilbage, så dette er i stedet en anmodning: hvis du retter noget eller gør Varsto bedre, så åbn en pull request eller en issue på <a href="https://github.com/janttsu/varsto">GitHub</a>. Alle, der bruger Varsto, får gavn af det, også du, næste gang du opdaterer.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
+    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto er et arbejdsnavn. Kildekode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.</span>
+    <span>Ingen cookies, ingen sporing. Webserveren gemmer en almindelig adgangslog i højst syv dage.</span>
+    <span><a href="../../docs/security-policy.html">Sikkerhedspolitik</a> · <a href="../../docs/licence.html">Licens</a> · <a href="../../docs/trademark.html">Varemærke</a> (på engelsk)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

@@ -118,7 +118,7 @@ jobs:
           python3 -m pip install --quiet --break-system-packages playwright pillow
           python3 -m playwright install --with-deps chromium >/dev/null
           DEMO_HOME=/home/aino scripts/screenshots/demo-vault.sh "$VARSTO_BIN" "$RUNNER_TEMP/demo"
-      - name: Screenshots of the interface (en, fi, sv, de, es, ru)
+      - name: Screenshots of the interface (en, fi, sv, da, de, es, ru)
         timeout-minutes: 20
         run: |
           # One run per interface language. French pages keep the English
@@ -126,6 +126,7 @@ jobs:
           python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots
           python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots-fi --lang fi
           python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots-sv --lang sv
+          python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots-da --lang da
           python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots-de --lang de
           python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots-es --lang es
           python3 scripts/screenshots/ui-shots.py "$RUNNER_TEMP/demo" dist/shots-ru --lang ru
@@ -226,6 +227,12 @@ jobs:
         with:
           name: shots-linux-sv
           path: dist/shots-sv
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-linux-da
+          path: dist/shots-da
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,237 @@
+---
+title: Sådan fungerer det
+nav: How it works
+output: how-it-works/index.html
+description: Sådan fungerer Varsto: dine enheder og dine egne lagringspladser, krypterede blokke i udfyldte pakker, nøgler og tildelinger, signerede poster, hovedbogen, der holder styr på hver kopi, synkronisering, peer-to-peer-overførsel, deling, Strongroom og gendannelsessættet, med de ærlige grænser.
+---
+    <div class="tech">
+    <h1>Sådan fungerer Varsto</h1>
+    <p class="lead">Teknikken bag Varsto, én mekanisme ad gangen: hvordan en fil bliver til krypterede blokke i udfyldte pakker, hvilke nøgler der findes, hvordan den signerede hovedbog holder styr på hver kopi, hvordan enheder synkroniserer og finder hinanden, og hvad der ikke er færdigt endnu.</p>
+    <p>Alt her er implementeret i open source-kernen (<code>crates/varsto-core</code>) og beskrevet med præcise feltlayouts i <a href="{{P}}docs/alpha-0-format.html">lagringsformatet</a>. Det er alfasoftware: formaterne kan stadig ændre sig, og hverken designet eller koden er blevet auditeret. <a href="{{P}}docs/threat-model.html">Trusselsmodellen</a> og <a href="{{P}}docs/failure-model.html">fejlmodellen</a> siger, hvad den forsvarer sig mod, og hvad den ikke gør.</p>
+
+    <nav class="toc" aria-label="På denne side">
+      <p class="toc-title">På denne side</p>
+      <ol>
+        <li><a href="#overview">Overblik</a></li>
+        <li><a href="#blocks">Fra fil til krypterede blokke</a></li>
+        <li><a href="#keys">Nøgler</a></li>
+        <li><a href="#ledger">Hovedbogen</a></li>
+        <li><a href="#sync">Fillister og synkronisering</a></li>
+        <li><a href="#p2p">Peer-to-peer</a></li>
+        <li><a href="#visibility">Hvad hver part kan se</a></li>
+        <li><a href="#sharing">Deling af en mappe</a></li>
+        <li><a href="#strongroom">Strongroom</a></li>
+        <li><a href="#recovery">Adgangssætninger og gendannelsessættet</a></li>
+        <li><a href="#limits">Hvad der ikke er færdigt</a></li>
+      </ol>
+    </nav>
+
+    <section class="feature" id="overview">
+      <h2>Overblik</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/encryption/architecture.webp"><img src="{{P}}assets/img/encryption/architecture.png" alt="En bærbar og en telefon, som hver især har nøglerne, udveksler data med dine lagringspladser, der rummer de signerede hovedbogsbatches, fillisterne og de krypterede blokke; de to enheder udveksler også blokke direkte, peer-to-peer, på det lokale netværk eller over internettet." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/encryption/architecture-dark.webp"><img src="{{P}}assets/img/encryption/architecture-dark.png" alt="En bærbar og en telefon, som hver især har nøglerne, udveksler data med dine lagringspladser, der rummer de signerede hovedbogsbatches, fillisterne og de krypterede blokke; de to enheder udveksler også blokke direkte, peer-to-peer, på det lokale netværk eller over internettet." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Varsto har to slags dele og intet fra os imellem dem.</p>
+        <ul>
+          <li><strong>Dine enheder</strong> (bærbare, stationære, telefoner) har nøglerne. De skærer filer i blokke, krypterer og dekrypterer og kører synkroniseringen i en baggrundstjeneste.</li>
+          <li><strong>Dine lagringspladser</strong> rummer kun chifferteksten: en S3-kompatibel bucket, en vilkårlig rclone-remote, en NAS eller netværksdrev, en lokal eller flytbar disk eller en pulje af diske på en hylde. Varsto kræver ikke andet af dem end put, get, list og delete.</li>
+        </ul>
+        <p>Hver lagringsplads rummer to slags objekter: <strong>pakker</strong>, som er filer i faste størrelser med krypterede blokke af filindhold, og små <strong>signerede poster</strong>: hver enheds fillister (manifester), dens blokkort, dens hovedbog og posterne for enheder, mapper og lagringsregler. Hver sti har præcis én skriver: en enhed skriver kun under sit eget id, og pakker navngives efter hashen af deres bytes og overskrives aldrig. Lagringspladser behøver derfor ingen låse, og hver af dem fungerer samtidig som postkasse: enheder, der aldrig er online på samme tid, konvergerer alligevel, så længe de deler én lagringsplads. Enheder kan også udveksle blokke direkte, på det lokale netværk eller på tværs af internettet.</p>
+        <p>Der er ingen Varsto-konto og ingen server, der rummer dine data. Det eneste, Varsto selv driver, er en valgfri rendezvous-tjeneste, der hjælper enheder med at finde hinanden, og intet afhænger af den. Hvis projektet stoppede i morgen, ville dine installerede enheder blive ved med at synkronisere via dine lagringspladser.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="blocks">
+      <h2>Fra fil til krypterede blokke</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/encryption/pipeline.webp"><img src="{{P}}assets/img/encryption/pipeline.png" alt="På enheden skæres en fil i bidder, komprimeres og krypteres med en nøgle pr. bid; kun de krypterede blokke, samlet i udfyldte pakker opkaldt efter deres hash, sendes til lagringspladsen, som ser pakke-id'er og nogle få størrelser, men hverken navne eller indhold." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/encryption/pipeline-dark.webp"><img src="{{P}}assets/img/encryption/pipeline-dark.png" alt="På enheden skæres en fil i bidder, komprimeres og krypteres med en nøgle pr. bid; kun de krypterede blokke, samlet i udfyldte pakker opkaldt efter deres hash, sendes til lagringspladsen, som ser pakke-id'er og nogle få størrelser, men hverken navne eller indhold." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <ol>
+          <li><strong>Opdeling.</strong> Filen skæres i indholdsdefinerede bidder, hvis størrelse følger filen: for filer under 32 MiB bidder på 64 KiB til 1 MiB, 256 KiB i gennemsnit; op til 1 GiB 256 KiB til 4 MiB, 1 MiB i gennemsnit; derover 1 til 16 MiB, 4 MiB i gennemsnit (en rullende hash vælger skæringspunkterne), så en ændring midt i filen ændrer nogle få bidder, ikke hele filen.</li>
+          <li><strong>Identitet.</strong> Hver bid får et id: en nøglet BLAKE3-hash af dens klartekst under mappens dedup-hashnøgle. Det samme indhold i samme mappe har samme id på alle enheder, hvilket får deduplikering til at virke offline; nøglen forhindrer enhver uden den i at teste, om du har en kendt fil.</li>
+          <li><strong>Komprimering.</strong> Bidden komprimeres med zstd, når det sparer mindst 5 %. Niveauet er en formatkonstant, så alle enheder producerer de samme bytes for den samme bid.</li>
+          <li><strong>Kryptering.</strong> XChaCha20-Poly1305 under en bidnøgle og en nonce afledt af mappenøglen og bid-id'et, med tilknyttede data, der angiver boksen, mappen, bidden og dens længde. Deterministiske nøgler er sikre her, fordi hver nøgle krypterer præcis én besked, og de lader to enheder producere byte-identiske blokke uden at tale sammen.</li>
+          <li><strong>Pakning.</strong> Krypterede blokke lægges side om side i en <strong>pakke</strong>. En pakke har præcis én af nogle få størrelser: 256 KiB, 1, 4, 16 eller 64 MiB (og 256 MiB på kolde lagringspladser). Det, der er tilbage efter den sidste blok, fyldes med tilfældige bytes, så intet i pakken viser, hvor blokkene slutter, og pakken har hverken header eller indeks. En lille ændring koster derfor én pakke på 256 KiB; på benchmarkdataene lagde udfyldningen 1,3 % til 1,6 % oveni det lagrede, og komprimering fletter senere små pakker sammen.</li>
+          <li><strong>Navngivning.</strong> Pakken navngives efter BLAKE3-hashen af alle dens bytes. Enhver kopi, hvor som helst, kan kontrolleres mod sit navn uden nogen nøgle: det er sådan, replikaer, peers, <code>fsck --verify</code> og automatisk verificering kontrollerer kopier, de ikke kan læse.</li>
+        </ol>
+        <p>Hvor hver blok ligger inde i pakkerne, står i et <strong>blokkort</strong>, ét pr. mappe og skrivende enhed, som er krypteret under mappens metadatanøgle. En enhed, der har mappenøglen, slår en blok op i kortet, læser netop det ene område af pakken og kontrollerer blokken mod dens egen hash. En lagringsplads eller en enhed uden mappenøglen ser kun pakke-id'er og størrelsesklasser: ikke blokkenes navne, størrelser, forskydninger eller hvilken pakke der hører til hvilken fil.</p>
+        <p class="note">Kendt afvejning: deterministisk (konvergent) kryptering inden for en mappe betyder, at to personer, der begge har mappenøglen, kan se, om de har en identisk fil. I en delt mappe gælder det i én nøgleepoke; når et medlem fjernes, får mappen en ny tilfældig nøgle, så et fjernet medlem ikke kan genkende noget, der er skrevet bagefter.</p>
+      </div>
+    </section>
+
+    <h2 id="keys">Nøgler</h2>
+    <p>Alt starter fra én tilfældig 256-bit <strong>boksnøgle</strong>, som oprettes på den første enhed og aldrig afledes af noget, du skriver. Den åbner boksens bogføring (enheds- og mappenavne, indstillinger, hovedbogen over pakker) og intet filindhold. Mappernes indholdsnøgler er separate.</p>
+    <ul>
+      <li><strong>På hver enhed</strong> gemmes boksnøglen og enhedens egne nøgler i <code>keys.enc</code>, krypteret under en nøgle, som Argon2id afleder fra enhedens adgangssætning. Ændring af adgangssætningen ompakker den fil og rører ikke noget i lagringen.</li>
+      <li><strong>Pr. enhed</strong> er der to nøglepar, begge lavet på enheden og aldrig delt: en signeringsnøgle (Ed25519 + ML-DSA-87), der signerer alt, enheden udgiver, og en nøgleudvekslingsnøgle (X25519 + ML-KEM-1024), som andre enheder bruger til at sende den hemmeligheder. Deres offentlige halvdele står i enhedens post; enheds-id'et er en hash af signeringsnøglen, så ingen kan udgive en post under en anden enheds id.</li>
+      <li><strong>Boksdækkende nøgler</strong> afledes af boksnøglen efter formål: enhedsregisteret (navne, indstillinger, deltagere), hovedbogen og epokeposterne. Kompromittering af én afledt nøgle afslører ikke de andre.</li>
+      <li><strong>Pr. mappe</strong> er der en tilfældig mappenøgle. Den afledes ikke af boksnøglen og står ikke i nogen mappepost. Den findes kun som <strong>tildelinger</strong>: mappenøglen forseglet til én enheds nøgleudvekslingsnøgle, skrevet af en ejer af mappen. En enhed, der har en tildeling til sig selv, har mappen. Af mappenøglen kommer dedup-hashnøglen, metadatanøglen (fillister, blokkort og miniaturebilleder) og én nøgle pr. bid. Én mappenøgle åbner den mappe og intet andet.</li>
+      <li><strong>Gendannelsesdepot.</strong> Hver mappenøgle gemmes også en gang til, krypteret under en nøgle lavet af <em>gendannelsesordene</em> og boksnøglen (se gendannelsessættet nedenfor). Uden gendannelsesordene kan den ikke åbnes; med dem og boksordene bringer den alle mapper tilbage.</li>
+    </ul>
+    <p><strong>Tilføjelse af en enhed.</strong> En ny enhed får boksnøglen ved at parre sig med en enhed, du allerede har, eller fra boksordene i gendannelsessættet. Det giver den bogføringen og ingen mapper. For hver mappe udgiver den en anmodning, og en ejerenhed skal godkende den manuelt: godkendelsen viser enhedens navn og et <strong>fingeraftryk på seks ord</strong> af dens to offentlige nøgler, som du sammenligner med det, den nye enhed viser. Først da skriver en ejer tildelingen. Baggrundstjenesten godkender aldrig noget af sig selv. Parring er den ene genvej: du vælger mapperne på den tilbydende enhed, hvis skærm viser det samme fingeraftryk.</p>
+    <p><strong>Fjernelse af en enhed</strong> starter en ny nøgle-<em>epoke</em>: en ny tilfældig boksnøgle, forseglet til hver tilbageværende enhed, og en ny tilfældig nøgle for hver mappe, enheden deltog i, tildelt de enheder, der bliver. Nye poster, pakker og blokke bruger de nye nøgler, og en kæde af krypterede epokeposter lader den nye boksnøgle åbne alt ældre. Den fjernede enhed finder en signeret tilbagekaldelse, næste gang den når en lagringsplads, og stopper; med en sletteordre tømmer den også sine mapper og nøgler.</p>
+
+    <h3>Algoritmerne</h3>
+    <table class="downloads">
+      <thead><tr><th>Formål</th><th>Algoritme</th><th>Noter</th></tr></thead>
+      <tbody>
+        <tr><td>Kryptering af indhold og metadata</td><td>XChaCha20-Poly1305 (AEAD)</td><td>256-bit nøgler, 192-bit nonces. Hver chiffertekst bærer tilknyttede data, der angiver, hvad den er, så en lagringsplads ikke kan flytte et objekt over i en anden rolle.</td></tr>
+        <tr><td>Hashing og nøgleafledning</td><td>BLAKE3 (keyed hash og derive_key)</td><td>Bid-id'er og filhashes er nøglede. Hver afledt nøgle bærer en kontekststreng (<code>e2ee-sync-format/3/&lt;purpose&gt;</code>; enhedens fingeraftryk bruger sin egen versionsuafhængige kontekst).</td></tr>
+        <tr><td>Adgangssætning til nøgle</td><td>Argon2id</td><td>Mindst 64 MiB, 3 gennemløb; et tilfældigt salt pr. enhed. Adgangssætningen forlader aldrig enheden.</td></tr>
+        <tr><td>Signaturer (poster)</td><td>Ed25519 + ML-DSA-87, hybrid</td><td>Begge signaturer dækker de samme bytes, og begge skal kunne verificeres. En nøgle med en post-kvantedel accepterer aldrig en signatur med kun Ed25519.</td></tr>
+        <tr><td>Nøgleudveksling (tildelinger, nye epoker)</td><td>X25519 + ML-KEM-1024, hybrid</td><td>Begge delte hemmeligheder og hele transskriptionen går ind i én nøgle; en forseglet hemmelighed forbliver privat, medmindre begge algoritmer brydes.</td></tr>
+        <tr><td>Peer-forbindelser</td><td>TLS 1.3, fastlåste certifikater, X25519 + ML-KEM-1024-nøgleudveksling</td><td>Hver enhed har sit eget certifikat; dets hash står i enhedens signerede peerpost.</td></tr>
+        <tr><td>Mapper med sikkerhedsnøgle</td><td>FIDO2 hmac-secret</td><td>Sikkerhedsnøglen afleder en hemmelighed på 32 bytes ud fra en credential og et salt pr. mappe efter et tryk.</td></tr>
+        <tr><td>Gendannelsessæt</td><td>BIP-39-ord, Shamir over GF(256)</td><td>To sæt på 24 ord med kontrolsum; valgfrie 2-af-3-andele af gendannelsesordene.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Signerede poster</h3>
+    <p>Alt, hvad en enhed udgiver undtagen pakker, har én kuvert: postens art, boksen, mappen den vedrører, enheden og et løbenummer, navnet på nøglen, der åbner den, hashen af den krypterede krop og den hybride signatur over alt det. Kroppen komprimeres, krypteres og udfyldes med tilfældige bytes til et multiplum af 64 KiB (1 MiB for store), så en lagringsplads kun ser postens størrelse i trin. En læser accepterer en post først efter ét sæt kontroller, der er det samme for alle arter: signaturen verificeres mod skriverens nøgle, skriverens rolle i den mappe tillader denne art post, kroppen kan åbnes, og indholdet overholder grænserne. Alt andet tælles som støj og ignoreres, og derfor kan en seer eller en fjernet enhed ikke skrive noget, der tæller, selv om den har en nøgle.</p>
+
+    <h2 id="ledger">Hovedbogen</h2>
+    <p>Hovedbogen er Varstos bogføring. Hver enhed fører sin egen <strong>tilføj-kun-log over fakta</strong> om, hvad den har gjort, og ingen enhed skriver nogensinde i en andens log. Fakta er små og konkrete: "Jeg skrev pakke 5c1e til den lagringsplads, jeg kalder box", "Jeg hentede 5c1e fra box, og dens hash passede", "Jeg udgav version 12 af denne mappes filliste".</p>
+    <p>Hver enhed læser hver anden enheds log via lagringspladserne og afspiller dem alle til det samme billede: hvilke pakker der findes, hvor hver kopi er, hvem der skrev den, hvem der har kontrolleret den, og hvornår. Intet i den stoles på for, hvor det kommer fra: hver batch er signeret af den enhed, der lavede den, og en kopi tæller kun som verificeret, når en anden enhed har kontrolleret den.</p>
+    <p>Uden hovedbogen kan et synkroniseringsværktøj kun håbe på, at dets kopier findes. Med den kan Varsto sige, hvor mange kopier der er af hver pakke, hvor de ligger, hvor nylig hver blev kontrolleret, og hvilke ingen har kontrolleret endnu.</p>
+
+    <h3>Hvad den registrerer</h3>
+    <table class="downloads">
+      <thead><tr><th>Hændelse</th><th>Betydning</th></tr></thead>
+      <tbody>
+        <tr><td>Enhed tilmeldt</td><td>Denne enhed kom ind i boksen under dette navn.</td></tr>
+        <tr><td>Mappe tilføjet</td><td>Denne enhed oprettede en mappe.</td></tr>
+        <tr><td>Pakke gemt</td><td>Denne enhed skrev en pakke til en lagringsplads: pakke-id, størrelsesklasse og lagringspladsen. En påstand, som kun skriveren bekræfter.</td></tr>
+        <tr><td>Pakke verificeret</td><td>Denne enhed hentede pakken fra en lagringsplads, og dens hash passede til dens navn. Registreres af <code>fsck --verify</code>, automatisk verificering og fulde diskkontroller.</td></tr>
+        <tr><td>Pakke fjernet</td><td>Denne enhed slettede pakken fra en lagringsplads, fordi intet i den længere var nødvendigt, eller fordi den blev flettet ind i en ny pakke.</td></tr>
+        <tr><td>Post udgivet</td><td>Denne enhed udgav en filliste eller et blokkort med dets løbenummer og hash. Posten tæller først, når en signeret batch annoncerer den.</td></tr>
+        <tr><td>Lagringsplads udfaset</td><td>En lagringsplads blev fjernet fra boksen: påstande om den, fremsat før denne hændelse, tæller ikke længere som kopier.</td></tr>
+      </tbody>
+    </table>
+    <p>Ingen filnavne og intet indhold: pakker identificeres ved deres hashes, og hele batchen er under alle omstændigheder krypteret.</p>
+
+    <section class="feature">
+      <h3>Signeret, kædet og forseglet</h3>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/encryption/chain.webp"><img src="{{P}}assets/img/encryption/chain.png" alt="Hovedbogsbatches 40, 41 og 42, hver signeret med Ed25519 og ML-DSA-87 og kædet til den foregående; en anden batch 41 fra en enhed, der er rullet tilbage, forgrener kæden og opdages og spærres af de andre enheder." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/encryption/chain-dark.webp"><img src="{{P}}assets/img/encryption/chain-dark.png" alt="Hovedbogsbatches 40, 41 og 42, hver signeret med Ed25519 og ML-DSA-87 og kædet til den foregående; en anden batch 41 fra en enhed, der er rullet tilbage, forgrener kæden og opdages og spærres af de andre enheder." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Hændelser samles i <strong>batches</strong>, typisk én pr. synkronisering frem for én pr. fil. En batch bærer enheds-id'et, et løbenummer (1, 2, 3, ...), hashen af enhedens forrige batch, et logisk ur, oprettelsestidspunktet, de nyeste batches fra andre enheder, den har set, og hændelserne. En batch er en signeret post som alle andre:</p>
+        <ol>
+          <li>Kroppen komprimeres og krypteres med XChaCha20-Poly1305 under hovedbogsnøglen, med postens felter som tilknyttede data, og udfyldes til en størrelsesklasse.</li>
+          <li>Enheden signerer kuverten, inklusive hashen af den krypterede krop, med både Ed25519 og ML-DSA-87. Når man signerer chifferteksthashen, kan enhver kontrollere kæden uden nøglen.</li>
+          <li>Den signerede batch skrives til hver lagringsplads, der rummer poster, som <code>ledger/&lt;device&gt;/&lt;sequence&gt;</code> og overskrives aldrig.</li>
+        </ol>
+        <p>En læser accepterer en batch kun, når begge signaturer kan verificeres mod enhedens offentlige nøgle i enhedsregisteret, og dens forrige hash passer. Post-kvantesignaturen koster omkring 4,7 KB, og derfor rejser hændelser i batches: hovedbogen vokser med nogle få kilobytes pr. synkronisering, ikke pr. fil.</p>
+      </div>
+    </section>
+
+    <h3>Udvekslet via dine lagringspladser</h3>
+    <p>Hver lagringsplads er en postkasse. Når en enhed har committet en batch, sender den hver af sine egne batches, som en lagringsplads mangler; ved hver pull lister den hovedbogen på hver varm lagringsplads, tager de batches, den ikke har set, kontrollerer dem, dekrypterer dem og beholder en lokal kopi. Fordi hver lagringsplads bærer hele hovedbogen, ser en bærbar, der synkroniserer om natten, og en telefon, der synkroniserer om morgenen, den samme historik uden nogensinde at mødes. Ingen bestiller noget centralt: et logisk (Lamport-)ur ordner ændringer, ikke vægguret. Ikke-betroede replikaer og de personer, du deler en mappe med, skriver også hovedbøger, forseglet under nøgler, der kun åbner deres del: en replikas påstande nævner pakker, ikke filer, og et medlems påstande dækker kun den delte mappe.</p>
+
+    <h3>Visningen: hvor hver pakke er</h3>
+    <p>Afspilning af alle batches giver hver enhed den samme <strong>visning</strong>: for hver pakke dens id og størrelsesklasse, de lagringspladser, der påstår at have en kopi, og hvilken enhed der påstod det, og hvilke enheder der verificerede den dér og hvornår. Den kender også den nyeste filliste og det nyeste blokkort fra hver enhed for hver mappe, de enheder og mapper, der findes, og hvilke lagringspladser der er udfaset. Navne på lagringspladser er lokale for hver enhed ("box" her, "primary" dér), så hver lagringsplads bærer en tilfældig identitet, og enhederne matcher hinandens påstande ved hjælp af den. Hvilken blok der ligger i hvilken pakke, står ikke i hovedbogen; det står i mappens blokkort, som kun indehavere af mappenøglen kan læse.</p>
+
+    <h3>Hvad den bruges til</h3>
+    <ul>
+      <li><strong>Upload én gang.</strong> Før en enhed sender, slår den hver blok op i sit blokkort og springer hver lagringsplads over, der allerede har den, så en fil, der er tilføjet på to enheder, sendes op én gang.</li>
+      <li><strong>Frigørelse af plads på en sikker måde.</strong> En fil bliver kun en pladsholder, når visningen viser hver blok på en lagringsplads, der ikke er en transferrer, og mappens kopiregler stadig holder.</li>
+      <li><strong>Lagringsregler.</strong> "Mindst tre kopier, én af dem i skyen, hver verificeret af en anden enhed inden for 30 dage" evalueres alene ud fra hovedbogen og blokkortene, og tjenesten giver en alarm, når en mappe bliver dårligere stillet.</li>
+      <li><strong>Automatisk verificering.</strong> Baggrundstjenesten vælger pakker, som andre enheder skrev, og som ingen har kontrolleret for nylig, henter dem, sammenligner hashen med navnet og registrerer resultatet inden for et dagligt budget. Det kræver ingen mappenøgle, så replikaer kan også gøre det.</li>
+      <li><strong>Bitforfaldskontrol.</strong> Tjenesten hasher desuden efter en rullende plan hver kopi, som hovedbogen placerer på denne enheds lagringspladser og tilsluttede diske, uanset hvem der skrev den, og de synkroniserede filer på enheden. Den registrerer intet (en skriver, der genlæser sin egen kopi, er ingen uafhængig verificering); beskadigede kopier går til reparation, og en beskadiget lokal fil flyttes til side og gendannes fra boksen.</li>
+      <li><strong>Reparation.</strong> En pakke, der mangler eller er beskadiget på én lagringsplads, kopieres hel fra en anden lagringsplads, der har den intakt. Hvis ingen lagringsplads har den intakt, skrives de gode blokke ind i en ny pakke, og de øvrige markeres som tabt, indtil en enhed, der har filen, skriver den igen.</li>
+      <li><strong><code>fsck</code>.</strong> Sammenligner hovedbogen med det, lagringspladserne faktisk lister: påstande uden pakke, pakker som intet blokkort lister, blokke uden kopi nogen steder.</li>
+      <li><strong>Transferrer-diske.</strong> En transportdisk tager kun de blokke, ingen anden enhed har endnu, og giver pladsen tilbage, når begge ender har dem.</li>
+      <li><strong>Fjernelse af en lagringsplads.</strong> Varsto planlægger ud fra visningen, hvilke blokke der ville falde under mappens minimum, kopierer dem andre steder hen, kontrollerer igen og registrerer først derefter udfasningen.</li>
+      <li><strong>Omkostninger.</strong> En lagringspladss månedlige omkostning er de pakkebytes, hovedbogen registrerer på den, gange dens pris.</li>
+      <li><strong>Fjernelse af en enhed.</strong> En tilbagekaldelse angiver den fjernede enheds sidste batch, der tæller; alt, den signerer senere, udelades af hver visning, og kun de poster, de batches annoncerede, flettes ind.</li>
+    </ul>
+
+    <h3>Sikker sletning</h3>
+    <p>En blok slettes kun, når intet henviser til den, og ingen enkelt enhed afgør det alene. En enhed, der finder en blok, som ingen aktuel fil, papirkurvspost, version eller øjebliksbillede bruger, skriver et <strong>dødmærke</strong> for den i sit næste blokkort. Intet slettes endnu. Mærket er <strong>afgjort</strong>, når hver enhed, der kan skrive til mappen, har signeret en batch, der bekræfter, at den har set mærket. Først da må en enhed slette, og kun hvis den stadig ikke finder nogen henvisning. En enhed, der tilføjede den samme fil igen, før den så mærket, annoncerede sin filliste, før den bekræftede mærket, så indsamleren ser henvisningen først og skriver i stedet et <strong>genopstået</strong> mærke. En pakke slettes, når hver blok i den kan indsamles. En varm pakke, der er mere end halvt død, omskrives til nye pakker; kolde lagringspladser omskrives aldrig og beholder en pakke, indtil dens mindste lagringstid er gået. En pakke, som intet blokkort nævner, fjernes efter syv dage. Prisen er, at oprydningen venter på hver skrivende enhed: en, der aldrig synkroniserer igen, holder indsamlingen tilbage i sine mapper, indtil du fjerner den.</p>
+
+    <h3>Forgreninger og gendannede enheder</h3>
+    <p>Fordi hver enhed nummererer og kæder sine egne batches, kan historikken ikke omskrives i det skjulte. To forskellige batches med samme enhed og løbenummer, eller en batch hvis forrige hash ikke passer, er en <strong>forgrening</strong>: hver enhed, der ser en, markerer den enhed som forgrenet, og <code>fsck</code> rapporterer det. Den sædvanlige årsag er en enhed gendannet fra en gammel sikkerhedskopi eller en klonet disk, som ville fortsætte fra et løbenummer, dens nyere selv allerede har brugt. Når en enhed finder batches under sin egen identitet, som den aldrig har skrevet, <strong>spærrer den sig selv</strong>: den holder op med at signere og sende, indtil den tilmeldes igen som en ny enhed, så to divergerende kopier af én identitet aldrig begge skriver historik.</p>
+
+    <h3>Advarsel om tilbagerulning</h3>
+    <p>En lagringsplads, der serverer en ældre, men gyldig del af hovedbogen, kan ikke fanges alene med signaturer. Varsto bruger de andre enheder til det. Enheder udgiver den nyeste batch, de har af hver enhed, og udveksler, når de mødes, signerede beviser for batches, de har set. Hvis en lagringsplads bliver ved med at vise mindre, end en enhed har bevist, at der findes, og den enhed, der skrev batchen, sagde, at den uploadede den dér, lyder advarslen: <em>storage X may be withholding or rolled back: it shows ledger batches of D up to n, but a peer proved m</em>. Den vises efter to pulls i træk, så ét langsomt svar ikke udløser den, og den forsvinder, når lagringspladsen indhenter det. Den bedømmer kun lagringspladser, som en enhed har bekræftet at have uploadet til, og en boks med én enhed har intet at sammenligne med.</p>
+
+    <h3>Grænser</h3>
+    <ul>
+      <li>En signatur beviser, at en enhed <em>sagde</em>, at den gemte en pakke, ikke at pakken stadig er der. Derfor tæller en kopi kun som verificeret, når en anden enhed har kontrolleret den; der er endnu intet challenge-response-bevis for lagring.</li>
+      <li>Advarslen om tilbagerulning kræver en anden enhed, der har set den nyere batch, og er ingen garanti.</li>
+      <li>Hovedbogen vokser ved hver synkronisering. Enheder skriver checkpoints og beskærer bekræftede batches, så det lagrede forbliver afgrænset; batchene i en delt mappe beholdes, fordi dens medlemmer ikke kan læse checkpoints.</li>
+      <li>Verificeringstidspunkter kommer fra enhedernes ure: et groft forkert ur kan give falske alarmer, men ændrer ikke rækkefølgen af ændringer.</li>
+      <li>Lagringspladser ser antallet af hovedbogsmapper (dit antal enheder) og batchenes størrelse og tidspunkt.</li>
+    </ul>
+
+    <h2 id="sync">Fillister og synkronisering</h2>
+    <p>Hovedbogen siger, hvor pakkerne er; <strong>manifester</strong> siger, hvad filerne er. Efter en ændring udgiver en enhed et nyt manifest for en mappe: hver sti med dens størrelse, ændringstidspunkt, indholdshash, blokliste og en versionsvektor (for hver enhed uret for dens seneste ændring), og om denne enhed har alle filens blokke. Det er krypteret under mappens metadatanøgle og annonceret i hovedbogen. For at holde det småt er de fleste manifester et <strong>delta</strong>, der kun lister de stier, der er ændret siden det forrige. En fuld <strong>base</strong> skrives først og derefter igen efter højst 1024 deltaer, eller tidligere, når deltaerne er vokset til omkring en sekstendedel af basen. En enhed, der kommer til, læser den nyeste base og deltaerne efter den; blokkort fungerer på samme måde. Andre enheder henter de manifester, de ikke har set, og fletter sti for sti:</p>
+    <ul>
+      <li>en version, der omfatter den anden, vinder; identisk indhold flettes;</li>
+      <li>en redigering slår en samtidig sletning, så en sletning aldrig ødelægger nogens arbejde;</li>
+      <li>to forskellige samtidige redigeringer giver en deterministisk vinder (større ur, derefter enheds-id), og den anden version beholdes som <code>name.conflict-&lt;device&gt;-&lt;clock&gt;.ext</code>, så begge enheder konvergerer uden en runde mere.</li>
+    </ul>
+    <p>Slettede filer går i en papirkurv og fjernes aldrig direkte, og erstattede versioner går i en versionshistorik. Begge er signerede poster af samme base- og deltaart, så alle enheder er enige om, hvad der er i dem, og hvornår de udløber. Sikkerhedskopier beholder skrivebeskyttede øjebliksbilleder, hver gemt som en forskel i forhold til en base, så udløb af ét aldrig ødelægger et andet. Baggrundstjenesten overvåger dine mapper og synkroniserer inden for sekunder efter en ændring. Selektive mapper viser hver fil, men beholder pladsholdere for dem, du ikke har hentet, og henter en fil, når du åbner den.</p>
+
+    <h2 id="p2p">Peer-to-peer</h2>
+    <p>Enheder udveksler også blokke direkte. En enhed, der har brug for en blok, slår pakken og området op i sit blokkort, spørger først sine peers og dernæst lagringspladserne og fordeler på hinanden følgende blokke over de peers, der svarer. Modtageren kontrollerer blokken mod dens egen hash som en blok fra enhver lagringsplads.</p>
+    <ul>
+      <li><strong>At finde hinanden.</strong> Hver enhed udgiver en signeret peerpost i dine lagringspladser med sine adresser og sit certifikats hash. På det lokale netværk bærer et multicast-beacon et nøglet mærke og ikke boks-id'et og er signeret; det foreslår kun en adresse, og håndtrykket kontrollerer enheden.</li>
+      <li><strong>Gennem NAT.</strong> TLS 1.3 over TCP på det lokale netværk og hvor en port kan nås, QUIC over UDP på tværs af internettet: STUN fortæller en enhed dens offentlige adresse, begge sider slår huller, hvor rendezvous-tjenesten fortæller dem, at de skal gøre det i samme øjeblik, og når det mislykkes, videresender en af dine egne tilgængelige enheder, eller som sidste udvej rendezvous-tjenesten. Det, den videresender, er den samme fastlåste TLS-forbindelse, så den videresender chiffertekst, den ikke kan læse.</li>
+      <li><strong>At finde dine enheder.</strong> En enhed, der er flyttet til et andet netværk, skal findes igen. Hver enhed efterlader desuden sin forseglede adressepost hos rendezvous-tjenesten (<code>https://varsto.net/rv</code> som standard, eller din egen) under en tilsyneladende tilfældig tag, som kun enhederne i én boks kan beregne, og henter de andres poster hvert par minutter. Tjenesten opbevarer dem i hukommelsen i to dage og ser aldrig et boks-id, et enheds-id, et navn eller en nøgle. Parring af en ny enhed på tværs af netværk fungerer på samme måde: koden eller det scannede link finder tilbuddet dér. Uden den fungerer det lokale netværk, direkte adresser, dine egne enheder som relæer og lagringspladserne som før. Den styres med <code>varsto p2p rendezvous set &lt;url&gt;</code>, <code>on</code>, <code>--off</code> og <code>status</code> eller på siden Peers, og <code>VARSTO_RENDEZVOUS=off</code> slår den fra for én proces. Et parringslink bærer en <code>rv=</code>-token (og <code>rvu=</code>, når tjenesten ikke er standardtjenesten), og sådan finder en enhed på et andet netværk tilbuddet; selve parringstrinnet kan gå gennem relæet, når ingen adresse svarer.</li>
+      <li><strong>Hvem der må forbinde.</strong> Begge sider fremviser deres eget certifikat, og hver accepterer kun et certifikat, som en signeret peerpost fra en betroet enhed i boksen nævner (et fastlåst certifikat). Der er ingen forbindelse i almindelig tekst. Hver anmodning bærer desuden et kortvarigt bevis bundet til netop den TLS-forbindelse, så det ikke kan afspilles andre steder, og det bruger ingen boks-hemmelighed. En fremmed får intet, og en fjernet enhed droppes fra peerlisten.</li>
+    </ul>
+    <p class="note">Testet på localhost, på vedligeholderens egne netværk og på en rig med tre enheder på tværs af NAT. To symmetriske NAT'er kan ikke gennembrydes og falder tilbage til et relæ: én tilgængelig enhed i boksen (en hjemmeserver, en VPS, en videresendt port) eller rendezvous-tjenesten; sockets er kun IPv4.</p>
+    <p><strong>Hvor hurtigt.</strong> <a href="{{L}}benchmarks/">Benchmarks</a> måler downloads mellem Paris, Amsterdam og Warszawa, peer-to-peer mod en S3-bucket, med metoden, tallene og det, der stadig er langsomt.</p>
+    <p><strong>Transport og den lokale brugerflade.</strong> Pakker og poster er chiffertekst, før de forlader enheden, så transporten tilføjer ikke et andet lag for lagets egen skyld. S3 tales over HTTPS med Signature Version 4, rclone-remotes bruger rclones egen konfiguration, og S3-hemmeligheden gemmes i en krypteret fil. Skrivebordets brugerflade serveres kun på 127.0.0.1, hver anmodning bærer en token pr. session, Host-headeren kontrolleres, og siden kører under en streng Content Security Policy.</p>
+
+    <h2 id="visibility">Hvad hver part kan se</h2>
+    <table class="downloads">
+      <thead><tr><th>Part</th><th>Ser</th><th>Kan ikke se</th></tr></thead>
+      <tbody>
+        <tr><td>En lagringsudbyder (bucket, NAS, disk, rclone-remote)</td><td>Pakke-id'er og størrelsesklasser (256 KiB til 64 MiB), hvornår pakker dukker op og forsvinder, postens størrelser i trin på 64 KiB eller mere, hvor ofte du skriver og læser, dit antal enheder ud fra antallet af hovedbogsmapper, og hvilke mappe-id'er der findes.</td><td>Filnavne, indhold, mappenavne, antal filer, hvor en blok begynder eller slutter, hvilke blokke der hører til hvilken fil, hashen af din klartekst.</td></tr>
+        <tr><td>En enhed med kun boksnøglen (boksordene, endnu ikke godkendt til nogen mappe)</td><td>Det, en lagringsplads ser, plus enhedsnavne, mappenavne og indstillinger, hvilken lagringsplads der har hvilken pakke, og peeradresser. Den kan verificere og kopiere pakker.</td><td>Enhver filliste, ethvert blokkort, enhver papirkurv, ethvert øjebliksbillede eller enhver blok og hvor en blok ligger i en pakke.</td></tr>
+        <tr><td>En ikke-betroet replika (en vens NAS)</td><td>Pakke-id'er og størrelser, og at pakker kan verificeres mod deres navne. Den signerer sine egne påstande under en nøgle kun til replikaer.</td><td>Intet indhold, ingen navne og ingen fillister; den modtager aldrig en mappenøgle eller boksnøglen.</td></tr>
+        <tr><td>En peer på det lokale netværk eller internettet</td><td>En anden enhed i din boks, altså det, enhver af dine enheder ved. Den beder om blokke, efter at den har bevist, at den er den enhed, hvis certifikat dine poster nævner.</td><td>Alt uden det certifikat: en fremmed får ingen blok, og det lokale beacon nævner ikke boksen. En aflytter ser intet læsbart på ledningen (TLS 1.3).</td></tr>
+        <tr><td>Rendezvous-tjenesten (varsto.net eller din egen)</td><td>Tilsyneladende tilfældige tags (én pr. boks) og pladser (én pr. enhed), størrelsen og alderen på de forseglede poster, dine enheders IP-adresser og porte, hvilke af dem der hører til én boks, hvornår de taler sammen, og hvor mange bytes en videresendt forbindelse bærer.</td><td>Dit boks-id, enheds-id'er, enhedsnavne, nogen nøgle, adresserne inde i posterne, filnavne og indhold. En videresendt forbindelse er TLS 1.3 mellem dine enheder. Den gemmer intet på disk, logger ingen tags eller adresser og har ingen konti.</td></tr>
+        <tr><td>Nogen, du deler en mappe med</td><td>Den mappe: hver fil i den og dine enheders signerede påstande om den.</td><td>Enhver anden mappe, boksnøglen, dit enhedsregister.</td></tr>
+
+        <tr><td>En tyv med din oplåste bærbare</td><td>Alt, en almindelig mappe rummer, mens enheden er låst op.</td><td>Strongroom-mapper uden din sikkerhedsnøgle; intet skrevet, efter du har fjernet enheden fra en anden, undtagen i mapper delt med andre.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="sharing">Deling af en mappe</h2>
+    <p>For at dele en mappe med en anden person, hvis enheder ikke er i din boks, laver deres enhed først en <strong>anmodningskode</strong>. Koden rummer enhedens navn og dens to offentlige nøgler (signering og nøgleudveksling), og den kan rejse over enhver kanal. Din enhed viser seks ord afledt af koden. I læser dem op for hinanden i et opkald eller ansigt til ansigt; en kode, der er byttet undervejs, viser andre ord, og du tilføjer først personen, når de passer.</p>
+    <p>Tilføjelse af personen er to poster: mappeposten, der lister deres enhed som redaktør eller seer (aldrig ejer) med dens offentlige nøgler, og en <strong>tildeling</strong>, som er mappenøglen forseglet til den enheds nøgleudvekslingsnøgle med både X25519 og ML-KEM-1024. Kun den enhed kan åbne tildelingen, og den åbner én mappe. Fordi personen ikke har adgang til dit register, bærer tildelingen også mappens katalog: dens navn, opretter og deltagere. Dine enheder og deres egne enheder skriver derefter deres påstande for den mappe i batches forseglet under en nøgle afledt af mappenøglen, så begge sider ser hinandens påstande for den mappe og intet andet. Din boksnøgle deles aldrig.</p>
+    <p>Roller håndhæves af hver læser, ikke af hvem der har nøglen: en seer har mappenøglen og kan læse, men dens poster afvises overalt. Fjernelse af et medlem giver mappen en ny tilfældig nøgle. Dine enheder og de medlemmer, der bliver, modtager den som nye tildelinger, alt, der skrives fra da af, er under den, og det fjernede medlems senere ændringer ignoreres. Det, de allerede har modtaget, forbliver læsbart for dem; en nøgle kan ikke kaldes tilbage.</p>
+
+    <section class="feature" id="strongroom">
+      <h2>Strongroom: kryptografisk, ikke en dialogboks</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/encryption/strongroom.webp"><img src="{{P}}assets/img/encryption/strongroom.png" alt="Et tryk på sikkerhedsnøglen låser en Strongroom-mappe op: kun credential-id'et, saltet og den ombyttede mappenøgle gemmes, nøglen bliver i hukommelsen i 15 minutter, og adgangssætningen, boksnøglen eller en stjålet sikkerhedskopi kan ikke åbne den." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/encryption/strongroom-dark.webp"><img src="{{P}}assets/img/encryption/strongroom-dark.png" alt="Et tryk på sikkerhedsnøglen låser en Strongroom-mappe op: kun credential-id'et, saltet og den ombyttede mappenøgle gemmes, nøglen bliver i hukommelsen i 15 minutter, og adgangssætningen, boksnøglen eller en stjålet sikkerhedskopi kan ikke åbne den." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>En Strongroom-mappes nøgle er aldrig i hvile. Ved oprettelsen laver sikkerhedsnøglen en credential og producerer derefter en hemmelighed på 32 bytes ud fra den og et tilfældigt salt pr. mappe (FIDO2 hmac-secret). Varsto ombytter mappenøglen under den hemmelighed og gemmer kun credential-id'et, saltet og den ombyttede nøgle. Oplåsning gentager trykket og holder nøglen i hukommelsen i et vindue (som standard 15 minutter) og glemmer den derefter. Der er ingen vej til mappenøglen uden den fysiske nøgle: ikke via adgangssætningen, boksnøglen eller en stjålet sikkerhedskopi, og der skrives hverken tildeling eller gendannelseskopi af den. Sikkerhedsnøgler til backup får hver deres ombytning af den samme mappenøgle. Konvertering af en eksisterende mappe giver den et nyt id og en ny nøgle, krypterer den igen og sletter den gamle chiffertekst; omnøgling af en Strongroom gør det samme med en ny nøgle ombyttet til hver tilmeldt sikkerhedsnøgle, til de tilfælde, hvor en nøgle kan være blevet beholdt af en anden.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="recovery">
+      <h2>Adgangssætninger og gendannelsessættet</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/encryption/recovery.webp"><img src="{{P}}assets/img/encryption/recovery.png" alt="Et gendannelsessæt på 24 ord eller tre andele, hvoraf to vilkårlige genopbygger boksnøglen, mens én alene intet afslører." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/encryption/recovery-dark.webp"><img src="{{P}}assets/img/encryption/recovery-dark.png" alt="Et gendannelsessæt på 24 ord eller tre andele, hvoraf to vilkårlige genopbygger boksnøglen, mens én alene intet afslører." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Enhedens adgangssætning går gennem Argon2id for at låse <code>keys.enc</code> op; baggrundsappen kan beholde den i operativsystemets nøglering, så tjenesten låser sig selv op efter login. Hvis du mister en adgangssætning, mister du denne enheds kopi af nøglerne, ikke boksen: en anden enhed eller gendannelsessættet tilmelder en ny.</p>
+        <p>Gendannelsessættet har to sæt på 24 BIP-39-ord (et forkert afskrevet ord opdages af kontrolsummen). <strong>Boksordene</strong> er boksnøglen: med dem alene ser en ny enhed boksens bogføring (enheds- og mappenavne, hvor pakkerne er) og intet indhold. <strong>Gendannelsesordene</strong> åbner gendannelsesdepotet for hver mappenøgle: alene åbner de ingenting, og sammen med boksordene bringer de alle mapper tilbage. Hvis du beder om det, deles gendannelsesordene også i tre Shamir-andele, hvoraf to vilkårlige genopbygger dem, mens én alene intet afslører. Varsto advarer dig, indtil hver mappe har sin kopi i depotet. Der er ingen konto, ingen nulstilling og ingen kopi hos os: sættet er den måde, du bærer ansvaret på. Print et nyt sæt, efter du har fjernet en enhed, fordi de gamle boksord rummer den gamle nøgle; gendannelsesordene ændres ikke, så eksisterende depotkopier forbliver gyldige.</p>
+      </div>
+    </section>
+
+    <h2 id="limits">Hvad der ikke er færdigt</h2>
+    <ul>
+      <li><strong>Ikke auditeret.</strong> Algoritmerne er standard, og bibliotekerne er velkendte Rust-implementeringer, men sammensætningen er ikke gennemgået af en ekstern kryptograf, og lagringsformatet kan stadig ændre sig.</li>
+      <li><strong>Ingen migrering.</strong> Dette er postformat 4 på lagringslayout 3. En boks lavet af alpha.17 eller et ældre build læses ikke (alpha.17 læser heller ikke en boks i format 4): opret en ny boks og tilføj dine mapper til den igen. Filerne i dine lagringspladser er urørte.</li>
+      <li><strong>Metadata.</strong> Lagringspladser ser pakkestørrelser i nogle få klasser, postens størrelser i trin, hvornår ting skrives, antallet af enheder og antallet af pakker. Dækningstrafik er ikke implementeret, og udfyldning skjuler størrelser, ikke de tidspunkter, du skriver.</li>
+      <li><strong>Konvergent kryptering</strong> inden for en mappe lader medindehavere af mappenøglen bekræfte identiske filer.</li>
+      <li><strong>Fjernelse af en enhed</strong> beskytter det, der skrives bagefter, ikke det, enheden allerede havde: eksisterende data krypteres ikke igen, delte mapper og Strongroom-mapper beholder deres nøgler, og adgangsoplysninger til lagringspladser roteres ikke. Indtil der findes en anden faktor, kan enhver af dine enheder fjerne enhver anden (i en boks med en organisation kan kun administratorer).</li>
+      <li><strong>Fjernelse af et medlem</strong> af en delt mappe beskytter det, der skrives bagefter; den lagringsplads, I begge når, forbliver skrivbar for dem, indtil du ændrer adgangen til den.</li>
+      <li><strong>Hovedbogen</strong> har intet bevis for lagring, og advarslen om tilbagerulning virker kun, når en anden enhed har set de nyere batches.</li>
+      <li><strong>Oprydningen venter.</strong> Sletning af blokke og beskæring af gamle blokkort og fillister venter på, at hver enhed, der skriver eller læser mappen, bekræfter; en enhed, der aldrig synkroniserer igen, holder dem tilbage, indtil du fjerner den.</li>
+      <li><strong>Små push udfyldes.</strong> En lille ændring skriver en pakke på 256 KiB på hver lagringsplads, den går til, indtil komprimering fletter små pakker. Importer, flytninger og reparationer skriver stadig en separat pakke for hver lagringsplads i stedet for identiske pakker på dem alle.</li>
+      <li><strong>Placering.</strong> En mappe kan skrives til valgte lagringspladser eller steder, og blokke kan flyttes mellem lagringspladser (så kun en kold kopi af inaktive filer beholdes). Filer, hvis blokke kun er på kold lagring, hentes ikke, før du flytter dem tilbage.</li>
+      <li><strong>Strongroom</strong> beskytter mappenøglen, ikke en fil, du hentede og lod ligge på disken; gendannelsessættet dækker ikke Strongroom-mapper.</li>
+      <li><strong>Boksnøglen og gendannelsesordene</strong> er hemmeligheder, du selv skal passe på. Opbevar gendannelsessættet flere steder.</li>
+    </ul>
+    <p class="note">Detaljer på feltniveau, bytelayouts og versionsregler: <a href="{{P}}docs/alpha-0-format.html">lagringsformat</a>, <a href="{{P}}docs/key-hierarchy.html">nøglehierarki</a>, <a href="{{P}}docs/ledger-signing-notes.html">noter om hovedbogssignering</a>, <a href="{{P}}docs/security-principles.html">sikkerhedsprincipper</a>, <a href="{{P}}docs/failure-model.html">fejlmodel</a>.</p>
+    </div>

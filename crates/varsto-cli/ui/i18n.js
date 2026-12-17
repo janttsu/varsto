@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Interface languages: English (the source), Finnish, Swedish, German, Spanish
+// Interface languages: English (the source), Finnish, Swedish, Danish, German, Spanish
 // and Russian. French is a website language only. The page is written in
 // English; this script translates what it shows, the static page and
 // everything app.js adds later, from /i18n/<lang>.json: exact strings
@@ -9,7 +9,7 @@
 // menu-bar follow it.
 (function () {
   "use strict";
-  var LANGS = [["en", "English"], ["fi", "Suomi"], ["sv", "Svenska"], ["de", "Deutsch"], ["es", "Español"], ["ru", "Русский"]];
+  var LANGS = [["en", "English"], ["fi", "Suomi"], ["sv", "Svenska"], ["da", "Dansk"], ["de", "Deutsch"], ["es", "Español"], ["ru", "Русский"]];
   var KEY = "varsto-lang";
   var lang = "en";
   try { lang = localStorage.getItem(KEY) || "en"; } catch (e) { /* storage blocked */ }

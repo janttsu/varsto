@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal: Varsto</title>
+<meta name="description" content="Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal: Varsto">
+<meta property="og:description" content="Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.">
+<meta property="og:url" content="https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="da_DK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="da" href="https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal","description":"Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.","datePublished":"2026-10-16","url":"https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
+<link rel="stylesheet" href="../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Gå til indholdet</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../da/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Hovedmenu">
+      <a href="../../da/features/">Funktioner</a>
+      <a href="../../da/how-it-works/">Sådan virker det</a>
+      <a href="../../da/compare/">Sammenligning</a>
+      <a href="../../docs/">Dokumentation (en)</a>
+      <a href="../../da/blog/" aria-current="page">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Sprog">DA</summary>
+        <nav class="pop-body langs" aria-label="Sprog"><a href="../../blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="en" lang="en">English</a><a href="../../fi/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="fi" lang="fi">Suomi</a><a href="../../sv/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="sv" lang="sv">Svenska</a><a href="../../da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="da" lang="da" aria-current="true">Dansk</a><a href="../../fr/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="fr" lang="fr">Français</a><a href="../../de/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="de" lang="de">Deutsch</a><a href="../../es/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="es" lang="es">Español</a><a href="../../ru/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../da/downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/compare/">Sammenligning</a><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/downloads/">Downloads</a><a href="../../da/blog/" aria-current="page">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+<article class="prose"><h1>Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal</h1><p class="note"><time datetime="2026-10-16">2026-10-16</time></p>
+<p>Den aktuelle udgivelse er <a href="https://varsto.net/da/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">0.0.1-alpha.18</a>. Dette indlæg beskriver en ældre udgivelse. <a href="https://varsto.net/da/downloads/">Downloads</a> tilbyder alpha.18, og kildekoden ligger på <a href="https://github.com/janttsu/varsto">GitHub</a>.</p>
+<p>Alpha.15 ændrer lagringsformatet. Det er det vigtigste at vide, før du opdaterer: bokse, der er lavet med alpha.14 eller tidligere, kan ikke åbnes med denne version og skal oprettes igen. Resten af udgivelsen er en lang liste af rettelser og arbejde på brugerfladen, en ordentlig Windows-installation og en kanal med daglige builds til dem, der vil teste den nyeste kode.</p>
+<h2 id="format-2-og-hvad-det-betyder">Format 2 og hvad det betyder</h2>
+<p>Sikkerhedsgennemgangen bag alpha.14 fandt to problemer i den måde, blokke blev gemt på, som ikke kunne rettes uden at ændre formatet. Format 2 retter dem:</p>
+<ul>
+<li>En krypteret bloks nonce udledes nu af præcis de bytes, der krypteres (efter komprimering), ikke af klarteksten. Før afhang nonce af et komprimeringsresultat, som ikke var garanteret ens på tværs af zstd-versioner.</li>
+<li>Opdelingen i bidder er nøglet pr. mappe. Skærepunkterne var før en offentlig funktion af filens indhold, så en lagringsplads, der kendte en fil, kunne genkende den på størrelserne af dens blokke. Nu skæres den samme fil forskellige steder i to mapper.</li>
+<li>Hver blok gemmes i en pakke (64 MiB, 256 MiB på kolde lagringspladser), og ingen blok er et objekt for sig, så en lagringsplads ser pakkestørrelser og ikke størrelsen på eller antallet af blokke indeni. Pakker har krypterede indekser, og slettede blokke spores pr. mappe og skrives væk ved omskrivning.</li>
+<li>Komprimeringen er zstd niveau 3 efter en hurtig prøve: tekst komprimeres næsten lige så godt som før og skrives mange gange hurtigere.</li>
+</ul>
+<p>Det, format 2 ikke retter: fillister og delings-epoker accepteres stadig alene på mappenøglen, fordi det kræver signerede manifester og delings-epoker for at lukke det, og de hører til postlaget i det næste format. Indtil det findes, kan den, der har en mappes nøgle, stadig ændre, hvad mappen viser, og ikke-betroede replikaer og delte mapper bør du behandle sådan. Begge kritiske fund forbliver åbne i alpha.15.</p>
+<p><strong>Sådan opretter du en boks igen.</strong> Der er ingen migrering. Alpha.15 afviser en ældre boks, når den åbnes, eller når en enhed tilslutter sig gennem dens lagringsplads, og meddelelsen siger, hvad du skal gøre. Behold dine filer, hvor de er, og gør så følgende:</p>
+<ol type="1">
+<li>Gem alpha.14-programmet, hvis du kan få brug for at læse den gamle boks.</li>
+<li><code>varsto reset --yes</code> på enheden, derefter <code>varsto init</code>.</li>
+<li>Tilføj lagringspladserne igen, og synkroniser mapperne.</li>
+</ol>
+<p>Alpha.14 afviser en format 2-boks på samme måde, så de to versioner kan ikke dele en boks i nogen af retningerne.</p>
+<h2 id="windows-installationsprogrammet-et-native-vindue-og-automatiske-opdateringer">Windows: installationsprogrammet, et native vindue og automatiske opdateringer</h2>
+<p>Den bærbare zip-fil er væk. Windows har nu én download, <code>Varsto-&lt;version&gt;-setup.exe</code>: den opgraderer på stedet, kan reparere en installation, og dens afinstallationsprogram beholder din datamappe. Brugerfladen åbner i et native vindue (WebView2), hvor størrelse og placering huskes, ét vindue pr. bruger, og proceslinjeikonet starter det. Kopier installeret med installationsprogrammet søger efter opdateringer en gang om dagen, kontrollerer det signerede installationsprogram og installerer det i det skjulte. Hvis du stadig kører en udpakket bærbar kopi, beder <code>varsto update</code> dig køre installationsprogrammet én gang; derefter fortsætter opdateringerne af sig selv.</p>
+<h2 id="alt-andet-siden-alpha14">Alt andet siden alpha.14</h2>
+<ul>
+<li>En mappeoversigt med en sikkerhedsindikator pr. mappe: 100 % på ekstern lagringsplads, 100 % kun på dine egne diske, delvist beskyttet eller kun på enheder.</li>
+<li>En levende visualisering af enheder, lagringspladser, diske og skyen med animerede strømme og ægte fuld skærm i browseren og i Android-, macOS- og Windows-skallerne (Esc forlader den).</li>
+<li>Videresendelse: en enhed, der er knyttet til en mappe, også med selektiv synkronisering, kan bære andre enheders blokke til de lagringspladser, den kan skrive til, så en telefons billeder når en bucket, som kun den bærbare har adgangsoplysninger til. Dialogen til tilknytning spørger nu efter fuld eller selektiv synkronisering og retningen.</li>
+<li>Parring tilbyder alle brugbare lokale adresser, de bedste først, og tilslutning prøver dem efter tur og søger på det lokale netværk, med synlig fremdrift og en fejl, der nævner, hvad der blev prøvet.</li>
+<li>Nye data får en henstandsperiode, før kontrollen melder en overtrædelse: blokke gemt inden for det største af kontrolvinduet og 24 timer vises som "kontrol afventer".</li>
+<li>Brugerfladen forbliver brugbar under lange synkroniseringer: læsninger besvares fra det sidst gemte svar, når tjenesten er optaget, lister tegnes trinvist, og siden genindlæses aldrig.</li>
+<li>Rettelser: tømning og placering afviser nu modstridende valg, miniaturebilleder for lagringspladser tilføjet senere, telefoner accepterer kun S3- og rclone-lagringspladser, billeder og videoer, der allerede ligger på en telefon, sikkerhedskopieres nyeste først, udskrivning af gendannelsessættet, Dock-ikonet i macOS, Tilbage-knappen og tastaturet i Android, <code>reset</code> og genstart af tjenesten samt initialisering af drev med et moderne GPT-layout.</li>
+<li>En usigneret iOS-<code>.ipa</code> til AltStore, SideStore og Sideloadly.</li>
+<li>Hjemmesiden har en fransk oversættelse, og de finske og svenske sider viser skærmbilleder af brugerfladen på deres eget sprog.</li>
+</ul>
+<h2 id="den-daglige-kanal">Den daglige kanal</h2>
+<p><code>varsto update --daily</code> installerer den nyeste daglige build af hovedlinjen. Daglige builds laves til alle platforme, hver gang hovedgrenen flytter sig, og udgives på varsto.net/daily/. Kontrolsumlisten er signeret med en daglig nøgle, der er adskilt fra udgivelsesnøglen: opdateringsprogrammet stoler kun på hver nøgle i dens egen kanal, så en daglig signatur validerer aldrig en udgivelse, og omvendt. Det afviser også lister, der er forældede, fra fremtiden eller ældre end den build, du kører. Opdateringsprogrammet i baggrunden og brugerfladen bliver på udgivelser; den daglige kanal startes kun i hånden.</p>
+<p>Daglige builds er udviklingsbuilds. De er ikke til produktionsdata, og en daglig build kan indeholde en ændring af lagringsformatet, før nogen udgivelse gør.</p>
+<h2 id="kompatibilitet">Kompatibilitet</h2>
+<p>Alle enheder i en boks skal køre alpha.15. Alpha.14 kan ikke læse en alpha.15-boks, og alpha.15 kan ikke læse en alpha.14-boks, og ingen af dem læser den andens pakker eller papirkurvslister. Opdater alle enheder samtidig, og opret boksen igen som beskrevet ovenfor.</p>
+
+</article>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
+    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto er et arbejdsnavn. Kildekode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.</span>
+    <span>Ingen cookies, ingen sporing. Webserveren gemmer en almindelig adgangslog i højst syv dage.</span>
+    <span><a href="../../docs/security-policy.html">Sikkerhedspolitik</a> · <a href="../../docs/licence.html">Licens</a> · <a href="../../docs/trademark.html">Varemærke</a> (på engelsk)</span>
+  </div>
+</footer>
+<script src="../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

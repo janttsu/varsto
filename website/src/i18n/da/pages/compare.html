@@ -1,0 +1,51 @@
+---
+title: Sammenligning
+nav: Compare
+output: compare/index.html
+description: Hvordan Varsto står sig mod Syncthing, Resilio Sync, MEGA, Filen, Tresorit, git-annex, Cryptomator, rclone og restic/borg: hvad hvert værktøj er til, og hvor de adskiller sig.
+---
+    <h1>Hvordan Varsto sammenlignes</h1>
+    <figure class="qpace" data-qpace>
+      <h2>Er kvanteresistent kryptering langsom?</h2>
+      <p class="qpace-scene">Ti tusind små filer, cirka 330 MB, over en 100 Mbit/s-forbindelse med 40 ms forsinkelse, 1 % pakketab og et afbrud på 0,3 s hvert 4. sekund. Hver bjælke kører i forhold til den målte sluttid.</p>
+      <canvas width="720" height="150" role="img" aria-label="Varsto er færdig på 432 sekunder, Syncthing på 489 sekunder og Resilio Sync på 934 sekunder."></canvas>
+      <ol class="qpace-lanes">
+        <li data-lane="varsto" data-sec="432"><i class="qpace-swatch" aria-hidden="true"></i><span>Varsto</span><b>432 s</b><small>336 MB</small></li>
+        <li data-lane="syncthing" data-sec="489"><i class="qpace-swatch" aria-hidden="true"></i><span>Syncthing</span><b>489 s</b><small>299 MB</small></li>
+        <li data-lane="resilio" data-sec="934"><i class="qpace-swatch" aria-hidden="true"></i><span>Resilio Sync</span><b>934 s</b><small>328 MB</small></li>
+      </ol>
+      <p class="qpace-answer">Varsto var først i mål, på 432 s. Syncthing brugte 489 s og Resilio Sync 934 s. I denne kørsel var det kvanteresistente værktøj det hurtigste.</p>
+      <button type="button" class="qpace-play" hidden>Afspil igen</button>
+    </figure>
+    <p class="lead">Værktøjer til at holde filer synkroniseret falder i tre grupper. Peer-to-peer-værktøjer som Syncthing og Resilio Sync kopierer mapper mellem dine egne enheder. Krypterede skyer som MEGA, Filen og Tresorit opbevarer dine filer hos én udbyder. git-annex holder styr på store filer på alle de diske og remotes, du ejer. Varsto kombinerer dele af alle tre: ende-til-ende-krypterede filer på lagringspladser, du selv vælger, peer-to-peer-overførsel mellem dine enheder og en registrering af, hvor hver eneste kopi ligger.</p>
+    <nav class="compare-jump" aria-label="Sammenligninger"><ul><li><a href="{{L}}compare/syncthing/">Syncthing</a></li><li><a href="{{L}}compare/resilio-sync/">Resilio Sync</a></li><li><a href="{{L}}compare/mega/">MEGA</a></li><li><a href="{{L}}compare/filen/">Filen</a></li><li><a href="{{L}}compare/tresorit/">Tresorit</a></li><li><a href="{{L}}compare/git-annex/">git-annex</a></li><li><a href="{{L}}compare/cryptomator/">Cryptomator</a></li><li><a href="{{L}}compare/rclone/">rclone</a></li><li><a href="{{L}}compare/restic/">restic, BorgBackup</a></li></ul></nav>
+
+    <table class="compare-table compare-overview">
+      <thead><tr><th scope="col"></th><th scope="col">Varsto</th><th scope="col"><a href="{{L}}compare/syncthing/">Syncthing</a></th><th scope="col"><a href="{{L}}compare/resilio-sync/">Resilio Sync</a></th><th scope="col"><a href="{{L}}compare/mega/">MEGA</a></th><th scope="col"><a href="{{L}}compare/filen/">Filen</a></th><th scope="col"><a href="{{L}}compare/tresorit/">Tresorit</a></th><th scope="col"><a href="{{L}}compare/git-annex/">git-annex</a></th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Hvor dine filer ligger</th><td class="win"><strong>Dine enheder og dine lagringspladser</strong></td><td class="win">Dine enheder</td><td class="win">Dine enheder</td><td class="cloud">MEGAs sky</td><td class="cloud">Filens sky</td><td class="cloud">Tresorits sky</td><td class="win">Hvor som helst, du vælger</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td class="win"><strong>Ingen af delene</strong></td><td class="win">Ingen af delene</td><td class="win">Ingen konto</td><td class="cloud">Konto</td><td class="cloud">Konto</td><td class="cloud">Konto</td><td class="win">Ingen af delene</td></tr>
+      <tr><th scope="row">Enheder skal være online samtidig</th><td class="win"><strong>Nej</strong></td><td class="closed">Ja</td><td class="closed">Ja</td><td class="win">Nej</td><td class="win">Nej</td><td class="win">Nej</td><td class="win">Nej</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger (den fulde registrering er tilgængelig, samlet ét sted)</th><td class="win"><strong>Ja</strong></td><td class="cloud">Nej</td><td class="cloud">Nej</td><td class="win">Én kopi hos udbyderen</td><td class="win">Én kopi hos udbyderen</td><td class="win">Én kopi hos udbyderen</td><td class="win">Ja</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td class="win"><strong>Ja</strong></td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td class="win">Ja</td></tr>
+      <tr><th scope="row">Sikkerhedskopier</th><td class="win"><strong>Skrivebeskyttede øjebliksbilleder på dine lagringspladser, gemt i N dage</strong></td><td>Versionering kun på modtagende enheder</td><td>Arkivmappe, som standard 30 dage</td><td>Skrivebeskyttede sikkerhedskopier i MEGAs sky</td><td>Envejs-sikkerhedskopieringstilstand til Filens sky</td><td class="closed">Versionshistorik, ingen separate sikkerhedskopier</td><td>Kopier tælles, ingen øjebliksbilleder eller opbevaringstid</td></tr>
+      <tr><th scope="row">Kvanteresistent kryptering</th><td class="win"><strong>Ja, hybrid (ikke auditeret)</strong></td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td><td>Nej</td></tr>
+      <tr><th scope="row">Licens</th><td class="win"><strong>Open source (AGPL-3.0)</strong></td><td class="win">Open source</td><td class="cloud">Proprietær</td><td class="closed">Klientens kildekode er offentliggjort</td><td class="closed">Klienter med åben kildekode</td><td class="closed">Proprietær</td><td class="cloud">Fri software</td></tr>
+      <tr><th scope="row">Pris</th><td class="win"><strong>Gratis</strong></td><td class="win">Gratis</td><td class="plain">Gratis niveau</td><td class="plain">20 GB gratis; fra 4,99 € om måneden, med overførselskvoter</td><td class="plain">10 GB gratis; fra 1,99 € om måneden</td><td class="plain">3 GB gratis; fra 5,99 € om måneden</td><td class="win">Gratis</td></tr>
+      </tbody>
+    </table>
+    <p class="note">»Én kopi hos udbyderen« betyder, at den eksterne kopi ligger hos den udbyder; dine enheder beholder også deres egne kopier. Hver sammenligningsside forklarer detaljerne og linker til kilderne.</p>
+
+    <h2>Sammenligninger</h2>
+    <div class="grid three">
+      <a class="card" href="{{L}}compare/syncthing/"><h3>Varsto og Syncthing</h3><p>Syncthing holder mapper ens på tværs af dine egne enheder, løbende og uden nogen sky.</p></a>
+      <a class="card" href="{{L}}compare/resilio-sync/"><h3>Varsto og Resilio Sync</h3><p>Resilio Sync synkroniserer og deler mapper mellem enheder peer-to-peer, bygget på BitTorrent-teknologi.</p></a>
+      <a class="card" href="{{L}}compare/mega/"><h3>Varsto og MEGA</h3><p>MEGA er ende-til-ende-krypteret skylagring til forbrugere og virksomheder, med generøse lagerabonnementer, desktopsynkronisering, mobilapps og tilknyttede tjenester som chat og VPN.</p></a>
+      <a class="card" href="{{L}}compare/filen/"><h3>Varsto og Filen</h3><p>Filen er zero-knowledge-krypteret skylagring fra Tyskland, til privatlivsbevidste enkeltpersoner og teams.</p></a>
+      <a class="card" href="{{L}}compare/tresorit/"><h3>Varsto og Tresorit</h3><p>Tresorit er ende-til-ende-krypteret skylagring og fildeling fra Schweiz, rettet mest mod virksomheder og regulerede sektorer, men også med personlige abonnementer.</p></a>
+      <a class="card" href="{{L}}compare/git-annex/"><h3>Varsto og git-annex</h3><p>git-annex håndterer store filer med git uden at gemme deres indhold i git.</p></a>
+      <a class="card" href="{{L}}compare/cryptomator/"><h3>Varsto og Cryptomator</h3><p>Cryptomator krypterer en boksmappe til en vilkårlig sky; skyudbyderens egen klient bærer den mellem enhederne.</p></a>
+      <a class="card" href="{{L}}compare/rclone/"><h3>Varsto og rclone</h3><p>rclone kopierer og synkroniserer filer til og fra mere end halvfjerds lagringssystemer, med en crypt-remote, der krypterer det, der går igennem den.</p></a>
+      <a class="card" href="{{L}}compare/restic/"><h3>Varsto, restic og BorgBackup</h3><p>restic og borg tager krypterede, deduplikerede øjebliksbilleder ind i et repository: sikkerhedskopier, ikke synkronisering.</p></a>
+    </div>
+    <p class="note">Varsto er alfasoftware: stol ikke på det med data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret i deres egen dokumentation i november 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>

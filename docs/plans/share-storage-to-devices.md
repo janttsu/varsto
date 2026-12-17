@@ -206,7 +206,7 @@ Native work is at most the notification and the screen-on point above, with thei
 
 ### 7.4 Strings
 
-Interface languages are English (source), Finnish, Swedish, German, Spanish and Russian (`crates/varsto-cli/ui/i18n/*.json`; the gate test `interface_translations_cover_the_page` requires all five dictionaries, and messages built from parts need a pattern and an entry in `COMPOSED`). French exists only on the website: the French column below is for the user guide page there, not for the app. Translations are drafts for review by a speaker.
+Interface languages are English (source), Finnish, Swedish, Danish, German, Spanish and Russian (`crates/varsto-cli/ui/i18n/*.json`; the gate test `interface_translations_cover_the_page` requires all five dictionaries, and messages built from parts need a pattern and an entry in `COMPOSED`). French exists only on the website: the French column below is for the user guide page there, not for the app. Translations are drafts for review by a speaker.
 
 | English | Finnish | Swedish | German | French | Spanish | Russian |
 |---|---|---|---|---|---|---|

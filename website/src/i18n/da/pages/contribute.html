@@ -1,0 +1,38 @@
+---
+title: Bidrag
+nav: Bidrag
+output: contribute/index.html
+description: Hjælp med at bygge Varsto, et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering skrevet i Rust: arkitektur, hvor der er brug for hjælp, hvordan du bygger og tester det, og licensvilkårene.
+---
+    <h1>Byg Varsto sammen med os</h1>
+    <p class="lead">Varsto er et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering af lagring, du allerede har: S3-buckets, NAS-delinger, rclone-remotes, gamle diske og dine egne enheder. Kernen er skrevet i Rust, kildekoden er offentlig på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>, og lagringsformatet er specificeret skriftligt. Det er en tidlig alfa, og det er det bedste tidspunkt at præge den på.</p>
+    <p><a class="button" href="https://github.com/janttsu/varsto" rel="noopener">Kildekode på GitHub</a> <a class="button secondary" href="https://github.com/janttsu/varsto/issues" rel="noopener">Issues</a> <a class="button secondary" href="{{P}}docs/contributing.html">Regler for bidrag</a></p>
+    <p>Issue-trackeren er der, hvor arbejdet bliver listet. Mærkaterne <code>help wanted</code> og <code>good first issue</code> markerer opgaver, en ny bidragyder kan tage. En fejlrapport eller en lille rettelse af dokumentationen er velkommen, også når den liste er tom.</p>
+
+    <h2>Hvad du kunne arbejde på</h2>
+    <div class="grid">
+      <section class="card"><h3>En Rust-kerne med en skriftlig specifikation</h3><p><code>varsto-core</code> rummer motoren: indholdsstyret opdeling i bidder, XChaCha20-Poly1305-kryptering, en signeret hovedbog med hybride Ed25519- + ML-DSA-87-signaturer, placering og lagringsregler, peer-to-peer-udveksling af blokke med NAT-gennemgang og lagringsbackends til mapper, S3 og rclone. Hvert objekt på lagringen er beskrevet i <a href="{{P}}docs/alpha-0-format.html">specifikationen af lagringsformatet</a>.</p></section>
+      <section class="card"><h3>Én binær fil, mange skaller</h3><p><code>varsto-cli</code> er kommandolinjen, baggrundstjenesten, bakkeikonet og en lokal webgrænseflade (almindelig HTML, CSS og JavaScript). Tynde native skaller pakker den ind: Swift til macOS og iOS, Kotlin til Android, via <code>varsto-ffi</code>.</p></section>
+      <section class="card"><h3>Tests, der kører hele netværk</h3><p>Ud over enheds- og integrationstests spiller et laboratorium af virtuelle maskiner bærbare, stationære computere og servere bag hjemmerroutere, symmetrisk NAT og et offentligt internet, med en S3-server og lagringsudfald, nedbrud og urafvigelser efter behov. Se <a href="{{P}}docs/testing.html">Test</a>.</p></section>
+    </div>
+
+    <h2>Hvor der er brug for hjælp</h2>
+    <ul>
+      <li><strong>Sikkerhedsgennemgang</strong> af <a href="{{P}}docs/key-hierarchy.html">nøglehierarkiet</a>, <a href="{{P}}docs/threat-model.html">trusselsmodellen</a> og formatspecifikationen. Fund indberettes gennem <a href="{{P}}docs/security-policy.html">sikkerhedspolitikken</a>.</li>
+      <li><strong>Platforme:</strong> Windows-bakkeikonet og integrationen med Stifinder, iOS-appen på rigtige enheder, Androids baggrundsadfærd på forskellige producenters telefoner.</li>
+      <li><strong>Netværk:</strong> peer-to-peer og NAT-gennemgang på andre netværk end vedligeholderens egne: carrier-grade NAT, kun IPv6, virksomhedsfirewalls.</li>
+      <li><strong>Lagring:</strong> test mod flere S3-kompatible udbydere og rclone-backends og deres særheder (intervallæsninger, urafvigelser, konsistens i oplistninger).</li>
+      <li><strong>Pakning:</strong> Flatpak, Homebrew, AUR, winget og andre pakkehåndteringer.</li>
+      <li><strong>Oversættelser:</strong> grænsefladen findes på engelsk, finsk, svensk, tysk, spansk og russisk, og dette websted findes på de sprog og på fransk; flere sprog og gennemgang af modersmålstalende er velkomne. Ordbøgerne er JSON-filer i <code>crates/varsto-cli/ui/i18n/</code>.</li>
+      <li><strong>Dokumentation</strong> og fejlrapporter fra rigtige opsætninger: <a href="https://github.com/janttsu/varsto/issues" rel="noopener">issue-trackeren</a> (spørgsmål og idéer kan også sendes til GitHub-diskussioner; et eget community-forum er planlagt, se <a href="{{P}}forum/">forumsiden</a>).</li>
+    </ul>
+
+    <h2>Kom i gang</h2>
+    <pre><code>git clone https://github.com/janttsu/varsto
+cd varsto
+cargo build --release
+cargo test --workspace</code></pre>
+    <p>En stabil Rust-værktøjskæde (1.85 eller nyere) er nok til kernen og kommandolinjen. <a href="{{P}}docs/quick-start.html">Hurtigstarten</a> opretter en boks i en lokal mappe på et minut, så du kan prøve ændringer uden nogen cloud-konto. Før en pull request skal <code>cargo fmt --all --check</code>, <code>cargo clippy --workspace --all-targets</code> og testene bestå, og ny adfærd kræver tests. Åbn gerne et issue før store ændringer.</p>
+
+    <h2>Licens</h2>
+    <p>Varsto er open source under <a href="{{P}}docs/licence.html">GNU Affero General Public License, version 3 only</a> (AGPL-3.0-only), med nogle få <a href="{{P}}docs/licence-additional-terms.html">yderligere vilkår</a>: ændrede versioner beholder linjen "Based on Varsto, https://github.com/janttsu/varsto", markeres som ændrede, må udgives gennem App Store og får ingen rettigheder til navnet eller logoet. Udgivelser før 30. november 2026 forbliver under PolyForm Shield License 1.0.0. Bidrag accepteres under samme licens og <a href="{{P}}docs/cla.html">bidragsaftalen</a>: du beholder din ophavsret; skriv "I agree to CLA.md" i pull requesten. Detaljerne står i <a href="{{P}}docs/contributing.html">reglerne for bidrag</a>. Hvis du forbedrer Varsto i en fork, så send venligst ændringen tilbage. Alt i repositoryet er skrevet på engelsk.</p>

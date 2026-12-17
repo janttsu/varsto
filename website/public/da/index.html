@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varsto: krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser</title>
+<meta name="description" content="Varsto holder dine filer synkroniseret mellem dine enheder og gemmer krypterede kopier, hvor du vil: på en disk derhjemme, hos en cloududbyder efter eget valg eller begge dele. Du kan skifte, når som helst.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/da/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Varsto: krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser">
+<meta property="og:description" content="Varsto holder dine filer synkroniseret mellem dine enheder og gemmer krypterede kopier, hvor du vil: på en disk derhjemme, hos en cloududbyder efter eget valg eller begge dele. Du kan skifte, når som helst.">
+<meta property="og:url" content="https://varsto.net/da/">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="da_DK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/">
+<link rel="alternate" hreflang="da" href="https://varsto.net/da/">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://varsto.net/#site","url":"https://varsto.net/","name":"Varsto","inLanguage":["en","fi","sv","da","fr","de","es","ru"]},{"@type":"SoftwareApplication","name":"Varsto","url":"https://varsto.net/da/","description":"Varsto holder dine filer synkroniseret mellem dine enheder og gemmer krypterede kopier, hvor du vil: på en disk derhjemme, hos en cloududbyder efter eget valg eller begge dele. Du kan skifte, når som helst.","applicationCategory":"UtilitiesApplication","applicationSubCategory":"File synchronisation and backup","operatingSystem":"Linux, Windows, macOS, Android, iOS","softwareVersion":"0.0.1-alpha.18","downloadUrl":"https://varsto.net/downloads/","screenshot":"https://varsto.net/assets/img/screenshots/desktop-files-light.png","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"isAccessibleForFree":true},{"@type":"SoftwareSourceCode","name":"Varsto source code","codeRepository":"https://github.com/janttsu/varsto","programmingLanguage":["Rust","Swift","Kotlin","JavaScript"],"runtimePlatform":"Rust","license":"https://www.gnu.org/licenses/agpl-3.0.html","version":"0.0.1-alpha.18","targetProduct":{"@type":"SoftwareApplication","name":"Varsto"}}]}</script>
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../da/blog/feed.xml">
+<link rel="stylesheet" href="../assets/css/site.css?v=7e6d2f9c28">
+<script src="../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Gå til indholdet</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../da/"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../da/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Hovedmenu">
+      <a href="../da/features/">Funktioner</a>
+      <a href="../da/how-it-works/">Sådan virker det</a>
+      <a href="../da/compare/">Sammenligning</a>
+      <a href="../docs/">Dokumentation (en)</a>
+      <a href="../da/blog/">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Sprog">DA</summary>
+        <nav class="pop-body langs" aria-label="Sprog"><a href="../" hreflang="en" lang="en">English</a><a href="../fi/" hreflang="fi" lang="fi">Suomi</a><a href="../sv/" hreflang="sv" lang="sv">Svenska</a><a href="../da/" hreflang="da" lang="da" aria-current="true">Dansk</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a><a href="../ru/" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../da/downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../da/" aria-current="page">Projekt</a><a href="../da/features/">Funktioner</a><a href="../da/use-cases/">Anvendelsesmuligheder</a><a href="../da/compare/">Sammenligning</a><a href="../da/how-it-works/">Sådan virker det</a><a href="../da/screenshots/">Skærmbilleder</a><a href="../docs/">Dokumentation (en)</a><a href="../da/downloads/">Downloads</a><a href="../da/blog/">Blog</a><a href="../forum/">Forum (en)</a><a href="../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+    <section class="hero">
+      <canvas class="field" id="field" aria-hidden="true"></canvas>
+      <h1>Medbring din egen lagringsplads. Behold dine egne nøgler. Vid, hvor hver blok er.</h1>
+      <p class="lead">Varsto holder dine filer synkroniseret mellem dine computere og din telefon. Det skærer hver fil i små krypterede stykker, kaldet blokke, og gemmer dem på en disk derhjemme, hos en cloududbyder efter eget valg eller begge dele. Kun du har de nøgler, der åbner dem. Varsto ved, hvilken lagringsplads der rummer hver blok, og advarer dig, når en mangler. Du behøver ikke oprette en konto.</p>
+      <div class="cta"><a class="button" href="downloads/">Download testversionen</a> <a class="button secondary" href="use-cases/">Eksempler fra hverdagen</a></div>
+    </section>
+    <figure class="stage"><div class="window"><div class="window-bar"><i></i><i></i><i></i><span>varsto</span></div><picture class="theme-dark"><img src="../assets/img/screenshots-da/desktop-where-dark.png?v=0" alt="Varsto-appen viser, hvor dine data er: hver mappe, de steder der rummer den, og hvor mange kopier der er." width="976" height="669"></picture><picture class="theme-light"><img src="../assets/img/screenshots-da/desktop-where-light.png?v=0" alt="Varsto-appen viser, hvor dine data er: hver mappe, de steder der rummer den, og hvor mange kopier der er." width="976" height="669" loading="lazy"></picture></div></figure>
+
+    <div class="home">
+
+    <h2>Det får du</h2>
+    <div class="grid">
+      <section class="card"><h3>Dine filer forbliver private</h3><p>Filer krypteres på din egen enhed, før de sendes nogen steder hen. En lagringsudbyder kan se, at der er data, og hvor store de er. Den kan ikke se filnavne eller indhold. Nøglerne bliver på dine enheder. <a href="how-it-works/#visibility">Hvem kan se hvad</a>.</p></section>
+      <section class="card"><h3>Du vælger, hvor de gemmes</h3><p>En mappe på din computer, en hjemmeserver, en ekstern disk eller cloudlagring hos en udbyder, du selv vælger. Brug flere på én gang. Der er ingen Varsto-konto, og Varsto driver ingen server, der rummer dine filer. <a href="features/#storage">Din egen lagringsplads</a>.</p></section>
+      <section class="card"><h3>Skift udbyder, når du vil</h3><p>Har du fundet en billigere udbyder, eller stoler du ikke længere på den gamle? Tilføj den nye lagringsplads, og lad Varsto flytte dine filer over. Det fjerner aldrig den sidste kopi af noget. Filerne på dine enheder forbliver, som de er.</p></section>
+      <section class="card"><h3>På din computer og din telefon</h3><p>Linux, Windows, macOS og Android. Ændr en fil på én enhed, så får de andre ændringen. En telefon kan vise en mappe uden at downloade det hele. iPhone-versionen er stadig eksperimentel.</p></section>
+      <section class="card"><h3>Det virker videre, selv når internettet ikke gør</h3><p>Enheder på samme netværk sender filer direkte til hinanden, helt uden internet. Når du er væk hjemmefra, forbinder de sig også direkte, når det kan lade sig gøre. Din lagringsplads indhenter forskellen, når forbindelsen er tilbage. <a href="features/#p2p">Fra enhed til enhed</a>.</p></section>
+      <section class="card"><h3>Det kontrollerer dine filer og reparerer dem</h3><p>Diske slides op, og en fil kan blive ødelagt, uden at nogen opdager det. Varsto kontrollerer de gemte kopier igen i baggrunden. En manglende eller beskadiget kopi repareres ud fra en anden god kopi. Hvis det ikke er muligt, giver Varsto dig besked.</p></section>
+      <section class="card"><h3>Du kan se, at kopierne findes</h3><p>Sæt en regel som “én kopi derhjemme, én et andet sted, kontrolleret denne måned”. Varsto viser, hvor hver mappe er gemt, og advarer dig, når reglen ikke længere er opfyldt, før du opdager det ved at få brug for filen. <a href="features/#ledger">Regler og advarsler</a>.</p></section>
+      <section class="card"><h3>Del trygt med familie eller kolleger</h3><p>Del en mappe med en anden Varsto-bruger. Kun folk, du godkender, kan åbne den. I sammenligner begge seks ord, over telefon eller ansigt til ansigt, for at være sikre på, at det virkelig er hinanden. Et team kan have en administrator, der lukker nye personer ind og fjerner dem, der forlader teamet. <a href="features/#replicas">Deling</a>, <a href="features/#organizations">teams</a>.</p></section>
+      <section class="card"><h3>En mistet bærbar er ikke enden</h3><p>Fjern en mistet eller stjålet enhed fra en hvilken som helst af dine andre enheder. Opbevar alle de ord, Varsto viste dig ved opsætningen, på papir. Med dem og din lagringsplads får en ny enhed dine filer tilbage. <a href="features/#recovery">Gendannelse</a>.</p></section>
+      <section class="card"><h3>Ingen indlåsning</h3><p>Dine filer ligger på lagringsplads, der er din, ikke vores. Koden er open source. Hvis Varsto-projektet sluttede i morgen, ville dine enheder blive ved med at synkronisere. <a href="compare/">Sammenlignet med andre værktøjer</a>.</p></section>
+    </div>
+
+    <h2>Et eksempel</h2>
+    <p>Anna har familiebillederne på sin bærbare. Varsto lægger en krypteret kopi på en disk derhjemme og en anden hos en cloududbyder, hun har valgt. Hendes telefon viser de samme billeder. En dag bliver en fil på hjemmedisken ødelagt. Varsto opdager det, reparerer den ud fra cloudkopien og giver hende besked. Et år senere flytter Anna til en billigere udbyder. Hendes filer og mapper forbliver præcis, som de var. <a href="use-cases/">Flere eksempler</a>.</p>
+
+    <h2>Sådan kommer du i gang</h2>
+    <ul>
+      <li>Installer Varsto på din computer og, hvis du har lyst, på din telefon.</li>
+      <li>Skriv alle de ord ned, det viser dig ved opsætningen. Ingen andre har dem, så de er den eneste vej tilbage, hvis du mister alle dine enheder.</li>
+      <li>Fortæl Varsto, hvor kopierne skal opbevares: en disk, en hjemmeserver, en cloududbyder.</li>
+      <li>Vælg mapperne. Varsto klarer resten i baggrunden.</li>
+    </ul>
+    <p>Buildene ligger på siden <a href="downloads/">downloads</a>, og <a href="../docs/quick-start.html">hurtigstarten</a> gennemgår den første opsætning.</p>
+
+    <h2>Før du stoler på det</h2>
+    <p>Varsto er en alfa: en tidlig testversion. Den kan have fejl, der får data til at gå tabt. Ingen uden for projektet har endnu revideret designet eller koden. Opbevar ikke den eneste kopi af noget i Varsto.</p>
+
+    <h2>Til de teknisk interesserede</h2>
+    <p><a href="how-it-works/">Sådan virker det</a> forklarer krypteringen, nøglerne og synkroniseringen. <a href="../docs/threat-model.html">Trusselsmodellen</a> fortæller, hvad Varsto beskytter mod, og hvad det ikke gør. <a href="features/">Funktioner</a> opregner alt i detaljer, og <a href="compare/">Sammenlign</a> stiller Varsto op ved siden af Syncthing, Resilio Sync og andre. Kildekoden ligger på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>. Se også <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">hvad der er ændret i den seneste udgivelse</a>.</p>
+
+    <h2>Seneste fra bloggen</h2>
+    <ul class="posts"><li><time datetime="2026-12-12">2026-12-12</time> <a href="blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">Alpha.18: format 4, den post-kvantesikre kæde og breve til alle</a><br><span class="note">Et nyt format til poster med større post-kvantenøgler, signerede opdateringer, der kræver to signaturer, hybride forbindelser mellem enheder, nøgleskift, breve til enhver Varsto-bruger, deling af lagringspladser mellem enheder og en ny rendezvous-protokol. Bokse fra alpha.17 og ældre kan ikke læses, så du opretter en ny boks.</span></li>
+<li><time datetime="2026-12-08">2026-12-08</time> <a href="blog/2026-12-08-what-we-changed-after-the-nsa-advisory.html">Hvad vi ændrede efter NSA&#x27;s advarsel og gitterartiklerne</a><br><span class="note">Hvad der blev offentliggjort i begyndelsen af december, hvad der er bekræftet og hvad ikke, hvilke dele af Varsto alene hvilede på klassisk kryptografi, og hvad de daglige builds nu indeholder.</span></li>
+<li><time datetime="2026-12-01">2026-12-01</time> <a href="blog/2026-12-01-post-quantum-encryption.html">Post-kvantekryptering: hvorfor nu, hvad Varsto bruger, og er det stadig sikkert</a><br><span class="note">Hvorfor filer, der opbevares i årtier, allerede nu bør beskyttes mod kvantecomputere, hvilke algoritmer Varsto bruger, og hvad de gitterresultater, Anthropic offentliggjorde i går, betyder for dem.</span></li>
+<li><time datetime="2026-11-30">2026-11-30</time> <a href="blog/2026-11-30-varsto-is-now-agpl.html">Varsto er nu open source under AGPL</a><br><span class="note">Fra i dag er Varsto-koden licenseret under GNU AGPL-3.0 med nogle få yderligere vilkår. Ældre udgivelser forbliver under den PolyForm Shield-licens, de udkom med.</span></li>
+<li><time datetime="2026-11-22">2026-11-22</time> <a href="blog/2026-11-22-alpha-17-notifications-and-safer-sync.html">Alpha.17: boksen består, de stille fejl forsvinder</a><br><span class="note">Intet nyt lagringsformat og ingen nye ord at skrive ned. Alpha.17 er udgivelsen, der stopper en mislykket synkronisering i at slette filer, beholder den seneste sikkerhedskopi og fortæller din telefon, når noget faktisk er galt.</span></li>
+<li><time datetime="2026-11-04">2026-11-04</time> <a href="blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html">Alpha.16: lagringsformat 3, mappeadgang efter godkendelse og en rendezvous-tjeneste</a><br><span class="note">Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen; mapper åbnes for en enhed efter en ejers godkendelse; enheder finder hinanden via en valgfri rendezvous-tjeneste; tilslutning og medlemsændringer virker offline; og import fra torrents og YouTube.</span></li>
+<li><time datetime="2026-10-16">2026-10-16</time> <a href="blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal</a><br><span class="note">Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.</span></li>
+<li><time datetime="2026-10-14">2026-10-14</time> <a href="blog/2026-10-14-alpha-14-hardening-and-everything-since.html">Alpha.14: en sikkerhedsgennemgang, dens rettelser og alt, der er flettet ind siden alpha.13</a><br><span class="note">En sikkerhedsgennemgang på kodeniveau af hele programmet, de rettelser, den bad om, en meget hurtigere synkronisering, genoptagelige flytninger til en stak flytbare diske og de godt tyve funktioner, der havde ventet på hovedgrenen siden alpha.13.</span></li>
+<li><time datetime="2026-10-13">2026-10-13</time> <a href="blog/2026-10-13-alpha-13-backups.html">Alpha.13: sikkerhedskopier, som intet kan ændre</a><br><span class="note">Vælg en mappe på en vilkårlig enhed, og Varsto holder krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, som du vælger (90 som standard). Gendannelser går til en mappe, du angiver, fra appen eller kommandolinjen.</span></li>
+<li><time datetime="2026-10-12">2026-10-12</time> <a href="blog/2026-10-12-alpha-12-packs-and-languages.html">Alpha.12: små filer i pakker, og Varsto på finsk og svensk</a><br><span class="note">Små krypterede blokke skrives nu i pakker, så en mappe med 20.000 små filer bliver til 79 objekter på en bucket i stedet for 20.000. Brugerfladen, systembakken, menulinjen, de mobile skaller og dette websted fås på finsk og svensk ud over engelsk.</span></li>
+<li><time datetime="2026-10-10">2026-10-10</time> <a href="blog/2026-10-10-alpha-9-placement-repair-signed.html">Alpha.9: data, hvor du vil have dem, reparation af sig selv, signerede opdateringer og alle platforme bygget i det åbne</a><br><span class="note">Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, tabte kopier repareres automatisk, opdateringer signeres med en offline nøgle, peer-to-peer-downloads henter mange blokke ad gangen, og hver pakke bygges, testes og fotograferes nu på GitHubs runnere.</span></li>
+<li><time datetime="2026-10-09">2026-10-09</time> <a href="blog/2026-10-09-alpha-8-ledger-and-devices.html">Alpha.8: en hovedbog, der holder sig lille, enheder der kan fjernes, og telefoner, der ikke gemmer noget i klartekst</a><br><span class="note">Hovedbogen viser nu kun det nye, har en mellemlagret visning og beskærer sig selv bag signerede kontrolpunkter; enheder kan fjernes med nye nøgler til alt, der skrives bagefter; telefoner gemmer krypterede mapper som krypterede blokke; og brugerfladen viser, hvor dine data er, og hvordan peer-to-peer-trafikken løber.</span></li>
+<li><time datetime="2026-10-09">2026-10-09</time> <a href="blog/2026-10-09-alpha-7-pairing-and-finder.html">Alpha.7: par enheder med en kode, Finder-handlinger og en rigtig NAT-vej</a><br><span class="note">Enheder parres nu fra brugerfladen med en engangskode, Finder kan hente en pladsholder eller frigøre plads med et højreklik, macOS-appen installeres fra et diskaftryk, enheder når hinanden gennem NAT, og flytbare diske kan danne en pulje.</span></li>
+<li><time datetime="2026-10-09">2026-10-09</time> <a href="blog/2026-10-09-alpha-6-source-on-github.html">Alpha.6: kildekoden er offentlig, og alle platforme bygges i skyen</a><br><span class="note">Repositoriet er nu offentligt på GitHub under licensen PolyForm Shield, de native macOS- og iOS-apps bygges på GitHub Actions, Linux, Windows og Android bygges på kortlivede skymaskiner, og brugerfladen er lavet om omkring en filvisning.</span></li>
+<li><time datetime="2026-10-08">2026-10-08</time> <a href="blog/2026-10-08-alpha-0.html">Alpha-0: det første lodrette snit</a><br><span class="note">Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på lagringspladser, du selv ejer, og synkroniserer den mellem to enheder med en signeret hovedbog, du kan kontrollere.</span></li></ul>
+    </div>
+
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../da/"><img src="../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../da/" aria-current="page">Projekt</a><a href="../da/features/">Funktioner</a><a href="../da/use-cases/">Anvendelsesmuligheder</a><a href="../da/screenshots/">Skærmbilleder</a><a href="../da/downloads/">Downloads</a></nav></div>
+    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../da/how-it-works/">Sådan virker det</a><a href="../da/compare/">Sammenligning</a><a href="../docs/">Dokumentation (en)</a><a href="../da/blog/">Blog</a></nav></div>
+    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../forum/">Forum (en)</a><a href="../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto er et arbejdsnavn. Kildekode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.</span>
+    <span>Ingen cookies, ingen sporing. Webserveren gemmer en almindelig adgangslog i højst syv dage.</span>
+    <span><a href="../docs/security-policy.html">Sikkerhedspolitik</a> · <a href="../docs/licence.html">Licens</a> · <a href="../docs/trademark.html">Varemærke</a> (på engelsk)</span>
+  </div>
+</footer>
+<script src="../assets/js/field.js?v=c342154328" defer></script>
+<script src="../assets/js/motion.js?v=a547492b3b" defer></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 /// Menu and status texts in the interface language the user picked in the
 /// web UI (`<home>/ui-language`): English is the key; Finnish, Swedish,
-/// German, Spanish and Russian are the entries. `{}` marks where [`fill`]
+/// Danish, German, Spanish and Russian are the entries. `{}` marks where [`fill`]
 /// puts a value. French is not an interface language.
 const TR: &[(&str, &[(&str, &str)])] = &[
     (
@@ -22,6 +22,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Ei vielä otettu käyttöön: avaa Varsto"),
             ("sv", "Inte konfigurerat ännu: öppna Varsto"),
+            ("da", "Ikke sat op endnu: åbn Varsto"),
             ("de", "Noch nicht eingerichtet: Varsto öffnen"),
             ("es", "Aún no está configurado: abre Varsto"),
             ("ru", "Ещё не настроено: откройте Varsto"),
@@ -37,6 +38,10 @@ const TR: &[(&str, &[(&str, &str)])] = &[
             (
                 "sv",
                 "Äldre valv: den här versionen kan inte öppna det; öppna Varsto",
+            ),
+            (
+                "da",
+                "Ældre boks: denne version kan ikke åbne den; åbn Varsto",
             ),
             (
                 "de",
@@ -57,6 +62,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Lukittu: avaa Varsto ja avaa lukitus"),
             ("sv", "Låst: öppna Varsto för att låsa upp"),
+            ("da", "Låst: åbn Varsto for at låse op"),
             ("de", "Gesperrt: Varsto öffnen und entsperren"),
             ("es", "Bloqueado: abre Varsto para desbloquear"),
             ("ru", "Заблокировано: откройте Varsto, чтобы разблокировать"),
@@ -67,6 +73,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "{} s sitten"),
             ("sv", "för {} s sedan"),
+            ("da", "for {} s siden"),
             ("de", "vor {} s"),
             ("es", "hace {} s"),
             ("ru", "{} с назад"),
@@ -77,6 +84,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "{} min sitten"),
             ("sv", "för {} min sedan"),
+            ("da", "for {} min siden"),
             ("de", "vor {} min"),
             ("es", "hace {} min"),
             ("ru", "{} мин назад"),
@@ -87,6 +95,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "{} h sitten"),
             ("sv", "för {} h sedan"),
+            ("da", "for {} t siden"),
             ("de", "vor {} h"),
             ("es", "hace {} h"),
             ("ru", "{} ч назад"),
@@ -97,6 +106,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Keskeytetty"),
             ("sv", "Pausad"),
+            ("da", "På pause"),
             ("de", "Pausiert"),
             ("es", "En pausa"),
             ("ru", "На паузе"),
@@ -107,6 +117,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Ajan tasalla"),
             ("sv", "Uppdaterad"),
+            ("da", "Opdateret"),
             ("de", "Auf dem neuesten Stand"),
             ("es", "Al día"),
             ("ru", "Актуально"),
@@ -117,6 +128,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Ongelma: {}"),
             ("sv", "Problem: {}"),
+            ("da", "Problem: {}"),
             ("de", "Problem: {}"),
             ("es", "Problema: {}"),
             ("ru", "Проблема: {}"),
@@ -127,6 +139,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "{} · viimeisin synkronointi {}"),
             ("sv", "{} · senaste synkronisering {}"),
+            ("da", "{} · seneste synkronisering {}"),
             ("de", "{} · letzte Synchronisierung {}"),
             ("es", "{} · última sincronización {}"),
             ("ru", "{} · последняя синхронизация {}"),
@@ -137,6 +150,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "{} · ei vielä synkronoitu"),
             ("sv", "{} · ingen synkronisering ännu"),
+            ("da", "{} · ingen synkronisering endnu"),
             ("de", "{} · noch nicht synchronisiert"),
             ("es", "{} · aún sin sincronizar"),
             ("ru", "{} · ещё не синхронизировано"),
@@ -147,6 +161,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Palvelu käynnistyy…"),
             ("sv", "Tjänsten startar…"),
+            ("da", "Tjenesten starter…"),
             ("de", "Dienst startet…"),
             ("es", "El servicio se está iniciando…"),
             ("ru", "Служба запускается…"),
@@ -157,6 +172,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Käynnistyy…"),
             ("sv", "Startar…"),
+            ("da", "Starter…"),
             ("de", "Wird gestartet…"),
             ("es", "Iniciando…"),
             ("ru", "Запуск…"),
@@ -167,6 +183,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Päivitetään versioon {}…"),
             ("sv", "Uppdaterar till {}…"),
+            ("da", "Opdaterer til {}…"),
             ("de", "Wird auf {} aktualisiert…"),
             ("es", "Actualizando a {}…"),
             ("ru", "Обновление до {}…"),
@@ -177,6 +194,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Päivitys epäonnistui: {}"),
             ("sv", "Uppdateringen misslyckades: {}"),
+            ("da", "Opdateringen mislykkedes: {}"),
             ("de", "Aktualisierung fehlgeschlagen: {}"),
             ("es", "La actualización falló: {}"),
             ("ru", "Обновление не удалось: {}"),
@@ -187,6 +205,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Lataa {} osoitteesta {}"),
             ("sv", "Ladda ned {} från {}"),
+            ("da", "Download {} fra {}"),
             ("de", "{} von {} herunterladen"),
             ("es", "Descarga {} desde {}"),
             ("ru", "Скачайте {} с {}"),
@@ -197,6 +216,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Avaa Varsto"),
             ("sv", "Öppna Varsto"),
+            ("da", "Åbn Varsto"),
             ("de", "Varsto öffnen"),
             ("es", "Abrir Varsto"),
             ("ru", "Открыть Varsto"),
@@ -207,6 +227,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Keskeytä synkronointi"),
             ("sv", "Pausa synkroniseringen"),
+            ("da", "Sæt synkronisering på pause"),
             ("de", "Synchronisierung pausieren"),
             ("es", "Pausar la sincronización"),
             ("ru", "Приостановить синхронизацию"),
@@ -217,6 +238,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Asenna päivitys"),
             ("sv", "Installera uppdatering"),
+            ("da", "Installer opdatering"),
             ("de", "Aktualisierung installieren"),
             ("es", "Instalar la actualización"),
             ("ru", "Установить обновление"),
@@ -227,6 +249,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Asenna Varsto {}"),
             ("sv", "Installera Varsto {}"),
+            ("da", "Installer Varsto {}"),
             ("de", "Varsto {} installieren"),
             ("es", "Instalar Varsto {}"),
             ("ru", "Установить Varsto {}"),
@@ -237,6 +260,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Lopeta Varsto"),
             ("sv", "Avsluta Varsto"),
+            ("da", "Afslut Varsto"),
             ("de", "Varsto beenden"),
             ("es", "Salir de Varsto"),
             ("ru", "Выйти из Varsto"),
