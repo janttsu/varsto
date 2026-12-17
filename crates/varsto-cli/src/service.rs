@@ -237,12 +237,19 @@ fn heartbeat_text(state: &desktop::Shared) -> String {
 /// batches of this device than it has.
 const LEDGER_CHECK_EVERY: Duration = Duration::from_secs(3600);
 
+/// The failed device check is logged once per outage (again after ten minutes).
+static DEVICE_CHECK_FAILED: varsto_core::logging::RepeatGate =
+    varsto_core::logging::RepeatGate::new(Duration::from_secs(600));
+
 /// How soon the service looks for a device that just joined: first after
 /// `WATCH_MIN`, then with growing gaps up to `WATCH_MAX`. The clock starts
 /// over when the service starts, the vault is unlocked, a pairing offer is
 /// taken up, a peer says it published something or a device turns up.
+/// Each check reads about twenty small records from every storage, so an
+/// idle service asks every three minutes, not every minute (a peer that
+/// publishes something, a LAN beacon or a knock still wakes it at once).
 const WATCH_MIN: Duration = Duration::from_secs(4);
-const WATCH_MAX: Duration = Duration::from_secs(60);
+const WATCH_MAX: Duration = Duration::from_secs(180);
 /// How long after a pairing offer is taken up the device check runs on
 /// conditions that hold the periodic one back (`records_held`).
 const WATCH_ASKED: Duration = Duration::from_secs(120);
@@ -3174,11 +3181,18 @@ pub fn run(opts: Options) -> Result<()> {
                         grew = true;
                         log::info!("a new device turned up in the vault; syncing now");
                     }
-                    Some(Ok(false)) | None => {}
+                    Some(Ok(false)) | None => {
+                        // Reachable again: the next failure is news.
+                        DEVICE_CHECK_FAILED.reset();
+                    }
                     Some(Err(e)) => {
                         // Offline or a storage down: not again every few
                         // seconds; a LAN device or a knock still looks at once.
-                        log::debug!("device check failed: {e:#}");
+                        // One line per outage, again after ten minutes.
+                        let line = format!("device check failed: {e:#}");
+                        if DEVICE_CHECK_FAILED.allow(&line) {
+                            log::debug!("{line}");
+                        }
                         watch_every = WATCH_MAX;
                         next_watch = Instant::now() + WATCH_MAX;
                     }

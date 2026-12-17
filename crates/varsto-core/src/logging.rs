@@ -783,9 +783,57 @@ impl Timer {
     }
 }
 
+/// Lets a line that a loop would repeat unchanged through once, then again
+/// only when its text changes or `every` has passed. Quiet loops stay out of
+/// the log (and of the size limit that pushes older history out of it).
+pub struct RepeatGate {
+    every: std::time::Duration,
+    last: std::sync::Mutex<Option<(String, std::time::Instant)>>,
+}
+
+impl RepeatGate {
+    pub const fn new(every: std::time::Duration) -> RepeatGate {
+        RepeatGate {
+            every,
+            last: std::sync::Mutex::new(None),
+        }
+    }
+
+    /// Whether to write `text` now.
+    pub fn allow(&self, text: &str) -> bool {
+        let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        let now = std::time::Instant::now();
+        if let Some((t, at)) = last.as_ref() {
+            if t == text && now.duration_since(*at) < self.every {
+                return false;
+            }
+        }
+        *last = Some((text.to_string(), now));
+        true
+    }
+
+    /// Forget the last line: the next one is written (an outage ended).
+    pub fn reset(&self) {
+        *self.last.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeat_gate_passes_changes_and_the_first_line_only() {
+        let g = RepeatGate::new(std::time::Duration::from_secs(3600));
+        assert!(g.allow("a"));
+        assert!(!g.allow("a"));
+        assert!(g.allow("b"));
+        assert!(!g.allow("b"));
+        g.reset();
+        assert!(g.allow("b"));
+        let quick = RepeatGate::new(std::time::Duration::ZERO);
+        assert!(quick.allow("a") && quick.allow("a"));
+    }
 
     #[test]
     fn filter_parsing() {

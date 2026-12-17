@@ -1451,7 +1451,13 @@ impl Node {
                 if text.contains("invalid peer certificate") {
                     // Another device answers at that address (a VPN or a
                     // NAT shared with a peer): not ours, not a fault.
-                    log::debug!("self-probe {addr}: another device answers there ({text})");
+                    // The same answer every ten minutes: once, and again when it changes.
+                    static SAME: crate::logging::RepeatGate =
+                        crate::logging::RepeatGate::new(Duration::from_secs(6 * 3600));
+                    let line = format!("self-probe {addr}: another device answers there ({text})");
+                    if SAME.allow(&line) {
+                        log::debug!("{line}");
+                    }
                 } else {
                     log(&format!("self-probe {addr}: {text}"));
                 }
