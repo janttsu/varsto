@@ -25,45 +25,45 @@ Format 3 er beskrevet i afsnit 77 i specifikationen og i designdokumentet for fo
 
 - Hovedbogen opregner ikke længere alle blokke. Den gør krav på pakker i nogle få faste størrelser (256 KiB til 64 MiB, udfyldt), så en lagringsplads ser størrelsesklasser og ikke, hvor mange blokke eller filer der er.
 - Hvert udgivet objekt bortset fra en pakke er en signeret post, der navngiver den nøgle, den er forseglet med. Manifester, papirkurvslister og øjebliksbilleder er en base plus små deltaer, og hver mappe har et signeret blokkort pr. skrivende enhed.
-- En mappenøgle når kun en enhed som en tildeling, som en ejer har godkendt. En enhed, der tilslutter sig med boksordene, ser mappenavne og har intet indhold; den beder om adgang med `varsto folder request`, en ejer sammenligner seks ord, der vises på begge enheder, og godkender med `varsto folder approve` (også `requests`, `deny`, `members`, `role`). Baggrundstjenesten godkender aldrig. Brugerfladen har et kort for mappeadgang på Filer-siden.
+- En mappenøgle når kun en enhed som en tildeling, som en ejer har godkendt. En enhed, der tilslutter sig med boksordene, ser mappenavne og har intet indhold; den beder om adgang med `varsto folder request`, en ejer sammenligner seks ord, der vises på begge enheder, og godkender med `varsto folder approve` (også `requests`, `deny`, `members`, `role`). Baggrundstjenesten godkender aldrig. Brugerfladen har kortet Mappeadgang på siden Filer.
 - Hver mappenøgle-epoke har en gendannelseskopi under gendannelsesordene. `varsto folder add` laver den, `varsto recovery escrow` skriver en manglende senere, og `varsto status` advarer, indtil det er sket. `varsto join --recovery-words` åbner hver mappe, der har en gendannelseskopi.
-- Peers taler kun TLS, med tokens bundet til forbindelsen, og sammenligner hovedbogens hoveder, så en lagringsplads, der tilbageholder eller ruller batches tilbage, opdages, og siden Hjælp og en notifikation siger det.
+- Peers taler kun TLS, med tokens bundet til forbindelsen, og sammenligner hovedbogens spidser, så en lagringsplads, der tilbageholder eller ruller batches tilbage, opdages, og siden Hjælp og en notifikation gør opmærksom på det.
 - Fjernelse af en enhed holder nu: en tilbagekaldt enhed får ikke den næste mappenøgle, og dens poster holder op med at tælle ved fjernelsen.
 
 ## At finde hinanden: rendezvous-tjenesten
 
-Enheder kan finde hinanden på tværs af netværk via en valgfri rendezvous-tjeneste, som standard `https://varsto.net/rv`. En enhed efterlader sin forseglede peer-post der, læser boksens poster, lærer sin egen offentlige adresse og når, hvis ingen adresse svarer, en peer gennem et koordineret hole punch eller, som sidste udvej, et ende-til-ende-krypteret relæ (vist som `relayed via rendezvous`). En enhed, der tilslutter sig og ikke finder noget på sit netværk, kan slå et tilbud op med en kode eller et link og parre sig gennem relæet. Tjenesten ser tags, IP-adresser og antal bytes, aldrig boksens identitet eller indhold. `varsto p2p rendezvous set <url> | on | --off | status` eller Peers-siden ændrer det, og serveren kan hostes selv (`varsto-rendezvous`, en statisk Linux-binær i den daglige build; standard-UDP-porten er 3334). Alt virker også uden den.
+Enheder kan finde hinanden på tværs af netværk via en valgfri rendezvous-tjeneste, som standard `https://varsto.net/rv`. En enhed efterlader sin forseglede peer-post der, læser boksens poster, finder sin egen offentlige adresse og når, hvis ingen adresse svarer, en peer gennem koordineret hole punching eller, som sidste udvej, et ende-til-ende-krypteret relæ (vist som `relayed via rendezvous`). En enhed, der tilslutter sig og ikke finder noget på sit netværk, kan slå et tilbud op med en kode eller et link og blive parret gennem relæet. Tjenesten ser tags, IP-adresser og antal bytes, aldrig boksens identitet eller indhold. `varsto p2p rendezvous set <url> | on | --off | status` eller Peers-siden ændrer det, og du kan selv hoste serveren (`varsto-rendezvous`, en statisk Linux-binærfil i den daglige build; standard-UDP-porten er 3334). Alt virker også uden den.
 
 ## Et dårligt netværk og arbejde offline
 
-- En lagringsplads, der ikke kan nås, får ikke længere en hel synkronisering til at fejle. Den markeres som nede for kørslen og hviler mellem kørsler, og de andre lagringspladser fortsætter; det, den missede, kopieres dertil senere.
+- En lagringsplads, der ikke kan nås, får ikke længere en hel synkronisering til at fejle. Den markeres som nede for kørslen og hviler mellem kørsler, og de andre lagringspladser fortsætter; det, den gik glip af, kopieres dertil senere.
 - S3- og rclone-kald har tidsgrænser, der passer til overførslens størrelse, genforsøg og genoptagelige multipart-uploads, så en langsom forbindelse koster sekunder, ikke minutter.
-- Peer-to-peer virker uden nogen lagringsplads, fra en gemt peer-mappe, så LAN-synkronisering virker uden internet.
-- Tilslutning ved parring kræver ikke længere, at en lagringsplads svarer, og medlemsændringer (tilføje en mappe, godkende, ændre en rolle, dele) gemmes først på enheden og sendes, når en lagringsplads svarer. `varsto status` siger "N changes waiting to upload".
-- Lokale handlinger (importer, Papirkurv-siden, miniaturebilleder, filskrivninger) bliver færdige, mens en lagringsplads er nede, og melder "upload afventer".
-- Brugerfladen, proceslinjeikonet, kommandolinjen og MCP fryser ikke længere, mens en synkronisering venter på en død forbindelse.
+- Peer-to-peer virker uden nogen lagringsplads, fra en gemt peer-fortegnelse, så LAN-synkronisering virker uden internet.
+- Tilslutning ved parring kræver ikke længere, at en lagringsplads svarer, og medlemsændringer (tilføje en mappe, godkende, ændre en rolle, dele) gemmes først på enheden og sendes, når en lagringsplads svarer. `varsto status` siger «N changes waiting to upload».
+- Lokale handlinger (importer, Papirkurv-siden, miniaturebilleder, filskrivninger) bliver færdige, mens en lagringsplads er nede, og melder «upload afventer».
+- Brugerfladen, systembakken, kommandolinjen og MCP fryser ikke længere, mens en synkronisering venter på en død forbindelse.
 
 ## Importer
 
 - Én Import-side for alle kilder (en mappe eller disk, et git-annex-repository, et clouddrev via rclone, en torrent, YouTube) med en liste over importer i gang.
-- `varsto import torrent` importerer torrents, der er større end disken, i batches, der bevarer en reserve af ledig plads; en fil forlader download-disken først, når dens blokke ligger på en lagringsplads, og mappens lagringsregel er opfyldt.
+- `varsto import torrent` importerer torrents, der er større end disken, i batches, der bevarer en reserve af ledig plads; en fil forlader downloaddisken først, når dens blokke ligger på en lagringsplads, og mappens lagringsregel er opfyldt.
 - `varsto import youtube` arkiverer kanaler, afspilningslister og videoer i mapper med yt-dlp, med høflige standardindstillinger og en reserve af ledig plads.
 
 ## Diske og servere
 
-- `varsto mailbox` stager blokke fra en tilsluttet disk til en pooldisk eller lagringsplads, der er væk, i en holdbar, hashkontrolleret udbakke, så en blok, der kun findes på disk A, når disk B, når B tilsluttes.
+- `varsto mailbox` mellemlagrer blokke fra en tilsluttet disk til en puljedisk eller lagringsplads, der er væk, i en holdbar, hashkontrolleret udbakke, så en blok, der kun findes på disk A, når disk B, når B tilsluttes.
 - `varsto service remember` virker uden en skrivebordssession (over SSH, på servere) gennem `systemd-creds` eller kernens nøglering; `varsto service forget` fjerner det.
-- `varsto service stop` bliver nu stoppet, og en selvopdatering genstarter stadig tjenesten.
+- `varsto service stop` forbliver nu stoppet, og en selvopdatering genstarter stadig tjenesten.
 
 ## Rettelser og hærdning
 
-- Pull overskriver ikke længere en fil, der er redigeret efter scanningen, og én dårlig fil stopper ikke længere en mappes pull eller push. En ulæselig fil eller mappe tælles i stedet for at få filer under den til at ligne slettede.
-- Medlemskab: fjernelse af en enhed gælder for senere tilkomne og for mapper, der ikke blev nøglet om, og kun en administrators epoke, tilbagekaldelse eller sletning bliver taget til efterretning.
+- Pull overskriver ikke længere en fil, der er redigeret efter scanningen, og én dårlig fil stopper ikke længere en mappes pull eller push. En ulæselig fil eller mappe tælles i stedet for at få filer under den til at se slettede ud.
+- Medlemskab: fjernelse af en enhed gælder for senere tilkomne og for mapper, der ikke fik nye nøgler, og kun en administrators epoke, tilbagekaldelse eller sletning bliver accepteret.
 - Tømning, fjernelse af lagringsplads og oprydningen efter isætning af en disk beholder enhver pakke, der kan være den eneste kopi. Reparation, push efter en manglende batch og tilknytning efter frakobling er rettet.
-- S3-intervallæsninger får ikke længere `fsck` til at kalde hver pakke for kort.
+- S3-områdelæsninger får ikke længere `fsck` til at kalde hver pakke for kort.
 - Visualiseringen viser en indlæsningsbesked eller en besked om tom boks i stedet for eksempelscenen, og miniaturebilleder vises på siden.
-- TLS-håndtryk har en frist, der holder, og en adresse kan højst have 64 uafsluttede. En fastlåst lokal klient kan ikke længere fryse den lokale API. Rendezvous-serveren har en hastighedsgrænse pr. forespørgselsklasse og begrænset hukommelse til opslag. Afhængighedsadvarsler fra `cargo audit` er rettet.
-- GitHub-workflows kører med skrivebeskyttede rettigheder, undtagen hvor de udgiver.
+- TLS-håndtryk har en frist, der holder, og en adresse kan højst have 64 uafsluttede. En fastlåst lokal klient kan ikke længere fryse det lokale API. Rendezvous-serveren har en hastighedsgrænse pr. forespørgselsklasse og begrænset hukommelse til opslag. Afhængighedsadvarsler fra `cargo audit` er rettet.
+- GitHub-workflows kører kun med læserettigheder, undtagen hvor de udgiver.
 
 ## Kompatibilitet
 

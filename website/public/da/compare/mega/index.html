@@ -61,14 +61,14 @@
   <div class="wrap">
     <p class="back-link"><a href="../../compare/">Alle sammenligninger</a></p>
     <h1>Varsto og MEGA</h1>
-    <p class="lead">MEGA er ende-til-ende-krypteret skylagring til forbrugere og virksomheder, med generøse lagerabonnementer, desktopsynkronisering, mobilapps og tilknyttede tjenester som chat og VPN.</p>
+    <p class="lead">MEGA er ende-til-ende-krypteret skylagring til forbrugere og virksomheder, med generøse lagringsabonnementer, desktopsynkronisering, mobilapps og tilknyttede tjenester som chat og VPN.</p>
 
     <h2>Hvor Varsto adskiller sig</h2>
     <ul>
       <li>Flere udbydere på én gang, eller din egen NAS og dine egne diske, i stedet for én sky.</li>
       <li>En signeret hovedbog fortæller, hvor hver kopi ligger, og hvornår en anden enhed sidst verificerede den.</li>
       <li>Skrivebeskyttede, krypterede sikkerhedskopier med en opbevaringsperiode på dine egne lagringspladser.</li>
-      <li>Hybrid post-kvantekryptografi til hver gemt signatur og hver forseglet nøgle (designet til; ikke auditeret).</li>
+      <li>Hybrid post-kvantekryptografi til hver gemt signatur og hver forseglet nøgle (designet til det; ikke auditeret).</li>
     </ul>
 
     <h2>Sådan fungerer MEGA</h2>
@@ -78,25 +78,25 @@
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">MEGA</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Hvor dine filer ligger</th><td>I MEGAs sky; du kan ikke bruge din egen lagring til drevet.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale eller netværksmapper og puljer af flytbare diske.</td></tr>
-      <tr><th scope="row">Konto eller central server</th><td>Konto påkrævet; alt går gennem MEGA.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden gennem dine lagringspladser og på LAN.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>Ende-til-ende, på klientsiden; tidligere svagheder, som akademiske forskere fandt, blev rettet.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til delingsnøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
+      <tr><th scope="row">Hvor dine filer ligger</th><td>I MEGAs sky; du kan ikke bruge din egen lagring til drevet.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og puljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Konto påkrævet; alt går gennem MEGA.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden gennem dine lagringspladser og på det lokale netværk.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>Ende-til-ende, på klientsiden; tidligere svagheder, som akademiske forskere fandt, blev rettet.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
       <tr><th scope="row">Enheder online samtidig</th><td>Ikke nødvendigt: skyen har kopien.</td><td>Ikke nødvendigt: enhederne synkroniserer gennem dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
       <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Én kopi hos udbyderen; ingen sporing på tværs af dine egne medier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
       <tr><th scope="row">Flytbare diske og offlinediske</th><td>Ingen arbejdsgang for flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om den disk.</td></tr>
       <tr><th scope="row">Sikkerhedskopier</th><td>Desktopappen sikkerhedskopierer mapper envejs til MEGAs sky, hvor de er skrivebeskyttede; versionshistorik afhænger af abonnementet.</td><td>Ja: vælg en mappe på en vilkårlig enhed, og Varsto gemmer krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (som standard 90), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
             <tr><th scope="row">Licens</th><td>Klientens kildekode er offentliggjort (SDK under BSD-licens, desktopappen under MEGAs egen licens).</td><td>Open source (AGPL-3.0-only)</td></tr>
-      <tr><th scope="row">Pris</th><td>20 GB gratis, med en begrænset overførselskvote. Listepriser i euro før lokal moms, 12. november 2026: Essential 200 GB for 3,33 € om måneden ved årlig betaling; Pro Lite 750 GB for 4,99 € om måneden; Pro I 3 TB for 9,99 € om måneden (8,33 € ved årlig betaling); Pro II 10 TB for 19,99 € om måneden (16,67 € ved årlig betaling); Pro III 20 TB for 29,99 € om måneden (25 € ved årlig betaling). Hvert betalt abonnement har en overførselskvote. Pro Flexi starter ved 15 € om måneden for 3 TB lagerplads og 3 TB overførsel, derefter 3,50 € pr. ekstra TB.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
-      <tr><th scope="row">Modenhed</th><td>Stor, længe kørende tjeneste.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
+      <tr><th scope="row">Pris</th><td>20 GB gratis, med en begrænset overførselskvote. Listepriser i euro før lokal moms, 12. november 2026: Essential 200 GB for 3,33 € om måneden ved årlig betaling; Pro Lite 750 GB for 4,99 € om måneden; Pro I 3 TB for 9,99 € om måneden (8,33 € ved årlig betaling); Pro II 10 TB for 19,99 € om måneden (16,67 € ved årlig betaling); Pro III 20 TB for 29,99 € om måneden (25 € ved årlig betaling). Hvert betalingsabonnement har en overførselskvote. Pro Flexi starter ved 15 € om måneden for 3 TB lagerplads og 3 TB overførsel, derefter 3,50 € pr. ekstra TB.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Stor tjeneste, der har kørt længe.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
       </tbody>
     </table>
 
-    <h2>Hvilket der passer</h2>
+    <h2>Hvad der passer til dig</h2>
     <div class="grid two">
-      <div class="card"><h3>MEGA</h3><p>Vælg MEGA, når du vil have meget krypteret skyplads fra én udbyder, med polerede apps overalt, og du er tryg ved, at udbyderen har den eneste eksterne kopi.</p></div>
+      <div class="card"><h3>MEGA</h3><p>Vælg MEGA, når du vil have meget krypteret skyplads fra én udbyder, med gennemarbejdede apps overalt, og du er tryg ved, at udbyderen har den eneste eksterne kopi.</p></div>
       <div class="card"><h3>Varsto</h3><p>Vælg Varsto, når du selv vil vælge lagringen (eller flere udbydere på én gang), undgå binding til én udbyder, også have kopier på dine egne diske og til enhver tid vide, hvor hver kopi ligger.</p></div>
     </div>
-    <p class="note">Varsto er alfasoftware: stol ikke på det med data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret i deres egen dokumentation i november 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret i deres egen dokumentation i november 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
 
     <h2>Kilder</h2>
     <ul>

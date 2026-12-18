@@ -67,24 +67,24 @@
     <ul>
       <li>To enheder behøver ikke være online samtidig: dine lagringspladser bærer ændringerne, så en bærbar, der synkroniserer om natten, og en telefon, der synkroniserer om morgenen, ender stadig i samme tilstand.</li>
       <li>Filnavne og indhold er krypteret i hvile på hver eneste lagringsplads, ikke kun på særligt udpegede "ikke-betroede enheder": en bucket, en NAS, en disk eller en vens maskine rummer aldrig andet end chiffertekst.</li>
-      <li>Kopier bliver talt: en signeret hovedbog fortæller, hvor hver kopi findes, og hvornår en anden enhed bekræftede den, og en lagringsregel som "én kopi uden for huset" advarer, før den brydes.</li>
-      <li>Diskpuljer af flytbare diske, der kommer og går, bliver fyldt, bekræftet og talt med som kopier.</li>
+      <li>Kopier bliver talt: en signeret hovedbog fortæller, hvor hver kopi findes, og hvornår en anden enhed verificerede den, og en lagringsregel som "én kopi uden for huset" advarer, før den brydes.</li>
+      <li>Diskpuljer af flytbare diske, der kommer og går, bliver fyldt, verificeret og talt med som kopier.</li>
       <li>Sikkerhedskopier: skrivebeskyttede, krypterede øjebliksbilleder af en vilkårlig mappe på dine lagringspladser, gemt i det antal dage, du vælger.</li>
     </ul>
 
     <h2>Sådan virker Syncthing</h2>
-    <p>Enheder forbinder sig peer-to-peer over TLS og identificeres med certifikatbaserede enheds-id'er; der er ingen konto. Offentlige opdagelses- og relayservere drevet af projektet hjælper enhederne med at finde hinanden, og du kan drive dine egne. Data findes kun på de deltagende enheder: der er ingen S3- eller rclone-backend og ingen kopi hos en udbyder. Versionering (papirkurv, enkel, trinvis eller ekstern) gælder for ændringer modtaget fra andre enheder. Selektiv synkronisering sker med ignoreringsmønstre; der er ingen pladsholdere. På Android blev den officielle app nedlagt i 2024, og en fork fra fællesskabet fortsætter; på iOS findes kun en tredjepartsklient.</p>
+    <p>Enheder forbinder sig peer-to-peer over TLS og identificeres med certifikatbaserede enheds-id'er; der er ingen konto. Offentlige opdagelses- og relæservere drevet af projektet hjælper enhederne med at finde hinanden, og du kan drive dine egne. Data findes kun på de deltagende enheder: der er ingen S3- eller rclone-backend og ingen kopi hos en udbyder. Versionering (papirkurv, enkel, trinvis eller ekstern) gælder for ændringer modtaget fra andre enheder. Selektiv synkronisering sker med ignoreringsmønstre; der er ingen pladsholdere. På Android blev den officielle app nedlagt i 2024, og en fork fra fællesskabet fortsætter; på iOS findes kun en tredjepartsklient.</p>
 
     <h2>Side om side</h2>
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">Syncthing</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Hvor dine filer findes</th><td>Kun på de enheder, der kører Syncthing (en NAS eller en server tæller med, hvis den kører Syncthing).</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale eller netværksmapper og diskpuljer af flytbare diske.</td></tr>
-      <tr><th scope="row">Konto eller central server</th><td>Ingen; opdagelses- og relayservere drevet af projektet (kan selv hostes).</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden via dine lagringspladser og på LAN.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>TLS under overførsel; ingen egen kryptering i hvile. "Ikke-betroede (krypterede) enheder" findes, men er stadig markeret som beta.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til delingsnøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt revideret.</td></tr>
+      <tr><th scope="row">Hvor dine filer findes</th><td>Kun på de enheder, der kører Syncthing (en NAS eller en server tæller med, hvis den kører Syncthing).</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og diskpuljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Ingen; opdagelses- og relæservere drevet af projektet (kan selv hostes).</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden via dine lagringspladser og på det lokale netværk.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>TLS under overførsel; ingen egen kryptering i hvile. "Ikke-betroede (krypterede) enheder" findes, men er stadig markeret som beta.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
       <tr><th scope="row">Enheder online samtidig</th><td>Ja: to enheder skal være online på samme tid for at udveksle ændringer, medmindre man har en enhed, der altid er tændt.</td><td>Ikke nødvendigt: enhederne synkroniserer via dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
-      <tr><th scope="row">Ved, hvor hver kopi er</th><td>Ingen sporing af kopier eller antal kopier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
-      <tr><th scope="row">Flytbare og offline diske</th><td>Intet workflow til flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om netop den disk.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Ingen sporing af kopier eller antal kopier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td>Ingen arbejdsgang for flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om netop den disk.</td></tr>
       <tr><th scope="row">Sikkerhedskopier</th><td>Ikke et værktøj til sikkerhedskopiering ifølge dets egen FAQ: ændringer og sletninger når alle enheder. Filversionering gemmer erstattede filer på de modtagende enheder.</td><td>Ja: vælg en mappe på en vilkårlig enhed, så gemmer Varsto krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (90 som standard), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
             <tr><th scope="row">Licens</th><td>Open source (MPL-2.0).</td><td>Open source (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Pris</th><td>Gratis.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
@@ -93,7 +93,7 @@
     </table>
 
     <h2 id="measured">Målt mod Syncthing (november 2026)</h2>
-    <p>Varstos tal er fra den 10. november 2026. Syncthing blev målt igen den 11. november 2026. Begge værktøjer flyttede de samme data mellem de samme tre lejede maskiner (en skriver i Paris, læsere i Amsterdam og Warszawa, 2 vCPU hver), ét værktøj ad gangen. Syncthing 2.1.7 havde global opdagelse, lokal opdagelse og relays slået fra, og enhederne adresserede hinanden direkte. Varsto var den daglige build 20261109-c1cf5c2; det er de samme Varsto-kørsler, som allerede er udgivet mod Resilio Sync, ikke en ny måling. Medianer af to kørsler. "Bytes" er det, skriveren sendte på sin netværksgrænseflade. Hver afsluttet kørsel blev kontrolleret med hash. Metoden er den samme som i <a href="../../../docs/resilio-vs-varsto.html">målingen mod Resilio Sync</a>.</p>
+    <p>Varstos tal er fra den 10. november 2026. Syncthing blev målt igen den 11. november 2026. Begge værktøjer flyttede de samme data mellem de samme tre lejede maskiner (en skriver i Paris, læsere i Amsterdam og Warszawa, 2 vCPU hver), ét værktøj ad gangen. Syncthing 2.1.7 havde global opdagelse, lokal opdagelse og relæer slået fra, og enhederne adresserede hinanden direkte. Varsto var den daglige build 20261109-c1cf5c2; det er de samme Varsto-kørsler, som allerede er offentliggjort i sammenligningen med Resilio Sync, ikke en ny måling. Medianer af to kørsler. "Bytes" er det, skriveren sendte på sin netværksgrænseflade. Hver afsluttet kørsel blev kontrolleret med hash. Metoden er den samme som i <a href="../../../docs/resilio-vs-varsto.html">målingen mod Resilio Sync</a>.</p>
     <table class="compare-table bench-vs">
       <thead><tr><th>Scenarie</th><th>Varsto</th><th>Syncthing 2.1.7</th></tr></thead>
       <tbody>
@@ -114,7 +114,7 @@
       <li><strong>Logtekst skiller sig ud på bytes.</strong> Syncthing sendte 547 MB og blev færdig på 7 s. Varsto sendte 169 MB og brugte 17 s, fordi en blok komprimeres, før den krypteres. Syncthing sender teksten, som den er gemt.</li>
       <li><strong>Kopier:</strong> Syncthing blev færdig hurtigere og sendte 615 MB. Varsto sendte 419 MB, fordi blokke, der allerede ligger på læserens disk, genbruges.</li>
       <li><strong>To læsere:</strong> Syncthings læsere kan sende til hinanden, og skriveren sendte 2 839 MB. Varstos skriver sendte 3 685 MB, og Warszawa brugte 118 s.</li>
-      <li><strong>Omdøbningen</strong> endte med de samme filer og omkring 0,1 MB på ledningen i begge Syncthing-kørsler. Sluttidspunktet blev ikke registreret: en tom mappe, der blev efterladt, holdt kontrollen åben, til tidsgrænsen udløb. Varstos omdøbning samme dag tog 10 s, og læseren hentede ingen fildata.</li>
+      <li><strong>Omdøbningen</strong> endte med de samme filer og omkring 0,1 MB over netværket i begge Syncthing-kørsler. Sluttidspunktet blev ikke registreret: en tom mappe, der blev efterladt, holdt kontrollen åben, til tidsgrænsen udløb. Varstos omdøbning samme dag tog 10 s, og læseren hentede ingen fildata.</li>
     </ul>
     <p class="note">Én dag, én udbyder, to kørsler pr. tilfælde og en alfa: det er fingerpeg, ikke en dom.</p>
     <div class="pace-set" data-play="Afspil">
@@ -137,7 +137,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Varsto var hurtigere, 25 s mod 61 s. Begge flyttede omkring 280–290 MB. Ti tusind små filer betyder stadig arbejde pr. fil. På denne vej tog det arbejde omkring et minut for Syncthing og 25 s for Varsto.</p>
+      <p class="pace-why">Varsto var hurtigere, 25 s mod 61 s. Begge flyttede omkring 280–290 MB. Ti tusind små filer betyder stadig arbejde pr. fil. På denne strækning tog det arbejde omkring et minut for Syncthing og 25 s for Varsto.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="pair" hidden>
     <figure class="pace" data-play="Afspil" data-pace data-scene="pair" data-resilio="40 s · 2 177 MB" data-varsto="44 s · 2 178 MB">
@@ -148,7 +148,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Tidtagningerne ligger inden for 10 % (40 s og 44 s), så begge er markeret som lige gode. Begge værktøjer flyttede omkring 2,2 GB. Filerne er store, så forbindelsen er begrænsningen. De to tider lå tæt på hinanden.</p>
+      <p class="pace-why">Tiderne ligger inden for 10 % af hinanden (40 s og 44 s), så begge er markeret som lige gode. Begge værktøjer flyttede omkring 2,2 GB. Filerne er store, så forbindelsen er begrænsningen. De to tider lå tæt på hinanden.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="text" hidden>
     <figure class="pace" data-play="Afspil" data-pace data-scene="text" data-resilio="7 s · 547 MB" data-varsto="17 s · 169 MB">
@@ -159,7 +159,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Syncthing var hurtigere på uret, 7 s mod 17 s, og sendte 547 MB. Varsto sendte 169 MB, fordi det komprimerer hver blok, før den krypteres. Syncthing sender teksten, som den er gemt, og på denne forbindelse nåede de ekstra bytes alligevel frem hurtigere.</p>
+      <p class="pace-why">Syncthing var hurtigere målt på tid, 7 s mod 17 s, og sendte 547 MB. Varsto sendte 169 MB, fordi det komprimerer hver blok, før den krypteres. Syncthing sender teksten, som den er gemt, og på denne forbindelse nåede de ekstra bytes alligevel frem hurtigere.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="dup" hidden>
     <figure class="pace" data-play="Afspil" data-pace data-scene="dup" data-resilio="8 s · 615 MB" data-varsto="13 s · 419 MB">
@@ -192,7 +192,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Syncthing blev færdig på 7 s og sendte 12 MB. Varstos ene talte kørsel sendte 26 MB på 12 s. Begge flytter kun det, der er ændret. Varstos skriver synkroniserer også hver mappe, den har, og læseren hasher igen blokke, den allerede har.</p>
+      <p class="pace-why">Syncthing blev færdig på 7 s og sendte 12 MB. Varstos ene tællende kørsel sendte 26 MB på 12 s. Begge flytter kun det, der er ændret. Varstos skriver synkroniserer også hver mappe, den har, og læseren hasher igen blokke, den allerede har.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
     <figure class="pace" data-play="Afspil" data-pace data-scene="rename" data-nofinish="1" data-resilio="— · 0,1 MB" data-varsto="10 s · 0 MB fildata">
@@ -203,7 +203,7 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Begge Syncthing-kørsler endte med de samme filer og omkring 0,1 MB på ledningen. Sluttidspunktet blev ikke registreret: en tom mappe, der blev efterladt, holdt kontrollen åben, til tidsgrænsen udløb, så ingen af kolonnerne er markeret som hurtigere. Varstos omdøbning samme dag tog 10 s, og læseren hentede ingen fildata.</p>
+      <p class="pace-why">Begge Syncthing-kørsler endte med de samme filer og omkring 0,1 MB over netværket. Sluttidspunktet blev ikke registreret: en tom mappe, der blev efterladt, holdt kontrollen åben, til tidsgrænsen udløb, så ingen af kolonnerne er markeret som hurtigere. Varstos omdøbning samme dag tog 10 s, og læseren hentede ingen fildata.</p>
     </div>
     <div class="pace-panel" role="tabpanel" data-panel="slow" hidden>
     <figure class="pace" data-play="Afspil" data-pace data-scene="slow" data-resilio="489 s · 299 MB" data-varsto="432 s · 336 MB">
@@ -214,15 +214,15 @@
         <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
       </div>
     </figure>
-      <p class="pace-why">Læserens forbindelse blev holdt på 100 Mbit/s med 40 ms forsinkelse og 1 % tilfældigt tabte pakker, og den blev med vilje afbrudt i 0,3 sekunder hvert 4. sekund. SSH blev ladt i fred. Begge værktøjer flyttede omkring 300 MB. Varsto var hurtigere, 432 s mod 489 s, hvilket er mere end 10 %. På billedet skrumper de kuber, der når hullet, mens forbindelsen er afbrudt, og forsvinder, og så starter de forfra.</p>
+      <p class="pace-why">Læserens forbindelse blev holdt på 100 Mbit/s med 40 ms forsinkelse og 1 % tilfældigt tabte pakker, og den blev med vilje afbrudt i 0,3 sekunder hvert 4. sekund. SSH blev ladt i fred. Begge værktøjer flyttede omkring 300 MB. Varsto var hurtigere, 432 s mod 489 s, hvilket er mere end 10 %. På billedet skrumper de terninger, der når hullet, mens forbindelsen er afbrudt, og forsvinder, og så starter de forfra.</p>
     </div>
     </div>
-    <h2>Hvilken passer</h2>
+    <h2>Hvad der passer til dig</h2>
     <div class="grid two">
       <div class="card"><h3>Syncthing</h3><p>Vælg Syncthing, når alle kopier skal blive på maskiner, du selv driver, mindst én af dem altid er tændt, og du vil have et modent open source-værktøj helt uden konti.</p></div>
       <div class="card"><h3>Varsto</h3><p>Vælg Varsto, når du også vil have en krypteret kopi i en bucket eller på flytbare diske, enheder, der sjældent er online samtidig, en oversigt over, hvor hver kopi er, eller en telefon, der læser filer uden at gemme dem i klartekst.</p></div>
     </div>
-    <p class="note">Varsto er alfasoftware: stol ikke på det med data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt revideret. De andre produkter her er modne. Fakta om dem blev kontrolleret i deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser modtages gerne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem blev kontrolleret i deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser modtages gerne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
 
     <h2>Kilder</h2>
     <ul>

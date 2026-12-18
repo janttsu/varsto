@@ -61,12 +61,12 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Hvad vi ændrede efter NSA&#x27;s advarsel og gitterartiklerne</h1><p class="note"><time datetime="2026-12-08">2026-12-08</time></p>
-<p>De første dage af december 2026 bragte to omgange nyheder om kryptografi. I <a href="https://varsto.net/da/blog/2026-12-01-post-quantum-encryption.html">vores tidligere indlæg</a> forklarede vi, hvorfor Varsto bruger post-kvantealgoritmer. Dette indlæg handler om, hvad vi fandt, da vi så på resten af systemet, og hvad vi ændrede. Ændringerne findes i den daglige build 20261208 og senere. Ingen udgivet version indeholder dem endnu. Den næste udgivne version vil. Det er en forholdsregel, ikke en reaktion på et kendt brud.</p>
+<p>De første dage af december 2026 bragte to omgange nyheder om kryptografi. I <a href="https://varsto.net/da/blog/2026-12-01-post-quantum-encryption.html">vores tidligere indlæg</a> forklarede vi, hvorfor Varsto bruger post-kvantealgoritmer. Dette indlæg handler om, hvad vi fandt, da vi så på resten af systemet, og hvad vi ændrede. Ændringerne findes i den daglige build 20261208 og senere. Ingen udgivelse med tag indeholder dem endnu. Det kommer den næste udgivelse med tag til. Det er en forholdsregel, ikke en reaktion på et kendt brud.</p>
 <h2 id="hvad-der-blev-offentliggjort">Hvad der blev offentliggjort</h2>
 <ul>
-<li>Den 30. november 2026 offentliggjorde Anthropic <a href="https://github.com/anthropics/formal-math/tree/main/lattices">fire artikler om gitterproblemer</a>. Den første beskriver en kvantealgoritme til nogle problemer på strukturerede gitre. Dens titel kalder algoritmen "galaktisk". Repositoriet siger, at resultaterne er asymptotiske, og at algoritmerne ikke er praktiske for parametersættene i ML-KEM og ML-DSA.</li>
+<li>Den 30. november 2026 offentliggjorde Anthropic <a href="https://github.com/anthropics/formal-math/tree/main/lattices">fire artikler om gitterproblemer</a>. Den første beskriver en kvantealgoritme til nogle problemer på strukturerede gitre. Dens titel kalder algoritmen «galaktisk». Repositoriet siger, at resultaterne er asymptotiske, og at algoritmerne ikke er praktiske for parametersættene i ML-KEM og ML-DSA.</li>
 <li>Samme dag offentliggjorde Cryptography Incident Review Group <a href="https://cirg.org/statements/1/">sin første vurdering</a> af disse resultater. Den siger, at Anthropic ikke har rapporteret nogen forbedring af klassiske angreb på gængse gitterbaserede kryptosystemer. Den anbefaler at fortsætte overgangen til post-kvantekryptering, at vælge det højeste sikkerhedsniveau, hver anvendelse kan understøtte, at bruge hybrider bygget på forskellig matematik og at designe systemer, så et skema hurtigt kan udskiftes.</li>
-<li>Den 2. december 2026 udsendte Office of the National Cyber Director (ONCD), NSA og CISA en <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">fælles udtalelse</a>. Den siger, at amerikanske AI-virksomheder har afsløret opdagelser, der påvirker sikkerheden i noget af den kryptografi, der er i brug, og at myndighederne vurderer, at de ikke udgør en umiddelbar og udbredt trussel. Den nævner ingen algoritme.</li>
+<li>Den 2. december 2026 udsendte Office of the National Cyber Director (ONCD), NSA og CISA en <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">fælles udtalelse</a>. Den siger, at amerikanske AI-virksomheder har oplyst om opdagelser, der påvirker sikkerheden i noget af den kryptografi, der er i brug, og at myndighederne vurderer, at de ikke udgør en umiddelbar og udbredt trussel. Den nævner ingen algoritme.</li>
 <li>NSA udgav også <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF">en advarsel</a>. Vi kunne ikke læse selve dokumentet. Det, vi siger om den, bygger på de passager, som Filippo Valsorda citerer i indlægget, der er linket til nedenfor. Ifølge dem råder NSA ejere, operatører og leverandører af nationale sikkerhedssystemer til straks at fremskynde overgangen til post-kvantekryptografi.</li>
 <li>Intet af det, vi har læst, nævner hashbaserede signaturer eller symmetriske primitiver som XChaCha20-Poly1305, BLAKE3 og Argon2id. Artiklerne handler om gitre, og den læsning, der beskrives nedenfor, handler om elliptiske kurver.</li>
 </ul>
@@ -76,7 +76,7 @@
 <h2 id="hvad-varsto-allerede-havde">Hvad Varsto allerede havde</h2>
 <p>Gemte data og den signerede postkæde krævede allerede både en klassisk og en post-kvantealgoritme: Ed25519 sammen med ML-DSA-65 og X25519 sammen med ML-KEM-768. En angriber skulle bryde begge. Så ingen gemte data vides at være i fare, uanset hvad.</p>
 <h2 id="hvad-vi-fandt">Hvad vi fandt</h2>
-<p>Da vi gennemgik systemet med spørgsmålet "hvad hviler stadig alene på klassiske kurver", fandt vi fem steder:</p>
+<p>Da vi gennemgik systemet med spørgsmålet «hvad hviler stadig alene på klassiske kurver», fandt vi fem steder:</p>
 <ul>
 <li>opdateringssignaturer</li>
 <li>peer-to-peer-transport</li>
@@ -89,32 +89,32 @@
 <p>Alt nedenfor er flettet ind og findes i den daglige build 20261208 og senere, medmindre en linje siger andet. Intet gammelt kan læses. Bokse oprettes igen, og der er ingen migrering fra et tidligere format.</p>
 <ul>
 <li><strong>Opdateringer.</strong> Kontrolsumlisten for hver udgivelse og daglig build kræver to signaturer: en Ed25519-signatur i minisign-format og den hashbaserede SLH-DSA-SHAKE-256s. <code>varsto update</code> installerer intet, medmindre begge kan verificeres mod nøgler, der er indbygget i programmet. Udgivelser og daglige builds har hver sin nøgle. Opdateringsprogrammet i Android-appen kontrollerer også begge signaturer. En build, der er ældre end disse ændringer, kontrollerer stadig kun Ed25519, så den første opdatering fra sådan en build er beskyttet af én signatur.</li>
-<li><strong>Peer-to-peer-forbindelser.</strong> Enheder taler kun med hinanden med en hybrid nøgleudveksling af X25519 og ML-KEM-1024, i ren Rust uden ny native afhængighed. Der er ingen tilbagefald til en klassisk udveksling. Hver forbindelse er også bundet til enhedernes hybride nøgler: hver side signerer en værdi, der er unik for forbindelsen, og intet leveres, før signaturen er verificeret. Så en stjålet certifikatnøgle alene er ikke nok.</li>
+<li><strong>Peer-to-peer-forbindelser.</strong> Enheder taler kun med hinanden med en hybrid nøgleudveksling af X25519 og ML-KEM-1024, i ren Rust uden ny native afhængighed. Der er ingen fallback til en klassisk udveksling. Hver forbindelse er også bundet til enhedernes hybride nøgler: hver side signerer en værdi, der er unik for forbindelsen, og intet leveres, før signaturen er verificeret. Så en stjålet certifikatnøgle alene er ikke nok.</li>
 <li><strong>Større parametre.</strong> Format 4 bruger ML-KEM-1024 og ML-DSA-87 i stedet for ML-KEM-768 og ML-DSA-65. Det følger rådet om at vælge det højeste sikkerhedsniveau.</li>
 <li><strong>Algoritmemærker.</strong> Hver signatur og hver forseglet nøgle navngiver sin algoritme, og signaturen dækker navnet. I dag accepterer en læser præcis ét sæt: Ed25519 med ML-DSA-87 og X25519 med ML-KEM-1024. Alt andet afvises, også rent klassiske algoritmer og sættet fra format 3.</li>
 <li><strong>Nøglerotation.</strong> En enhed kan skifte sine nøgler og beholde sin identitet. I en boks med andre enheder tæller rotationen først, når en anden enhed har bekræftet den. Kun rotation til nye nøgler med de samme algoritmer er testet. Vi påstår ikke, at et fremtidigt skifte af algoritme vil virke uden at sætte enhederne op igen.</li>
 <li><strong>Parring.</strong> Parring beholder den kodebaserede udveksling (SPAKE2) og tilføjer en engangsudveksling af X25519 og ML-KEM-1024. Den tilsluttende enhed viser seks ord. Du skal skrive dem på den tilbydende enhed, før den sender noget.</li>
 <li><strong>Rendezvous.</strong> En plads ejes af en hybrid nøgle, Ed25519 med ML-DSA-87. Skrivning og sletning kræver begge signaturer. Ældre klienter og servere virker ikke med den.</li>
-<li><strong>Opdagelsesbeacons.</strong> De bærer en symmetrisk MAC (nøglet BLAKE3) under en nøgle udledt af boksnøglen i stedet for en Ed25519-signatur.</li>
+<li><strong>Opdagelsesbeacons.</strong> De bærer en symmetrisk MAC (BLAKE3 med nøgle) under en nøgle udledt af boksnøglen i stedet for en Ed25519-signatur.</li>
 <li><strong>Adgangssætninger.</strong> Nye nøglefiler på skrivebordsmaskiner og servere bruger Argon2id med 256 MiB hukommelse og tre gennemløb. Telefoner bruger 64 MiB, som også er den laveste værdi, Varsto accepterer.</li>
 <li><strong>Afhængigheder.</strong> <code>ed25519-dalek</code> er nu version 3 og <code>curve25519-dalek</code> version 5.1. Det løser advarslen <a href="https://rustsec.org/advisories/RUSTSEC-2026-0620.html">RUSTSEC-2026-0620</a>.</li>
 </ul>
 <h2 id="ærlige-begrænsninger">Ærlige begrænsninger</h2>
 <ul>
-<li>Hvis Valsorda har ret, tilfører den klassiske halvdel af hver hybrid kun lidt. Beskyttelsen hviler så på den post-kvante halvdel: ML-KEM-1024, ML-DSA-87 og, for opdateringer, SLH-DSA.</li>
-<li>De post-kvantebiblioteker, vi bruger, er ikke uafhængigt reviderede: RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 og <code>slh-dsa</code> 0.2.0-rc.5. To af vores kryptografiske afhængigheder er førudgivelsesversioner: <code>slh-dsa</code> 0.2.0-rc.5 og <code>spake2</code> 0.5.0-pre.0, som parring bruger.</li>
-<li>Varsto selv er alpha-software. Der findes ingen ekstern revision af Varsto.</li>
+<li>Hvis Valsorda har ret, tilfører den klassiske halvdel af hver hybrid kun lidt. Beskyttelsen hviler så på post-kvante-halvdelen: ML-KEM-1024, ML-DSA-87 og, for opdateringer, SLH-DSA.</li>
+<li>De post-kvantebiblioteker, vi bruger, er ikke uafhængigt auditeret: RustCrypto <code>ml-kem</code> 0.3.2, <code>ml-dsa</code> 0.1.1 og <code>slh-dsa</code> 0.2.0-rc.5. To af vores kryptografiske afhængigheder er førudgivelsesversioner: <code>slh-dsa</code> 0.2.0-rc.5 og <code>spake2</code> 0.5.0-pre.0, som parring bruger.</li>
+<li>Varsto selv er alpha-software. Der findes ingen ekstern audit af Varsto.</li>
 <li>Symmetrisk kryptografi er uændret: XChaCha20-Poly1305, BLAKE3 og Argon2id.</li>
 <li>Nøglerotation er ikke gendannelse efter en stjålet nøgle. En tyv, der har den nuværende nøgle, kan rotere først. Midlet er at fjerne enheden. En boks med kun én enhed har ingen anden enhed til at bekræfte en rotation, så bekræftelse beskytter den ikke.</li>
 <li>Peer-to-peer-nøgleudvekslingen bruger et privat TLS-kodepunkt. Det er ikke en standardgruppe, og kun Varsto-enheder taler den.</li>
-<li>Til HTTPS-forbindelser til lagringsudbydere og til rendezvous-tjenesten tilbyder Varsto først standardens hybridgruppe X25519MLKEM768. Hvis serveren ikke understøtter den, falder forbindelsen tilbage til en klassisk nøgleudveksling. Filindhold krypteres, før det forlader din enhed, men selve forbindelsen er kun så stærk, som serveren tillader.</li>
+<li>Til HTTPS-forbindelser til lagringsudbydere og til rendezvous-tjenesten tilbyder Varsto først standardhybridgruppen X25519MLKEM768. Hvis serveren ikke understøtter den, falder forbindelsen tilbage til en klassisk nøgleudveksling. Filindhold krypteres, før det forlader din enhed, men selve forbindelsen er kun så stærk, som serveren tillader.</li>
 <li>Ingen kan sige, hvad matematikken finder om ti år. Denne ændring mindsker, hvor meget vi afhænger af en enkelt antagelse. Den er ikke en garanti.</li>
 </ul>
 <h2 id="hvad-du-kan-gøre">Hvad du kan gøre</h2>
 <ol type="1">
-<li>Installer den daglige build 20261208 eller en senere fra <a href="../daily/index.html">siden med daglige builds</a>, eller vent på den næste udgivne version. Daglige builds er udviklingsbuilds og er ikke til data, du ikke har råd til at miste.</li>
+<li>Installer den daglige build 20261208 eller en senere fra <a href="../daily/index.html">siden med daglige builds</a>, eller vent på den næste udgivelse med tag. Daglige builds er udviklingsbuilds og er ikke til data, du ikke har råd til at miste.</li>
 <li>Opret din boks igen. Bokse i et tidligere format kan ikke læses og migreres ikke.</li>
-<li>Fortæl os, hvis du finder et problem. Almindelige fejl hører hjemme på <a href="https://github.com/janttsu/varsto/issues">siden med issues</a>. Ved et sikkerhedsproblem skal du følge <a href="../docs/security-policy.html">sikkerhedspolitikken</a> og ikke åbne et offentligt issue.</li>
+<li>Fortæl os, hvis du finder et problem. Almindelige fejl hører hjemme på <a href="https://github.com/janttsu/varsto/issues">siden med issues</a>. Ved et sikkerhedsproblem skal du følge <a href="../../docs/security-policy.html">sikkerhedspolitikken</a> og ikke åbne et offentligt issue.</li>
 </ol>
 <p>Vi vil fortsat følge advarslen, gennemgangen af artiklerne og det, NIST anbefaler, og vi skriver igen, hvis rådet ændrer sig.</p>
 

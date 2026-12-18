@@ -26,7 +26,7 @@ AGPL tillader et projekt at tilføje nogle få slags egne vilkår (afsnit 7). Va
 
 - **En kreditlinje.** En ændret version beholder linjen «Based on Varsto, https://github.com/janttsu/varsto» blandt sine juridiske meddelelser, for eksempel i `--version` eller på en Om-side. Én linje tekst, intet logo.
 - **Markeret som ændret.** En ændret version skal være markeret som forskellig fra originalen, så ingen forveksler den med Varsto.
-- **App Store.** Apples App Store-vilkår er svære at forene med GPL-familien. Efter et eksempel, Signal gav i 2016, giver Varsto en udtrykkelig tilladelse til at udgive det gennem App Store, så længe alt andet i AGPL overholdes, kildekoden inklusive. Det lader iOS-appen udkomme der, og forks også.
+- **App Store.** Apples App Store-vilkår er svære at forene med GPL-familien. Efter Signals eksempel fra 2016 giver Varsto en udtrykkelig tilladelse til at udgive det gennem App Store, så længe alt andet i AGPL overholdes, kildekoden inklusive. Dermed kan iOS-appen udkomme der, og det kan forks også.
 - **Ingen varemærkerettigheder.** Licensen dækker koden, ikke navnet eller logoet. [Varemærkepolitikken](../../docs/trademark.html) siger, hvordan navnet må bruges.
 
 Disse vilkår kan stadig blive justeret.
@@ -37,4 +37,4 @@ Bidrag er velkomne, under AGPL og de yderligere vilkår. Med en pull request acc
 
 ## Send det tilbage
 
-Licensen kræver, at kildekoden er tilgængelig. Den kan ikke kræve, at du sender dine forbedringer tilbage, så dette er i stedet en anmodning: hvis du retter noget eller gør Varsto bedre, så åbn en pull request eller en issue på [GitHub](https://github.com/janttsu/varsto). Alle, der bruger Varsto, får gavn af det, også du, næste gang du opdaterer.
+Licensen kræver, at kildekoden er tilgængelig. Den kan ikke kræve, at du sender dine forbedringer tilbage, så dette er i stedet en anmodning: hvis du retter noget eller gør Varsto bedre, så åbn en pull request eller et issue på [GitHub](https://github.com/janttsu/varsto). Alle, der bruger Varsto, får gavn af det, også du, næste gang du opdaterer.

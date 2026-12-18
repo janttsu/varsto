@@ -61,18 +61,18 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha.13: sikkerhedskopier, som intet kan ændre</h1><p class="note"><time datetime="2026-10-13">2026-10-13</time></p>
-<p>Synkronisering holder alle kopier ens, og det er præcis det, du ikke vil have, når en fil slettes ved en fejl eller krypteres af ransomware: skaden når hver enhed. Alpha.13 tilføjer sikkerhedskopier, som virker den modsatte vej.</p>
+<p>Synkronisering holder alle kopier ens, og det er præcis det, du ikke vil have, når en fil slettes ved en fejl eller krypteres af ransomware: skaden når hver enhed. Alpha.13 tilføjer sikkerhedskopier, som virker omvendt.</p>
 <h2 id="sådan-virker-det">Sådan virker det</h2>
-<p>Du vælger en mappe på én enhed og giver sikkerhedskopien et navn. Varsto tager et øjebliksbillede af den: fillisten og hver blok, krypteret som alt andet, det gemmer. Øjebliksbilleder går kun til eksterne lagringspladser (S3-buckets, rclone-fjernlagre, NAS-delinger, mapper og kold lagring), aldrig til overførselsdiske og aldrig til dine andre enheder. Dine andre enheder ser, at sikkerhedskopien findes, og hvilke øjebliksbilleder den har, men de henter ikke dens indhold.</p>
+<p>Du vælger en mappe på én enhed og giver sikkerhedskopien et navn. Varsto tager et øjebliksbillede af den: fillisten og hver blok, krypteret som alt andet, det gemmer. Øjebliksbilleder går kun til eksterne lagringspladser (S3-buckets, rclone-remotes, NAS-delinger, mapper og kold lagring), aldrig til transferrer-diske og aldrig til dine andre enheder. Dine andre enheder ser, at sikkerhedskopien findes, og hvilke øjebliksbilleder den har, men de henter ikke dens indhold.</p>
 <pre><code>varsto backup add accounting ~/Accounting --retention-days 90
 varsto backup list
 varsto backup snapshots accounting
 varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
-<p>Øjebliksbilleder tages som standard dagligt, ugentligt eller kun når du beder om det (<code>varsto backup take</code>). Blokke, der ikke har ændret sig, gemmes én gang, uanset hvor mange øjebliksbilleder der bruger dem.</p>
+<p>Øjebliksbilleder tages dagligt (standard), ugentligt eller kun, når du beder om det (<code>varsto backup take</code>). Blokke, der ikke har ændret sig, gemmes én gang, uanset hvor mange øjebliksbilleder der bruger dem.</p>
 <h2 id="skrivebeskyttet-og-opbevaret-i-en-fastsat-tid">Skrivebeskyttet og opbevaret i en fastsat tid</h2>
 <p>Et øjebliksbillede redigeres aldrig, efter det er taget. Dets udløbsdato forsegles i det, når det skrives, så en senere ændring af opbevaringstiden kun påvirker nye øjebliksbilleder. Når et øjebliksbillede er udløbet, sletter den enhed, der lavede sikkerhedskopien, det fra lagringspladserne. Kun blokke, som intet tilbageværende øjebliksbillede har brug for, slettes, og en dags henstand tager højde for ure, der går lidt forkert. Hvis den enhed er væk, gør en anden af boksens enheder det lidt senere. Hvis du stopper en sikkerhedskopi, tages der ingen nye øjebliksbilleder, men intet slettes for tidligt.</p>
 <h2 id="gendannelse">Gendannelse</h2>
-<p>En gendannelse går altid til en mappe, du angiver, og den mappe skal være tom, medmindre du tillader overskrivning. Du kan vælge det nyeste øjebliksbillede, et nummereret eller det nyeste på eller før en dato og gendanne alt eller kun nogle stier. Appen har en side Sikkerhedskopier, der gør det samme.</p>
+<p>En gendannelse går altid til en mappe, du angiver, og den mappe skal være tom, medmindre du tillader overskrivning. Du kan vælge det nyeste øjebliksbillede, et nummereret eller det nyeste på eller før en dato og gendanne alt eller kun nogle stier. Appen har siden Sikkerhedskopier, der kan det samme.</p>
 <h2 id="detaljer-og-begrænsninger">Detaljer og begrænsninger</h2>
 <p>Formatet står i afsnit 31 i <a href="../../docs/alpha-0-format.html">specifikationen</a>. I denne første version følger udløb hver enheds eget ur, lagringsregler dækker endnu ikke sikkerhedskopier, og visningen af datasteder viser dem ikke.</p>
 <p>Ældre versioner forstår ikke sikkerhedskopier: opdater hver enhed i en boks til alpha.13, før du tilføjer en.</p>

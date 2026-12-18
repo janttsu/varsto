@@ -53,7 +53,7 @@ func tr(_ en: String, _ arg: String = "") -> String {
         ],
         "service did not start": [
             "fi": "palvelu ei käynnistynyt", "sv": "tjänsten startade inte",
-            "da": "tjenesten er ikke startet", "de": "Dienst ist nicht gestartet", "es": "el servicio no se inició", "ru": "служба не запустилась",
+            "da": "tjenesten startede ikke", "de": "Dienst ist nicht gestartet", "es": "el servicio no se inició", "ru": "служба не запустилась",
         ],
     ]
     let t = texts[en]?[lang] ?? en

@@ -7,14 +7,14 @@ Siden alpha-0 har alpha-versionerne tilføjet det meste af det, planen kalder ke
 
 ## Kildekoden er offentlig
 
-Repositoriet ligger på [github.com/janttsu/varsto](https://github.com/janttsu/varsto) under [PolyForm Shield License 1.0.0](../../docs/licence.html): kildekode, der kan læses, ikke open source. Læs den, byg den, og meld i issue tracker, hvad der går i stykker. Historikken blev omskrevet før offentliggørelsen, så den ikke indeholder personlige stier eller adresser; hvis du har klonet en tidligere privat kopi, så klon igen.
+Repositoriet ligger på [github.com/janttsu/varsto](https://github.com/janttsu/varsto) under [PolyForm Shield License 1.0.0](../../docs/licence.html): kildekode, der kan læses, ikke open source. Læs den, byg den, og meld i issue-trackeren, hvad der går i stykker. Historikken blev omskrevet før offentliggørelsen, så den ikke indeholder personlige stier eller adresser; hvis du har klonet en tidligere privat kopi, så klon igen.
 
 ## Hver platform bygges af en maskine, der ikke fandtes en time tidligere
 
 - **macOS og iOS** bygges på GitHub Actions på Apple Silicon-runnere: testsuiten, den native Varsto.app med eget vindue, menulinjeikon og medfølgende kommandolinje samt iOS-skallen til Simulator, som startes der og fotograferes. En udgivelse med tag får automatisk macOS-zippen vedhæftet.
 - **Linux, Windows og Android** bygges og testes på kortlivede skymaskiner, som et script opretter, bruger én gang og sletter: den fulde testsuite på en rigtig Ubuntu, Windows-zippen installeret og afprøvet på en rigtig Windows Server, Android-APK'en bygget med SDK og NDK og derefter kørt i en emulator.
 
-Ingen build afhænger længere af en udviklers bærbare, og det betyder også, at hver pakke på downloadsiden kommer fra en dokumenteret, gentagelig vej.
+Ingen build afhænger længere af en udviklers bærbare, og det betyder også, at hver pakke på downloadsiden kommer fra en dokumenteret, reproducerbar proces.
 
 ## Først en filvisning
 

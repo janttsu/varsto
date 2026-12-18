@@ -63,10 +63,10 @@
 <article class="prose"><h1>Alpha-0: det første lodrette snit</h1><p class="note"><time datetime="2026-10-08">2026-10-08</time></p>
 <p>Alpha-0 er det første, du kan køre. Den er bevidst smal: én lagringsbackend (en mappe), et kommandolinjeværktøj med en lille lokal skrivebordsflade og det mindste sæt mekanismer, der gør kerneidéen virkelig.</p>
 <h2 id="hvad-kerneidéen-er">Hvad kerneidéen er</h2>
-<p>De fleste krypterede synkroniseringsprodukter kører en server, der i det mindste kan se, hvem der forbinder hvornår, og som som regel også sælger lagerpladsen. Varsto har ingen server. Dine enheder skriver krypterede objekter til lagringspladser, du selv ejer, og de skriver en signeret, krypteret optegnelse over, hvad de har gjort, ved siden af dataene. En anden enhed, der når den samme lagringsplads, læser optegnelsen, kontrollerer signaturerne og ved, hvad der findes, hvor det ligger, og hvilke kopier der er kontrolleret. To enheder, der aldrig er online på samme tid, ender alligevel med de samme filer.</p>
+<p>De fleste krypterede synkroniseringsprodukter kører en server, der i det mindste kan se, hvem der forbinder hvornår, og som som regel også sælger lagringspladsen. Varsto har ingen server. Dine enheder skriver krypterede objekter til lagringspladser, du selv ejer, og de skriver en signeret, krypteret optegnelse over, hvad de har gjort, ved siden af dataene. En anden enhed, der når den samme lagringsplads, læser optegnelsen, kontrollerer signaturerne og ved, hvad der findes, hvor det ligger, og hvilke kopier der er kontrolleret. To enheder, der aldrig er online på samme tid, ender alligevel med de samme filer.</p>
 <h2 id="hvad-alpha-0-gør">Hvad alpha-0 gør</h2>
 <ul>
-<li>opdeler filer i indholdsbestemte bidder og krypterer hver enkelt med en nøgle afledt af bidderns egen nøglede hash, så det samme indhold bliver det samme objekt på hver enhed og dedupliceres uden koordinering;</li>
+<li>opdeler filer i indholdsbestemte bidder og krypterer hver enkelt med en nøgle afledt af bidens egen hash med nøgle, så det samme indhold bliver det samme objekt på hver enhed og dedupliceres uden koordinering;</li>
 <li>skriver bidder, mappemanifester og hovedbogs-batches til en lagringsplads i en lokal mappe med put-if-absent-semantik, én skriver pr. sti, ingen låse;</li>
 <li>fletter manifester med versionsvektorer; samtidige redigeringer beholder begge versioner som en konfliktkopi, en sletning vinder aldrig over en samtidig redigering, og slettede filer havner i en lokal papirkurv;</li>
 <li>opdager en enhed, der er gendannet fra en gammel sikkerhedskopi, og nægter at lade den signere mere;</li>
@@ -76,7 +76,7 @@
 <h2 id="hvad-den-ikke-gør">Hvad den ikke gør</h2>
 <p>Ingen deling med andre personer, ingen peer-to-peer-overførsel, endnu ingen S3 eller rclone, ingen sikkerhedsnøgler, ingen mobilapps, og designets post-kvante-hybrid er endnu ikke i koden (hvert objekt bærer en algoritmeidentifikator, så den kan tilføjes uden at omskrive data). Intet er blevet auditeret. Brug kun testdata.</p>
 <h2 id="sådan-prøver-du-den">Sådan prøver du den</h2>
-<p>Hent Linux-programmet, macOS-appen eller Windows-zippen fra <a href="../downloads/">downloadsiden</a>, kontrollér kontrolsummen og følg lynstarten. To mapper på én maskine er nok til at se hovedbogen og synkroniseringen virke; to maskiner med en fælles USB-disk eller et monteret netværksdrev viser det rigtige.</p>
+<p>Hent Linux-binærfilen, macOS-appen eller Windows-zippen fra <a href="../downloads/">downloadsiden</a>, kontrollér kontrolsummen, og følg lynstarten. To mapper på én maskine er nok til at se hovedbogen og synkroniseringen virke; to maskiner med en fælles USB-disk eller et monteret netværksdrev viser den ægte vare.</p>
 
 </article>
   </div>

@@ -66,38 +66,38 @@
     <h2>Hvor Varsto adskiller sig</h2>
     <ul>
       <li>Den samme idé om at registrere placeringer, men kryptering af filnavne og indhold er altid slået til, på enhver lagringsplads.</li>
-      <li>Løbende synkronisering i baggrunden, en brugerflade til computer og telefon, deling med andre og lagringsregler, der slår alarm, før en regel brydes.</li>
+      <li>Løbende synkronisering i baggrunden, en grænseflade til computer og telefon, deling med andre og lagringsregler, der slår alarm, før en regel brydes.</li>
       <li>Sikkerhedskopier som skrivebeskyttede øjebliksbilleder med en opbevaringsperiode på dine lagringspladser.</li>
       <li>En importvej fra git-annex-repositorier, disk for disk, er nybygget i 0.0.1-alpha.14. git-annex er det mere modne værktøj og fri software; se nedenfor.</li>
     </ul>
 
     <h2>Sådan virker git-annex</h2>
-    <p>Hvert repositorium kan ligge på en vilkårlig maskine eller disk, og «special remotes» når S3 og kompatible lagre, rclone, rsync, almindelige eller flytbare mapper, WebDAV og mere. En git-gren registrerer, hvilket repositorium der har hver fil («git annex whereis»), og numcopies nægter at droppe indhold, medmindre der findes nok verificerede kopier andre steder. Kryptering er valgfri for hver special remote og bruger GnuPG; filnavne i selve git-repositoriet forbliver synlige, medmindre gcrypt bruges. Det er hovedsageligt et kommandolinjeværktøj; der findes en enklere assistent, Android fungerer gennem Termux, og der er ingen iOS-app.</p>
+    <p>Hvert repositorium kan ligge på en vilkårlig maskine eller disk, og »special remotes« når S3 og kompatible lagre, rclone, rsync, almindelige eller flytbare mapper, WebDAV og mere. En git-gren registrerer, hvilket repositorium der har hver fil (»git annex whereis«), og numcopies nægter at droppe indhold, medmindre der findes nok verificerede kopier andre steder. Kryptering er valgfri for hver special remote og bruger GnuPG; filnavne i selve git-repositoriet forbliver synlige, medmindre gcrypt bruges. Det er hovedsageligt et kommandolinjeværktøj; der findes en enklere assistent, Android fungerer gennem Termux, og der er ingen iOS-app.</p>
 
     <h2>Side om side</h2>
     <table class="compare-table">
       <thead><tr><th scope="col"></th><th scope="col">git-annex</th><th scope="col">Varsto</th></tr></thead>
       <tbody>
-      <tr><th scope="row">Hvor dine filer ligger</th><td>Hvor som helst, du vælger: egne diske, NAS, S3, andre clouds gennem rclone.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og puljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Hvor dine filer ligger</th><td>Hvor du selv vælger: egne diske, NAS, S3, andre skyer gennem rclone.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og puljer af flytbare diske.</td></tr>
       <tr><th scope="row">Konto eller central server</th><td>Ingen.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden gennem dine lagringspladser og på det lokale netværk.</td></tr>
-      <tr><th scope="row">Kryptering</th><td>Valgfri for hver special remote (GnuPG); navne i repositoriet er synlige, medmindre gcrypt bruges.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519- og ML-DSA-87-signaturer). Endnu ikke uafhængigt revideret.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>Valgfri for hver special remote (GnuPG); navne i repositoriet er synlige, medmindre gcrypt bruges.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519- og ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
       <tr><th scope="row">Enheder online samtidig</th><td>Ikke nødvendigt; synkronisering er eksplicit eller planlagt frem for løbende som standard.</td><td>Ikke nødvendigt: enhederne synkroniserer gennem dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
-      <tr><th scope="row">Ved, hvor hver kopi er</th><td>Ja: registrering af placeringer og numcopies, som er inspirationen til Varstos hovedbog og lagringsregler.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der rummer hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
-      <tr><th scope="row">Flytbare og offline diske</th><td>Ja: førsteklasses, en disks indhold forbliver kendt, mens den er taget ud.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om netop den disk.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Ja: registrering af placeringer og numcopies, som er inspirationen til Varstos hovedbog og lagringsregler.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der rummer hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td>Ja: førsteklasses, en disks indhold forbliver kendt, mens den er taget ud.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om netop den disk.</td></tr>
       <tr><th scope="row">Sikkerhedskopier</th><td>Beholder det antal kopier, du beder om (numcopies), på remotes, og gamle versioner bliver i git-historikken, til de droppes; ingen planlagte øjebliksbilleder eller opbevaringsperiode.</td><td>Ja: vælg en mappe på en vilkårlig enhed, og Varsto gemmer krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (90 som standard), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
       <tr><th scope="row">Flytning fra git-annex</th><td>Ikke relevant.</td><td>Nybygget i 0.0.1-alpha.14: <code>varsto import git-annex</code> henter et repositorium ind i én mappe disk for disk, læser hver klon kun med git (git-annex køres aldrig, og intet på diskene ændres), kontrollerer hver fil mod dens nøgles hash og angiver, hvilken disk der skal sættes i næste gang, ud fra placeringslogfilerne.</td></tr>
             <tr><th scope="row">Licens</th><td>Fri software (AGPL-3+).</td><td>Open source (AGPL-3.0-only)</td></tr>
       <tr><th scope="row">Pris</th><td>Gratis.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
-      <tr><th scope="row">Modenhed</th><td>Modent, aktivt udgivet i mere end ti år.</td><td>Alfa: ikke til produktionsdata, formater kan stadig ændre sig.</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Modent, aktivt udgivet i mere end ti år.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
       </tbody>
     </table>
 
     <h2>Hvad der passer til dig</h2>
     <div class="grid two">
-      <div class="card"><h3>git-annex</h3><p>Vælg git-annex, når du er fortrolig med git og kommandolinjen, vil have maksimal kontrol og gennemsigtighed og sætter pris på et modent værktøj i fri software frem for en færdig app.</p></div>
-      <div class="card"><h3>Varsto</h3><p>Varsto sigter mod at give de samme garantier (hver kopi er regnskabsført, regler for, hvor mange kopier der skal findes, flytbare diske, der kommer og går) til folk, der ikke bruger git: løbende synkronisering i baggrunden, en brugerflade til computer og telefon, kryptering, der altid dækker navne og indhold, peer-to-peer-overførsel og deling med andre.</p></div>
+      <div class="card"><h3>git-annex</h3><p>Vælg git-annex, når du er fortrolig med git og kommandolinjen, vil have maksimal kontrol og gennemsigtighed og sætter pris på et modent stykke fri software frem for en færdig app.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Varsto sigter mod at give de samme garantier (der er styr på hver kopi, regler for, hvor mange kopier der skal findes, flytbare diske, der kommer og går) til folk, der ikke bruger git: løbende synkronisering i baggrunden, en grænseflade til computer og telefon, kryptering, der altid dækker navne og indhold, peer-to-peer-overførsel og deling med andre.</p></div>
     </div>
-    <p class="note">Varsto er alfasoftware: stol ikke på det med data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt revideret. De andre produkter her er modne. Fakta om dem er kontrolleret ud fra deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret ud fra deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
 
     <h2>Kilder</h2>
     <ul>

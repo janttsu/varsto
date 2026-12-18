@@ -154,7 +154,7 @@ let translationsDaDeEsRu: [String: [String: String]] = [
     "Could not download": ["da": "Kunne ikke hente", "de": "Herunterladen fehlgeschlagen", "es": "No se pudo descargar", "ru": "Не удалось скачать"],
     "Could not free up space": ["da": "Kunne ikke frigøre plads", "de": "Speicherplatz konnte nicht freigegeben werden", "es": "No se pudo liberar espacio", "ru": "Не удалось освободить место"],
     "The Varsto service did not answer. Open Varsto and try again.": [
-        "da": "Varsto-tjenesten svarede ikke. Åbn Varsto og prøv igen.", "de": "Der Varsto-Dienst hat nicht geantwortet. Öffne Varsto und versuche es erneut.",
+        "da": "Varsto-tjenesten svarede ikke. Åbn Varsto, og prøv igen.", "de": "Der Varsto-Dienst hat nicht geantwortet. Öffne Varsto und versuche es erneut.",
         "es": "El servicio de Varsto no respondió. Abre Varsto e inténtalo de nuevo.",
         "ru": "Служба Varsto не ответила. Откройте Varsto и попробуйте снова.",
     ],
@@ -175,7 +175,7 @@ let translationsDaDeEsRu: [String: [String: String]] = [
     "unknown": ["da": "ukendt", "de": "unbekannt", "es": "desconocido", "ru": "неизвестно"],
     "Unlock Varsto": ["da": "Lås Varsto op", "de": "Varsto entsperren", "es": "Desbloquear Varsto", "ru": "Разблокировать Varsto"],
     "Enter the passphrase of this device. It can be kept in your login keychain so the background service unlocks itself after login.": [
-        "da": "Indtast adgangssætningen for denne enhed. Den kan gemmes i din nøglering, så baggrundstjenesten låser sig selv op efter login.", "de": "Gib die Passphrase dieses Geräts ein. Sie kann im Anmelde-Schlüsselbund bleiben, damit der Hintergrunddienst sich nach der Anmeldung selbst entsperrt.",
+        "da": "Indtast adgangssætningen for denne enhed. Den kan gemmes i din loginnøglering, så baggrundstjenesten låser sig selv op efter login.", "de": "Gib die Passphrase dieses Geräts ein. Sie kann im Anmelde-Schlüsselbund bleiben, damit der Hintergrunddienst sich nach der Anmeldung selbst entsperrt.",
         "es": "Escribe la frase de contraseña de este dispositivo. Puede guardarse en el llavero de inicio de sesión para que el servicio en segundo plano se desbloquee solo al iniciar sesión.",
         "ru": "Введите парольную фразу этого устройства. Её можно хранить в связке ключей входа, чтобы фоновая служба снимала блокировку сама после входа.",
     ],
@@ -184,7 +184,7 @@ let translationsDaDeEsRu: [String: [String: String]] = [
     "Unlock failed": ["da": "Oplåsningen mislykkedes", "de": "Entsperren fehlgeschlagen", "es": "No se pudo desbloquear", "ru": "Не удалось разблокировать"],
     "Wrong passphrase?": ["da": "Forkert adgangssætning?", "de": "Falsche Passphrase?", "es": "¿Frase de contraseña incorrecta?", "ru": "Неверная парольная фраза?"],
     "Checking…": ["da": "Tjekker…", "de": "Wird geprüft…", "es": "Comprobando…", "ru": "Проверка…"],
-    "Update check failed": ["da": "Tjek efter opdateringer mislykkedes", "de": "Suche nach Aktualisierungen fehlgeschlagen", "es": "La búsqueda de actualizaciones falló", "ru": "Проверка обновлений не удалась"],
+    "Update check failed": ["da": "Søgningen efter opdateringer mislykkedes", "de": "Suche nach Aktualisierungen fehlgeschlagen", "es": "La búsqueda de actualizaciones falló", "ru": "Проверка обновлений не удалась"],
     "Could not check for updates": ["da": "Kunne ikke tjekke efter opdateringer", "de": "Nach Aktualisierungen konnte nicht gesucht werden", "es": "No se pudo buscar actualizaciones", "ru": "Не удалось проверить обновления"],
     "The background service did not answer. Is it running? Try again in a moment.": [
         "da": "Baggrundstjenesten svarede ikke. Kører den? Prøv igen om lidt.", "de": "Der Hintergrunddienst hat nicht geantwortet. Läuft er? Versuche es gleich noch einmal.",
@@ -203,7 +203,7 @@ let translationsDaDeEsRu: [String: [String: String]] = [
     "Update failed": ["da": "Opdateringen mislykkedes", "de": "Aktualisierung fehlgeschlagen", "es": "La actualización falló", "ru": "Обновление не удалось"],
     "no details": ["da": "ingen detaljer", "de": "keine Einzelheiten", "es": "sin detalles", "ru": "нет подробностей"],
     "You have {}. Download the new disk image and drag Varsto to Applications again; your vault and settings stay as they are.": [
-        "da": "Du har {}. Hent det nye diskbillede og træk Varsto til Programmer igen; din boks og dine indstillinger bevares.", "de": "Du hast {}. Lade das neue Disk-Image herunter und ziehe Varsto erneut in „Programme“; dein Tresor und deine Einstellungen bleiben erhalten.",
+        "da": "Du har {}. Hent det nye diskbillede, og træk Varsto til Programmer igen; din boks og dine indstillinger bevares.", "de": "Du hast {}. Lade das neue Disk-Image herunter und ziehe Varsto erneut in „Programme“; dein Tresor und deine Einstellungen bleiben erhalten.",
         "es": "Tienes {}. Descarga la nueva imagen de disco y arrastra Varsto a Aplicaciones otra vez; tu bóveda y tus ajustes se quedan como están.",
         "ru": "У вас {}. Скачайте новый образ диска и снова перетащите Varsto в Программы; хранилище и настройки останутся как есть.",
     ],
@@ -215,12 +215,12 @@ let translationsDaDeEsRu: [String: [String: String]] = [
     "Run this in Terminal instead:": ["da": "Kør i stedet dette i Terminal:", "de": "Führe das stattdessen im Terminal aus:", "es": "Ejecuta esto en Terminal en su lugar:", "ru": "Выполните это в Терминале:"],
     "Command-line tool installed": ["da": "Kommandolinjeværktøjet er installeret", "de": "Befehlszeilenwerkzeug installiert", "es": "Herramienta de línea de comandos instalada", "ru": "Инструмент командной строки установлен"],
     "Open Terminal and run: varsto --help\nIt uses the same vault as this app (~/Library/Application Support/Varsto).": [
-        "da": "Åbn Terminal og kør: varsto --help\nDet bruger den samme boks som denne app (~/Library/Application Support/Varsto).", "de": "Öffne das Terminal und führe aus: varsto --help\nEs nutzt denselben Tresor wie diese App (~/Library/Application Support/Varsto).",
+        "da": "Åbn Terminal, og kør: varsto --help\nDet bruger den samme boks som denne app (~/Library/Application Support/Varsto).", "de": "Öffne das Terminal und führe aus: varsto --help\nEs nutzt denselben Tresor wie diese App (~/Library/Application Support/Varsto).",
         "es": "Abre Terminal y ejecuta: varsto --help\nUsa la misma bóveda que esta app (~/Library/Application Support/Varsto).",
         "ru": "Откройте Терминал и выполните: varsto --help\nОн использует то же хранилище, что и это приложение (~/Library/Application Support/Varsto).",
     ],
-    "Could not change the login item": ["da": "Kunne ikke ændre login-emnet", "de": "Das Anmeldeobjekt konnte nicht geändert werden", "es": "No se pudo cambiar el ítem de inicio", "ru": "Не удалось изменить объект входа"],
-    "Start at login needs macOS 13 or newer": ["da": "„Start ved login“ kræver macOS 13 eller nyere", "de": "„Beim Anmelden starten“ erfordert macOS 13 oder neuer", "es": "Iniciar al iniciar sesión requiere macOS 13 o posterior", "ru": "Запуск при входе требует macOS 13 или новее"],
+    "Could not change the login item": ["da": "Kunne ikke ændre loginemnet", "de": "Das Anmeldeobjekt konnte nicht geändert werden", "es": "No se pudo cambiar el ítem de inicio", "ru": "Не удалось изменить объект входа"],
+    "Start at login needs macOS 13 or newer": ["da": "«Start ved login» kræver macOS 13 eller nyere", "de": "„Beim Anmelden starten“ erfordert macOS 13 oder neuer", "es": "Iniciar al iniciar sesión requiere macOS 13 o posterior", "ru": "Запуск при входе требует macOS 13 или новее"],
     "Add Varsto to Login Items in System Settings instead.": [
         "da": "Føj i stedet Varsto til Loginemner i Systemindstillinger.", "de": "Füge Varsto stattdessen bei den Anmeldeobjekten in den Systemeinstellungen hinzu.",
         "es": "Añade Varsto a los ítems de inicio en Ajustes del Sistema.",

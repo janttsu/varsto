@@ -509,7 +509,7 @@ GROUP_COPY = {
     "da": {
         "desktop": ("Computer", "Tjenesten, brugerfladen og kommandolinjen i én pakke."),
         "mobile": ("Telefon og tablet", "Android installeres som en APK. iOS er en usigneret ipa, som du signerer med dit eget Apple-id."),
-        "source": ("Kildekode", "Den mærkede udgivelse som et git-arkiv. Repositoriet er det samme træ."),
+        "source": ("Kildekode", "Den taggede udgivelse som et git-arkiv. Repositoriet er det samme træ."),
     },
     "fr": {
         "desktop": ("Ordinateur", "Le service, l’interface et la ligne de commande dans un même paquet."),
@@ -838,22 +838,22 @@ DAILY_I18N = {
     },
     "da": {
         "build": 'Seneste build <strong data-f="id"></strong>, <span data-f="date"></span>; versionsstreng <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
-        "noscript": 'Linkene i tabellen peger altid på det nyeste build. Build-id, størrelser og kontrolsummer udfyldes af et lille script; uden det kan du læse <a href="{pre}daily/latest.json">latest.json</a> og <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> direkte.',
-        "unavailable": "Oplysningerne om buildet kunne ikke hentes lige nu. Linkene i tabellen peger stadig på det nyeste build.",
+        "noscript": 'Linkene i tabellen peger altid på den nyeste build. Build-id, størrelser og kontrolsummer udfyldes af et lille script; uden det kan du læse <a href="{pre}daily/latest.json">latest.json</a> og <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> direkte.',
+        "unavailable": "Oplysningerne om builden kunne ikke hentes lige nu. Linkene i tabellen peger stadig på den nyeste build.",
         "cols": ("Platform", "Download", "Størrelse", "Bygget fra", "SHA-256"),
         "main": 'Hovedgrenen ved commit <a data-f="commit"></a>.',
         "ci": 'CI-kørsel: <a data-f="ci_run"></a>',
         "gaps": {
-            "unsigned": "Buildene har ingen udgivelsessignatur og ingen kodesignering fra Apple eller Microsoft. Listen med kontrolsummer er signeret med den separate daglige nøgle med to signaturer, Ed25519 og SLH-DSA (varsto update --daily kræver begge), hvilket viser, at et build kommer fra projektets CI, ikke at det er blevet testet.",
-            "os-warnings": "macOS, Windows og iOS advarer om usigneret software; på macOS åbner du med højreklik og Åbn, på Windows beder SmartScreen om bekræftelse.",
+            "unsigned": "Disse builds har ingen udgivelsessignatur og ingen kodesignering fra Apple eller Microsoft. Listen med kontrolsummer er signeret to gange med den separate daglige nøgle, Ed25519 og SLH-DSA (varsto update --daily kræver begge), hvilket viser, at en build kommer fra projektets CI, ikke at den er blevet testet.",
+            "os-warnings": "macOS, Windows og iOS advarer om usigneret software; regn med højreklik og Åbn på macOS og SmartScreen på Windows.",
             "windows-ci-only": "Windows-installationsprogrammet er kun røgtestet i CI (installation, opgradering, reparation, afvist nedgradering, afinstallation), ikke på en rigtig maskine.",
             "ios-untested": "iOS-ipa'en er ikke kørt på en rigtig enhed. Installer den med AltStore, SideStore eller Sideloadly.",
             "ui-strings": "Nogle tekster i appens brugerflade er endnu ikke oversat; de bliver logget.",
             "format3": "Disse builds skriver postformat 4 (lagringslayout 3: signaturer med ML-DSA-87 + Ed25519, nøgleudveksling med ML-KEM-1024 + X25519). En boks oprettet med 0.0.1-alpha.17 eller ældre afvises: opret en ny boks (varsto reset --yes, varsto init, tilføj mapperne igen; filerne på dine lagringspladser bliver ikke rørt); der findes ingen opgradering. En enhed, der tilsluttes, har ingen mappe, før en ejer godkender dens anmodning.",
-            "windows-ios-previous": "Windows og iOS kommer stadig fra det forrige build 20261016-316c579; de blev ikke bygget om denne gang.",
+            "windows-ios-previous": "Windows og iOS kommer stadig fra den forrige build 20261016-316c579; de blev ikke bygget igen i denne omgang.",
             "grace-default": "Henstandsperioden, før en lagringsplads, der er sakket bagud, opgives (pakke E), er som standard 30 dage.",
             "devices-unverified": "Kotlin-, Swift- og Windows-fuldskærmskoden samt parringsrettelsen er ikke verificeret på rigtige enheder.",
-            "first-daily-update": "Den første opdatering med --daily kræver en binær, der allerede har funktionen, så installer dette build manuelt én gang; derefter kan varsto update --daily overtage.",
+            "first-daily-update": "Den første opdatering med --daily kræver en binærfil, der allerede har funktionen, så installer denne build manuelt én gang; derefter kan varsto update --daily overtage.",
         },
     },
     "fr": {
