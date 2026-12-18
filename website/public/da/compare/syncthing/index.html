@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syncthing-alternativ: Varsto og Syncthing sammenlignet</title>
+<meta name="description" content="Leder du efter et Syncthing-alternativ med ende-til-ende-kryptering på din egen lagring (S3, NAS, diske, rclone)? Hvad Syncthing er til, hvordan det virker, og hvordan det kan sammenlignes med Varsto.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://varsto.net/da/compare/syncthing/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Varsto">
+<meta property="og:title" content="Syncthing-alternativ: Varsto og Syncthing sammenlignet">
+<meta property="og:description" content="Leder du efter et Syncthing-alternativ med ende-til-ende-kryptering på din egen lagring (S3, NAS, diske, rclone)? Hvad Syncthing er til, hvordan det virker, og hvordan det kan sammenlignes med Varsto.">
+<meta property="og:url" content="https://varsto.net/da/compare/syncthing/">
+<meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="da_DK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://varsto.net/compare/syncthing/">
+<link rel="alternate" hreflang="x-default" href="https://varsto.net/compare/syncthing/">
+<link rel="alternate" hreflang="fi" href="https://varsto.net/fi/compare/syncthing/">
+<link rel="alternate" hreflang="sv" href="https://varsto.net/sv/compare/syncthing/">
+<link rel="alternate" hreflang="da" href="https://varsto.net/da/compare/syncthing/">
+<link rel="alternate" hreflang="fr" href="https://varsto.net/fr/compare/syncthing/">
+<link rel="alternate" hreflang="de" href="https://varsto.net/de/compare/syncthing/">
+<link rel="alternate" hreflang="es" href="https://varsto.net/es/compare/syncthing/">
+<link rel="alternate" hreflang="ru" href="https://varsto.net/ru/compare/syncthing/">
+<link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../../da/blog/feed.xml">
+<link rel="stylesheet" href="../../../assets/css/site.css?v=7e6d2f9c28">
+<script src="../../../assets/js/theme.js?v=c66b8308e9"></script>
+</head>
+<body>
+<a class="skip" href="#main">Gå til indholdet</a>
+<div class="alpha" role="note" data-nosnippet>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="../../../da/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a>
+    <a class="ver" href="../../../da/blog/" title="0.0.1-alpha.18">alpha.18</a>
+    <nav class="main" aria-label="Hovedmenu">
+      <a href="../../../da/features/">Funktioner</a>
+      <a href="../../../da/how-it-works/">Sådan virker det</a>
+      <a href="../../../da/compare/" aria-current="page">Sammenligning</a>
+      <a href="../../../docs/">Dokumentation (en)</a>
+      <a href="../../../da/blog/">Blog</a>
+    </nav>
+    <div class="tools">
+      <details class="pop langs-menu"><summary class="iconbtn" aria-label="Sprog">DA</summary>
+        <nav class="pop-body langs" aria-label="Sprog"><a href="../../../compare/syncthing/" hreflang="en" lang="en">English</a><a href="../../../fi/compare/syncthing/" hreflang="fi" lang="fi">Suomi</a><a href="../../../sv/compare/syncthing/" hreflang="sv" lang="sv">Svenska</a><a href="../../../da/compare/syncthing/" hreflang="da" lang="da" aria-current="true">Dansk</a><a href="../../../fr/compare/syncthing/" hreflang="fr" lang="fr">Français</a><a href="../../../de/compare/syncthing/" hreflang="de" lang="de">Deutsch</a><a href="../../../es/compare/syncthing/" hreflang="es" lang="es">Español</a><a href="../../../ru/compare/syncthing/" hreflang="ru" lang="ru">Русский</a></nav></details>
+      <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
+      <a class="button small" href="../../../da/downloads/">Download</a>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../../da/">Projekt</a><a href="../../../da/features/">Funktioner</a><a href="../../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../../da/compare/" aria-current="page">Sammenligning</a><a href="../../../da/how-it-works/">Sådan virker det</a><a href="../../../da/screenshots/">Skærmbilleder</a><a href="../../../docs/">Dokumentation (en)</a><a href="../../../da/downloads/">Downloads</a><a href="../../../da/blog/">Blog</a><a href="../../../forum/">Forum (en)</a><a href="../../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+    <p class="back-link"><a href="../../compare/">Alle sammenligninger</a></p>
+    <h1>Varsto og Syncthing</h1>
+    <p class="lead">Syncthing holder mapper identiske på tværs af dine egne enheder, løbende og helt uden sky. Det er gratis, modent og populært blandt tekniske brugere og i hjemmelaboratorier: installer det på en bærbar, en stationær og en NAS, så følges mapperne ad.</p>
+
+    <h2>Hvor Varsto adskiller sig</h2>
+    <ul>
+      <li>To enheder behøver ikke være online samtidig: dine lagringspladser bærer ændringerne, så en bærbar, der synkroniserer om natten, og en telefon, der synkroniserer om morgenen, ender stadig i samme tilstand.</li>
+      <li>Filnavne og indhold er krypteret i hvile på hver eneste lagringsplads, ikke kun på særligt udpegede "ikke-betroede enheder": en bucket, en NAS, en disk eller en vens maskine rummer aldrig andet end chiffertekst.</li>
+      <li>Kopier bliver talt: en signeret hovedbog fortæller, hvor hver kopi findes, og hvornår en anden enhed verificerede den, og en lagringsregel som "én kopi uden for huset" advarer, før den brydes.</li>
+      <li>Diskpuljer af flytbare diske, der kommer og går, bliver fyldt, verificeret og talt med som kopier.</li>
+      <li>Sikkerhedskopier: skrivebeskyttede, krypterede øjebliksbilleder af en vilkårlig mappe på dine lagringspladser, gemt i det antal dage, du vælger.</li>
+    </ul>
+
+    <h2>Sådan virker Syncthing</h2>
+    <p>Enheder forbinder sig peer-to-peer over TLS og identificeres med certifikatbaserede enheds-id'er; der er ingen konto. Offentlige opdagelses- og relæservere drevet af projektet hjælper enhederne med at finde hinanden, og du kan drive dine egne. Data findes kun på de deltagende enheder: der er ingen S3- eller rclone-backend og ingen kopi hos en udbyder. Versionering (papirkurv, enkel, trinvis eller ekstern) gælder for ændringer modtaget fra andre enheder. Selektiv synkronisering sker med ignoreringsmønstre; der er ingen pladsholdere. På Android blev den officielle app nedlagt i 2024, og en fork fra fællesskabet fortsætter; på iOS findes kun en tredjepartsklient.</p>
+
+    <h2>Side om side</h2>
+    <table class="compare-table">
+      <thead><tr><th scope="col"></th><th scope="col">Syncthing</th><th scope="col">Varsto</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Hvor dine filer findes</th><td>Kun på de enheder, der kører Syncthing (en NAS eller en server tæller med, hvis den kører Syncthing).</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og diskpuljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Ingen; opdagelses- og relæservere drevet af projektet (kan selv hostes).</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden via dine lagringspladser og på det lokale netværk.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>TLS under overførsel; ingen egen kryptering i hvile. "Ikke-betroede (krypterede) enheder" findes, men er stadig markeret som beta.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
+      <tr><th scope="row">Enheder online samtidig</th><td>Ja: to enheder skal være online på samme tid for at udveksle ændringer, medmindre man har en enhed, der altid er tændt.</td><td>Ikke nødvendigt: enhederne synkroniserer via dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Ingen sporing af kopier eller antal kopier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td>Ingen arbejdsgang for flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om netop den disk.</td></tr>
+      <tr><th scope="row">Sikkerhedskopier</th><td>Ikke et værktøj til sikkerhedskopiering ifølge dets egen FAQ: ændringer og sletninger når alle enheder. Filversionering gemmer erstattede filer på de modtagende enheder.</td><td>Ja: vælg en mappe på en vilkårlig enhed, så gemmer Varsto krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (90 som standard), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
+            <tr><th scope="row">Licens</th><td>Open source (MPL-2.0).</td><td>Open source (AGPL-3.0-only)</td></tr>
+      <tr><th scope="row">Pris</th><td>Gratis.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Modent projekt, der har kørt længe (2.x).</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="measured">Målt mod Syncthing (november 2026)</h2>
+    <p>Varstos tal er fra den 10. november 2026. Syncthing blev målt igen den 11. november 2026. Begge værktøjer flyttede de samme data mellem de samme tre lejede maskiner (en skriver i Paris, læsere i Amsterdam og Warszawa, 2 vCPU hver), ét værktøj ad gangen. Syncthing 2.1.7 havde global opdagelse, lokal opdagelse og relæer slået fra, og enhederne adresserede hinanden direkte. Varsto var den daglige build 20261109-c1cf5c2; det er de samme Varsto-kørsler, som allerede er offentliggjort i sammenligningen med Resilio Sync, ikke en ny måling. Medianer af to kørsler. "Bytes" er det, skriveren sendte på sin netværksgrænseflade. Hver afsluttet kørsel blev kontrolleret med hash. Metoden er den samme som i <a href="../../../docs/resilio-vs-varsto.html">målingen mod Resilio Sync</a>.</p>
+    <table class="compare-table bench-vs">
+      <thead><tr><th>Scenarie</th><th>Varsto</th><th>Syncthing 2.1.7</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">10 000 små filer (313 MB)</th><td class="win">25 s · 292 MB</td><td>61 s · 282 MB</td></tr>
+        <tr><th scope="row">To filer på 1 GiB</th><td class="win">44 s · 2 178 MB</td><td class="win">40 s · 2 177 MB</td></tr>
+        <tr><th scope="row">537 MB logagtig tekst</th><td>17 s · 169 MB</td><td class="win">7 s · 547 MB</td></tr>
+        <tr><th scope="row">816 MB, halvdelen kopier</th><td>13 s · 419 MB</td><td class="win">8 s · 615 MB</td></tr>
+        <tr><th scope="row">To læsere på én gang (Amsterdam, Warszawa)</th><td>Amsterdam 70 s, Warszawa 118 s; skriveren sendte 3 685 MB</td><td class="win">Amsterdam 49 s, Warszawa 59 s; skriveren sendte 2 839 MB</td></tr>
+        <tr><th scope="row">11 MiB ændret i 1,13 GiB</th><td>12 s · 26 MB, én kørsel</td><td class="win">7 s · 12 MB</td></tr>
+        <tr><th scope="row">En mappe på 1,13 GiB omdøbt</th><td>10 s · 0 MB fildata</td><td>filerne stemte overens, omkring 0,1 MB, intet sluttidspunkt</td></tr>
+        <tr><th scope="row">100 Mbit/s, 40 ms, 1 % tab, afbrudt 0,3 s hvert 4. s (de små filer)</th><td class="win">432 s · 336 MB</td><td>489 s · 299 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Grøn markerer den hurtigste afslutning. Hvis den langsommere tid ligger inden for 10 % af den hurtigere, er begge kolonner grønne. Omdøbningen har intet sluttidspunkt, så ingen af kolonnerne er grønne.</p>
+    <ul>
+      <li><strong>Varsto var hurtigere</strong> med de 10 000 små filer, 25 s mod 61 s, med omtrent de samme bytes, og på den afbrudte forbindelse, 432 s mod 489 s.</li>
+      <li><strong>Syncthing var hurtigere</strong> med logtekst (7 s mod 17 s), med kopier (8 s mod 13 s), med to læsere (Warszawa 59 s mod 118 s) og med den lille ændring (7 s mod 12 s).</li>
+      <li><strong>Logtekst skiller sig ud på bytes.</strong> Syncthing sendte 547 MB og blev færdig på 7 s. Varsto sendte 169 MB og brugte 17 s, fordi en blok komprimeres, før den krypteres. Syncthing sender teksten, som den er gemt.</li>
+      <li><strong>Kopier:</strong> Syncthing blev færdig hurtigere og sendte 615 MB. Varsto sendte 419 MB, fordi blokke, der allerede ligger på læserens disk, genbruges.</li>
+      <li><strong>To læsere:</strong> Syncthings læsere kan sende til hinanden, og skriveren sendte 2 839 MB. Varstos skriver sendte 3 685 MB, og Warszawa brugte 118 s.</li>
+      <li><strong>Omdøbningen</strong> endte med de samme filer og omkring 0,1 MB over netværket i begge Syncthing-kørsler. Sluttidspunktet blev ikke registreret: en tom mappe, der blev efterladt, holdt kontrollen åben, til tidsgrænsen udløb. Varstos omdøbning samme dag tog 10 s, og læseren hentede ingen fildata.</li>
+    </ul>
+    <p class="note">Én dag, én udbyder, to kørsler pr. tilfælde og en alfa: det er fingerpeg, ikke en dom.</p>
+    <div class="pace-set" data-play="Afspil">
+      <div class="pace-top" role="tablist">
+      <button type="button" role="tab" data-tab="files" aria-selected="true">10 000 små filer</button>
+      <button type="button" role="tab" data-tab="pair" aria-selected="false">To filer på 1 GiB</button>
+      <button type="button" role="tab" data-tab="text" aria-selected="false">Logagtig tekst</button>
+      <button type="button" role="tab" data-tab="dup" aria-selected="false">Halvdelen kopier</button>
+      <button type="button" role="tab" data-tab="readers" aria-selected="false">To læsere på én gang</button>
+      <button type="button" role="tab" data-tab="edit" aria-selected="false">En lille ændring</button>
+      <button type="button" role="tab" data-tab="rename" aria-selected="false">En mappe omdøbt</button>
+      <button type="button" role="tab" data-tab="slow" aria-selected="false">En langsom forbindelse med tab</button>
+      </div>
+    <div class="pace-panel" role="tabpanel" data-panel="files">
+    <figure class="pace" data-play="Afspil" data-pace data-scene="files" data-resilio="61 s · 282 MB" data-varsto="25 s · 292 MB">
+      <h3>10 000 små filer</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Varsto var hurtigere, 25 s mod 61 s. Begge flyttede omkring 280–290 MB. Ti tusind små filer betyder stadig arbejde pr. fil. På denne strækning tog det arbejde omkring et minut for Syncthing og 25 s for Varsto.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="pair" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="pair" data-resilio="40 s · 2 177 MB" data-varsto="44 s · 2 178 MB">
+      <h3>To filer på 1 GiB</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Tiderne ligger inden for 10 % af hinanden (40 s og 44 s), så begge er markeret som lige gode. Begge værktøjer flyttede omkring 2,2 GB. Filerne er store, så forbindelsen er begrænsningen. De to tider lå tæt på hinanden.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="text" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="text" data-resilio="7 s · 547 MB" data-varsto="17 s · 169 MB">
+      <h3>Logagtig tekst</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Syncthing var hurtigere målt på tid, 7 s mod 17 s, og sendte 547 MB. Varsto sendte 169 MB, fordi det komprimerer hver blok, før den krypteres. Syncthing sender teksten, som den er gemt, og på denne forbindelse nåede de ekstra bytes alligevel frem hurtigere.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="dup" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="dup" data-resilio="8 s · 615 MB" data-varsto="13 s · 419 MB">
+      <h3>Halvdelen kopier</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Syncthing var hurtigere, 8 s mod 13 s, men sendte 615 MB mod Varstos 419 MB. Halvdelen af filerne er kopier. Varsto genbruger blokke, der allerede ligger på læserens disk. Syncthing sendte kopierne igen og blev alligevel færdig først.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="readers" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="readers" data-resilio="59 s · 2 839 MB" data-varsto="118 s · 3 685 MB">
+      <h3>To læsere på én gang</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Den langsomste læser blev færdig på 59 s med Syncthing og på 118 s med Varsto. Warszawa var den langsomme for begge. Syncthings læsere sender såvel som modtager, så de hjalp hinanden, og skriveren sendte 2 839 MB. Varstos skriver sendte 3 685 MB.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="edit" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="edit" data-resilio="7 s · 12 MB" data-varsto="12 s · 26 MB, én kørsel">
+      <h3>En lille ændring</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Syncthing blev færdig på 7 s og sendte 12 MB. Varstos ene tællende kørsel sendte 26 MB på 12 s. Begge flytter kun det, der er ændret. Varstos skriver synkroniserer også hver mappe, den har, og læseren hasher igen blokke, den allerede har.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="rename" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="rename" data-nofinish="1" data-resilio="— · 0,1 MB" data-varsto="10 s · 0 MB fildata">
+      <h3>En mappe omdøbt</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>— · 0,1 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Begge Syncthing-kørsler endte med de samme filer og omkring 0,1 MB over netværket. Sluttidspunktet blev ikke registreret: en tom mappe, der blev efterladt, holdt kontrollen åben, til tidsgrænsen udløb, så ingen af kolonnerne er markeret som hurtigere. Varstos omdøbning samme dag tog 10 s, og læseren hentede ingen fildata.</p>
+    </div>
+    <div class="pace-panel" role="tabpanel" data-panel="slow" hidden>
+    <figure class="pace" data-play="Afspil" data-pace data-scene="slow" data-resilio="489 s · 299 MB" data-varsto="432 s · 336 MB">
+      <h3>En langsom forbindelse med tab</h3>
+      <canvas width="720" height="376" aria-hidden="true"></canvas>
+      <div class="pace-readout" aria-hidden="true">
+        <p data-side="resilio"><span>Syncthing</span> <b>0 s · 0 MB</b></p>
+        <p data-side="varsto"><span>Varsto</span> <b>0 s · 0 MB</b></p>
+      </div>
+    </figure>
+      <p class="pace-why">Læserens forbindelse blev holdt på 100 Mbit/s med 40 ms forsinkelse og 1 % tilfældigt tabte pakker, og den blev med vilje afbrudt i 0,3 sekunder hvert 4. sekund. SSH blev ladt i fred. Begge værktøjer flyttede omkring 300 MB. Varsto var hurtigere, 432 s mod 489 s, hvilket er mere end 10 %. På billedet skrumper de terninger, der når hullet, mens forbindelsen er afbrudt, og forsvinder, og så starter de forfra.</p>
+    </div>
+    </div>
+    <h2>Hvad der passer til dig</h2>
+    <div class="grid two">
+      <div class="card"><h3>Syncthing</h3><p>Vælg Syncthing, når alle kopier skal blive på maskiner, du selv driver, mindst én af dem altid er tændt, og du vil have et modent open source-værktøj helt uden konti.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Vælg Varsto, når du også vil have en krypteret kopi i en bucket eller på flytbare diske, enheder, der sjældent er online samtidig, en oversigt over, hvor hver kopi er, eller en telefon, der læser filer uden at gemme dem i klartekst.</p></div>
+    </div>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem blev kontrolleret i deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser modtages gerne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+
+    <h2>Kilder</h2>
+    <ul>
+      <li><a href="https://syncthing.net/">Syncthings websted</a></li>
+      <li><a href="https://docs.syncthing.net/users/untrusted.html">Ikke-betroede enheder</a></li>
+      <li><a href="https://docs.syncthing.net/users/versioning.html">Filversionering</a></li>
+      <li><a href="https://docs.syncthing.net/users/faq.html">Syncthings FAQ</a></li>
+    </ul>
+
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div><a class="brand" href="../../../da/"><img src="../../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
+    <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../../da/">Projekt</a><a href="../../../da/features/">Funktioner</a><a href="../../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../../da/screenshots/">Skærmbilleder</a><a href="../../../da/downloads/">Downloads</a></nav></div>
+    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../../da/how-it-works/">Sådan virker det</a><a href="../../../da/compare/" aria-current="page">Sammenligning</a><a href="../../../docs/">Dokumentation (en)</a><a href="../../../da/blog/">Blog</a></nav></div>
+    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../../forum/">Forum (en)</a><a href="../../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+  </div>
+  <div class="wrap foot-lines">
+    <span>Varsto er et arbejdsnavn. Kildekode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.</span>
+    <span>Ingen cookies, ingen sporing. Webserveren gemmer en almindelig adgangslog i højst syv dage.</span>
+    <span><a href="../../../docs/security-policy.html">Sikkerhedspolitik</a> · <a href="../../../docs/licence.html">Licens</a> · <a href="../../../docs/trademark.html">Varemærke</a> (på engelsk)</span>
+  </div>
+</footer>
+<script src="../../../assets/js/field.js?v=c342154328" defer></script>
+<script src="../../../assets/js/motion.js?v=a547492b3b" defer></script>
+<script src="../../../assets/js/pace.js?v=3443691729" defer></script>
+</body>
+</html>

@@ -1,0 +1,385 @@
+---
+title: Benchmarks
+nav: How it works
+output: benchmarks/index.html
+description: Varsto målt mellem Paris, Amsterdam og Warszawa den 9. og 10. oktober 2026 og fra en hjemmeforbindelse bag NAT: peer-to-peer-downloads fra en anden enhed sammenlignet med de samme downloads fra en S3-bucket, med metode, rå tal, de rettelser kørslerne førte til og deres begrænsninger.
+---
+    <div class="tech">
+    <h1>Benchmarks: peer-to-peer på tværs af Europa</h1>
+    <p class="lead">Én enhed i Paris har filerne. Enheder i Amsterdam og Warszawa tilslutter sig boksen med en tom mappe og downloader det hele: én gang direkte fra enheden i Paris og fra hinanden (peer-to-peer), én gang fra en S3-bucket i Paris. Målt den 9. og 10. oktober 2026 på lejede cloud-maskiner.</p>
+    <p>Denne side fortæller, hvad der blev målt, hvordan, hvad der begrænsede det, og hvad der blev ændret i Varsto på den baggrund. Alle planlagte tilfælde har nu tal, fra to kørsler hver, medmindre en tabel siger andet. Tallene hører til en alfa: de beskriver koden, som den var de dage. Siden 0.0.1-alpha.11 skæres store filer i større blokke (i gennemsnit 1 MiB fra 32 MiB, 4 MiB fra 1 GiB), så blokantallene her gælder ikke længere for dem. Måleprogrammet ligger i repositoriet under <code>scripts/bench/</code>, og de sammenfattede resultater er udgivet som <a href="{{P}}data/benchmarks-2026-10.json">JSON</a>, så cloud-kørslernes tal kan kontrolleres og kørslerne gentages (afsnittet om hjemme-NAT og afsendelsestiderne pr. kørsel står kun i teksten).</p>
+
+    <nav class="toc" aria-label="På denne side">
+      <p class="toc-title">På denne side</p>
+      <ol>
+        <li><a href="#summary">Sammenfatning</a></li>
+        <li><a href="#home">Hjemmefra bag NAT</a></li>
+        <li><a href="#done">Hvad der blev målt</a></li>
+        <li><a href="#setup">Opsætning og referenceværdier</a></li>
+        <li><a href="#p2p-only">Hvad »kun peer-to-peer« betyder</a></li>
+        <li><a href="#large">Store filer</a></li>
+        <li><a href="#files">Mange små filer</a></li>
+        <li><a href="#text">Komprimerbar tekst</a></li>
+        <li><a href="#writer">Skriverens side</a></li>
+        <li><a href="#fixes">Rettet undervejs</a></li>
+        <li><a href="#quic">Prøvet og rullet tilbage: QUIC først</a></li>
+        <li><a href="#bottlenecks">Stadig langsomt, og hvorfor</a></li>
+        <li><a href="#when">Hvornår peer-to-peer vinder, og hvornår bucketen gør</a></li>
+        <li><a href="#resilio">Målt mod Resilio Sync</a></li>
+        <li><a href="#syncthing">Målt mod Syncthing</a></li>
+        <li><a href="#cost">Pris</a></li>
+        <li><a href="#limits">Denne benchmarks begrænsninger</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="summary">Sammenfatning</h2>
+    <ul>
+      <li><strong>Fra en hjemmeforbindelse bag NAT (100 Mbit/s):</strong> alle 14 overførsler mellem en hjemme-pc og servere i Amsterdam og Warszawa kom kun fra peers, gennem hjemmerouterens NAT, NAT til NAT og gennem et symmetrisk NAT via relæ. Store filer løb med 8,0 til 9,3 MB/s, 1,3 til 1,8 gange så hurtigt som den samme download fra bucketen på den samme linje. <a href="#home">Detaljer</a>.</li>
+      <li><strong>Mange små filer, Paris til Amsterdam (9 ms fra hinanden):</strong> 10 000 filer nåede frem peer-to-peer på 111 s (90 filer/s), fra bucketen på 299 s (34 filer/s): peer-to-peer var 2,7 gange hurtigere. Til Warszawa (33 ms fra hinanden) lå de to tæt: 260 s mod 294 s. Bucketens hastighed ændrede sig dog med tidspunktet: tre timer senere, med to læsere på én gang, leverede den 64 filer/s til Amsterdam og 53 til Warszawa, tæt på peer-to-peers 70 og 39 med to læsere.</li>
+      <li><strong>Store filer:</strong> til Amsterdam 4 GiB peer-to-peer på 159 s (27,0 MB/s) mod 180 s (23,9 MB/s) fra bucketen, og meget mere jævnt. Til Warszawa var bucketen hurtigere: 190 s (23,4 MB/s) mod 423 s (10,2 MB/s). Peer-to-peer-vejen åbner en TCP-forbindelse for hver blok, og det koster ture frem og tilbage; jo længere væk, desto flere.</li>
+      <li><strong>To læsere på én gang, peer-to-peer:</strong> læserne hjælper hinanden. Warszawa tog 69 % af sine blokke fra Amsterdam, som allerede havde dem, og kun 31 % fra Paris, så enheden i Paris sendte 5,6 GB i stedet for 8,6 GB. Ingen af læserne blev langsommere.</li>
+      <li><strong>Komprimerbar tekst:</strong> bucketen var en smule hurtigere til Amsterdam (18,1 mod 16,7 MB/s) og mere end dobbelt så hurtig til Warszawa (16,7 mod 7,2 MB/s). En enhed, der leverer tekst, komprimerer hver blok igen for hver forespørgsel, på et niveau valgt til lille lagerplads, ikke til hastighed.</li>
+      <li><strong>Hver blok i peer-to-peer-kørslerne kom fra en peer:</strong> 202 544 af 202 544 blokke i 24 målte downloads, ingen fra bucketen, hvis blokke var slettet; bagefter stemte hver fil med sin SHA-256.</li>
+      <li><strong>Kørslerne fandt og rettede ni problemer</strong>, blandt andet downloads, der hentede én blok ad gangen (nu otte undervejs på én gang, og små filer hentes forud på tværs af filer), og en peer-to-peer-server, der besvarede én forespørgsel ad gangen. At gøre QUIC til den foretrukne vej over internettet blev prøvet, målt som langsommere her og rullet tilbage. <a href="#fixes">Detaljer og tal</a>.</li>
+    </ul>
+
+    <h2 id="home">Hjemmefra bag NAT (10. oktober)</h2>
+    <p>Kørslerne ovenfor er mellem datacentre med offentlige adresser. Disse er fra et hjem: en stationær pc på en forbrugerforbindelse med 100 Mbit/s bag sin routers NAT, med Varsto installeret på den måde, en bruger installerer det (Linux-pakken, en baggrundstjeneste under brugeren). To cloud-maskiner tilsluttede sig: én i Amsterdam med offentlig adresse og én i Warszawa, der husede to enheder i netværksnavnerum bag NAT, én bag et cone-NAT (Linux-MASQUERADE bevarer porten) og én bag et symmetrisk NAT (MASQUERADE med tilfældige porte, som forhindrer hole punching). Som ovenfor havde bucketen i Paris kun hovedbogen og fillisterne: før hver hentning blev dens blokke slettet, så hver blok skulle komme fra en peer, og hver fil blev kontrolleret mod sin SHA-256. Måleprogrammet er <code>scripts/nat-test/home-nat.py</code>.</p>
+    <h3>Linjen</h3>
+    <table class="downloads bench-table">
+      <thead><tr><th>Hjemme-pc og</th><th>Svartid</th><th>TCP, én strøm, til hjemmet</th><th>TCP, én strøm, fra hjemmet</th></tr></thead>
+      <tbody>
+        <tr><td>Amsterdam</td><td>31 ms</td><td>9.1 MB/s</td><td>12.1 MB/s</td></tr>
+        <tr><td>Warszawa</td><td>21 ms</td><td>10.6 MB/s</td><td>11.9 MB/s</td></tr>
+        <tr><td>Bucketen (Paris), rclone, 256 MiB</td><td>–</td><td>7.5 MB/s</td><td>4.3 MB/s</td></tr>
+      </tbody>
+    </table>
+    <p>100 Mbit/s er højst 12,5 MB/s, så det er loftet for alt på denne linje.</p>
+    <h3>Gennem NAT'erne</h3>
+    <p>STUN klassificerede hjemmerouteren som et cone-NAT. Hver overførsel flyttede én fil på 64 MiB med tilfældige bytes; ved denne størrelse udgør de faste omkostninger ved en synkronisering (hovedbog og filliste i bucketen) en stor del af tiden.</p>
+    <table class="downloads bench-table">
+      <thead><tr><th>Fra</th><th>Til</th><th>Vej modtageren brugte</th><th>Tid</th><th>Hastighed</th></tr></thead>
+      <tbody>
+        <tr><td>Hjemme</td><td>Amsterdam (offentlig)</td><td>direkte, ind i hjemme-NAT'et</td><td>12.2 s</td><td>5.5 MB/s</td></tr>
+        <tr><td>Amsterdam</td><td>Hjemme</td><td>direkte</td><td>14.3 s</td><td>4.7 MB/s</td></tr>
+        <tr><td>Warszawa, cone-NAT</td><td>Hjemme</td><td>direkte, NAT til NAT (hole punching)</td><td>13.3 s</td><td>5.0 MB/s</td></tr>
+        <tr><td>Hjemme</td><td>Warszawa, cone-NAT</td><td>direkte, NAT til NAT</td><td>14.5 s</td><td>4.6 MB/s</td></tr>
+        <tr><td>Warszawa, symmetrisk NAT</td><td>Hjemme</td><td>via relæ over Amsterdam</td><td>65.7 s</td><td>1.0 MB/s</td></tr>
+        <tr><td>Hjemme</td><td>Warszawa, symmetrisk NAT</td><td>via relæ over Amsterdam</td><td>65.3 s</td><td>1.0 MB/s</td></tr>
+      </tbody>
+    </table>
+    <p>Hver vej fungerede, som designet siger: direkte, hvor et NAT bevarer sin tilknytning, et relæ gennem en af brugerens egne tilgængelige enheder, hvor det ikke gør. Ingen leverandørserver var involveret; enhederne fandt hinanden gennem poster i bucketen og offentlige STUN-servere.</p>
+    <figure class="shot"><img class="shot-light" src="{{P}}assets/img/benchmarks/home-traffic-light.png" alt="Varstos kort Trafik på hjemme-pc'en: linjer fra denne enhed til waw-cone (direkte), ams (direkte) og waw-sym (via ams), en tabel med vej, adresse, hastigheder og totaler pr. enhed, og øverst til højre kurven for en download, der lige var færdig." width="976" height="553" loading="lazy"><img class="shot-dark" src="{{P}}assets/img/benchmarks/home-traffic-dark.png" alt="Det samme kort Trafik i mørk tilstand." width="976" height="553" loading="lazy"><figcaption>Hjemme-pc'ens kort Trafik sekunder efter en download på 512 MiB fra cone-NAT-enheden i Warszawa (kurven øverst til højre): Warszawa og Amsterdam nået direkte, enheden bag det symmetriske NAT gennem Amsterdam.</figcaption></figure>
+    <h3>Store filer</h3>
+    <p>Én fil på 512 MiB med tilfældige bytes pr. overførsel, kun peer-to-peer. Den første kolonne er alpha.9-builden (udgivet som del af alpha.10) med relærettelsen nedenfor; den anden tilføjer samme dags download-ændringer (forbindelser holdes åbne pr. peer, objekter sendes uden at komprimeres igen, et vindue, der tilpasser sig mellem 8 og 32 blokke).</p>
+    <table class="downloads bench-table">
+      <thead><tr><th>Overførsel</th><th>Før ændringerne</th><th>Med ændringerne</th><th>Andel af én TCP-strøm</th><th>Andel af 100 Mbit/s</th></tr></thead>
+      <tbody>
+        <tr><td>Amsterdam → hjemme</td><td>4.7 MB/s</td><td>8.0 MB/s</td><td>88 %</td><td>64 %</td></tr>
+        <tr><td>Warszawa (cone-NAT) → hjemme</td><td>6.9 MB/s</td><td>9.3 MB/s</td><td>88 %</td><td>74 %</td></tr>
+        <tr><td>Hjemme → Amsterdam</td><td>8.7 MB/s</td><td>9.3 MB/s</td><td>77 %</td><td>74 %</td></tr>
+        <tr><td>Hjemme → Warszawa (cone-NAT)</td><td>–</td><td>8.6 MB/s</td><td>72 %</td><td>69 %</td></tr>
+      </tbody>
+    </table>
+    <h3>Den samme download fra bucketen</h3>
+    <p>En anden enhed på hjemme-pc'en, med peer-to-peer slået fra, hentede en fil på 512 MiB, som en server lige havde sendt til bucketen, gennem den samme linje.</p>
+    <table class="downloads bench-table">
+      <thead><tr><th>Skrevet af</th><th>Fra bucketen</th><th>Peer-to-peer (ovenfor)</th><th>Peer-to-peer var</th></tr></thead>
+      <tbody>
+        <tr><td>Amsterdam</td><td>6.1 MB/s</td><td>8.0 MB/s</td><td>1.3 gange så hurtig</td></tr>
+        <tr><td>Warszawa (cone-NAT)</td><td>5.2 MB/s</td><td>9.3 MB/s</td><td>1.8 gange så hurtig</td></tr>
+      </tbody>
+    </table>
+    <p>Mellem datacentre kan bucketen følge med, fordi bucketen og maskinerne ligger på det samme hurtige backbone. Hjemmefra er bucketen endnu et fjernt hop med sin egen pris pr. forespørgsel, mens en peer sender lige ned ad linjen.</p>
+    <h3>Fundet og rettet</h3>
+    <ul>
+      <li><strong>Relæet kunne ikke nå den enhed, det videresender for.</strong> En enhed bag et symmetrisk NAT holder en forbindelse åben til en tilgængelig enhed i boksen, og andre enheder når den gennem det relæ. Relæet selv havde ingen vej til den: det ville ikke videresende gennem sig selv og blev ved med at kalde op til adresser, som ingen kan nå. Nu spørger det en sådan enhed over den forbindelse, enheden holder åben til det.</li>
+      <li><strong>Peer-to-peer-downloads tæt på linjens hastighed.</strong> Ændringerne ovenfor fordoblede omtrent downloadhastigheden fra Amsterdam til hjemmet (4,7 til 8,0 MB/s).</li>
+    </ul>
+    <h3>Stadig langsomt</h3>
+    <ul>
+      <li><strong>Relævejen</strong> bar kun 1 til 1,6 MB/s: hver blok sendes som sin egen forespørgsel over to hop, hjemme til Amsterdam til Warszawa og tilbage. Det er nødløsningen for de sværeste NAT'er, men den bør alligevel fylde mere af linjen.</li>
+      <li><strong>Små overførsler</strong> betaler en fast pris for hovedbogen og fillisten i bucketen: 64 MiB tog 12 til 15 s, hvor bytene alene kræver omkring 7.</li>
+      <li><strong>Tjenestens grænseflade</strong> kunne vente i minutter på et svar, mens en synkronisering kørte og blev ved med at prøve en peer, den ikke kunne nå; statuskaldene bør ikke vente på synkroniseringen.</li>
+    </ul>
+    <p class="note">Begrænsninger: én hjemmeforbindelse, én eftermiddag, én kørsel pr. tilfælde (en gentagelse af Warszawa til hjemme, mens skærmbilledet blev taget, løb med 5,2 MB/s, mens Amsterdam kortvarigt ikke kunne nås); NAT'erne i Warszawa er Linux' egne, ikke forbrugerrouteres; serverne var små (Scaleway DEV1-M).</p>
+
+    <h2 id="done">Hvad der blev målt</h2>
+    <table class="downloads bench-table">
+      <thead><tr><th>Datasæt</th><th>Fra bucketen (S3)</th><th>Peer-to-peer</th></tr></thead>
+      <tbody>
+        <tr><td>Store filer (2 × 2 GiB)</td><td>Amsterdam, Warszawa, begge på én gang (9. okt.)</td><td>Amsterdam, Warszawa (9. okt.); begge på én gang (10. okt.)</td></tr>
+        <tr><td>Mange små filer (10 000)</td><td>Amsterdam, Warszawa, begge på én gang (10. okt.; kørslerne fra 9. okt. beholdes som »før forudhentning«)</td><td>Amsterdam, Warszawa, begge på én gang (10. okt.)</td></tr>
+        <tr><td>Komprimerbar tekst (512 MiB)</td><td>Amsterdam, Warszawa (9. okt.); begge på én gang (10. okt.)</td><td>Amsterdam, Warszawa, begge på én gang (10. okt.)</td></tr>
+        <tr><td>Skriverens afsendelse</td><td>2 kørsler pr. sæt, én hver dag</td><td>RAM-disk: 2 kørsler pr. sæt; lokal disk: 1 kørsel pr. sæt</td></tr>
+      </tbody>
+    </table>
+    <p>To kørsler pr. tilfælde; tiderne i tabellerne er deres median (gennemsnittet af to), med begge kørsler ved siden af. Ved enkeltkørsler er det angivet. Mellem de to dage ændrede download-koden sig kun på måder, der ikke berører det sammenlignede tilfælde: kørslerne fra 9. oktober for store filer og tekst henter blokke inden for en fil på præcis samme måde som builden fra 10. oktober, og bucket-kørslerne for mange små filer blev gentaget den 10. oktober, fordi forudhentning på tværs af filer er nyt. De sidste to tilfælde, komprimerbar tekst peer-to-peer og mange små filer fra bucketen, hver med begge læsere på én gang, blev kørt tre timer efter de andre på nye maskiner med den sammenflettede build; bucketen var tydeligt hurtigere i den session end i den tidligere.</p>
+
+    <h2 id="setup">Opsætning og referenceværdier</h2>
+    <ul>
+      <li><strong>Maskiner:</strong> tre Scaleway-instanser POP2-4C-16G (4 vCPU AMD EPYC 7543, 16 GB RAM, netværksblokvolumen på 80 GB, Ubuntu 24.04), oprettet nye hver dag: skriveren i Paris (fr-par-1), læsere i Amsterdam (nl-ams-1) og Warszawa (pl-waw-1). Hver maskine havde en offentlig IPv4-adresse på sin egen grænseflade, så der var intet NAT imellem dem.</li>
+      <li><strong>Bucket:</strong> en midlertidig Scaleway Object Storage-bucket i Paris (fr-par), skriverens region. Læserne i Amsterdam og Warszawa læste den på tværs af grænser.</li>
+      <li><strong>Varsto:</strong> 0.0.1-alpha.8 med rettelserne nævnt nedenfor, en statisk Linux-build (musl). 9. oktober: commits til og med <code>37bee19</code> (bucket-kørsler: <code>0180ca8</code>, som kun adskiller sig i peer-to-peer-serveren og filovervågningen). 10. oktober: commit <code>9b93263</code> til peer-to-peer-kørslerne; samme dags tidligere bucket-kørsler brugte <code>a3ba1c0</code>, som kun adskiller sig i rækkefølgen af peer-to-peer-veje; de to sidst kørte tilfælde brugte den sammenflettede build <code>dc09721</code>, for disse kørsler den samme kode som <code>9b93263</code>.</li>
+      <li><strong>En kørsel:</strong> en ny enhed tilslutter sig boksen med boksnøglen, starter baggrundstjenesten, sætter den på pause, tilknytter en tom mappe og beder tjenesten om én synkronisering af den mappe (<code>POST /api/sync</code>). Tiden går fra den forespørgsel til dens svar: fillisten læses, hver blok hentes, kontrolleres mod sin hash, dekrypteres, kontrolleres mod bid-id'et og skrives. Bagefter sammenligner måleprogrammet en SHA-256-liste over mappen med skriverens. Derefter fjernes enheden igen. Automatisk verificering var slået fra på alle benchmark-enheder, fordi den downloader og reparerer blokke i baggrunden.</li>
+    </ul>
+    <h3>Netværkets referenceværdier</h3>
+    <table class="downloads bench-table">
+      <thead><tr><th>Mellem</th><th>Svartid (ping)</th><th>TCP, én strøm (iperf3, Paris sender), 9. / 10. okt.</th><th>TCP, fire strømme</th></tr></thead>
+      <tbody>
+        <tr><td>Paris – Amsterdam</td><td>9.4 ms</td><td>925 / 958 Mbit/s</td><td>875 / 836 Mbit/s</td></tr>
+        <tr><td>Paris – Warszawa</td><td>33.4 ms</td><td>738 / 777 Mbit/s</td><td>949 / 909 Mbit/s</td></tr>
+        <tr><td>Amsterdam – Warszawa</td><td>20.6 ms</td><td>–</td><td>–</td></tr>
+      </tbody>
+    </table>
+    <table class="downloads bench-table">
+      <thead><tr><th>Læser</th><th>S3: ét objekt på 256 MiB, én strøm (rclone), 9. / 10. okt.</th><th>S3: objekter på 4 KiB efter hinanden, 9. / 10. okt.</th></tr></thead>
+      <tbody>
+        <tr><td>Paris</td><td>91 / 59 MB/s</td><td>7 / 45 ms hver</td></tr>
+        <tr><td>Amsterdam</td><td>26 / 21 MB/s</td><td>16 / 107 ms hver</td></tr>
+        <tr><td>Warszawa</td><td>52 / 15 MB/s</td><td>52 / 122 ms hver</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Forbindelserne mellem maskinerne bar 700 til 950 Mbit/s (90 til 120 MB/s) i én TCP-strøm, og ingen af Varstos overførsler kom i nærheden: alle var begrænset af ture frem og tilbage og arbejde pr. forespørgsel. Bucketens egen hastighed svingede meget fra den ene dag til den næste (den anden måling blev taget tidligt om morgenen); dens kørsler svingede hele vejen igennem mere end peer-to-peer-kørslerne.</p>
+    <h3>Datasæt</h3>
+    <ul>
+      <li><strong>Store filer:</strong> to filer på 2 GiB tilfældige (ikke komprimerbare) bytes, 4 GiB i alt, omkring 13 400 blokke.</li>
+      <li><strong>Mange små filer:</strong> 10 000 filer i 500 mapper, størrelser trukket fra en log-normalfordeling med en median på 16 KiB, afskåret til 1 KiB…256 KiB, hver tyvende fil en kopi af en anden; 281 MiB i alt. Et sæt på 50 000 filer af samme form blev sendt, ikke downloadet.</li>
+      <li><strong>Komprimerbar tekst:</strong> 128 filer på 4 MiB genererede webserver-loglinjer, 512 MiB i alt; zstd gemmer dem i 138 MiB.</li>
+    </ul>
+
+    <h2 id="p2p-only">Hvad »kun peer-to-peer« betyder</h2>
+    <p>Varsto spørger peers først og lagringspladser bagefter, så en peer-to-peer-måling må sikre, at bucketen ikke kan hjælpe. Efter at skriveren havde sendt, og bucket-kørslerne var færdige, blev hvert objekt under <code>chunks/</code> slettet fra bucketen. Bucketen beholdt det, enheder skal bruge for at finde hinanden og vide, hvad der findes (signeret hovedbog, fillister, enheds- og peer-poster), men intet filindhold: en blok, som ingen peer kunne levere, ville have efterladt filen utilgængelig. Derefter:</p>
+    <ul>
+      <li>hver kørsels hentningsrapport talte blokke fra peers og blokke i alt, og måleprogrammet lod enhver kørsel fejle, hvor de to afveg;</li>
+      <li>læsernes trafiktællere (<code>/api/p2p/traffic</code>) og skriverens stemte overens: med én læser modtog læseren fra <code>writer-paris</code> præcis datasættets lagrede størrelse, og skriveren sendte det samme; med to læsere blev det, hver modtog fra Paris og fra den anden læser, tilsammen den lagrede størrelse, og enheden i Paris sendte resten;</li>
+      <li>vejen var <strong>direkte</strong> i hver kørsel, over TCP til skriverens offentlige adresse på port 17893 (tjenestens log nævner den vej, den endte på), og mellem de to læsere i kørslerne med begge på én gang. Intet relæ var involveret; en LAN-vej var umulig mellem tre lande.</li>
+    </ul>
+<!-- fragment: verify -->
+<table class="downloads bench-table"><tbody><tr><th>Kørsel</th><th>Downloadede bidder</th><th>Fra peers</th><th>Fra S3</th><th>Vej</th></tr><tr><td>filer, Amsterdam, alene (×2)</td><td>20 240</td><td>20 240</td><td>0</td><td>writer-paris: direkte</td></tr><tr><td>filer, Amsterdam, begge på én gang (×2)</td><td>20 240</td><td>20 240</td><td>0</td><td>waw-p2p-files-ams+waw-1: direkte, writer-paris: direkte</td></tr><tr><td>filer, Warszawa, begge på én gang (×2)</td><td>20 240</td><td>20 240</td><td>0</td><td>: direkte, ams-p2p-files-ams+waw-2: , writer-paris: direkte</td></tr><tr><td>filer, Warszawa, alene (×2)</td><td>20 240</td><td>20 240</td><td>0</td><td>writer-paris: direkte</td></tr><tr><td>store, Amsterdam, alene (×2)</td><td>26 946</td><td>26 946</td><td>0</td><td>writer-paris: direkte</td></tr><tr><td>store, Amsterdam, begge på én gang (×2)</td><td>26 758</td><td>26 758</td><td>0</td><td>: direkte, writer-paris: direkte</td></tr><tr><td>store, Warszawa, begge på én gang (×2)</td><td>26 758</td><td>26 758</td><td>0</td><td>ams-p2p-large-ams+waw-1: direkte, ams-p2p-large-ams+waw-2: direkte, writer-paris: direkte</td></tr><tr><td>store, Warszawa, alene (×2)</td><td>26 946</td><td>26 946</td><td>0</td><td>writer-paris: direkte</td></tr><tr><td>tekst, Amsterdam, alene (×2)</td><td>3 544</td><td>3 544</td><td>0</td><td>writer-paris: direkte</td></tr><tr><td>tekst, Amsterdam, begge på én gang (×2)</td><td>3 544</td><td>3 544</td><td>0</td><td>: direkte, writer-paris: direkte</td></tr><tr><td>tekst, Warszawa, begge på én gang (×2)</td><td>3 544</td><td>3 544</td><td>0</td><td>ams-p2p-text-ams+waw-1: direkte, writer-paris: direkte</td></tr><tr><td>tekst, Warszawa, alene (×2)</td><td>3 544</td><td>3 544</td><td>0</td><td>writer-paris: direkte</td></tr></tbody></table>
+<!-- /fragment -->
+
+    <h2 id="large">Store filer</h2>
+    <p>4 GiB i to filer, tilfældigt indhold, så zstd gemmer det, som det er.</p>
+<!-- fragment: large -->
+<p class="bench-legend"><span class="bench-key bench-p2p-key"></span>Peer-to-peer (fra skriveren i Paris) <span class="bench-key bench-s3-key"></span>S3-bucket i Paris <span class="note">(MB/s, mere er bedre)</span></p>
+<svg class="bench-chart" viewBox="0 0 620 188" role="img" aria-label="store filer: MB/s pr. læser, peer-to-peer og S3">
+<text class="bench-label" x="162" y="20" text-anchor="end">Amsterdam, alene</text>
+<rect class="bench-p2p" x="170" y="4" width="215" height="14" rx="3"><title>Amsterdam, alene, peer-to-peer: 27.0 MB/s</title></rect>
+<text class="bench-value" x="391" y="15">27.0</text>
+<rect class="bench-s3" x="170" y="21" width="190" height="14" rx="3"><title>Amsterdam, alene, S3-bucket: 23.9 MB/s</title></rect>
+<text class="bench-value" x="366" y="32">23.9</text>
+<text class="bench-label" x="162" y="68" text-anchor="end">Warszawa, alene</text>
+<rect class="bench-p2p" x="170" y="52" width="81" height="14" rx="3"><title>Warszawa, alene, peer-to-peer: 10.2 MB/s</title></rect>
+<text class="bench-value" x="257" y="63">10.2</text>
+<rect class="bench-s3" x="170" y="69" width="186" height="14" rx="3"><title>Warszawa, alene, S3-bucket: 23.4 MB/s</title></rect>
+<text class="bench-value" x="362" y="80">23.4</text>
+<text class="bench-label" x="162" y="116" text-anchor="end">Amsterdam, begge på én gang</text>
+<rect class="bench-p2p" x="170" y="100" width="212" height="14" rx="3"><title>Amsterdam, begge på én gang, peer-to-peer: 26.6 MB/s</title></rect>
+<text class="bench-value" x="388" y="111">26.6</text>
+<rect class="bench-s3" x="170" y="117" width="360" height="14" rx="3"><title>Amsterdam, begge på én gang, S3-bucket: 45.2 MB/s</title></rect>
+<text class="bench-value" x="536" y="128">45.2</text>
+<text class="bench-label" x="162" y="164" text-anchor="end">Warszawa, begge på én gang</text>
+<rect class="bench-p2p" x="170" y="148" width="94" height="14" rx="3"><title>Warszawa, begge på én gang, peer-to-peer: 11.8 MB/s</title></rect>
+<text class="bench-value" x="270" y="159">11.8</text>
+<rect class="bench-s3" x="170" y="165" width="166" height="14" rx="3"><title>Warszawa, begge på én gang, S3-bucket: 20.9 MB/s</title></rect>
+<text class="bench-value" x="342" y="176">20.9</text>
+<line class="bench-axis" x1="170" y1="0" x2="170" y2="188"/>
+</svg>
+<table class="downloads bench-table"><thead><tr><th>Læser</th><th>Peer-to-peer: tid</th><th>MB/s</th><th>S3: tid</th><th>MB/s</th><th>P2P vs. S3</th></tr></thead><tbody><tr><td>Amsterdam, alene</td><td>159 s <span class="note">(158 s / 161 s)</span></td><td>27.0</td><td>180 s <span class="note">(171 s / 190 s)</span></td><td>23.9</td><td>1.1× hurtigere</td></tr><tr><td>Warszawa, alene</td><td>423 s <span class="note">(420 s / 426 s)</span></td><td>10.2</td><td>190 s <span class="note">(155 s / 226 s)</span></td><td>23.4</td><td>2.2× langsommere</td></tr><tr><td>Amsterdam, begge på én gang</td><td>162 s <span class="note">(162 s / 161 s)</span></td><td>26.6</td><td>95 s <span class="note">(90 s / 101 s)</span></td><td>45.2</td><td>1.7× langsommere</td></tr><tr><td>Warszawa, begge på én gang</td><td>365 s <span class="note">(367 s / 362 s)</span></td><td>11.8</td><td>208 s <span class="note">(185 s / 232 s)</span></td><td>20.9</td><td>1.8× langsommere</td></tr></tbody></table>
+<table class="downloads bench-table"><thead><tr><th>Build</th><th>Læser</th><th>Tid</th><th>MB/s</th></tr></thead><tbody><tr><td>Peer-to-peer med QUIC prøvet før TCP (én forbindelse pr. peer), 10. oktober</td><td>Amsterdam, alene</td><td>230 s <span class="note">(229 s / 230 s)</span></td><td>18.7</td></tr><tr><td>Peer-to-peer med QUIC prøvet før TCP (én forbindelse pr. peer), 10. oktober</td><td>Warszawa, alene</td><td>466 s <span class="note">(466 s)</span></td><td>9.2</td></tr></tbody></table>
+<!-- /fragment -->
+    <p>Til Amsterdam, ni millisekunder væk, slog peer-to-peer bucketen en smule og var meget mere jævn: hver peer-to-peer-kørsel tog 158 s til 162 s, bucketens 171 s og 190 s. Til Warszawa var bucketen mere end dobbelt så hurtig. Hver blok på omkring 300 KiB er én HTTP-forespørgsel på en ny TCP-forbindelse: et håndtryk, så TCP slow start fra ti pakker, så en blok kræver flere ture frem og tilbage, uanset hvor hurtig linjen er. Ved 33 ms begrænser det otte forespørgsler undervejs til omkring 10 MB/s, og det er netop, hvad der blev målt. Bucketens HTTPS-forbindelser holdes åbne mellem forespørgslerne.</p>
+    <p>Med begge læsere på én gang tog Warszawa 2,97 GB af sine 4,30 GB fra Amsterdam (20 ms væk, tættere end Paris) og kun 1,3 GB fra Paris; Amsterdam, som havde blokkene først, leverede dem, mens den selv downloadede. Warszawa var endda en smule hurtigere end alene (11,8 mod 10,2 MB/s) og Amsterdam lige så hurtig som alene. Bucketen betjente også to læsere på én gang uden at gøre nogen af dem langsommere (45 og 21 MB/s); den er delt infrastruktur bygget til mange læsere.</p>
+    <p class="note">Læserens eget arbejde: omkring 40 s CPU-tid for 4 GiB (dekryptering, to hashes pr. blok, skrivning), højst 490 MB hukommelse. Enheden i Paris brugte 40 s CPU-tid på at levere hver 4 GiB, én kerne omkring en fjerdedel belastet.</p>
+
+    <h2 id="files">Mange små filer</h2>
+    <p>10 000 filer på 1 KiB til 256 KiB. Hver fil er én blok. Siden 10. oktober henter en synkronisering blokkene til op til 32 kommende filer samlet, otte forespørgsler ad gangen, før den skriver dem én for én.</p>
+<!-- fragment: files -->
+<p class="bench-legend"><span class="bench-key bench-p2p-key"></span>Peer-to-peer (fra skriveren i Paris) <span class="bench-key bench-s3-key"></span>S3-bucket i Paris <span class="note">(filer/s, mere er bedre)</span></p>
+<svg class="bench-chart" viewBox="0 0 620 188" role="img" aria-label="filer: filer/s pr. læser, peer-to-peer og S3">
+<text class="bench-label" x="162" y="20" text-anchor="end">Amsterdam, alene</text>
+<rect class="bench-p2p" x="170" y="4" width="360" height="14" rx="3"><title>Amsterdam, alene, peer-to-peer: 90.2 filer/s</title></rect>
+<text class="bench-value" x="536" y="15">90.2</text>
+<rect class="bench-s3" x="170" y="21" width="135" height="14" rx="3"><title>Amsterdam, alene, S3-bucket: 33.7 filer/s</title></rect>
+<text class="bench-value" x="311" y="32">33.7</text>
+<text class="bench-label" x="162" y="68" text-anchor="end">Warszawa, alene</text>
+<rect class="bench-p2p" x="170" y="52" width="153" height="14" rx="3"><title>Warszawa, alene, peer-to-peer: 38.4 filer/s</title></rect>
+<text class="bench-value" x="329" y="63">38.4</text>
+<rect class="bench-s3" x="170" y="69" width="137" height="14" rx="3"><title>Warszawa, alene, S3-bucket: 34.2 filer/s</title></rect>
+<text class="bench-value" x="313" y="80">34.2</text>
+<text class="bench-label" x="162" y="116" text-anchor="end">Amsterdam, begge på én gang</text>
+<rect class="bench-p2p" x="170" y="100" width="281" height="14" rx="3"><title>Amsterdam, begge på én gang, peer-to-peer: 70.3 filer/s</title></rect>
+<text class="bench-value" x="457" y="111">70.3</text>
+<rect class="bench-s3" x="170" y="117" width="258" height="14" rx="3"><title>Amsterdam, begge på én gang, S3-bucket: 64.7 filer/s</title></rect>
+<text class="bench-value" x="434" y="128">64.7</text>
+<text class="bench-label" x="162" y="164" text-anchor="end">Warszawa, begge på én gang</text>
+<rect class="bench-p2p" x="170" y="148" width="154" height="14" rx="3"><title>Warszawa, begge på én gang, peer-to-peer: 38.6 filer/s</title></rect>
+<text class="bench-value" x="330" y="159">38.6</text>
+<rect class="bench-s3" x="170" y="165" width="213" height="14" rx="3"><title>Warszawa, begge på én gang, S3-bucket: 53.5 filer/s</title></rect>
+<text class="bench-value" x="389" y="176">53.5</text>
+<line class="bench-axis" x1="170" y1="0" x2="170" y2="188"/>
+</svg>
+<table class="downloads bench-table"><thead><tr><th>Læser</th><th>Peer-to-peer: tid</th><th>MB/s</th><th>filer/s</th><th>S3: tid</th><th>MB/s</th><th>filer/s</th><th>P2P vs. S3</th></tr></thead><tbody><tr><td>Amsterdam, alene</td><td>111 s <span class="note">(111 s / 111 s)</span></td><td>2.6</td><td>90.2</td><td>299 s <span class="note">(323 s / 274 s)</span></td><td>1.0</td><td>33.7</td><td>2.7× hurtigere</td></tr><tr><td>Warszawa, alene</td><td>260 s <span class="note">(258 s / 263 s)</span></td><td>1.1</td><td>38.4</td><td>294 s <span class="note">(269 s / 320 s)</span></td><td>1.0</td><td>34.2</td><td>1.1× hurtigere</td></tr><tr><td>Amsterdam, begge på én gang</td><td>156 s <span class="note">(202 s / 110 s)</span></td><td>2.1</td><td>70.3</td><td>156 s <span class="note">(142 s / 170 s)</span></td><td>1.9</td><td>64.7</td><td>1.0× hurtigere</td></tr><tr><td>Warszawa, begge på én gang</td><td>259 s <span class="note">(265 s / 253 s)</span></td><td>1.1</td><td>38.6</td><td>192 s <span class="note">(161 s / 223 s)</span></td><td>1.6</td><td>53.5</td><td>1.3× langsommere</td></tr></tbody></table>
+<table class="downloads bench-table"><thead><tr><th>Build</th><th>Læser</th><th>Tid</th><th>MB/s</th><th>filer/s</th></tr></thead><tbody><tr><td>S3 før forudhentning på tværs af filer (én fil ad gangen), 9. oktober</td><td>Amsterdam, alene</td><td>404 s <span class="note">(313 s / 495 s)</span></td><td>0.8</td><td>26.1</td></tr><tr><td>S3 før forudhentning på tværs af filer (én fil ad gangen), 9. oktober</td><td>Amsterdam, begge på én gang</td><td>381 s <span class="note">(381 s / 380 s)</span></td><td>0.8</td><td>26.2</td></tr><tr><td>S3 før forudhentning på tværs af filer (én fil ad gangen), 9. oktober</td><td>Warszawa, begge på én gang</td><td>528 s <span class="note">(494 s / 563 s)</span></td><td>0.6</td><td>19.1</td></tr><tr><td>S3 før forudhentning på tværs af filer (én fil ad gangen), 9. oktober</td><td>Warszawa, alene</td><td>596 s <span class="note">(536 s / 655 s)</span></td><td>0.5</td><td>16.9</td></tr></tbody></table>
+<!-- /fragment -->
+    <p>Til Amsterdam leverede peer-to-peer 90 filer i sekundet, 2,7 gange bucketens 34. Til Warszawa, tre og en halv gang så langt væk, nåede begge de samme 34 til 38 filer i sekundet: svartiden pr. forespørgsel dominerer dér, på begge veje. Forudhentning på tværs af filer fordoblede bucketens hastighed til Warszawa (fra 17 til 34 filer i sekundet) og hjalp til Amsterdam (26 til 34). Når blokkene er der, koster det nogle få millisekunder at skrive hver fil (data synkroniseret til disken, en omdøbning, hovedbogshændelser) på disse netværksblokvolumener, og det begrænser enhver kilde til nogle få hundrede filer i sekundet.</p>
+    <p>Med begge læsere på én gang var Warszawa lige så hurtig som alene, og Amsterdams to kørsler afveg fra hinanden (202 s og 110 s): læsernes blokke hentes fra den peer, der svarer først, og den ene kørsel ventede mere på den anden læser end den anden kørsel. Bucketen, målt med begge læsere tre timer senere, leverede 64 filer i sekundet til Amsterdam og 53 til Warszawa: næsten dobbelt så meget som den gav enkeltlæsere i den tidligere session. Dens hastighed afhænger mere af tidspunktet end af antallet af læsere.</p>
+
+    <h2 id="text">Komprimerbar tekst</h2>
+    <p>512 MiB loglinjer, gemt som 138 MiB. Færre bytes skal overføres, så en læser får mere fil pr. sekund end med tilfældige data.</p>
+<!-- fragment: text -->
+<p class="bench-legend"><span class="bench-key bench-p2p-key"></span>Peer-to-peer (fra skriveren i Paris) <span class="bench-key bench-s3-key"></span>S3-bucket i Paris <span class="note">(MB/s, mere er bedre)</span></p>
+<svg class="bench-chart" viewBox="0 0 620 188" role="img" aria-label="tekst: MB/s pr. læser, peer-to-peer og S3">
+<text class="bench-label" x="162" y="20" text-anchor="end">Amsterdam, alene</text>
+<rect class="bench-p2p" x="170" y="4" width="327" height="14" rx="3"><title>Amsterdam, alene, peer-to-peer: 16.7 MB/s</title></rect>
+<text class="bench-value" x="503" y="15">16.7</text>
+<rect class="bench-s3" x="170" y="21" width="354" height="14" rx="3"><title>Amsterdam, alene, S3-bucket: 18.1 MB/s</title></rect>
+<text class="bench-value" x="530" y="32">18.1</text>
+<text class="bench-label" x="162" y="68" text-anchor="end">Warszawa, alene</text>
+<rect class="bench-p2p" x="170" y="52" width="142" height="14" rx="3"><title>Warszawa, alene, peer-to-peer: 7.2 MB/s</title></rect>
+<text class="bench-value" x="318" y="63">7.2</text>
+<rect class="bench-s3" x="170" y="69" width="327" height="14" rx="3"><title>Warszawa, alene, S3-bucket: 16.7 MB/s</title></rect>
+<text class="bench-value" x="503" y="80">16.7</text>
+<text class="bench-label" x="162" y="116" text-anchor="end">Amsterdam, begge på én gang</text>
+<rect class="bench-p2p" x="170" y="100" width="332" height="14" rx="3"><title>Amsterdam, begge på én gang, peer-to-peer: 16.9 MB/s</title></rect>
+<text class="bench-value" x="508" y="111">16.9</text>
+<rect class="bench-s3" x="170" y="117" width="360" height="14" rx="3"><title>Amsterdam, begge på én gang, S3-bucket: 18.4 MB/s</title></rect>
+<text class="bench-value" x="536" y="128">18.4</text>
+<text class="bench-label" x="162" y="164" text-anchor="end">Warszawa, begge på én gang</text>
+<rect class="bench-p2p" x="170" y="148" width="160" height="14" rx="3"><title>Warszawa, begge på én gang, peer-to-peer: 8.1 MB/s</title></rect>
+<text class="bench-value" x="336" y="159">8.1</text>
+<rect class="bench-s3" x="170" y="165" width="241" height="14" rx="3"><title>Warszawa, begge på én gang, S3-bucket: 12.3 MB/s</title></rect>
+<text class="bench-value" x="417" y="176">12.3</text>
+<line class="bench-axis" x1="170" y1="0" x2="170" y2="188"/>
+</svg>
+<table class="downloads bench-table"><thead><tr><th>Læser</th><th>Peer-to-peer: tid</th><th>MB/s</th><th>S3: tid</th><th>MB/s</th><th>P2P vs. S3</th></tr></thead><tbody><tr><td>Amsterdam, alene</td><td>32 s <span class="note">(33 s / 31 s)</span></td><td>16.7</td><td>36 s <span class="note">(21 s / 52 s)</span></td><td>18.1</td><td>1.1× hurtigere</td></tr><tr><td>Warszawa, alene</td><td>74 s <span class="note">(70 s / 79 s)</span></td><td>7.2</td><td>32 s <span class="note">(32 s / 32 s)</span></td><td>16.7</td><td>2.3× langsommere</td></tr><tr><td>Amsterdam, begge på én gang</td><td>32 s <span class="note">(32 s / 31 s)</span></td><td>16.9</td><td>31 s <span class="note">(23 s / 39 s)</span></td><td>18.4</td><td>1.0× langsommere</td></tr><tr><td>Warszawa, begge på én gang</td><td>66 s <span class="note">(63 s / 69 s)</span></td><td>8.1</td><td>63 s <span class="note">(28 s / 98 s)</span></td><td>12.3</td><td>1.0× langsommere</td></tr></tbody></table>
+
+<!-- /fragment -->
+    <p>Her var bucketen en smule hurtigere til Amsterdam og mere end dobbelt så hurtig til Warszawa. Med begge læsere på én gang gav peer-to-peer Amsterdam de samme 16,9 MB/s som alene og Warszawa 8,1 MB/s, en smule mere end alene; i den første af de to kørsler tog Warszawa to tredjedele af sine blokke fra Amsterdam, i den anden alle fra Paris. En enhed, der leverer en blok, beholder ikke den komprimerede kopi: den læser den ukomprimerede fil og komprimerer blokken igen, på zstd-niveau 12, for hver forespørgsel; enheden i Paris brugte 31 s CPU-tid pr. leverede 512 MiB, mod 40 s for 4 GiB tilfældige data. Bucketen returnerer det gemte objekt, som det er.</p>
+
+    <h2 id="writer">Skriverens side</h2>
+    <p>Før noget kan downloades, skærer skriveren sine filer i blokke, komprimerer, krypterer og gemmer dem. Tre destinationer viser, hvor tiden går hen: en RAM-disk (kun Varstos eget arbejde), maskinens disk (en netværksblokvolumen, hvor hvert objekt skrives med en synkronisering til disken) og bucketen.</p>
+<!-- fragment: writer -->
+<table class="downloads bench-table"><tbody><tr><th>Datasæt</th><th>Destination</th><th>Build</th><th>Tid</th><th>MB/s</th><th>CPU (bruger + system)</th><th>Maks. hukommelse</th></tr><tr><td>filer: 10 000 filer, 0.27 GiB</td><td>RAM-disk (tmpfs)</td><td>målt build</td><td>50 s <span class="note">(median af 2)</span></td><td>5.9</td><td>12 s (5 + 7)</td><td>68 MiB</td></tr><tr><td>filer: 10 000 filer, 0.27 GiB</td><td>S3-bucket, samme region</td><td>målt build</td><td>652 s <span class="note">(median af 2)</span></td><td>0.5</td><td>21 s (8 + 13)</td><td>69 MiB</td></tr><tr><td>små: 50 000 filer, 1.36 GiB</td><td>RAM-disk (tmpfs)</td><td>målt build</td><td>255 s <span class="note">(median af 2)</span></td><td>5.7</td><td>62 s (27 + 35)</td><td>258 MiB</td></tr><tr><td>små: 50 000 filer, 1.36 GiB</td><td>Lokal disk (netværksblokvolumen)</td><td>målt build</td><td>468 s</td><td>3.1</td><td>67 s (27 + 41)</td><td>258 MiB</td></tr><tr><td>små: 50 000 filer, 1.36 GiB</td><td>Lokal disk (netværksblokvolumen)</td><td>alpha.8 (før zstd-rettelsen)</td><td>515 s</td><td>2.8</td><td>109 s (31 + 78)</td><td>253 MiB</td></tr><tr><td>store: 2 filer, 4.00 GiB</td><td>S3-bucket, samme region</td><td>målt build</td><td>932 s <span class="note">(median af 2)</span></td><td>4.6</td><td>80 s (37 + 43)</td><td>108 MiB</td></tr><tr><td>meget store: 5 filer, 12.00 GiB</td><td>Lokal disk (netværksblokvolumen)</td><td>målt build</td><td>418 s</td><td>30.9</td><td>197 s (85 + 112)</td><td>147 MiB</td></tr><tr><td>meget store: 5 filer, 12.00 GiB</td><td>Lokal disk (netværksblokvolumen)</td><td>alpha.8 (før zstd-rettelsen)</td><td>694 s</td><td>18.6</td><td>483 s (110 + 373)</td><td>137 MiB</td></tr><tr><td>tekst: 128 filer, 0.50 GiB</td><td>RAM-disk (tmpfs)</td><td>målt build</td><td>45 s <span class="note">(median af 2)</span></td><td>12.0</td><td>44 s (41 + 2)</td><td>68 MiB</td></tr><tr><td>tekst: 128 filer, 0.50 GiB</td><td>Lokal disk (netværksblokvolumen)</td><td>målt build</td><td>56 s</td><td>9.6</td><td>45 s (42 + 3)</td><td>68 MiB</td></tr><tr><td>tekst: 128 filer, 0.50 GiB</td><td>Lokal disk (netværksblokvolumen)</td><td>alpha.8 (før zstd-rettelsen)</td><td>68 s</td><td>7.9</td><td>56 s (43 + 13)</td><td>68 MiB</td></tr><tr><td>tekst: 128 filer, 0.50 GiB</td><td>S3-bucket, samme region</td><td>målt build</td><td>145 s <span class="note">(median af 2)</span></td><td>3.7</td><td>45 s (41 + 4)</td><td>77 MiB</td></tr></tbody></table>
+<!-- /fragment -->
+    <ul>
+      <li><strong>Tilfældige data</strong> koster omkring 16 s CPU pr. GiB på disse kerner efter zstd-rettelsen (12 GiB: 197 s), mod 40 s pr. GiB før den.</li>
+      <li><strong>Tekst</strong> koster omkring 85 s CPU pr. GiB: zstd på niveau 12, en formatkonstant, er langsom på komprimerbare data; det giver til gengæld forholdet 3,7 : 1, som enhver senere overførsel drager fordel af.</li>
+      <li><strong>Små filer</strong> er ikke CPU-begrænsede, selv på en RAM-disk: 10 000 filer tog 50 s, heraf 12 s CPU. Enhedens logiske ur skrives til disken, med to synkroniseringer, for hver sendt fil. Ikke rettet endnu.</li>
+      <li><strong>Bucketen</strong> er langt den langsomste: hver blok er et HEAD og et PUT, efter hinanden. 10 000 filer tog 622 s og 681 s, 4 GiB 578 s og 1 287 s de to dage. Uploads er ikke parallelle endnu.</li>
+    </ul>
+
+    <h2 id="fixes">Rettet undervejs</h2>
+    <p>Benchmarken var også en jagt på flaskehalse. Disse ændringer er med i de målte builds, hver med en test:</p>
+    <table class="downloads bench-table">
+      <thead><tr><th>Problem</th><th>Rettelse</th><th>Før</th><th>Efter</th></tr></thead>
+      <tbody>
+        <tr><td>En download hentede én blok ad gangen: hver blok ventede en hel tur frem og tilbage, før den næste blev bedt om.</td><td>Op til otte blokke af en fil undervejs på én gang, fra peers eller lagringspladser, i et glidende vindue; de kontrolleres og skrives stadig i rækkefølge. S3-klienten holder nok ledige forbindelser til dem.</td><td>Tekst fra bucketen til Warszawa: 122 s (4.4 MB/s)</td><td>27.8 s (19.4 MB/s), 4.4 gange hurtigere (enkeltkørsler; trin på vejen: faste otte-batches 104 s, med ledige forbindelser holdt åbne 61 s)</td></tr>
+        <tr><td>Små filer gik én ad gangen: hver fil er én blok, så vinduet ovenfor gjaldt aldrig.</td><td>En hentning samler blokkene til op til 32 kommende enkeltblokfiler (10. okt.).</td><td>10 000 filer fra bucketen til Warszawa: 596 s (17 filer/s)</td><td>294 s (34 filer/s)</td></tr>
+        <tr><td>Peer-to-peer-HTTP-serveren besvarede én forespørgsel ad gangen, så otte forespørgsler undervejs stod i kø ved serveren.</td><td>Otte forespørgsler besvares på én gang.</td><td>Store filer peer-to-peer til Amsterdam: 363 s (11.8 MB/s), én kørsel</td><td>159 s (27.0 MB/s)</td></tr>
+        <tr><td>En ny zstd-kontekst blev oprettet for hver blok; dens tabeller blev allokeret og ryddet hver gang, mere arbejde end at komprimere blokken.</td><td>Én kontekst pr. tråd, genbrugt (outputtet er byte-identisk, hvilket en test kontrollerer).</td><td>12 GiB til lokal disk: 694 s, 483 s CPU</td><td>418 s, 197 s CPU (enkeltkørsler)</td></tr>
+        <tr><td>S3-klienten afviste ethvert svar over 10 MiB. Efter en afsendelse af nogle få tusinde filer var hovedbogs-batchen 13 MB, og ingen anden enhed kunne tilslutte sig eller synkronisere.</td><td>Svar op til 2 GiB læses.</td><td>Tilslutning fejlede</td><td>Tilslutning virker; test med et objekt på 12 MiB</td></tr>
+        <tr><td>Baggrundstjenesten behandlede hver åbnet fil som en ændring: at levere blokke til peers, et sikkerhedskopiprogram eller en filfremviser startede en fuld synkronisering hvert par sekunder.</td><td>At åbne og læse er ikke ændringer; at lukke en fil åbnet til skrivning er det stadig.</td><td>90 synkroniseringer på 11 minutter, mens filer blev læst</td><td>Læsning af alle 10 000 filer: ingen ekstra synkronisering</td></tr>
+        <tr><td>Forespørgsler, der var undervejs samtidig, åbnede hver deres egen QUIC-forbindelse til en peer, de endnu ikke havde en forbindelse til.</td><td>Ét forbindelsesforsøg pr. adresse; de andre venter og deler den (en test kontrollerer én forbindelse for en hel hentning).</td><td colspan="2">Fundet under test af QUIC (nedenfor)</td></tr>
+        <tr><td>En QUIC-forbindelse, der blev holdt åben til en peer, som var genstartet, fik hver forespørgsel på den til at fejle, og peeren faldt for altid ned på den næste vej.</td><td>Forbind igen én gang, og spørg igen.</td><td colspan="2">Fundet under test af QUIC (nedenfor)</td></tr>
+        <tr><td>Forespørgsler, der blev færdige på en gammel vej, kunne ophæve et skift til en bedre vej, som en anden forespørgsel lige havde foretaget.</td><td>Et sent svar beholder den aktuelle vej.</td><td colspan="2">Fundet under test af QUIC (nedenfor)</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="quic">Prøvet og rullet tilbage: QUIC først</h2>
+    <p>Fordi TCP-vejen åbner en forbindelse pr. blok, så QUIC ud til at være løsningen: Varsto taler allerede QUIC til peers bag NAT, med én forbindelse pr. peer og én strøm pr. forespørgsel. Den 10. oktober blev rækkefølgen af veje ændret, så QUIC prøves før TCP for adresser uden for LAN'et. Det var langsommere på disse maskiner og brugte mere end dobbelt så meget CPU-tid:</p>
+    <table class="downloads bench-table">
+      <thead><tr><th>Store filer, peer-to-peer</th><th>TCP først (beholdt)</th><th>QUIC først (rullet tilbage)</th></tr></thead>
+      <tbody>
+        <tr><td>Amsterdam</td><td>159 s, 27.0 MB/s; læser 38 s CPU, Paris 40 s</td><td>230 s, 18.7 MB/s (229 s / 230 s); læser 98 s CPU, Paris 88 s</td></tr>
+        <tr><td>Warszawa</td><td>423 s, 10.2 MB/s</td><td>466 s, 9.2 MB/s (én kørsel); læser 130 s CPU</td></tr>
+      </tbody>
+    </table>
+    <p>Så TCP forbliver først, og QUIC er stadig vejen gennem NAT'er. Hvor QUIC-vejen taber sin tid, blev ikke fundet i den tid, der var til rådighed; værten tabte ingen UDP-pakker. Forsøget afslørede også et hul, der endnu ikke er rettet: en enheds peer-tabel bygges, før en synkronisering læser enhedsregistret, så en enhed, der lige har tilsluttet sig, afvises over QUIC af sine peers indtil deres næste synkronisering (over TCP betjenes den med det samme).</p>
+
+    <h2 id="bottlenecks">Stadig langsomt, og hvorfor</h2>
+    <ul>
+      <li><strong>Én TCP-forbindelse pr. blok på peer-to-peer-vejen</strong> (de builds, der er målt her). Hver forespørgsel betalte et håndtryk og en ny slow start, og det var det, der begrænsede Warszawa. <em>Ændret siden:</em> forbindelser til en peer holdes nu åbne mellem forespørgsler, op til 32 forespørgsler er undervejs, vinduet følger den målte gennemstrømning, og blokke, der blev gemt ukomprimerede, komprimeres ikke længere igen, når de leveres. På én maskine med et netværksnavnerum, der emulerede en svartid på 32 ms (Paris–Warszawa) ved 800 Mbit/s, som bar 62 MB/s i én TCP-strøm og 81 MB/s i 16, gik peer-to-peer fra 10,4 til 44,7 MB/s for ikke komprimerbare data og fra 11,3 til 38,6 MB/s for tekst, og bucketen (leveret af <code>rclone serve s3</code> over den samme linje) fra 41,5 til 45,5 og fra 39,1 til 52,8 MB/s (gennemsnit af to kørsler). Det er lokale målinger, ikke en gentagelse af kørslerne ovenfor; måleprogrammet er <code>scripts/bench/netem-local.sh</code>.</li>
+      <li><strong>At levere komprimerbare data koster CPU,</strong> fordi hver forespørgsel komprimerer blokken igen; derfor bliver tekst peer-to-peer under bucketen i emuleringen. Blokke, der er komprimeret til én peer, bliver nu holdt i hukommelsen (64 MiB som standard) til den næste enhed, der spørger, som når flere enheder kommer ajour på én gang.</li>
+      <li><strong>En download med peer-to-peer slået til bruger nu også bucketen,</strong> når den svarer hurtigere, i forhold til dens hastighed. I emuleringen delte begge én linje, så at bruge begge var ikke hurtigere end hver for sig (44,4 MB/s for begge datasæt); over rigtige netværk adskiller de to veje sig.</li>
+      <li><strong>At skrive mange små filer</strong> koster en disksynkronisering pr. fil hos læseren og to synkroniseringer pr. fil hos skriveren for det logiske ur.</li>
+      <li><strong>Uploads til en bucket går én blok ad gangen,</strong> med et HEAD før hvert PUT.</li>
+      <li><strong>Hovedbogen vokser med omkring 1 KB pr. blok:</strong> afsendelsen af sættet på 4 GiB skrev en hovedbogs-batch på 13 MB, som hver enhed læser, når den tilslutter sig.</li>
+    </ul>
+
+    <h2 id="when">Hvornår peer-to-peer vinder, og hvornår bucketen gør</h2>
+    <p>Varsto bruger begge med vilje, og målingerne viser hvorfor.</p>
+    <ul>
+      <li><strong>Peer-to-peer kræver en peer online.</strong> Læserne kunne kun hente, fordi en enhed med blokkene kørte. Bucketen er der altid: en bærbar, der er lukket, en telefon i en skuffe, enheder, der aldrig er online på samme tid, synkroniserer alle stadig gennem den. Derfor har en boks altid mindst én lagringsplads, og derfor bliver fillisterne og hovedbogen i den.</li>
+      <li><strong>Ved enheder tæt på vinder peer-to-peer:</strong> 2,7 gange hurtigere for mange små filer til Amsterdam end bucketen i samme session (i en senere session kom bucketen tæt på), en smule hurtigere og meget mere jævn for store filer. På et LAN er svartiden en brøkdel af et millisekund.</li>
+      <li><strong>Enheder, der allerede har dataene, deler dem.</strong> Med to læsere tog Warszawa de fleste af sine blokke fra Amsterdam; den første enhed, der synkroniserer, bliver en kilde for den næste, og skriverens upload spares.</li>
+      <li><strong>Ved fjerne enheder og komprimerbare data vandt bucketen</strong> på disse linjer: store filer og tekst til Warszawa, tekst til Amsterdam med en lille margin. Årsagerne er kendte (en forbindelse pr. blok, komprimering igen ved levering) og ligger ikke i netværket: linjen til Warszawa bar 777 Mbit/s i én strøm.</li>
+      <li><strong>Bucketen skalerer til mange læsere</strong> uden at bruge nogens upload; en hjemmeenhed, der betjener mange andre, er begrænset af sin upload, medmindre læserne hjælper hinanden som ovenfor.</li>
+      <li><strong>Peer-to-peer koster intet pr. gigabyte og efterlader ingen kopi hos en udbyder.</strong> Dataene går fra din enhed til din enhed; bucketen har kun brug for blokkene til de enheder, der er offline, når andre vil have dem.</li>
+    </ul>
+
+    <h2 id="resilio">Målt mod Resilio Sync (november 2026)</h2>
+    <p>Den 10. november 2026 flyttede begge værktøjer de samme data mellem de samme tre lejede maskiner (en skriver i Paris, læsere i Amsterdam og Warszawa, 2 vCPU hver), ét værktøj ad gangen, med relæer og trackere slået fra, og hver fil blev bagefter kontrolleret med SHA-256. Varsto var den daglige build 20261109-c1cf5c2; Resilio Sync var 2.8.1, fordi 3.1.2 slet ikke synkroniserede fra en konfigurationsfil. Medianer af to kørsler. »Bytes« er det, læseren udvekslede med de andre maskiner. Metoden, dens begrænsninger, de rå data og scripts til at gentage den findes i <a href="{{P}}docs/resilio-vs-varsto.html">målerapporten</a> (på engelsk).</p>
+    <table class="compare-table bench-vs">
+      <thead><tr><th>Scenarie</th><th>Varsto</th><th>Resilio Sync 2.8.1</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">10 000 små filer (313 MB)</th><td class="win">25 s · 292 MB</td><td class="win">25 s · 313 MB</td></tr>
+        <tr><th scope="row">To filer på 1 GiB</th><td class="win">44 s · 2 178 MB</td><td>90 s · 2 226 MB</td></tr>
+        <tr><th scope="row">537 MB logagtig tekst</th><td class="win">17 s · 169 MB</td><td>47 s · 563 MB</td></tr>
+        <tr><th scope="row">816 MB, halvdelen kopier</th><td class="win">13 s · 419 MB</td><td>62 s · 856 MB</td></tr>
+        <tr><th scope="row">To læsere på én gang (Amsterdam, Warszawa)</th><td class="win">Amsterdam 70 s, Warszawa 118 s; skriveren sendte 3 685 MB</td><td class="win">Amsterdam 76 s, Warszawa 118 s; skriveren sendte 3 636 MB</td></tr>
+        <tr><th scope="row">11 MiB ændret inde i 1,13 GiB</th><td class="win">12 s · 26 MB, én kørsel</td><td>15 s · 12 MB</td></tr>
+        <tr><th scope="row">En mappe på 1,13 GiB omdøbt</th><td class="win">10 s · 0 MB fildata</td><td>67 s · 1 269 MB</td></tr>
+        <tr><th scope="row">100 Mbit/s, 40 ms, 1 % tab, afbrudt 0,3 s hvert 4. s (de små filer)</th><td class="win">432 s · 336 MB</td><td>934 s · 328 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Grøn markerer den hurtigste afslutning. Hvis den langsomste tid ligger inden for 10 % af den hurtigste, er begge kolonner grønne.</p>
+    <ul>
+      <li><strong>Varsto er hurtigere</strong> ved hver første synkronisering af store, komprimerbare eller duplikerede data og over den langsomme forbindelse med tab. Tekst koster en tredjedel så mange bytes, fordi blokke komprimeres, før de krypteres; en omdøbt mappe og duplikerede filer flytter næsten ingen data, fordi blokke, der allerede ligger på læserens disk, genbruges.</li>
+      <li><strong>Resilio Sync er hurtigere</strong> ved mange små filer, når det ikke går i stå (det gjorde det i én kørsel af to), og ved at udbrede en lille ændring: Varsto henter nu kun de ændrede blokke (22 MB i stedet for hele de 1,1 GiB i builden før), men bruger stadig tre til fem gange så lang tid, fordi skriverens egen synkronisering af alle mapper og læserens genberegning af hashes for sine lokale blokke koster mere end overførslen.</li>
+      <li><strong>To læsere</strong> blev færdige på omtrent samme tid med begge værktøjer; Varstos læsere forsynede hinanden i én kørsel af to, og dets skriver sendte alligevel mere.</li>
+      <li><strong>Hukommelse:</strong> Varstos skrivertjeneste toppede ved 360–800 MiB mod Resilio Syncs 70–250 MiB.</li>
+    </ul>
+    <p class="note">Én dag, én udbyder, to kørsler pr. tilfælde og en alfa: det er indikationer, ikke en dom. Rapporten opregner alt, der begrænser dem.</p>
+
+    <h2 id="syncthing">Målt mod Syncthing (november 2026)</h2>
+    <p>Varstos tal er fra 10. november 2026. Syncthing blev målt igen den 11. november 2026. Begge værktøjer flyttede de samme data mellem de samme tre lejede maskiner (en skriver i Paris, læsere i Amsterdam og Warszawa, 2 vCPU hver), ét værktøj ad gangen. Syncthing 2.1.7 havde global opdagelse, lokal opdagelse og relæer slået fra, og enhederne adresserede hinanden direkte. Varsto var den daglige build 20261109-c1cf5c2; det er de samme Varsto-kørsler, der allerede er offentliggjort i sammenligningen med Resilio Sync, ikke en ny måling. Medianer af to kørsler. »Bytes« er det, skriveren sendte på sin netværksgrænseflade. Hver færdig kørsel blev kontrolleret med hash. Metoden er den samme som i <a href="{{P}}docs/resilio-vs-varsto.html">Resilio Sync-målingen</a>.</p>
+    <table class="compare-table bench-vs">
+      <thead><tr><th>Scenarie</th><th>Varsto</th><th>Syncthing 2.1.7</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">10 000 små filer (313 MB)</th><td class="win">25 s · 292 MB</td><td>61 s · 282 MB</td></tr>
+        <tr><th scope="row">To filer på 1 GiB</th><td class="win">44 s · 2 178 MB</td><td class="win">40 s · 2 177 MB</td></tr>
+        <tr><th scope="row">537 MB logagtig tekst</th><td>17 s · 169 MB</td><td class="win">7 s · 547 MB</td></tr>
+        <tr><th scope="row">816 MB, halvdelen kopier</th><td>13 s · 419 MB</td><td class="win">8 s · 615 MB</td></tr>
+        <tr><th scope="row">To læsere på én gang (Amsterdam, Warszawa)</th><td>Amsterdam 70 s, Warszawa 118 s; skriveren sendte 3 685 MB</td><td class="win">Amsterdam 49 s, Warszawa 59 s; skriveren sendte 2 839 MB</td></tr>
+        <tr><th scope="row">11 MiB ændret inde i 1,13 GiB</th><td>12 s · 26 MB, én kørsel</td><td class="win">7 s · 12 MB</td></tr>
+        <tr><th scope="row">En mappe på 1,13 GiB omdøbt</th><td>10 s · 0 MB fildata</td><td>filerne stemte, omkring 0,1 MB, intet sluttidspunkt</td></tr>
+        <tr><th scope="row">100 Mbit/s, 40 ms, 1 % tab, afbrudt 0,3 s hvert 4. s (de små filer)</th><td class="win">432 s · 336 MB</td><td>489 s · 299 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="note compare-legend"><span class="win-swatch" aria-hidden="true"></span> Grøn markerer den hurtigste afslutning. Hvis den langsomste tid ligger inden for 10 % af den hurtigste, er begge kolonner grønne. Omdøbningen har intet sluttidspunkt, så ingen af kolonnerne er grønne.</p>
+    <ul>
+      <li><strong>Varsto var hurtigere</strong> ved de 10 000 små filer, 25 s mod 61 s, med omtrent de samme bytes, og på den afbrudte linje, 432 s mod 489 s.</li>
+      <li><strong>Syncthing var hurtigere</strong> ved logtekst (7 s mod 17 s), ved kopier (8 s mod 13 s), med to læsere (Warszawa 59 s mod 118 s) og ved den lille ændring (7 s mod 12 s).</li>
+      <li><strong>Logtekst skiller sig ud på bytes.</strong> Syncthing sendte 547 MB og var færdig på 7 s. Varsto sendte 169 MB og brugte 17 s, fordi en blok komprimeres, før den krypteres. Syncthing sender teksten, som den er gemt.</li>
+      <li><strong>Kopier:</strong> Syncthing blev hurtigere færdig og sendte 615 MB. Varsto sendte 419 MB, fordi blokke, der allerede ligger på læserens disk, genbruges.</li>
+      <li><strong>To læsere:</strong> Syncthings læsere kan sende til hinanden, og skriveren sendte 2 839 MB. Varstos skriver sendte 3 685 MB, og Warszawa brugte 118 s.</li>
+      <li><strong>Omdøbningen</strong> endte med de samme filer og omkring 0,1 MB over netværket i begge Syncthing-kørsler. Sluttidspunktet blev ikke registreret: en tom mappe, der var blevet tilbage, holdt kontrollen åben til tidsgrænsen. Varstos omdøbning samme dag var 10 s, og læseren hentede ingen fildata.</li>
+    </ul>
+    <p class="note">Én dag, én udbyder, to kørsler pr. tilfælde og en alfa: det er indikationer, ikke en dom.</p>
+        <h2 id="cost">Pris</h2>
+    <p>Scaleways offentlige prisliste (læst den 9. oktober 2026, Paris-regionen, før moms): Object Storage Standard Multi-AZ 0,000022 € pr. GB-time (omkring 0,016 € pr. GB-måned), forespørgsler inkluderet, indgående trafik inkluderet, udgående trafik de første 75 GB om måneden gratis og derefter 0,01 € pr. GB. Overførsler mellem regioner (Paris – Amsterdam, Paris – Warszawa) tæller som udgående trafik; inden for en region er de gratis.</p>
+    <p>Så én læser i Amsterdam, der downloader sættet på 4 GiB fra bucketen i Paris, koster omkring 0,04 €, når de gratis 75 GB er brugt, og en husstand, der synkroniserer 500 GB om måneden til enheder uden for bucketens region, betaler omkring 4 € om måneden i udgående trafik. Peer-to-peer flytter de samme bytes over enhedernes egne forbindelser og lægger intet til lagerregningen. Andre udbydere tager mere for udgående trafik eller pr. forespørgsel; metoden ovenfor gælder uændret for dem. Maskinerne til denne benchmark (tre instanser til 0,147 € i timen, omkring syv og en halv time over de to dage) kostede omkring 3,50 €.</p>
+
+    <h2 id="limits">Denne benchmarks begrænsninger</h2>
+    <ul>
+      <li><strong>To dage, to builds.</strong> Kørslerne med store filer fra enkeltlæsere og en del af bucket-kørslerne er fra 9. oktober, resten fra 10. oktober; ændringerne imellem berører ikke de sammenlignede tilfælde (se <a href="#done">ovenfor</a>). Bucketens hastighed var forskellig mellem dagene.</li>
+      <li><strong>Cloud-maskiner, ikke hjem.</strong> Datacenterlinjer, offentlige adresser på grænsefladen, intet NAT, intet Wi-Fi. Hjemme er peer-to-peer-vejen over internettet som regel QUIC gennem et NAT åbnet med hole punching, og det målte disse kørsler kun i det tilbagerullede forsøg; hjemmets uploadhastighed ville ofte være grænsen.</li>
+      <li><strong>Tre regioner hos én udbyder, i Europa.</strong> Bucketen og maskinerne deler en udbyder og dens backbone; andre udbydere og længere afstande vil afvige.</li>
+      <li><strong>Netværksblokvolumener</strong> gør hver disksynkronisering langsom (millisekunder), hvilket går ud over små filer; en bærbars SSD synkroniserer hurtigere.</li>
+      <li><strong>To kørsler pr. tilfælde</strong> er få; bucketens resultater svingede med op til 58 % mellem gentagelser for små filer og med en faktor 3,5 for tekst, og bucketens hastighed for små filer næsten fordobledes mellem to sessioner samme dag.</li>
+      <li><strong>Alfasoftware.</strong> Formater og standardindstillinger kan stadig ændre sig, og det samme kan disse tal.</li>
+    </ul>
+    <p class="note">Gentag: <code>scripts/bench/p2p-bench.py</code> opretter maskinerne og bucketen med Scaleways kommandolinje, kører hvert trin, skriver <code>results.jsonl</code> og sletter alt igen; <code>report.py</code> og <code>page.py</code> gør resultaterne til sammenfatningen og tabellerne på denne side.</p>
+    </div>

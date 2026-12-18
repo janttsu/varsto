@@ -52,7 +52,7 @@
   <div class="wrap">
 <article class="prose">
 <h1>Beta key ceremony on an offline Raspberry Pi</h1>
-<p class="note">From <code>docs/release-key-ceremony.md</code> in the repository, rendered 2026-12-12. These documents describe the main branch; the released version is 0.0.1-alpha.18. Sections marked 'after 0.0.1-alpha.18' are not in a release yet.</p>
+<p class="note">From <code>docs/release-key-ceremony.md</code> in the repository, rendered 2026-12-18. These documents describe the main branch; the released version is 0.0.1-alpha.18. Sections marked 'after 0.0.1-alpha.18' are not in a release yet.</p>
 <p>During the alpha the release keys (Ed25519 and SLH-DSA-SHAKE-256s) are held by the maintainer's tooling on the online build machine, and releases are signed there (see <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a>). That is not an offline ceremony: the alpha keys are a lower-assurance trust root, and a valid signature shows only that a build came from the maintainer's tooling.</p>
 <p>With the beta, the project makes <strong>new release keys on an offline Raspberry Pi</strong> and signs every release there. This page is the procedure. It covers the release keys only. The daily keys (<code>VARSTO_DAILY_KEY</code>, <code>VARSTO_DAILY_SLH_KEY</code>) stay CI secrets of the <code>daily</code> environment and never go on the Pi. The Android signing keystore is a different secret with a different job (it makes the APK installable over the previous one) and is not part of this ceremony.</p>
 <h2 id="1-prepare-the-pi">1. Prepare the Pi</h2>

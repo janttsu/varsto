@@ -62,7 +62,7 @@ for (const k of ["\"/api/folder/network\"", "\"/api/device/conditions\"", "hasWi
 }
 assert(html.includes("modal-fields"), "the dialog's fields are there");
 // Every language the page has carries the new words.
-for (const l of ["fi", "sv", "de", "es", "ru"]) {
+for (const l of ["fi", "sv", "da", "de", "es", "ru"]) {
   const d = JSON.parse(fs.readFileSync(path.join(ui, "i18n", l + ".json"), "utf8")).strings;
   for (const k of ["Sync over mobile data", "Wi-Fi networks", "Any Wi-Fi network", "Only these Wi-Fi networks", "Every Wi-Fi network except these",
     "Wi-Fi network names (one per line)", "Connected Wi-Fi:", "Add to the list", "Allow reading the Wi-Fi name", "Waiting for a Wi-Fi network the folder allows"]) {

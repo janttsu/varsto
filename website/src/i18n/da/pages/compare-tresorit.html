@@ -1,0 +1,52 @@
+---
+title: Tresorit-alternativ: Varsto og Tresorit sammenlignet
+nav: Compare
+output: compare/tresorit/index.html
+description: Leder du efter et Tresorit-alternativ med ende-til-ende-kryptering på din egen lagring (S3, NAS, diske, rclone)? Hvad Tresorit er til, hvordan det fungerer, og hvordan det står sig mod Varsto.
+---
+    <p class="back-link"><a href="{{L}}compare/">Alle sammenligninger</a></p>
+    <h1>Varsto og Tresorit</h1>
+    <p class="lead">Tresorit er ende-til-ende-krypteret skylagring og fildeling fra Schweiz, rettet mest mod virksomheder og regulerede sektorer, men også med personlige abonnementer. Dens rene, omhyggelige grænseflade er en af inspirationerne til Varstos egen.</p>
+
+    <h2>Hvor Varsto adskiller sig</h2>
+    <ul>
+      <li>Ingen udbyder har en kopi eller en konto: dine egne buckets, NAS-delinger og diske, til dine udbyderes priser.</li>
+      <li>Kopier på flytbare diske, talt og verificeret, ved siden af skykopierne.</li>
+      <li>Strongroom-mapper, der kun kan åbnes med en hardwaresikkerhedsnøgle, gennemtvunget i kryptografien.</li>
+      <li>Organisationer med administratorer, enhedsgodkendelser og en signeret, kædet log (ny, alfa).</li>
+    </ul>
+
+    <h2>Sådan fungerer Tresorit</h2>
+    <p>Du opretter en konto, og filerne gemmes i Tresorits datacentre, med valg af dataplacering for erhvervskunder. Filer og relevante metadata er krypteret ende-til-ende; nøgler deles med public key-kryptografi. Det tilbyder krypterede delingslinks, versionshistorik (antallet af versioner afhænger af abonnementet), fjernsletning af enheder og apps til Windows, macOS, Linux, Android, iOS og web.</p>
+
+    <h2>Side om side</h2>
+    <table class="compare-table">
+      <thead><tr><th scope="col"></th><th scope="col">Tresorit</th><th scope="col">Varsto</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Hvor dine filer ligger</th><td>I Tresorits sky; ingen egne backends.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og puljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Konto påkrævet.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden gennem dine lagringspladser og på det lokale netværk.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>Ende-til-ende, zero-knowledge; lukket kildekode.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
+      <tr><th scope="row">Enheder online samtidig</th><td>Ikke nødvendigt: skyen har kopien.</td><td>Ikke nødvendigt: enhederne synkroniserer gennem dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Én kopi hos udbyderen; ingen sporing på tværs af dine egne medier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td>Ingen arbejdsgang for flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om den disk.</td></tr>
+      <tr><th scope="row">Sikkerhedskopier</th><td>Tovejssynkronisering med filversionshistorik (antal versioner efter abonnement) og gendannelse af slettede filer; ingen envejs-sikkerhedskopiering.</td><td>Ja: vælg en mappe på en vilkårlig enhed, og Varsto gemmer krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (som standard 90), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
+            <tr><th scope="row">Licens</th><td>Proprietær.</td><td>Open source (AGPL-3.0-only)</td></tr>
+      <tr><th scope="row">Pris</th><td>Gratis Basic giver 3 GB. Personlige priser i euro, 12. november 2026: Lite 50 GB for 5,99 € om måneden (57,50 € om året); Essential 1 TB for 13,99 € om måneden (134,30 € om året); Pro 4 TB for 35,99 € om måneden (345,50 € om året). Business starter ved 24 € pr. bruger om måneden.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Moden kommerciel tjeneste med compliancefunktioner.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Hvad der passer til dig</h2>
+    <div class="grid two">
+      <div class="card"><h3>Tresorit</h3><p>Vælg Tresorit, når du har brug for en erhvervstjeneste med compliance, support, administration, dataplacering og gennemarbejdet deling, og en udbyder med lukket kildekode er acceptabel.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Vælg Varsto, når du vil have tilsvarende ende-til-ende-kryptering uden en udbyder imellem: dine egne buckets og diske, peer-to-peer-overførsel mellem dine enheder, en registrering af hver kopi og kildekode, du kan læse. Varstos organisationsfunktioner (administratorer, godkendelser, fjernelse af en person) er nye og stadig alfa.</p></div>
+    </div>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret i deres egen dokumentation i november 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+
+    <h2>Kilder</h2>
+    <ul>
+      <li><a href="https://tresorit.com/">Tresorits websted</a></li>
+      <li><a href="https://tresorit.com/security">Tresorits sikkerhed</a></li>
+      <li><a href="https://tresorit.com/pricing/personal">Tresorits personlige abonnementer</a></li>
+      <li><a href="https://support.tresorit.com/hc/en-us/articles/216114307-Backups-in-Tresorit">Sikkerhedskopier i Tresorit</a></li>
+    </ul>

@@ -1,0 +1,31 @@
+---
+title: Daglige builds
+nav: Downloads
+output: daily/index.html
+description: Udviklingsbuilds af Varsto fra hovedlinjen, med en kontrolsumliste signeret af en separat dagsnøgle. Ikke udgivelser, ikke til produktionsdata.
+---
+    <h1>Daglige builds</h1>
+    <div class="daily-warn" role="note">
+      <p><strong>Det her er udviklingsbuilds fra hovedlinjen, ikke udgivelser.</strong></p>
+      <ul>
+        <li>De er ikke udgivelser og har ikke været igennem udgivelsestest. De har ingen udgivelsessignatur og ingen kodesignering fra Apple eller Microsoft. Brug dem ikke til produktionsdata.</li>
+        <li>Lagringsformatet kan ændre sig fra den ene build til den næste uden nogen migrering. Disse builds skriver postformat 4 (lagringslayout 3): en boks oprettet med 0.0.1-alpha.17 eller tidligere afvises og skal oprettes igen (<code>varsto reset --yes</code>, <code>varsto init</code>, tilføj mapperne igen; filerne på dine lagringspladser forbliver urørte), og 0.0.1-alpha.17 kan ikke læse en boks i format 4. En enhed, der tilslutter sig, beder om hver mappe, og en ejer godkender den; <code>varsto init</code> udskriver endnu et sæt på 24 gendannelsesord, som <code>varsto folder add</code> beder om.</li>
+        <li><code>varsto update --daily</code> installerer den nyeste daglige build til din platform (kommandolinje-buildene til Linux og Windows; macOS-appen og Android-APK'en installeres manuelt). Almindelig <code>varsto update</code> bliver ved udgivelserne og installerer aldrig en daglig build.</li>
+        <li>Den daglige Android-build er en debug-APK (<code>varsto-daily-android-debug.apk</code>), og udgivelses-APK'en er signeret med en anden nøgle, så ingen af dem kan opdatere den anden: afinstaller den ene, før du installerer den anden. Det fjerner enhedens kopi af boksen.</li>
+        <li>Sørg selv for sikkerhedskopier.</li>
+      </ul>
+      <p>Leder du efter noget, du kan stole på? Brug i stedet de <a href="{{L}}downloads/">stabile downloads</a>.</p>
+    </div>
+    {{DAILY_BUILD}}
+    {{DAILY_TABLE}}
+    <h2>Kontrollér</h2>
+    <p>Læg <a href="{{P}}daily/latest/SHA256SUMS">SHA256SUMS</a> ved siden af de filer, du har hentet (filnavnene er de faste navne i tabellen), og kør</p>
+    <pre><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
+    <p>Udelad <code>--ignore-missing</code>, hvis du har hentet alle filer. Listen er signeret med den separate dagsnøgle (<a href="{{P}}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>, minisign-format; nøglen er <a href="{{P}}daily-key.pub">daily-key.pub</a>) og med en anden, hashbaseret SLH-DSA-SHAKE-256s-signatur (<a href="{{P}}daily/latest/SHA256SUMS.slh">SHA256SUMS.slh</a>), og det er den, <code>varsto update --daily</code> kontrollerer. Ud over at fortælle dig, at en download er komplet og intakt, viser signaturen, at listen kommer fra projektets egen build.</p>
+    <h2>Hvad den indeholder</h2>
+    {{DAILY_INCLUDED}}
+    <h2>Kendte mangler</h2>
+    {{DAILY_GAPS}}
+    <h2>Tidligere builds</h2>
+    <p>De syv seneste builds gemmes med de samme filnavne; hver har sin egen signerede liste.</p>
+    {{DAILY_HISTORY}}

@@ -58,6 +58,7 @@ UI_I18N = {
     "en": {"Menu": "Menu", "Language": "Language", "Product": "Product", "Learn": "Learn", "Community": "Community", "Download": "Download", "Main": "Main"},
     "fi": {"Menu": "Valikko", "Language": "Kieli", "Product": "Tuote", "Learn": "Opi", "Community": "Yhteisö", "Download": "Lataa", "Main": "Päävalikko"},
     "sv": {"Menu": "Meny", "Language": "Språk", "Product": "Produkt", "Learn": "Lär dig", "Community": "Gemenskap", "Download": "Ladda ned", "Main": "Huvudmeny"},
+    "da": {"Menu": "Menu", "Language": "Sprog", "Product": "Produkt", "Learn": "Lær mere", "Community": "Fællesskab", "Download": "Download", "Main": "Hovedmenu"},
     "fr": {"Menu": "Menu", "Language": "Langue", "Product": "Produit", "Learn": "Découvrir", "Community": "Communauté", "Download": "Télécharger", "Main": "Menu principal"},
     "de": {"Menu": "Menü", "Language": "Sprache", "Product": "Produkt", "Learn": "Mehr erfahren", "Community": "Community", "Download": "Herunterladen", "Main": "Hauptmenü"},
     "es": {"Menu": "Menú", "Language": "Idioma", "Product": "Producto", "Learn": "Aprender", "Community": "Comunidad", "Download": "Descargar", "Main": "Menú principal"},
@@ -136,7 +137,7 @@ def nosnippet_warnings(text: str) -> str:
     asked not to quote it (the data-nosnippet attribute)."""
     def tag(m: re.Match) -> str:
         inner = m.group(2)
-        if re.search(r"production data|data loss|dataförlust|perte de données|hävittää dataa", inner, re.I):
+        if re.search(r"production data|data loss|dataförlust|perte de données|hävittää dataa|datatab", inner, re.I):
             return f"<{m.group(1)} data-nosnippet>{inner}</{m.group(1)}>"
         return m.group(0)
     return re.sub(r"<(blockquote|p)>(.*?)</\1>", tag, text, flags=re.S)
@@ -184,7 +185,7 @@ def version_images(body: str) -> str:
 # pages translated in website/src/i18n/<lang>/pages/. Blog posts are translated
 # in website/src/i18n/<lang>/posts/ (same file names as website/src/posts/).
 # Docs and the forum stay English.
-LANGS = [("en", "English"), ("fi", "Suomi"), ("sv", "Svenska"), ("fr", "Français"),
+LANGS = [("en", "English"), ("fi", "Suomi"), ("sv", "Svenska"), ("da", "Dansk"), ("fr", "Français"),
          ("de", "Deutsch"), ("es", "Español"), ("ru", "Русский")]
 NAV_I18N = {
     "fi": {"Project": "Projekti", "Features": "Ominaisuudet", "Use cases": "Käyttötapaukset", "Compare": "Vertailu",
@@ -193,6 +194,9 @@ NAV_I18N = {
     "sv": {"Project": "Projekt", "Features": "Funktioner", "Use cases": "Användningsfall", "Compare": "Jämförelse",
            "How it works": "Så fungerar det", "Screenshots": "Skärmbilder", "Docs": "Dokumentation (en)",
            "Downloads": "Nedladdningar", "Blog": "Blogg", "Forum": "Forum (en)", "Contribute": "Bidra", "GitHub": "GitHub"},
+    "da": {"Project": "Projekt", "Features": "Funktioner", "Use cases": "Anvendelsesmuligheder", "Compare": "Sammenligning",
+           "How it works": "Sådan virker det", "Screenshots": "Skærmbilleder", "Docs": "Dokumentation (en)",
+           "Downloads": "Downloads", "Blog": "Blog", "Forum": "Forum (en)", "Contribute": "Bidrag", "GitHub": "GitHub"},
     "fr": {"Project": "Projet", "Features": "Fonctionnalités", "Use cases": "Cas d’usage", "Compare": "Comparaison",
            "How it works": "Fonctionnement", "Screenshots": "Captures d’écran", "Docs": "Documentation (en)",
            "Downloads": "Téléchargements", "Blog": "Blog", "Forum": "Forum (en)", "Contribute": "Contribuer", "GitHub": "GitHub"},
@@ -210,6 +214,7 @@ ENGLISH_ONLY = ("docs/", "forum/")
 ALPHA_I18N = {
     "fi": "<strong>Alpha-ohjelmisto, ei tuotantodatalle.</strong> Virheet voivat hävittää dataa, tallennusmuoto voi muuttua ilman siirtotyökalua, eikä salausta ole vielä auditoitu. Pidä omat varmuuskopiosi ja varmista, että voit palauttaa niistä.",
     "sv": "<strong>Alfaprogramvara, inte för produktionsdata.</strong> Fel kan leda till dataförlust, formatet kan ändras utan migrering och krypteringen har ännu inte granskats av utomstående. Behåll egna säkerhetskopior och kontrollera att du kan återställa från dem.",
+    "da": "<strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.",
     "fr": "<strong>Logiciel alpha, pas pour des données de production.</strong> Des erreurs peuvent entraîner une perte de données, le format de stockage peut changer sans outil de migration et le chiffrement n'a pas encore été audité. Conservez vos propres sauvegardes et vérifiez que vous pouvez en restaurer.",
     "de": "<strong>Alpha-Software, nicht für Produktionsdaten.</strong> Fehler können Daten zerstören, das Speicherformat kann sich ohne Migrationswerkzeug ändern, und die Verschlüsselung ist noch nicht geprüft. Behalte eigene Sicherungskopien und prüfe, dass du daraus wiederherstellen kannst.",
     "es": "<strong>Software alfa, no para datos de producción.</strong> Los errores pueden destruir datos, el formato de almacenamiento puede cambiar sin una herramienta de migración y el cifrado aún no se ha auditado. Conserva tus propias copias de seguridad y comprueba que puedes restaurar desde ellas.",
@@ -225,6 +230,11 @@ FOOTER_I18N = {
         f'{BRAND} är ett arbetsnamn. Källkod: <a href="{REPO}">github.com/janttsu/varsto</a>, öppen källkod under GNU AGPL-3.0 med tilläggsvillkor.',
         "Inga kakor, ingen spårning. Webbservern sparar en vanlig åtkomstlogg i högst sju dagar.",
         '<a href="{p}docs/security-policy.html">Säkerhetspolicy</a> · <a href="{p}docs/licence.html">Licens</a> · <a href="{p}docs/trademark.html">Varumärke</a> (på engelska)',
+    ],
+    "da": [
+        f'{BRAND} er et arbejdsnavn. Kildekode: <a href="{REPO}">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.',
+        "Ingen cookies, ingen sporing. Webserveren gemmer en almindelig adgangslog i højst syv dage.",
+        '<a href="{p}docs/security-policy.html">Sikkerhedspolitik</a> · <a href="{p}docs/licence.html">Licens</a> · <a href="{p}docs/trademark.html">Varemærke</a> (på engelsk)',
     ],
     "fr": [
         f'{BRAND} est un nom de travail. Code source : <a href="{REPO}">github.com/janttsu/varsto</a>, open source sous licence GNU AGPL-3.0 avec des conditions supplémentaires.',
@@ -247,20 +257,21 @@ FOOTER_I18N = {
         '<a href="{p}docs/security-policy.html">Политика безопасности</a> · <a href="{p}docs/licence.html">Лицензия</a> · <a href="{p}docs/trademark.html">Товарный знак</a> (на английском)',
     ],
 }
-SKIP_I18N = {"en": "Skip to content", "fi": "Siirry sisältöön", "sv": "Hoppa till innehållet",
+SKIP_I18N = {"en": "Skip to content", "fi": "Siirry sisältöön", "sv": "Hoppa till innehållet", "da": "Gå til indholdet",
              "fr": "Aller au contenu", "de": "Zum Inhalt springen", "es": "Saltar al contenido",
              "ru": "К содержанию"}
 # The home page title: what people search for.
 TAGLINE = {"en": "encrypted file sync and backup on your own storage",
            "fi": "salattu tiedostojen synkronointi ja varmuuskopiointi omiin tallennuspaikkoihin",
            "sv": "krypterad filsynkronisering och säkerhetskopiering till dina egna lagringsplatser",
+           "da": "krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser",
            "fr": "synchronisation et sauvegarde de fichiers chiffrées sur votre propre stockage",
            "de": "verschlüsselte Dateisynchronisierung und Sicherung auf deinem eigenen Speicher",
            "es": "sincronización y copia de seguridad de archivos cifradas en tu propio almacenamiento",
            "ru": "шифрованная синхронизация и резервное копирование файлов в вашем собственном хранилище данных"}
 
 
-OG_LOCALE = {"en": "en_GB", "fi": "fi_FI", "sv": "sv_SE", "fr": "fr_FR",
+OG_LOCALE = {"en": "en_GB", "fi": "fi_FI", "sv": "sv_SE", "da": "da_DK", "fr": "fr_FR",
              "de": "de_DE", "es": "es_ES", "ru": "ru_RU"}
 
 
@@ -494,6 +505,11 @@ GROUP_COPY = {
         "desktop": ("Skrivbord", "Tjänsten, gränssnittet och kommandoraden i samma paket."),
         "mobile": ("Telefon och surfplatta", "Android installeras som en APK. iOS är en osignerad ipa som du signerar med ditt eget Apple-ID."),
         "source": ("Källkod", "Den taggade utgåvan som ett git-arkiv. Arkivet är samma träd."),
+    },
+    "da": {
+        "desktop": ("Computer", "Tjenesten, brugerfladen og kommandolinjen i én pakke."),
+        "mobile": ("Telefon og tablet", "Android installeres som en APK. iOS er en usigneret ipa, som du signerer med dit eget Apple-id."),
+        "source": ("Kildekode", "Den taggede udgivelse som et git-arkiv. Repositoriet er det samme træ."),
     },
     "fr": {
         "desktop": ("Ordinateur", "Le service, l’interface et la ligne de commande dans un même paquet."),
@@ -820,6 +836,26 @@ DAILY_I18N = {
             "first-daily-update": "Den första uppdateringen med --daily kräver en binär som redan har funktionen, så installera det här bygget för hand en gång; därefter kan varsto update --daily ta över.",
         },
     },
+    "da": {
+        "build": 'Seneste build <strong data-f="id"></strong>, <span data-f="date"></span>; versionsstreng <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
+        "noscript": 'Linkene i tabellen peger altid på den nyeste build. Build-id, størrelser og kontrolsummer udfyldes af et lille script; uden det kan du læse <a href="{pre}daily/latest.json">latest.json</a> og <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> direkte.',
+        "unavailable": "Oplysningerne om builden kunne ikke hentes lige nu. Linkene i tabellen peger stadig på den nyeste build.",
+        "cols": ("Platform", "Download", "Størrelse", "Bygget fra", "SHA-256"),
+        "main": 'Hovedgrenen ved commit <a data-f="commit"></a>.',
+        "ci": 'CI-kørsel: <a data-f="ci_run"></a>',
+        "gaps": {
+            "unsigned": "Disse builds har ingen udgivelsessignatur og ingen kodesignering fra Apple eller Microsoft. Listen med kontrolsummer er signeret to gange med den separate daglige nøgle, Ed25519 og SLH-DSA (varsto update --daily kræver begge), hvilket viser, at en build kommer fra projektets CI, ikke at den er blevet testet.",
+            "os-warnings": "macOS, Windows og iOS advarer om usigneret software; regn med højreklik og Åbn på macOS og SmartScreen på Windows.",
+            "windows-ci-only": "Windows-installationsprogrammet er kun røgtestet i CI (installation, opgradering, reparation, afvist nedgradering, afinstallation), ikke på en rigtig maskine.",
+            "ios-untested": "iOS-ipa'en er ikke kørt på en rigtig enhed. Installer den med AltStore, SideStore eller Sideloadly.",
+            "ui-strings": "Nogle tekster i appens brugerflade er endnu ikke oversat; de bliver logget.",
+            "format3": "Disse builds skriver postformat 4 (lagringslayout 3: signaturer med ML-DSA-87 + Ed25519, nøgleudveksling med ML-KEM-1024 + X25519). En boks oprettet med 0.0.1-alpha.17 eller ældre afvises: opret en ny boks (varsto reset --yes, varsto init, tilføj mapperne igen; filerne på dine lagringspladser bliver ikke rørt); der findes ingen opgradering. En enhed, der tilsluttes, har ingen mappe, før en ejer godkender dens anmodning.",
+            "windows-ios-previous": "Windows og iOS kommer stadig fra den forrige build 20261016-316c579; de blev ikke bygget igen i denne omgang.",
+            "grace-default": "Henstandsperioden, før en lagringsplads, der er sakket bagud, opgives (pakke E), er som standard 30 dage.",
+            "devices-unverified": "Kotlin-, Swift- og Windows-fuldskærmskoden samt parringsrettelsen er ikke verificeret på rigtige enheder.",
+            "first-daily-update": "Den første opdatering med --daily kræver en binærfil, der allerede har funktionen, så installer denne build manuelt én gang; derefter kan varsto update --daily overtage.",
+        },
+    },
     "fr": {
         "build": 'Dernière version <strong data-f="id"></strong>, <span data-f="date"></span> ; chaîne de version <span data-f="version"></span>. <a href="{pre}daily/latest.json">latest.json</a> · <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a> · <a href="{pre}daily/latest/SHA256SUMS.sig">SHA256SUMS.sig</a>',
         "noscript": 'Les liens du tableau pointent toujours vers la version la plus récente. L’identifiant, les tailles et les sommes de contrôle sont ajoutés par un petit script ; sans lui, lisez directement <a href="{pre}daily/latest.json">latest.json</a> et <a href="{pre}daily/latest/SHA256SUMS">SHA256SUMS</a>.',
@@ -1007,6 +1043,8 @@ BLOG_CHROME = {
            "feed_title": "Varston blogi", "feed_desc": "Julkaisutiedot ja tekniset kirjoitukset"},
     "sv": {"h1": "Blogg", "lead": "Versionsanteckningar, säkerhetsanteckningar och tekniska artiklar.", "rss": "RSS-flöde",
            "feed_title": "Varstos blogg", "feed_desc": "Versionsanteckningar och tekniska artiklar"},
+    "da": {"h1": "Blog", "lead": "Udgivelsesnoter, sikkerhedsnoter og tekniske artikler.", "rss": "RSS-feed",
+           "feed_title": "Varstos blog", "feed_desc": "Udgivelsesnoter og tekniske artikler"},
     "fr": {"h1": "Blog", "lead": "Notes de version, notes de sécurité et articles techniques.", "rss": "Flux RSS",
            "feed_title": "Blog Varsto", "feed_desc": "Notes de version et articles techniques"},
     "de": {"h1": "Blog", "lead": "Versionshinweise, Sicherheitshinweise und technische Artikel.", "rss": "RSS-Feed",

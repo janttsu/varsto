@@ -1,0 +1,53 @@
+---
+title: Filen-alternativ: Varsto og Filen sammenlignet
+nav: Compare
+output: compare/filen/index.html
+description: Leder du efter et Filen-alternativ med ende-til-ende-kryptering på din egen lagring (S3, NAS, diske, rclone)? Hvad Filen er til, hvordan det fungerer, og hvordan det står sig mod Varsto.
+---
+    <p class="back-link"><a href="{{L}}compare/">Alle sammenligninger</a></p>
+    <h1>Varsto og Filen</h1>
+    <p class="lead">Filen er zero-knowledge-krypteret skylagring fra Tyskland, til privatlivsbevidste enkeltpersoner og teams. Det tilbyder et drev, desktopsynkronisering, et netværksdrev med filer efter behov, noter og chat, til lave priser.</p>
+
+    <h2>Hvor Varsto adskiller sig</h2>
+    <ul>
+      <li>Du vælger lagringen og kan skifte den: en bucket hos en vilkårlig udbyder, en NAS, en rclone-remote, dine egne diske.</li>
+      <li>Kopier på dine egne diske og hos flere udbydere på én gang, hver især talt med i hovedbogen.</li>
+      <li>Lagringsregler som »mindst én kopi uden for huset«, kontrolleret ud fra hovedbogen med en advarsel, før de brydes.</li>
+      <li>Strongroom-mapper, der kun kan åbnes med en hardwaresikkerhedsnøgle.</li>
+      <li>En open source-kerne (AGPL-3.0, ligesom Filens klienter) med et dokumenteret lagringsformat (Filens abonnementer er billige; se nedenfor).</li>
+    </ul>
+
+    <h2>Sådan fungerer Filen</h2>
+    <p>Du opretter en konto, og filerne gemmes på Filens servere i Tyskland, krypteret på klienten (AES-256 pr. chunk), før de sendes. Klienterne og SDK'erne er open source under AGPL-3.0. Kommandolinjeklienten kan udstille din Filen-lagring lokalt over WebDAV eller S3, men dataene ligger stadig hos Filen. Tjek leverandørens aktuelle vilkår for, hvor længe en gratis konto forbliver aktiv.</p>
+
+    <h2>Side om side</h2>
+    <table class="compare-table">
+      <thead><tr><th scope="col"></th><th scope="col">Filen</th><th scope="col">Varsto</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Hvor dine filer ligger</th><td>I Filens sky i Tyskland; ingen egne backends.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og puljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Konto påkrævet.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden gennem dine lagringspladser og på det lokale netværk.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>Ende-til-ende, på klientsiden (AES-256); klienter med åben kildekode.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
+      <tr><th scope="row">Enheder online samtidig</th><td>Ikke nødvendigt: skyen har kopien.</td><td>Ikke nødvendigt: enhederne synkroniserer gennem dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Én kopi hos udbyderen; ingen sporing på tværs af dine egne medier.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td>Ingen arbejdsgang for flytbare diske.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om den disk.</td></tr>
+      <tr><th scope="row">Sikkerhedskopier</th><td>Desktopappen har en synkroniseringstilstand, »Local Backup«, der kun sender og aldrig sletter i Filens sky.</td><td>Ja: vælg en mappe på en vilkårlig enhed, og Varsto gemmer krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (som standard 90), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
+            <tr><th scope="row">Licens</th><td>Klienter AGPL-3.0.</td><td>Open source (AGPL-3.0-only)</td></tr>
+      <tr><th scope="row">Pris</th><td>10 GB gratis på en ny konto, der opfylder betingelserne. Månedspriser, 12. november 2026: Pro I 200 GiB for 1,99 €, Pro II 500 GiB for 3,99 €, Pro III 2 TiB for 8,99 €, Pro X 10 TiB for 39,99 €. Abonnementer kan lægges sammen på én konto, og disse betalingsabonnementer har ubegrænset båndbredde.</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Etableret tjeneste.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Hvad der passer til dig</h2>
+    <div class="grid two">
+      <div class="card"><h3>Filen</h3><p>Vælg Filen, når du vil have billig, EU-hostet krypteret skylagring med klienter med åben kildekode og er tilfreds med, at én udbyder har din eksterne kopi.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Vælg Varsto, når du selv skal kunne vælge og skifte lagringen, når du vil have kopier hos flere udbydere og på dine egne diske, og når du vil have regler som »mindst én kopi uden for huset« kontrolleret for dig.</p></div>
+    </div>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret i deres egen dokumentation i november 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne som <a href="https://github.com/janttsu/varsto/issues" rel="noopener">GitHub-issues</a>.</p>
+
+    <h2>Kilder</h2>
+    <ul>
+      <li><a href="https://filen.io/">Filens websted</a></li>
+      <li><a href="https://filen.io/pricing">Filens priser</a></li>
+      <li><a href="https://github.com/FilenCloudDienste">Filens kildekode</a></li>
+      <li><a href="https://docs.filen.io/docs/desktop/setup">Filen Desktops synkroniseringstilstande</a></li>
+    </ul>

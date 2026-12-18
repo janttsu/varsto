@@ -214,11 +214,11 @@ German, Spanish and Russian (`ui-shots.py --lang`); the full-screen visualizatio
 at 1920 px as `viz-tv.png` (`viz-shots.py`, `website/tools/screenshots/viz_tv_scene.py`);
 the Linux and Windows desktops, the Android emulator, the macOS window, the iOS
 Simulator) and the `screenshots` job packs everything (`finalize.py --pack`,
-artifact `screenshots`) as `en/`, `fi/`, `sv/`, `de/`, `es/`, `ru/`, `viz/` and `shots.json`
+artifact `screenshots`) as `en/`, `fi/`, `sv/`, `da/`, `de/`, `es/`, `ru/`, `viz/` and `shots.json`
 (sizes per set, version, commit, date, run). Pushes to `main` and tags publish
 the tarball on the rolling pre-release `screenshots-latest`; the web server
 pulls it every 15 minutes (`ops/site/screenshots-sync.py`), writes `en/` to
-`assets/img/screenshots/`, and `fi/` `sv/` `de/` `es/` `ru/` to `screenshots-fi/`
+`assets/img/screenshots/`, and `fi/` `sv/` `da/` `de/` `es/` `ru/` to `screenshots-fi/`
 and the matching directories, `viz-tv.png` to `assets/img/`, and patches width, height,
 cache hash and caption into the Screenshots pages (French keeps the English pictures).
 The server's timer and command are unchanged; a flat tarball

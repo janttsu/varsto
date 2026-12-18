@@ -52,7 +52,7 @@ MAX_TOTAL = 96 << 20  # all pictures of one tarball
 MAX_FILES = 200
 MAX_DIM = 20000
 # subdirectory of the tarball -> directory under <site>/assets/img ("" is assets/img itself)
-DIRS = {"en": "screenshots", "fi": "screenshots-fi", "sv": "screenshots-sv",
+DIRS = {"en": "screenshots", "fi": "screenshots-fi", "sv": "screenshots-sv", "da": "screenshots-da",
         "de": "screenshots-de", "es": "screenshots-es", "ru": "screenshots-ru", "viz": ""}
 VIZ_ONLY = {"viz-tv.png"}  # the only file accepted from viz/
 
@@ -142,6 +142,7 @@ CAPTION = {
     "en": ("Captured automatically from version {v}{c} on {d}{s}.", "GitHub Actions run"),
     "fi": ("Kuvattu automaattisesti versiosta {v}{c}, {d}{s}.", "GitHub Actions -ajo"),
     "sv": ("Tagna automatiskt från version {v}{c} den {d}{s}.", "GitHub Actions-körning"),
+    "da": ("Taget automatisk fra version {v}{c} den {d}{s}.", "GitHub Actions-kørsel"),
     "fr": ("Capturées automatiquement depuis la version {v}{c} le {d}{s}.", "exécution GitHub Actions"),
     "de": ("Automatisch aufgenommen von Version {v}{c} am {d}{s}.", "GitHub-Actions-Lauf"),
     "es": ("Capturadas automáticamente de la versión {v}{c} el {d}{s}.", "ejecución de GitHub Actions"),

@@ -1,0 +1,45 @@
+---
+title: Cryptomator-alternativ: Varsto og Cryptomator sammenlignet
+nav: Compare
+output: compare/cryptomator/index.html
+description: Leder du efter et Cryptomator-alternativ, der både synkroniserer og krypterer, på din egen lagring (S3, NAS, diske, rclone)? Hvad Cryptomator er til, hvordan det fungerer, og hvordan det står sig mod Varsto.
+---
+    <p class="back-link"><a href="{{L}}compare/">Alle sammenligninger</a></p>
+    <h1>Varsto og Cryptomator</h1>
+    <p class="lead">Cryptomator krypterer en mappe, boksen, så den kan ligge i en vilkårlig sky uden at udbyderen kan læse den. Det er gratis og open source, har desktop- og mobilapps og gør én ting: boksen. At få boksen over på en anden enhed overlades til skyudbyderens egen klient.</p>
+
+    <h2>Sådan fungerer Cryptomator</h2>
+    <p>En boks er en mappe med krypterede filer og mapper med en konfigurationsfil, <code>vault.cryptomator</code>, i roden. På desktop vises boksen som et virtuelt drev: filer krypteres og dekrypteres gennemsigtigt, mens du bruger dem, og der er ingen ukrypterede kopier på disken. Filnavne er også krypteret. Indholdet krypteres med AES (kombinationen <code>SIV_GCM</code> eller <code>SIV_CTRMAC</code>), og hovednøglerne beskyttes med en adgangskode gennem scrypt og AES key wrap. Cryptomator flytter ikke boksen nogen steder hen: du lægger den i en mappe, som Dropbox, Google Drive, OneDrive eller en anden klient synkroniserer, og den klient bærer de krypterede filer mellem enhederne. Der er ingen registrering af, hvilke enheder eller lagringspladser der har en kopi, ingen egen delingsmekanisme (den, der har boksmappen og dens adgangskode, åbner den; et separat produkt, Hub, styrer adgang for organisationer), og ingen regler for, hvor mange kopier der skal findes.</p>
+
+    <h2>Side om side</h2>
+    <table class="compare-table">
+      <thead><tr><th scope="col"></th><th scope="col">Cryptomator</th><th scope="col">Varsto</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Hvor dine filer ligger</th><td>I en boksmappe på din enhed og overalt, hvor den skyklient, du bruger, kopierer den mappe hen.</td><td>På dine egne enheder og på lagringspladser, du vælger: S3-kompatible buckets, enhver rclone-remote, lokale mapper eller netværksmapper og puljer af flytbare diske.</td></tr>
+      <tr><th scope="row">Konto eller central server</th><td>Ingen for selve Cryptomator; skyen, du opbevarer boksen i, har sin egen konto.</td><td>Ingen. Der er ingen Varsto-server; enhederne finder hinanden gennem dine lagringspladser og på det lokale netværk.</td></tr>
+      <tr><th scope="row">Kryptering</th><td>På klientsiden, før skyklienten ser filerne: AES-indholdskryptering, krypterede filnavne, adgangskodebeskyttede hovednøgler. Moden og bredt gennemgået.</td><td>Ende-til-ende, på klientsiden, før noget forlader enheden; hybrid post-kvante (ML-KEM til deling af nøgler, Ed25519 + ML-DSA-87-signaturer). Endnu ikke uafhængigt auditeret.</td></tr>
+      <tr><th scope="row">Synkronisering mellem enheder</th><td>Ingen egen: skyudbyderens klient synkroniserer boksmappen.</td><td>Ja: enhederne synkroniserer gennem dine lagringspladser og direkte peer-to-peer, når de kan nå hinanden.</td></tr>
+      <tr><th scope="row">Ved, hvor hver kopi ligger</th><td>Nej: Cryptomator ser kun boksmappen på denne enhed.</td><td>Ja: en signeret hovedbog registrerer, hvilken lagringsplads og enhed der har hver blok; lagringsregler (som standard 1 kopi et vilkårligt sted, 1 ekstern, 1 på dine egne diske, kontrolleret af en anden enhed inden for 30 dage) advarer, når en regel ikke er opfyldt.</td></tr>
+      <tr><th scope="row">Deling med andre mennesker</th><td>Ingen egen delingsmekanisme: en boks kan åbnes af enhver, der har mappen og adgangskoden.</td><td>Ja: en mappe deles med en anden bruger med en forseglet nøgle, medlemmer kan fjernes, og et medlem kan nøjes med læseadgang.</td></tr>
+      <tr><th scope="row">Flytbare diske og offlinediske</th><td>En boks kan ligge på en vilkårlig disk, men intet holder styr på diske, der er væk.</td><td>Ja: diskpuljer fyldes, kontrolleres og genkendes, når de kommer tilbage; filer på en disk, der er væk, beder om den disk.</td></tr>
+      <tr><th scope="row">Sikkerhedskopier</th><td>Ingen egne; skyudbyderens versionering, hvis der er nogen, gælder for de krypterede filer.</td><td>Ja: vælg en mappe på en vilkårlig enhed, og Varsto gemmer krypterede, skrivebeskyttede øjebliksbilleder af den kun på dine eksterne lagringspladser, aldrig på dine enheder, i det antal dage, du vælger (som standard 90), og sletter derefter de udløbne. Gendan et vilkårligt øjebliksbillede til en mappe, du angiver, fra appen eller kommandolinjen.</td></tr>
+            <tr><th scope="row">Licens</th><td>Open source (GPL-3.0); en kommerciel licens tilbydes softwareleverandører.</td><td>Open source (AGPL-3.0-only)</td></tr>
+      <tr><th scope="row">Pris</th><td>Gratis</td><td>Gratis; du betaler kun din lagringsudbyder</td></tr>
+      <tr><th scope="row">Modenhed</th><td>Modent projekt, der har kørt længe.</td><td>Alfa: ikke til produktionsdata, formaterne kan stadig ændre sig.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Hvad der passer til dig</h2>
+    <div class="grid two">
+      <div class="card"><h3>Cryptomator</h3><p>Vælg Cryptomator, når du allerede bruger en skyklient, du er tilfreds med, og vil have dens mappe krypteret med et modent open source-værktøj, og du ikke behøver at vide, hvor kopier ligger, eller at dele med andre.</p></div>
+      <div class="card"><h3>Varsto</h3><p>Vælg Varsto, når krypteringen skal følge med selve synkroniseringen, på tværs af buckets, NAS-delinger og flytbare diske, med en registrering af, hvor hver kopi ligger, lagringsregler, der advarer, når en kopi mangler, og deling med andre mennesker.</p></div>
+    </div>
+    <p class="note">Varsto er alfasoftware: betro det ikke data, du ikke har en anden kopi af, og dets kryptografi er ikke blevet uafhængigt auditeret. De andre produkter her er modne. Fakta om dem er kontrolleret i deres egen dokumentation i oktober 2026; priser og abonnementer ændrer sig ofte, så se deres egne sider for aktuelle tal. Rettelser er velkomne i <a href="{{P}}forum/">forummet</a> eller på GitHub.</p>
+
+    <h2>Kilder</h2>
+    <ul>
+      <li><a href="https://cryptomator.org/">Cryptomators websted</a></li>
+      <li><a href="https://docs.cryptomator.org/">Cryptomators dokumentation</a></li>
+      <li><a href="https://docs.cryptomator.org/security/architecture/">Sikkerhedsarkitektur (boksformat, krypteringsmetoder, nøglebeskyttelse)</a></li>
+      <li><a href="https://github.com/cryptomator/cryptomator">Kildekodens repository (licens: GPL-3.0)</a></li>
+    </ul>

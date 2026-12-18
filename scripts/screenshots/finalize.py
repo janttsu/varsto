@@ -50,6 +50,7 @@ SETS = {
     "en": (None, {k: (k, v) for k, v in WIDTHS.items()}),
     "fi": ("shots-linux-fi", {k: (k, v) for k, v in UI_WIDTHS.items()}),
     "sv": ("shots-linux-sv", {k: (k, v) for k, v in UI_WIDTHS.items()}),
+    "da": ("shots-linux-da", {k: (k, v) for k, v in UI_WIDTHS.items()}),
     "de": ("shots-linux-de", {k: (k, v) for k, v in UI_WIDTHS.items()}),
     "es": ("shots-linux-es", {k: (k, v) for k, v in UI_WIDTHS.items()}),
     "ru": ("shots-linux-ru", {k: (k, v) for k, v in UI_WIDTHS.items()}),
@@ -65,7 +66,7 @@ ap.add_argument("--commit", default="")
 ap.add_argument("--source", default="")
 ap.add_argument("--run", default="")
 ap.add_argument("--pack", action="store_true",
-                help="write <dst>/en, fi, sv, de, es, ru and viz (a CI download directory with the artifact "
+                help="write <dst>/en, fi, sv, da, de, es, ru and viz (a CI download directory with the artifact "
                      "folders shots-linux-fi, -sv, -de, -es, -ru and -viz) and one shots.json with sizes per set; "
                      "without it everything goes flat into <dst> as before")
 a = ap.parse_args()

@@ -1,0 +1,139 @@
+---
+title: Anvendelsesscenarier
+nav: Use cases
+output: use-cases/index.html
+description: Fjorten situationer, Varsto er designet til, fra et fly uden internet til en husbrand, med en ærlig note om, hvad alfaversionen allerede gør.
+---
+    <h1>Anvendelsesscenarier</h1>
+    <p class="lead">Det er de situationer, designet testes mod. De kommer fra projektplanen og styrer kravene, de automatiske tests og <a href="{{L}}features/">funktionslisten</a>. Hvert scenarie siger, hvad alfaversionen gør i dag, og hvad der er designet, men endnu ikke bygget. Intet her er et løfte om alfaversionen; <a href="{{P}}docs/failure-model.html">fejlmodellen</a> opregner, hvad der stadig kan gå galt.</p>
+
+    <section class="feature" id="uc-1">
+      <h2>1. "Jeg glemte at kopiere filen før turen"</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/plane.webp"><img src="{{P}}assets/img/usecases/plane.png" alt="To enheder i et fly synkroniserer over telefonens hotspot; skyen er streget over, indtil flyet lander." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/plane-dark.webp"><img src="{{P}}assets/img/usecases/plane-dark.png" alt="To enheder i et fly synkroniserer over telefonens hotspot; skyen er streget over, indtil flyet lander." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p><strong>Situation.</strong> I et fly opdager du, at den fil, du skal arbejde på, ligger på din telefon og ikke på den bærbare. Der er ikke noget internet.</p>
+        <p><strong>Sådan hjælper Varsto.</strong> De to enheder finder hinanden lokalt (telefonens hotspot eller et vilkårligt LAN), og filen flyttes direkte fra den ene til den anden. På den bærbare står mappen i selektiv tilstand, så filen allerede er synlig som en pladsholder; et klik henter den fra telefonen. Dine ændringer tager samme vej tilbage.</p>
+        <p><strong>Når netværket vender tilbage</strong> i lufthavnen eller på hotellet, sender begge enheder ændringerne til din skylagringsplads, og de andre enheder kommer ajour. Hovedbogen ved til enhver tid, hvilken version der ligger hvor.</p>
+        <p class="note">Ærlige noter: Wi-Fi i fly isolerer som regel klienterne fra hinanden, så telefonens eget hotspot er det dokumenterede førstevalg. Så længe begge enheder ligger i samme taske, findes ændringerne kun ét sted; appen viser "kun på disse to enheder, endnu ikke i skyen" og minder dig om at synkronisere, når der er et netværk. Login, også med en sikkerhedsnøgle, virker offline, fordi der ikke er nogen server at spørge. I dag findes: selektiv synkronisering, pladsholdere, hovedbogen og direkte overførsel mellem enheder på LAN (telefonens hotspot er et LAN); skyen kommer ajour, når den kan nås. Over internettet finder enheder vej gennem NAT med STUN og hole punching eller gennem en af dine egne tilgængelige enheder som relæ; en boks, hvor alle enheder står bag NAT, har stadig ingen vej.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-2">
+      <h2>2. Den stjålne bærbare</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/stolen.webp"><img src="{{P}}assets/img/usecases/stolen.png" alt="En stjålet bærbar: Strongroom-mappen forbliver låst, enheden tilbagekaldes og slettes fra en telefon." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/stolen-dark.webp"><img src="{{P}}assets/img/usecases/stolen-dark.png" alt="En stjålet bærbar: Strongroom-mappen forbliver låst, enheden tilbagekaldes og slettes fra en telefon." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Tyven får maskinen åbnet. Strongroom-mapper forbliver låst, fordi de kræver din sikkerhedsnøgle og ikke en adgangskode, der kan ligge i cachen. Fra en anden enhed tilbagekalder du den bærbare og lægger en sletteordre i kø, som kører, næste gang enheden kører Varsto og når en af dine lagringspladser; en tyv, der holder den offline, rammes ikke af den. Alt kan stadig gendannes fra dine egne lagringspladser. Hovedbogens tilbagekaldelsesgrænse betyder, at hændelser, som den stjålne enhed signerer efter det tidspunkt, sættes i karantæne i stedet for at blive betragtet som troværdige.</p>
+        <p class="note">I dag: Strongroom-mapper findes (nøglen lever kun, mens din sikkerhedsnøgle berøres, med en backupnøgle, hvis du tilmelder en), og en enhed, der er gendannet fra en gammel sikkerhedskopi, bliver opdaget og spærret i hovedbogen. At fjerne en enhed virker fra enhver anden enhed (Peers, Enheder, "Fjern enhed…" eller <code>varsto device revoke laptop --wipe</code>): dens senere hovedbogsposter ignoreres, dine enheder afviser dens peer-forbindelser, og boksen får nye nøgler, som kun dine tilbageværende enheder modtager, så intet, der skrives bagefter, kan åbnes med det, den bærbare har. Sletteordren er signeret af din enhed og kører, næste gang den bærbare når en af dine lagringspladser. Det, den bærbare kunne læse før, forbliver læsbart for den, mapper delt med andre personer beholder deres nøgler, og dens adgangsoplysninger til lagringspladser virker, indtil du ændrer dem hos udbyderen.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-3">
+      <h2>3. En udbyder lukker din konto eller mister dine data</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/provider.webp"><img src="{{P}}assets/img/usecases/provider.png" alt="Én udbyder lukkes; kopier hos en anden udbyder og på en disk hjemme består, og appen reparerer." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/provider-dark.webp"><img src="{{P}}assets/img/usecases/provider-dark.png" alt="Én udbyder lukkes; kopier hos en anden udbyder og på en disk hjemme består, og appen reparerer." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Din lagringsplads hos udbyderen lukkes uden varsel. Dine data findes også hos en anden udbyder og på dine egne enheder, fordi Varsto aldrig er afhængig af én lagringsplads. Appen advarer dig om, at en lagringsregel ikke længere er opfyldt, reparerer de manglende kopier til en anden lagringsplads, og "drain" flytter alt væk fra den døde udbyders register. At skifte udbyder er en almindelig handling, ikke et migreringsprojekt.</p>
+        <p class="note">I dag: et vilkårligt antal lagringspladser (mapper, S3-buckets, rclone-remotes), lagringsregler, der advarer i appen og med notifikation, når en regel er i fare eller brudt, <code>fsck</code> rapporterer, hvilke påståede kopier en lagringsplads ikke længere kan stå inde for, manglende eller beskadigede kopier på dine lagringspladser repareres automatisk fra en anden kopi, og nye lagringspladser får det, de mangler. Når en lagringsplads fjernes, kopieres dens data først andetsteds hen (alpha.8); en budgetteret dræning i baggrunden og kvoter er nye i 0.0.1-alpha.14.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-4">
+      <h2>4. Husbranden</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/fire.webp"><img src="{{P}}assets/img/usecases/fire.png" alt="Et hus i brand; hver fil har også en kopi hos familie i en anden by og i en cloud-bucket." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/fire-dark.webp"><img src="{{P}}assets/img/usecases/fire-dark.png" alt="Et hus i brand; hver fil har også en kopi hos familie i en anden by og i en cloud-bucket." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Alt derhjemme forsvinder på én gang: pc, NAS, diskene i skabet. Placeringsregler efter sted ("én kopi uden for dette sted") har sørget for, at hver fil også findes i en anden by eller et andet land, i en cloud-bucket, på en disk hos familie eller på en <a href="#uc-11">ikke-betroet replika</a> hos en ven. Enheder på samme sted behandles som ét fejldomæne, så to kopier i samme rum aldrig tæller som to.</p>
+        <p class="note">I dag: hver lagringsplads har en stedsmærkat (hjem, cloud, offsite, ...), og en mappelagringsregel som "mindst én kopi på stedet cloud" kontrolleres fra hovedbogen på hver enhed, med en advarsel, før den brydes. En diskpulje kan holde to kopier på diske, der opbevares forskellige steder, og en mappe kan skrives udelukkende til valgte steder. At gruppere hele enheder i lokationer er designet.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-5">
+      <h2>5. Kamerarullen er fuld</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/camera.webp"><img src="{{P}}assets/img/usecases/camera.png" alt="En telefons fulde kamerarulle uploades krypteret; pladsen frigøres, når en anden kopi er verificeret." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/camera-dark.webp"><img src="{{P}}assets/img/usecases/camera-dark.png" alt="En telefons fulde kamerarulle uploades krypteret; pladsen frigøres, når en anden kopi er verificeret." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Automatisk kameraupload flytter billeder og videoer til dine lagringspladser, krypteret på telefonen, før de forlader den. "Frigør plads" sletter først originalerne, når din opbevaringsregel er opfyldt, og kopierne er verificeret med hash, ikke blot uploadet. Miniaturebilleder bliver på telefonen, så galleriet stadig ligner et galleri.</p>
+        <p class="note">I dag: Android-appen uploader nye billeder og videoer til en mappe efter eget valg (YYYY/MM efter optagelsesdato, eventuelt kun på Wi-Fi eller under opladning), hver kun én gang, og krypterede miniaturebilleder og verificerede kopier findes i kernen. Den sletter aldrig originalerne: at frigøre plads i galleriet mangler stadig.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-6">
+      <h2>6. En ny enhed eller en lille telefon</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/newdevice.webp"><img src="{{P}}assets/img/usecases/newdevice.png" alt="En ny, lille telefon ser hele mappetræet som pladsholdere og har kun hentet nogle få elementer." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/newdevice-dark.webp"><img src="{{P}}assets/img/usecases/newdevice-dark.png" alt="En ny, lille telefon ser hele mappetræet som pladsholdere og har kun hentet nogle få elementer." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Tilslut en ny enhed med din nøgle, og hele mappetræet dukker straks op som pladsholdere. Kun det, du åbner, hentes, og store mapper fylder aldrig en lille disk. En telefon med 128 GB kan bære en boks på 2 TB. "Frigør plads" gør en fil til en pladsholder igen, når den er gemt sikkert andetsteds.</p>
+        <p class="note">I dag: <code>varsto folder attach --selective</code>, hent og frigør, i CLI'en og skrivebordsgrænsefladen. Finder, Stifinder og Linux' filhåndteringer henter og frigør filer fra deres kontekstmenuer; native pladsholdere i Finder, Stifinder og Filer kommer senere.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-7">
+      <h2>7. Filer, du ikke har åbnet i månedsvis</h2>
+      <div>
+        <p>Ti års indscannede breve, kvitteringer og noter ligger i én mappe. De fleste er ikke åbnet i månedsvis, og de fylder stadig på den bærbare.</p>
+        <p>Varsto fører en optegnelse over seneste brug for hver fil, flettet på tværs af dine enheder, så en fil kun tæller som inaktiv, hvis ingen enhed har brugt den. Grænsefladen foreslår, hvad der ikke er blevet rørt, og hvad det ville koste i en koldere lagringsklasse, med kilder og datoer. Ét klik, eller <code>varsto advice apply</code>, frigør de inaktive filer på denne enhed, når deres kopier er verificeret, og mappens lagringsregel stadig holder. Hvis du har en billigere kold lagringsplads, flytter ét klik de blokke dertil. Regningen kan blive lavere. Den kommer aldrig under mappens lagringsregel.</p>
+        <p class="note"><code>varsto move Letters --from box --to glacier --idle-days 180</code> gør det samme manuelt. <code>--dry-run</code> viser prisen først. Intet her giver en sprogmodel adgang til dine filer. Varsto har ingen MCP-server.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-8">
+      <h2>8. Følsomme dokumenter</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/sensitive.webp"><img src="{{P}}assets/img/usecases/sensitive.png" alt="En skattemappe i en Strongroom: åbnes kun med en sikkerhedsnøgle, ingen klartekst på telefonen, skjult for AI-assistenten." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/sensitive-dark.webp"><img src="{{P}}assets/img/usecases/sensitive-dark.png" alt="En skattemappe i en Strongroom: åbnes kun med en sikkerhedsnøgle, ingen klartekst på telefonen, skjult for AI-assistenten." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Skattemappen ligger i en Strongroom: den åbnes kun ved et tryk på din FIDO2-sikkerhedsnøgle, håndhævet i kryptografien og ikke af en dialogboks. På telefonen skrives der aldrig noget fra den i klartekst, og assistenten kan ikke se, at mappen findes. Når mappen er lukket, forlader nøglen hukommelsen.</p>
+        <p class="note">I dag: Strongroom-mapper åbnes kun med en FIDO2-sikkerhedsnøgle (libfido2-værktøjer), kan have en backupnøgle og er usynlige for assistenter; intet skrives i klartekst på lagringspladser. En eksisterende skattemappe kan konverteres til en Strongroom: omkrypteret under en ny nøgle, de gamle kopier slettet fra lagringspladserne, klartekstkopier på andre enheder erstattet med pladsholdere. Mapper, der holdes krypteret på telefonen, rummer kun krypterede blokke dér, også for de filer, der er gemt til offlinebrug; Android-appen viser billeder, video, lyd og tekst i sin egen fremviser, dekrypteret i hukommelsen uden at skrive en kopi til telefonen; PDF'er og andre filer åbnes stadig i en anden app, som modtager en dekrypteret kopi, som Varsto fjerner, når den låser eller genstarter.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-9">
+      <h2>9. Snesevis af terabyte på gamle diske</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/features/disks.webp"><img src="{{P}}assets/img/features/disks.png" alt="Harddiske på en hylde ved siden af en pc med en USB-dock." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/features/disks-dark.webp"><img src="{{P}}assets/img/features/disks-dark.png" alt="Harddiske på en hylde ved siden af en pc med en USB-dock." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p><strong>Situation.</strong> Du administrerer et kæmpe arkiv på gamle harddiske via en USB-dock. Diskene ligger i et skab; nogle opbevares andetsteds. I dag holder du styr på dem med et regneark eller med git-annex.</p>
+        <p><strong>Sådan hjælper Varsto.</strong> Sæt disken "data-01" i, og bed appen om at bruge den. Den fylder disken efter din opbevaringsregel, fortæller dig, hvornår den kan skubbes ud, og registrerer i hovedbogen, hvad der ligger på den, hvor den opbevares, og hvornår den sidst blev verificeret. Når du skal bruge en stor fil på den bærbare, og download fra skyen ville tage timer, foreslår appen: "Tilslut disken data-01 (hylde: hjem); omkring 12 minutter i stedet for 9 timer fra skyen". En mappe kan ligge udelukkende på diske, replikeret så mange gange, du vælger, uden en kopi i skyen.</p>
+        <p class="note">I dag: en diskpulje er en lagringsplads; <code>varsto disk add</code> registrerer en disk, fylder den inden for dens reserve og husker, hvad der ligger på den, <code>disk check</code> verificerer og fylder op, når den kommer tilbage, <code>disk eject</code> siger, hvornår den kan fjernes sikkert, og en fil, hvis kopi ligger på en disk, der er væk, siger "tilslut disken data-01 (hylde)" i appen og på kommandolinjen. Lagringsregler tæller en offlinedisk ved dens seneste verificering. Diskgrupper holder et antal kopier på diske, der opbevares forskellige steder (<code>varsto disk group shelf --copies 2</code>, hver disk med sit sted), lagringsregler tæller hver diskkopi på dens sted, og en mappe, der kun skrives til puljen (<code>varsto folder placement Archive --storage shelf</code>), har ingen kopi i skyen. Tidsestimater i prompten (hentningsplaner) og <code>varsto import git-annex</code> er nybygget i 0.0.1-alpha.14.</p>
+      </div>
+    </section>
+
+
+    <section class="feature" id="uc-10">
+      <h2>10. Gigabyte mellem hjem og kontor uden upload</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/features/transferrer.webp"><img src="{{P}}assets/img/features/transferrer.png" alt="Et USB-stik markeret som transferrer mellem en pc derhjemme og en pc på kontoret." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/features/transferrer-dark.webp"><img src="{{P}}assets/img/features/transferrer-dark.png" alt="Et USB-stik markeret som transferrer mellem en pc derhjemme og en pc på kontoret." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Markér et USB-stik eller en ekstern disk som en <em>transferrer</em>, og tilslut den til begge maskiner. Den modtager kun de krypterede blokke, den anden side stadig mangler; når begge ender har en blok, slettes den fra stikket, som også bærer hovedbogens batches, så de to maskiner er enige om, hvad der er sket, selv om de aldrig deler et netværk. Rediger optagelser på kontoret, tag stikket med hjem, sæt det i, færdig.</p>
+        <p class="note"><code>varsto storage add-local stick /media/usb --carrier</code> på begge enheder.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-11">
+      <h2>11. To venner hoster hinandens sikkerhedskopier</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/features/untrusted.webp"><img src="{{P}}assets/img/features/untrusted.png" alt="Dig med nøglerne, en delt lagringsplads og en vens NAS, der gemmer verificerede, krypterede kopier, den ikke kan åbne." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/features/untrusted-dark.webp"><img src="{{P}}assets/img/features/untrusted-dark.png" alt="Dig med nøglerne, en delt lagringsplads og en vens NAS, der gemmer verificerede, krypterede kopier, den ikke kan åbne." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Du giver en ven et <em>replika-token</em>. Vennens enhed kopierer dine krypterede objekter fra en lagringsplads, I begge kan nå, over på sin egen disk, verificerer hver hash og skriver sin egen signerede rapport i din hovedbog. Den modtager aldrig en nøgle, der åbner noget; den får kun objektnavne og størrelser at vide, præcis det, en skyudbyder får at vide. I din app vises kopierne som verificerede. Vennen gør det samme med din NAS. Ingen af jer kan læse den andens filer, og I har begge en ekstern kopi gratis.</p>
+        <p class="note"><code>varsto replica token</code> hos dig; <code>varsto replica init</code> og <code>replica run</code> hos vennen. Den samme mekanisme bruges til en lejet server, du ikke stoler på.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-12">
+      <h2>12. At dele en mappe med en anden Varsto-bruger</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/features/sharing.webp"><img src="{{P}}assets/img/features/sharing.png" alt="To brugere; en mappenøgle gives videre, så den anden bruger kan synkronisere og læse mappen." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/features/sharing-dark.webp"><img src="{{P}}assets/img/features/sharing-dark.png" alt="To brugere; en mappenøgle gives videre, så den anden bruger kan synkronisere og læse mappen." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Den anden brugers enhed tilsluttes boksen med boksordene og ser mappens navn, men har intet indhold. Den beder om mappen (<code>varsto folder request</code>), og på din enhed sammenligner du de seks ord, begge skærme viser, og godkender manuelt (<code>varsto folder approve</code>), hvilket skriver en tildeling til den: mappenøglen forseglet til den (hybrid X25519 + ML-KEM-1024), da kun deres enhed kan åbne den. Baggrundstjenesten godkender aldrig. De peger mappen på en lagringsplads, I begge kan nå, og fra da af synkroniserer og læser de den som enhver af deres egne. Deres enhed skriver sin egen signerede hovedbog under mappenøglen, så du også kan se deres kopier. Siden alpha.9-builden (udgivet som en del af alpha.10) bekræfter du, hvem der har sendt en anmodningskode, ved at sammenligne seks ord over en anden kanal, og et medlem kan fjernes, hvilket flytter mappen til en ny nøgle. QR-invitationer og <code>varsto://</code>-links indeholder invitationen.</p>
+        <p class="note"><code>varsto share create docs</code> og, for modtageren, <code>varsto share accept</code>, eller de samme knapper i skrivebordsgrænsefladen.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-13">
+      <h2>13. At gennemse billeder på en enhed, der ikke har hentet dem</h2>
+      <picture class="theme-light"><source type="image/webp" srcset="{{P}}assets/img/usecases/reader.webp"><img src="{{P}}assets/img/usecases/reader.png" alt="En stationær pc genererer miniaturebilleder og gemmer dem krypteret, og en telefon viser forhåndsvisningerne for filer, den ikke har hentet." width="640" height="320" loading="lazy"></picture><picture class="theme-dark"><source type="image/webp" srcset="{{P}}assets/img/usecases/reader-dark.webp"><img src="{{P}}assets/img/usecases/reader-dark.png" alt="En stationær pc genererer miniaturebilleder og gemmer dem krypteret, og en telefon viser forhåndsvisningerne for filer, den ikke har hentet." width="640" height="320" loading="lazy"></picture>
+      <div>
+        <p>Den enhed, der har billederne og videoerne, genererer miniaturebilleder én gang, krypterer dem under mappenøglen og gemmer dem ved siden af dataene. Alle andre enheder med nøglen, også en telefon, hvis mappe kun består af pladsholdere, viser forhåndsvisningerne uden at hente et eneste billede. Lagringsudbydere ser kun chiffertekst, for miniaturebillederne som for alt andet.</p>
+      </div>
+    </section>
+
+    <section class="feature" id="uc-14">
+      <h2>14. En Raspberry Pi, der altid er tændt</h2>
+      <div>
+        <p><strong>Situation.</strong> Du lader en Raspberry Pi eller en anden lille computer køre Varsto derhjemme. Dens SD-kort eller en billig USB-disk er ikke hardware, du ville betro den eneste kopi af en fil.</p>
+        <p><strong>Sådan hjælper Varsto.</strong> Baggrundstjenesten bliver ved med at læse gemte kopier og sammenligne hver blok med hashen i dens navn. En kopi, der ikke længere stemmer, er beskadiget, og Varsto erstatter den med en intakt kopi på en anden enhed eller lagringsplads. Pi'en behøver ikke være pålidelig lagring. Den skal blot blive ved med at køre kontrollen. Du skal stadig have en ekstra kopi et andet sted: kontrollen kan kun reparere en blok, når der findes en anden god kopi.</p>
+      </div>
+    </section>
+
+    <h2>Sådan testes de</h2>
+    <p>Den automatiske testsuite i repositoryet afspiller flere af disse scenarier med to eller tre simulerede enheder, der aldrig er online på samme tid: offline-konvergens, samtidige redigeringer med konfliktkopier, en enhed gendannet fra en gammel sikkerhedskopi, en replika, en delt mappe, en transferrer-disk, selektiv synkronisering og miniaturebilleder. Et laboratorium af virtuelle maskiner med hjemme- og kontornetværk bag NAT afspiller peer-to-peer-, LAN-, nedbruds-, urforskydnings- og skaleringsscenarierne samt scenarierne med flytbare diske (hot-plugging af diske, klargøring af et helt drev, hentningsplaner) ved hver udgivelse; {{LAB_SCENARIOS}} scenarier i alt. Se <a href="{{P}}docs/testing.html">Test</a> og <a href="{{P}}docs/failure-model.html">fejlmodellen</a>.</p>
