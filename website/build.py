@@ -365,7 +365,7 @@ def page(title: str, description: str, body: str, nav: str, depth: int, lang: st
     short_version = RELEASED_VERSION.removeprefix("0.0.1-")
     robots_meta = f'<meta name="robots" content="{html.escape(robots)}">\n' if robots else ""
     is_home = nav == "Project" and rel in ("", "index.html")
-    scripts = ["field.js", "motion.js"]
+    scripts = ["platform.js"]
     if rel.startswith("compare/resilio-sync") or rel.startswith("compare/syncthing"):
         scripts.append("pace.js")
     if rel == "compare/index.html":
