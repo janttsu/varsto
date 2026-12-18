@@ -53,6 +53,8 @@ spec still names them because sections were written as the work was done.
 
 ### Changed
 
+- Website: the front page is calmer. The drifting glyph field, the glows, the light round the product window, the spotlight on the cards and the scroll animations are gone; the cards are flat like the app's, and the headline is smaller. Only the marking of your own system in the download row remains.
+
 - Quieter idle service: the check for new devices between syncs now backs off to every three minutes instead of every minute (each check read about twenty small records from every storage; a peer's news, a LAN beacon or a knock still wakes it at once). The log writes the unchanged letters line, a repeating "device check failed" and the repeating "another device answers at our public address" line once, not every few minutes, so the size limit keeps more useful history.
 
 - A device that joins or comes into reach during a long upload gets the files from the uploader at once ([spec section 79.7](docs/spec/alpha-0-format.md)). The service's sync round stops at a safe point when its look for new devices and peers is due (a new LAN device, or every 3 minutes), looks between the parts, rebuilds the peer table and tells the peers; the stopped push has published the file list, and the rest of the upload goes on with the new device as a peer. Before, the check waited for the round: a phone paired a few minutes into a 90-minute first upload saw the folder empty until the upload ended.
