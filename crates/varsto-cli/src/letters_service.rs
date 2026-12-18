@@ -163,11 +163,18 @@ pub fn spawn_worker(state: Shared, home: std::path::PathBuf, stop: Arc<AtomicBoo
                     }
                 };
                 let rep = lb.cycle(&id, varsto_core::util::now_utc(), false);
-                log::debug!(
+                // The same numbers every few minutes say nothing new: once an
+                // hour, or when they change.
+                static SAME: varsto_core::logging::RepeatGate =
+                    varsto_core::logging::RepeatGate::new(Duration::from_secs(3600));
+                let line = format!(
                     "letters: put {} ({} failed), intros {}, letters {}, quarantined {}, delivered {}, refused {}",
                     rep.put, rep.put_failed, rep.intros, rep.letters, rep.quarantined,
                     rep.delivered, rep.refused.len()
                 );
+                if SAME.allow(&line) {
+                    log::debug!("{line}");
+                }
                 for e in rep.errors.iter().take(3) {
                     log::debug!("letters: {}", log_line(e));
                 }
