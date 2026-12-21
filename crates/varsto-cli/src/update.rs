@@ -2967,7 +2967,9 @@ pub(crate) mod tests {
         // A record of that build only adds the signing time...
         record_daily_with(h, BUILD, 900_000, Some(a.clone()), None).unwrap();
         assert_eq!(
-            installed_daily_with(h, Some(&a), Some(BUILD)).unwrap().signed_at,
+            installed_daily_with(h, Some(&a), Some(BUILD))
+                .unwrap()
+                .signed_at,
             900_000
         );
         // ...and one of another build, or of another binary, is not believed.
