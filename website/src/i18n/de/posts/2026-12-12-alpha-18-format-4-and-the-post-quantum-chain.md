@@ -18,7 +18,7 @@ Wenn du trotzdem einen alten Tresor mit alpha.18 öffnest, bekommst du eine klar
 
 Signierte Datensätze tragen zwei Signaturen, Ed25519 und ML-DSA-87, und beide müssen sich prüfen lassen. Schlüssel werden mit X25519 und ML-KEM-1024 an Geräte versiegelt. Frühere Alphas nutzten die kleineren Sätze, ML-DSA-65 und ML-KEM-768. Format 4 wechselt zu den größten, was dem Rat nach den Gitter-Arbeiten entspricht. Jede Signatur und jeder versiegelte Schlüssel nennt seinen Algorithmus, und die Signatur deckt den Namen ab. Ein Leser akzeptiert genau einen Satz. Eine rein klassische Signatur, ein Datensatz von Format 3 und jeder Schlüssel, jede Signatur und jeder Chiffretext in den alten Größen werden abgelehnt.
 
-Die Nummer des Speicherlayouts bleibt 3. Das Datensatzformat ist 4. `varsto status` nennt jetzt beides: `storage layout 3 records format 4`. Neue Schlüsseldateien nutzen Argon2id mit 256 MiB Speicher auf Computern und Servern. Telefone und bestehende Dateien behalten die Untergrenze von 64 MiB. Die [Formathinweise](../docs/alpha-0-format.html) haben die Einzelheiten.
+Die Nummer des Speicherlayouts bleibt 3. Das Datensatzformat ist 4. `varsto status` nennt jetzt beides: `storage layout 3 records format 4`. Neue Schlüsseldateien nutzen Argon2id mit 256 MiB Speicher auf Computern und Servern. Telefone und bestehende Dateien behalten die Untergrenze von 64 MiB. Die [Formathinweise](../../docs/alpha-0-format.html) haben die Einzelheiten.
 
 ## Updates mit zwei Signaturen
 
@@ -77,4 +77,4 @@ Das Changelog hat die lange Liste. Die Teile, die du bemerken wirst:
 1. Entscheide, ob du automatische Updates auf Windows-Computern abschaltest, die noch einen Tresor von alpha.17 halten, wie oben beschrieben.
 2. Installiere alpha.18 von der [Download-Seite](https://varsto.net/downloads/) und lege einen neuen Tresor an.
 3. Koppel deine Geräte erneut und aktualisiere deinen eigenen Rendezvous-Server, falls du einen betreibst.
-4. Sag uns Bescheid, wenn du ein Problem findest. Gewöhnliche Fehler gehören auf die [Issues-Seite](https://github.com/janttsu/varsto/issues). Bei Sicherheitsproblemen folge bitte der [Sicherheitsrichtlinie](../docs/security-policy.html) und eröffne kein öffentliches Issue.
+4. Sag uns Bescheid, wenn du ein Problem findest. Gewöhnliche Fehler gehören auf die [Issues-Seite](https://github.com/janttsu/varsto/issues). Bei Sicherheitsproblemen folge bitte der [Sicherheitsrichtlinie](../../docs/security-policy.html) und eröffne kein öffentliches Issue.
