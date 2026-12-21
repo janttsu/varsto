@@ -96,6 +96,7 @@ jobs:
     secrets: inherit
     with:
       ref: ${{ needs.check.outputs.sha }}
+      build_id: ${{ needs.check.outputs.id }}
 
   ipa:
     name: iOS ipa

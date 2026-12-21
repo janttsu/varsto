@@ -1275,8 +1275,46 @@ pub fn installed_daily(home: &Path) -> Option<Installed> {
     installed_daily_as(home, running_binary_hash())
 }
 
+/// The build id the daily workflow compiled into this binary
+/// (`VARSTO_BUILD_ID`), if this is a daily build. It belongs to the binary
+/// itself, so it is right however the binary got here: a disk image dragged
+/// into Applications, a package, a copy by hand.
+fn embedded_build() -> Option<&'static str> {
+    option_env!("VARSTO_BUILD_ID").filter(|b| valid_build_id(b))
+}
+
 /// `installed_daily` for a running binary whose SHA-256 is `running`.
 fn installed_daily_as(home: &Path, running: Option<&str>) -> Option<Installed> {
+    installed_daily_with(home, running, embedded_build())
+}
+
+/// `installed_daily_as` for a binary that carries the build id `embedded`.
+/// The id inside the binary wins over a record file; the record only adds
+/// the signing time of the list the build came with.
+fn installed_daily_with(
+    home: &Path,
+    running: Option<&str>,
+    embedded: Option<&str>,
+) -> Option<Installed> {
+    let recorded = installed_daily_recorded(home, running);
+    let Some(build) = embedded else {
+        return recorded;
+    };
+    let signed_at = recorded
+        .filter(|r| r.build == build)
+        .map_or(0, |r| r.signed_at);
+    Some(Installed {
+        channel: "daily".into(),
+        build: build.into(),
+        signed_at,
+        version: env!("CARGO_PKG_VERSION").into(),
+        binary_sha256: running.map(str::to_string),
+        replaces_sha256: None,
+    })
+}
+
+/// The build named by the record file, if the record is for this binary.
+fn installed_daily_recorded(home: &Path, running: Option<&str>) -> Option<Installed> {
     let mut i: Installed = serde_json::from_slice(&fs::read(home.join(CHANNEL_FILE)).ok()?).ok()?;
     if i.channel != "daily" || !valid_build_id(&i.build) {
         return None;
@@ -2915,6 +2953,32 @@ pub(crate) mod tests {
         assert_eq!(installed_daily_as(h, Some(&b)).unwrap().build, BUILD);
         assert_eq!(installed_daily_as(h, Some(&a)), None);
         assert_eq!(installed_daily_as(h, Some(&b)).unwrap().build, BUILD);
+    }
+
+    #[test]
+    fn a_build_id_inside_the_binary_needs_no_record() {
+        let home = tempfile::tempdir().unwrap();
+        let h = home.path();
+        let a = "a".repeat(64);
+        // A disk image dragged into Applications leaves no record: the id the
+        // build carries is the answer.
+        let i = installed_daily_with(h, Some(&a), Some(BUILD)).unwrap();
+        assert_eq!((i.build.as_str(), i.signed_at), (BUILD, 0));
+        // A record of that build only adds the signing time...
+        record_daily_with(h, BUILD, 900_000, Some(a.clone()), None).unwrap();
+        assert_eq!(
+            installed_daily_with(h, Some(&a), Some(BUILD)).unwrap().signed_at,
+            900_000
+        );
+        // ...and one of another build, or of another binary, is not believed.
+        record_daily_with(h, "20261015-1111111", 1, Some(a.clone()), None).unwrap();
+        let i = installed_daily_with(h, Some(&a), Some(BUILD)).unwrap();
+        assert_eq!((i.build.as_str(), i.signed_at), (BUILD, 0));
+        // Without an id in the binary the record rules, as before.
+        assert_eq!(
+            installed_daily_with(h, Some(&a), None).unwrap().build,
+            "20261015-1111111"
+        );
     }
 
     #[test]
