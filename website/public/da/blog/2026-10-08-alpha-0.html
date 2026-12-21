@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alpha-0: det første lodrette snit: Varsto</title>
-<meta name="description" content="Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på lagringspladser, du selv ejer, og synkroniserer den mellem to enheder med en signeret hovedbog, du kan kontrollere.">
+<title>Alpha-0: det første snit gennem hele systemet: Varsto</title>
+<meta name="description" content="Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på din egen lagringsplads og synkroniserer den mellem to enheder, med en signeret hovedbog, du selv kan kontrollere.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/da/blog/2026-10-08-alpha-0.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Alpha-0: det første lodrette snit: Varsto">
-<meta property="og:description" content="Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på lagringspladser, du selv ejer, og synkroniserer den mellem to enheder med en signeret hovedbog, du kan kontrollere.">
+<meta property="og:title" content="Alpha-0: det første snit gennem hele systemet: Varsto">
+<meta property="og:description" content="Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på din egen lagringsplads og synkroniserer den mellem to enheder, med en signeret hovedbog, du selv kan kontrollere.">
 <meta property="og:url" content="https://varsto.net/da/blog/2026-10-08-alpha-0.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -27,7 +27,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-08-alpha-0.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-08-alpha-0.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-08-alpha-0.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha-0: det første lodrette snit","description":"Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på lagringspladser, du selv ejer, og synkroniserer den mellem to enheder med en signeret hovedbog, du kan kontrollere.","datePublished":"2026-10-08","url":"https://varsto.net/da/blog/2026-10-08-alpha-0.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha-0: det første snit gennem hele systemet","description":"Et kommandolinjeværktøj, der krypterer en mappe, gemmer den på din egen lagringsplads og synkroniserer den mellem to enheder, med en signeret hovedbog, du selv kan kontrollere.","datePublished":"2026-10-08","url":"https://varsto.net/da/blog/2026-10-08-alpha-0.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=b620ae0afb">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -35,7 +35,7 @@
 <body>
 <a class="skip" href="#main">Gå til indholdet</a>
 <div class="alpha" role="note" data-nosnippet>
-  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, formaterne kan ændre sig uden migrering, og kryptografien er ikke gennemgået af uafhængige. Sørg for at have dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
 </div>
 <header class="site">
   <div class="wrap">
@@ -60,23 +60,23 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Alpha-0: det første lodrette snit</h1><p class="note"><time datetime="2026-10-08">2026-10-08</time></p>
-<p>Alpha-0 er det første, du kan køre. Den er bevidst smal: én lagringsbackend (en mappe), et kommandolinjeværktøj med en lille lokal skrivebordsflade og det mindste sæt mekanismer, der gør kerneidéen virkelig.</p>
-<h2 id="hvad-kerneidéen-er">Hvad kerneidéen er</h2>
-<p>De fleste krypterede synkroniseringsprodukter kører en server, der i det mindste kan se, hvem der forbinder hvornår, og som som regel også sælger lagringspladsen. Varsto har ingen server. Dine enheder skriver krypterede objekter til lagringspladser, du selv ejer, og de skriver en signeret, krypteret optegnelse over, hvad de har gjort, ved siden af dataene. En anden enhed, der når den samme lagringsplads, læser optegnelsen, kontrollerer signaturerne og ved, hvad der findes, hvor det ligger, og hvilke kopier der er kontrolleret. To enheder, der aldrig er online på samme tid, ender alligevel med de samme filer.</p>
+<article class="prose"><h1>Alpha-0: det første snit gennem hele systemet</h1><p class="note"><time datetime="2026-10-08">2026-10-08</time></p>
+<p>Alpha-0 er det første, du kan køre. Den er med vilje smal: én slags lagringsplads (en mappe), et kommandolinjeværktøj med en lille lokal brugerflade på computeren og det mindste sæt mekanismer, der skal til, for at grundidéen virker i praksis.</p>
+<h2 id="hvad-grundidéen-er">Hvad grundidéen er</h2>
+<p>De fleste krypterede synkroniseringsprodukter har en server, der som minimum kan se, hvem der opretter forbindelse hvornår, og som regel sælger de også lagringspladsen. Varsto har ingen server. Dine enheder gemmer krypterede objekter på din egen lagringsplads, og ved siden af dataene gemmer de en signeret, krypteret fortegnelse over, hvad de har gjort. En anden enhed, der har adgang til den samme lagringsplads, læser fortegnelsen, kontrollerer, at signaturerne er gyldige, og ved så, hvad der findes, hvor det ligger, og hvilke kopier der er kontrolleret. To enheder, der aldrig er online samtidig, ender alligevel med de samme filer.</p>
 <h2 id="hvad-alpha-0-gør">Hvad alpha-0 gør</h2>
 <ul>
-<li>opdeler filer i indholdsbestemte bidder og krypterer hver enkelt med en nøgle afledt af bidens egen hash med nøgle, så det samme indhold bliver det samme objekt på hver enhed og dedupliceres uden koordinering;</li>
-<li>skriver bidder, mappemanifester og hovedbogs-batches til en lagringsplads i en lokal mappe med put-if-absent-semantik, én skriver pr. sti, ingen låse;</li>
-<li>fletter manifester med versionsvektorer; samtidige redigeringer beholder begge versioner som en konfliktkopi, en sletning vinder aldrig over en samtidig redigering, og slettede filer havner i en lokal papirkurv;</li>
-<li>opdager en enhed, der er gendannet fra en gammel sikkerhedskopi, og nægter at lade den signere mere;</li>
-<li><code>fsck --verify</code> beregner hash igen for hvert objekt, en mappe henviser til, og melder påstande, som lagringspladsen ikke kan understøtte.</li>
+<li>deler filer op i indholdsbestemte bidder og krypterer hver bid med en nøgle, der er afledt af biddens egen nøglede hash, så det samme indhold bliver til det samme objekt på alle enheder og kan dedupliceres uden koordinering;</li>
+<li>gemmer bidder, mappemanifester og hovedbogsbatches på en lagringsplads i en lokal mappe med put-if-absent-semantik, én skrivende enhed pr. sti og ingen låse;</li>
+<li>fletter manifester ved hjælp af versionsvektorer; ved samtidige redigeringer bevares begge versioner, den ene som konfliktkopi, en sletning vinder aldrig over en samtidig redigering, og slettede filer havner i en lokal papirkurv;</li>
+<li>opdager, hvis en enhed er gendannet fra en gammel sikkerhedskopi, og lader den ikke signere mere;</li>
+<li><code>fsck --verify</code> beregner hashen på ny for hvert objekt, en mappe henviser til, og melder om påstande, som lagringspladsen ikke kan stå inde for.</li>
 </ul>
-<p>Formatet er beskrevet i <a href="../../docs/alpha-0-format.html">alpha-0-format.md</a>, inklusive alle kendte begrænsninger.</p>
+<p>Formatet er beskrevet i <a href="../../docs/alpha-0-format.html">alpha-0-format.md</a> med alle kendte begrænsninger.</p>
 <h2 id="hvad-den-ikke-gør">Hvad den ikke gør</h2>
-<p>Ingen deling med andre personer, ingen peer-to-peer-overførsel, endnu ingen S3 eller rclone, ingen sikkerhedsnøgler, ingen mobilapps, og designets post-kvante-hybrid er endnu ikke i koden (hvert objekt bærer en algoritmeidentifikator, så den kan tilføjes uden at omskrive data). Intet er blevet auditeret. Brug kun testdata.</p>
+<p>Der er ingen deling med andre, ingen peer-to-peer-overførsel, endnu ingen S3 eller rclone, ingen sikkerhedsnøgler og ingen mobilapps, og designets postkvantehybrid er endnu ikke med i koden (hvert objekt har et algoritme-id, så den kan tilføjes, uden at data skal skrives om). Intet er gennemgået af uafhængige. Brug kun testdata.</p>
 <h2 id="sådan-prøver-du-den">Sådan prøver du den</h2>
-<p>Hent Linux-binærfilen, macOS-appen eller Windows-zippen fra <a href="../downloads/">downloadsiden</a>, kontrollér kontrolsummen, og følg lynstarten. To mapper på én maskine er nok til at se hovedbogen og synkroniseringen virke; to maskiner med en fælles USB-disk eller et monteret netværksdrev viser den ægte vare.</p>
+<p>Hent Linux-programmet, macOS-appen eller zip-filen til Windows fra <a href="../downloads/">downloadsiden</a>, verificer kontrolsummen, og følg vejledningen til at komme i gang. To mapper på samme maskine er nok til at se hovedbogen og synkroniseringen virke. To maskiner med en fælles USB-disk eller et monteret netværksdrev viser, hvordan det fungerer i virkeligheden.</p>
 
 </article>
   </div>
@@ -85,7 +85,7 @@
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
-    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Viden</h2><nav aria-label="Viden"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
     <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">

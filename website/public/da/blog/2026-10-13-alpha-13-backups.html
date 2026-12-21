@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha.13: sikkerhedskopier, som intet kan ændre: Varsto</title>
-<meta name="description" content="Vælg en mappe på en vilkårlig enhed, og Varsto holder krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, som du vælger (90 som standard). Gendannelser går til en mappe, du angiver, fra appen eller kommandolinjen.">
+<meta name="description" content="Vælg en mappe på en af dine enheder, så gemmer Varsto krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, du vælger (90 som standard). Du gendanner til en mappe, du selv angiver, fra appen eller kommandolinjen.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/da/blog/2026-10-13-alpha-13-backups.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Alpha.13: sikkerhedskopier, som intet kan ændre: Varsto">
-<meta property="og:description" content="Vælg en mappe på en vilkårlig enhed, og Varsto holder krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, som du vælger (90 som standard). Gendannelser går til en mappe, du angiver, fra appen eller kommandolinjen.">
+<meta property="og:description" content="Vælg en mappe på en af dine enheder, så gemmer Varsto krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, du vælger (90 som standard). Du gendanner til en mappe, du selv angiver, fra appen eller kommandolinjen.">
 <meta property="og:url" content="https://varsto.net/da/blog/2026-10-13-alpha-13-backups.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -27,7 +27,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-13-alpha-13-backups.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-13-alpha-13-backups.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-13-alpha-13-backups.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.13: sikkerhedskopier, som intet kan ændre","description":"Vælg en mappe på en vilkårlig enhed, og Varsto holder krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, som du vælger (90 som standard). Gendannelser går til en mappe, du angiver, fra appen eller kommandolinjen.","datePublished":"2026-10-13","url":"https://varsto.net/da/blog/2026-10-13-alpha-13-backups.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.13: sikkerhedskopier, som intet kan ændre","description":"Vælg en mappe på en af dine enheder, så gemmer Varsto krypterede, skrivebeskyttede øjebliksbilleder af den på dine eksterne lagringspladser, aldrig på dine enheder, i så mange dage, du vælger (90 som standard). Du gendanner til en mappe, du selv angiver, fra appen eller kommandolinjen.","datePublished":"2026-10-13","url":"https://varsto.net/da/blog/2026-10-13-alpha-13-backups.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=b620ae0afb">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -35,7 +35,7 @@
 <body>
 <a class="skip" href="#main">Gå til indholdet</a>
 <div class="alpha" role="note" data-nosnippet>
-  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, formaterne kan ændre sig uden migrering, og kryptografien er ikke gennemgået af uafhængige. Sørg for at have dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
 </div>
 <header class="site">
   <div class="wrap">
@@ -61,21 +61,21 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha.13: sikkerhedskopier, som intet kan ændre</h1><p class="note"><time datetime="2026-10-13">2026-10-13</time></p>
-<p>Synkronisering holder alle kopier ens, og det er præcis det, du ikke vil have, når en fil slettes ved en fejl eller krypteres af ransomware: skaden når hver enhed. Alpha.13 tilføjer sikkerhedskopier, som virker omvendt.</p>
+<p>Synkronisering sørger for, at alle kopier er ens. Det er netop det, du ikke ønsker, når en fil bliver slettet ved en fejl eller krypteret af ransomware, for så når skaden ud på alle enheder. Alpha.13 tilføjer sikkerhedskopier, som virker omvendt.</p>
 <h2 id="sådan-virker-det">Sådan virker det</h2>
-<p>Du vælger en mappe på én enhed og giver sikkerhedskopien et navn. Varsto tager et øjebliksbillede af den: fillisten og hver blok, krypteret som alt andet, det gemmer. Øjebliksbilleder går kun til eksterne lagringspladser (S3-buckets, rclone-remotes, NAS-delinger, mapper og kold lagring), aldrig til transferrer-diske og aldrig til dine andre enheder. Dine andre enheder ser, at sikkerhedskopien findes, og hvilke øjebliksbilleder den har, men de henter ikke dens indhold.</p>
+<p>Du vælger en mappe på én enhed og giver sikkerhedskopien et navn. Varsto tager et øjebliksbillede af mappen: fillisten og hver blok, krypteret ligesom alt andet, Varsto gemmer. Øjebliksbilleder gemmes kun på eksterne lagringspladser (S3-buckets, rclone-remotes, netværksdrev på en NAS, mapper og kolde lagringspladser), aldrig på overførselsdiske og aldrig på dine andre enheder. Dine andre enheder kan se, at sikkerhedskopien findes, og hvilke øjebliksbilleder den har, men de henter ikke indholdet.</p>
 <pre><code>varsto backup add accounting ~/Accounting --retention-days 90
 varsto backup list
 varsto backup snapshots accounting
 varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
-<p>Øjebliksbilleder tages dagligt (standard), ugentligt eller kun, når du beder om det (<code>varsto backup take</code>). Blokke, der ikke har ændret sig, gemmes én gang, uanset hvor mange øjebliksbilleder der bruger dem.</p>
-<h2 id="skrivebeskyttet-og-opbevaret-i-en-fastsat-tid">Skrivebeskyttet og opbevaret i en fastsat tid</h2>
-<p>Et øjebliksbillede redigeres aldrig, efter det er taget. Dets udløbsdato forsegles i det, når det skrives, så en senere ændring af opbevaringstiden kun påvirker nye øjebliksbilleder. Når et øjebliksbillede er udløbet, sletter den enhed, der lavede sikkerhedskopien, det fra lagringspladserne. Kun blokke, som intet tilbageværende øjebliksbillede har brug for, slettes, og en dags henstand tager højde for ure, der går lidt forkert. Hvis den enhed er væk, gør en anden af boksens enheder det lidt senere. Hvis du stopper en sikkerhedskopi, tages der ingen nye øjebliksbilleder, men intet slettes for tidligt.</p>
+<p>Øjebliksbilleder tages som standard dagligt, men kan også tages ugentligt eller kun, når du beder om det (<code>varsto backup take</code>). Blokke, der ikke har ændret sig, gemmes kun én gang, uanset hvor mange øjebliksbilleder der bruger dem.</p>
+<h2 id="skrivebeskyttet-og-gemt-i-en-fastsat-tid">Skrivebeskyttet og gemt i en fastsat tid</h2>
+<p>Et øjebliksbillede bliver aldrig ændret, efter at det er taget. Udløbsdatoen forsegles i øjebliksbilledet, når det gemmes, så hvis du senere ændrer opbevaringstiden, gælder det kun for nye øjebliksbilleder. Når et øjebliksbillede er udløbet, sletter den enhed, der lavede sikkerhedskopien, det fra lagringspladserne. Kun blokke, som ingen af de tilbageværende øjebliksbilleder har brug for, slettes, og et døgns margin tager højde for ure, der går lidt forkert. Er den enhed væk, gør en af boksens andre enheder det lidt senere. Hvis du stopper en sikkerhedskopi, tages der ikke nye øjebliksbilleder, men der slettes ikke noget før tid.</p>
 <h2 id="gendannelse">Gendannelse</h2>
-<p>En gendannelse går altid til en mappe, du angiver, og den mappe skal være tom, medmindre du tillader overskrivning. Du kan vælge det nyeste øjebliksbillede, et nummereret eller det nyeste på eller før en dato og gendanne alt eller kun nogle stier. Appen har siden Sikkerhedskopier, der kan det samme.</p>
+<p>En gendannelse sker altid til en mappe, du selv angiver, og mappen skal være tom, medmindre du tillader overskrivning. Du kan vælge det nyeste øjebliksbillede, et bestemt nummer eller det nyeste fra en given dato eller før, og du kan gendanne alt eller kun nogle stier. I appen kan du det samme på siden Sikkerhedskopier.</p>
 <h2 id="detaljer-og-begrænsninger">Detaljer og begrænsninger</h2>
-<p>Formatet står i afsnit 31 i <a href="../../docs/alpha-0-format.html">specifikationen</a>. I denne første version følger udløb hver enheds eget ur, lagringsregler dækker endnu ikke sikkerhedskopier, og visningen af datasteder viser dem ikke.</p>
-<p>Ældre versioner forstår ikke sikkerhedskopier: opdater hver enhed i en boks til alpha.13, før du tilføjer en.</p>
+<p>Formatet er beskrevet i afsnit 31 i <a href="../../docs/alpha-0-format.html">specifikationen</a>. I denne første version følger udløbet hver enheds eget ur, lagringsregler dækker endnu ikke sikkerhedskopier, og visningen »Hvor dine data ligger« viser dem ikke.</p>
+<p>Ældre versioner forstår ikke sikkerhedskopier. Opdater alle enheder i en boks til alpha.13, før du tilføjer en.</p>
 
 </article>
   </div>
@@ -84,7 +84,7 @@ varsto backup restore accounting 2026-10-01 --to ~/restored</code></pre>
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
-    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Viden</h2><nav aria-label="Viden"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
     <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal: Varsto</title>
-<meta name="description" content="Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.">
+<title>Alpha.15: lagringsformat 2, et installationsprogram til Windows og en daglig kanal: Varsto</title>
+<meta name="description" content="Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen. Windows får et installationsprogram, et native vindue og automatiske opdateringer. Og der er en signeret kanal med daglige builds.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal: Varsto">
-<meta property="og:description" content="Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.">
+<meta property="og:title" content="Alpha.15: lagringsformat 2, et installationsprogram til Windows og en daglig kanal: Varsto">
+<meta property="og:description" content="Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen. Windows får et installationsprogram, et native vindue og automatiske opdateringer. Og der er en signeret kanal med daglige builds.">
 <meta property="og:url" content="https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -27,7 +27,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal","description":"Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen; Windows får et installationsprogram, et native vindue og automatiske opdateringer; og en signeret kanal med daglige builds.","datePublished":"2026-10-16","url":"https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.15: lagringsformat 2, et installationsprogram til Windows og en daglig kanal","description":"Et nyt lagringsformat, der retter to fund fra sikkerhedsgennemgangen, så eksisterende bokse skal oprettes igen. Windows får et installationsprogram, et native vindue og automatiske opdateringer. Og der er en signeret kanal med daglige builds.","datePublished":"2026-10-16","url":"https://varsto.net/da/blog/2026-10-16-alpha-15-format-2-and-the-daily-channel.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=b620ae0afb">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -35,7 +35,7 @@
 <body>
 <a class="skip" href="#main">Gå til indholdet</a>
 <div class="alpha" role="note" data-nosnippet>
-  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, formaterne kan ændre sig uden migrering, og kryptografien er ikke gennemgået af uafhængige. Sørg for at have dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
 </div>
 <header class="site">
   <div class="wrap">
@@ -60,44 +60,44 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Alpha.15: lagringsformat 2, et Windows-installationsprogram og en daglig kanal</h1><p class="note"><time datetime="2026-10-16">2026-10-16</time></p>
-<p>Den aktuelle udgivelse er <a href="https://varsto.net/da/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">0.0.1-alpha.18</a>. Dette indlæg beskriver en ældre udgivelse. <a href="https://varsto.net/da/downloads/">Downloads</a> tilbyder alpha.18, og kildekoden ligger på <a href="https://github.com/janttsu/varsto">GitHub</a>.</p>
-<p>Alpha.15 ændrer lagringsformatet. Det er det vigtigste at vide, før du opdaterer: bokse, der er lavet med alpha.14 eller tidligere, kan ikke åbnes med denne version og skal oprettes igen. Resten af udgivelsen er en lang liste af rettelser og arbejde på brugerfladen, en ordentlig Windows-installation og en kanal med daglige builds til dem, der vil teste den nyeste kode.</p>
-<h2 id="format-2-og-hvad-det-betyder">Format 2 og hvad det betyder</h2>
-<p>Sikkerhedsgennemgangen bag alpha.14 fandt to problemer i den måde, blokke blev gemt på, som ikke kunne rettes uden at ændre formatet. Format 2 retter dem:</p>
+<article class="prose"><h1>Alpha.15: lagringsformat 2, et installationsprogram til Windows og en daglig kanal</h1><p class="note"><time datetime="2026-10-16">2026-10-16</time></p>
+<p>Den aktuelle udgivelse er <a href="https://varsto.net/da/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">0.0.1-alpha.18</a>. Dette indlæg beskriver en ældre udgivelse. Under <a href="https://varsto.net/da/downloads/">Downloads</a> ligger alpha.18, og kildekoden ligger på <a href="https://github.com/janttsu/varsto">GitHub</a>.</p>
+<p>Alpha.15 ændrer lagringsformatet. Det er det vigtigste at vide, før du opdaterer: bokse, der er oprettet med alpha.14 eller tidligere, kan ikke åbnes med denne version og skal oprettes igen. Resten af udgivelsen er en lang række rettelser og arbejde med brugerfladen, en rigtig installation på Windows og en kanal med daglige builds til dem, der vil teste den nyeste kode.</p>
+<h2 id="format-2-og-hvad-det-betyder">Format 2, og hvad det betyder</h2>
+<p>Sikkerhedsgennemgangen bag alpha.14 fandt to problemer i den måde, blokke blev gemt på, og de kunne ikke rettes uden at ændre formatet. Format 2 retter dem:</p>
 <ul>
-<li>En krypteret bloks nonce udledes nu af præcis de bytes, der krypteres (efter komprimering), ikke af klarteksten. Før afhang noncen af et komprimeringsresultat, som ikke var garanteret ens på tværs af zstd-versioner.</li>
-<li>Opdelingen i bidder bruger en nøgle pr. mappe. Skærepunkterne var før en offentlig funktion af filens indhold, så en lagringsplads, der kendte en fil, kunne genkende den på størrelserne af dens blokke. Nu skæres den samme fil forskellige steder i to mapper.</li>
-<li>Hver blok gemmes i en pakke (64 MiB, 256 MiB på kolde lagringspladser), og ingen blok er et objekt for sig, så en lagringsplads ser pakkestørrelser og ikke størrelsen på eller antallet af blokke indeni. Pakker har krypterede indekser, og slettede blokke spores pr. mappe og skrives væk ved omskrivning.</li>
-<li>Komprimeringen er zstd niveau 3 efter en hurtig prøve: tekst komprimeres næsten lige så godt som før og skrives flere gange hurtigere.</li>
+<li>Noncen for en krypteret blok udledes nu af netop de bytes, der krypteres (efter komprimering), og ikke af klarteksten. Før afhang noncen af et komprimeringsresultat, som ikke med sikkerhed var det samme i alle zstd-versioner.</li>
+<li>Opdelingen i bidder bruger en nøgle pr. mappe. Før var snitpunkterne en offentlig funktion af filens indhold, så en lagringsplads, der kendte en fil, kunne genkende den på størrelsen af dens blokke. Nu bliver den samme fil skåret forskellige steder i to forskellige mapper.</li>
+<li>Alle blokke gemmes i en pakke (64 MiB, 256 MiB på kolde lagringspladser), og ingen blok er et objekt for sig selv. En lagringsplads ser derfor pakkestørrelser og hverken størrelsen på eller antallet af blokkene i dem. Pakker har krypterede indekser, og slettede blokke registreres pr. mappe og forsvinder, når pakken skrives om.</li>
+<li>Komprimeringen er zstd på niveau 3 efter en hurtig prøve. Tekst komprimeres næsten lige så godt som før, og skrivningen går flere gange hurtigere.</li>
 </ul>
-<p>Det, format 2 ikke retter: fillister og delingsepoker accepteres stadig alene på grundlag af mappenøglen, fordi det kræver signerede manifester og delingsepoker for at lukke det, og de hører til postlaget i det næste format. Indtil det findes, kan den, der har en mappes nøgle, stadig ændre, hvad mappen viser, og ikke-betroede replikaer og delte mapper bør behandles derefter. Begge kritiske fund forbliver åbne i alpha.15.</p>
-<p><strong>Sådan opretter du en boks igen.</strong> Der er ingen migrering. Alpha.15 afviser en ældre boks, når den åbnes, eller når en enhed tilslutter sig gennem dens lagringsplads, og meddelelsen siger, hvad du skal gøre. Behold dine filer, hvor de er, og gør så følgende:</p>
+<p>Det retter format 2 ikke: fillister og delingsepoker accepteres stadig alene på grundlag af mappenøglen. At lukke det hul kræver signerede manifester og delingsepoker, og de hører til postlaget i det næste format. Indtil det findes, kan den, der har nøglen til en mappe, stadig ændre, hvad mappen viser, og replikaer uden nøgle og delte mapper bør betragtes derefter. Begge kritiske fund står stadig åbne i alpha.15.</p>
+<p><strong>Sådan opretter du en boks igen.</strong> Der er ingen migrering. Alpha.15 afviser en ældre boks, når den åbner den, eller når en enhed sluttes til boksen gennem dens lagringsplads, og beskeden fortæller, hvad du skal gøre. Lad dine filer blive, hvor de er, og gør så følgende:</p>
 <ol type="1">
-<li>Gem alpha.14-programmet, hvis du kan få brug for at læse den gamle boks.</li>
-<li><code>varsto reset --yes</code> på enheden, derefter <code>varsto init</code>.</li>
+<li>Behold alpha.14-programmet, hvis du kan få brug for at læse den gamle boks.</li>
+<li><code>varsto reset --yes</code> på enheden og derefter <code>varsto init</code>.</li>
 <li>Tilføj lagringspladserne igen, og synkroniser mapperne.</li>
 </ol>
-<p>Alpha.14 afviser en format 2-boks på samme måde, så de to versioner kan ikke dele en boks i nogen af retningerne.</p>
+<p>Alpha.14 afviser på samme måde en boks i format 2, så de to versioner kan ikke dele en boks, hverken den ene eller den anden vej.</p>
 <h2 id="windows-installationsprogrammet-et-native-vindue-og-automatiske-opdateringer">Windows: installationsprogrammet, et native vindue og automatiske opdateringer</h2>
-<p>Den portable zip-fil er væk. Windows har nu én download, <code>Varsto-&lt;version&gt;-setup.exe</code>: den opgraderer på stedet, kan reparere en installation, og dens afinstallationsprogram beholder din datamappe. Brugerfladen åbner i et native vindue (WebView2), hvor størrelse og placering huskes, ét vindue pr. bruger, og ikonet i systembakken starter det. Kopier installeret med installationsprogrammet søger efter opdateringer en gang om dagen, kontrollerer det signerede installationsprogram og installerer det lydløst. Hvis du stadig kører en udpakket portabel kopi, beder <code>varsto update</code> dig køre installationsprogrammet én gang; derefter fortsætter opdateringerne af sig selv.</p>
-<h2 id="alt-andet-siden-alpha14">Alt andet siden alpha.14</h2>
+<p>Den portable zip-fil er væk. Til Windows er der nu én download, <code>Varsto-&lt;version&gt;-setup.exe</code>. Den opgraderer den eksisterende installation, kan reparere en installation, og afinstallationsprogrammet lader din datamappe ligge. Brugerfladen åbner i et native vindue (WebView2), der husker størrelse og placering, med ét vindue pr. bruger, og det startes fra systembakken. Kopier, der er installeret med installationsprogrammet, søger efter opdateringer én gang om dagen, verificerer det signerede installationsprogram og installerer det i det stille. Kører du stadig en udpakket portabel kopi, beder <code>varsto update</code> dig om at køre installationsprogrammet én gang. Derefter fortsætter opdateringerne af sig selv.</p>
+<h2 id="alt-det-andet-siden-alpha14">Alt det andet siden alpha.14</h2>
 <ul>
-<li>En mappeoversigt med en sikkerhedsindikator pr. mappe: 100 % på ekstern lagringsplads, 100 % kun på dine egne diske, delvist beskyttet eller kun på enheder.</li>
-<li>En livevisualisering af enheder, lagringspladser, diske og skyen med animerede strømme og ægte fuld skærm i browseren og i Android-, macOS- og Windows-skallerne (Esc afslutter den).</li>
-<li>Videresendelse: en enhed, der er knyttet til en mappe, også med selektiv synkronisering, kan bære andre enheders blokke til de lagringspladser, den kan skrive til, så en telefons billeder når en bucket, som kun den bærbare har adgangsoplysninger til. Dialogen til tilknytning spørger nu efter fuld eller selektiv synkronisering og retningen.</li>
-<li>Parring tilbyder alle brugbare lokale adresser, de bedste først, og tilslutning prøver dem efter tur og søger på det lokale netværk, med synlig fremdrift og en fejl, der nævner, hvad der blev prøvet.</li>
-<li>Nye data får en henstandsperiode, før kontrollen melder en overtrædelse: blokke gemt inden for det længste af kontrolvinduet og 24 timer vises som «kontrol afventer».</li>
-<li>Brugerfladen forbliver brugbar under lange synkroniseringer: læsninger besvares fra det sidst gemte svar, når tjenesten er optaget, lister tegnes trinvist, og siden genindlæses aldrig.</li>
-<li>Rettelser: tømning og placering afviser nu modstridende valg, miniaturebilleder for lagringspladser tilføjet senere, telefoner accepterer kun S3- og rclone-lagringspladser, billeder og videoer, der allerede ligger på en telefon, sikkerhedskopieres nyeste først, udskrivning af gendannelsespakken, Dock-ikonet i macOS, Tilbage-knappen og tastaturet i Android, <code>reset</code> og genstart af tjenesten samt initialisering af drev med et moderne GPT-layout.</li>
-<li>En usigneret iOS-<code>.ipa</code> til AltStore, SideStore og Sideloadly.</li>
-<li>Webstedet har en fransk oversættelse, og de finske og svenske sider viser skærmbilleder af brugerfladen på deres eget sprog.</li>
+<li>En mappeoversigt med en sikkerhedsindikator for hver mappe: 100 % på eksterne lagringspladser, 100 % kun på dine egne diske, delvist beskyttet eller kun på enheder.</li>
+<li>En livevisualisering af enheder, lagringspladser, diske og skyen med animerede strømme og rigtig fuld skærm i browseren og i skallerne til Android, macOS og Windows (Esc lukker fuld skærm).</li>
+<li>Videresendelse: en enhed, der er knyttet til en mappe, også med selektiv synkronisering, kan bringe andre enheders blokke videre til de lagringspladser, den selv kan skrive til. Dermed når billeder fra en telefon frem til en bucket, som kun den bærbare har adgangsoplysninger til. Dialogen til tilknytning spørger nu, om synkroniseringen skal være fuld eller selektiv, og om retningen.</li>
+<li>Ved parring tilbydes alle brugbare lokale adresser med den bedste først, og den enhed, der sluttes til boksen, prøver dem efter tur og søger på det lokale netværk. Du kan følge med undervejs, og en fejlbesked nævner, hvad der er prøvet.</li>
+<li>Nye data får en frist, før verificeringen melder, at en regel ikke er opfyldt: blokke, der er gemt inden for verificeringsperioden eller 24 timer, alt efter hvad der er længst, vises som »afventer verificering«.</li>
+<li>Brugerfladen kan stadig bruges under lange synkroniseringer: når tjenesten er optaget, besvares læsninger med det senest gemte svar, lister tegnes lidt ad gangen, og siden bliver aldrig genindlæst.</li>
+<li>Rettelser: tømning og placering afviser nu modstridende valg, miniaturebilleder for lagringspladser, der er tilføjet senere, telefoner accepterer kun S3- og rclone-lagringspladser, fotos og videoer, der allerede ligger på en telefon, sikkerhedskopieres med de nyeste først, udskrivning af gendannelsespakken, Dock-ikonet på macOS, Tilbage og tastaturet på Android, <code>reset</code> og genstart af tjenesten samt initialisering af drev med et moderne GPT-layout.</li>
+<li>En usigneret <code>.ipa</code> til iOS, som kan bruges med AltStore, SideStore og Sideloadly.</li>
+<li>Webstedet har fået en fransk oversættelse, og de finske og svenske sider viser skærmbilleder af brugerfladen på deres eget sprog.</li>
 </ul>
 <h2 id="den-daglige-kanal">Den daglige kanal</h2>
-<p><code>varsto update --daily</code> installerer den nyeste daglige build af hovedlinjen. Daglige builds laves til alle platforme, hver gang hovedgrenen flytter sig, og udgives på varsto.net/daily/. Kontrolsumlisten er signeret med en daglig nøgle, der er adskilt fra udgivelsesnøglen: opdateringsprogrammet stoler kun på hver nøgle i dens egen kanal, så en daglig signatur validerer aldrig en udgivelse, og omvendt. Det afviser også lister, der er forældede, fra fremtiden eller ældre end den build, du kører. Opdateringsprogrammet i baggrunden og brugerfladen bliver på udgivelser; den daglige kanal startes kun i hånden.</p>
+<p><code>varsto update --daily</code> installerer den nyeste daglige build af hovedlinjen. Daglige builds laves til alle platforme, hver gang der sker noget på hovedgrenen, og udgives på varsto.net/daily/. Listen med kontrolsummer er signeret med en daglig nøgle, der er adskilt fra udgivelsesnøglen. Opdateringsprogrammet stoler kun på hver nøgle i dens egen kanal, så en daglig signatur kan aldrig godkende en udgivelse og omvendt. Det afviser også lister, der er forældede, dateret ude i fremtiden eller ældre end den build, du kører. Baggrundsopdateringen og brugerfladen holder sig til udgivelser. Den daglige kanal bliver kun startet manuelt.</p>
 <p>Daglige builds er udviklingsbuilds. De er ikke til produktionsdata, og en daglig build kan indeholde en ændring af lagringsformatet, før nogen udgivelse gør det.</p>
 <h2 id="kompatibilitet">Kompatibilitet</h2>
-<p>Alle enheder i en boks skal køre alpha.15. Alpha.14 kan ikke læse en alpha.15-boks, og alpha.15 kan ikke læse en alpha.14-boks, og ingen af dem læser den andens pakker eller lister over sletningsmarkører. Opdater alle enheder samtidig, og opret boksen igen som beskrevet ovenfor.</p>
+<p>Alle enheder i en boks skal køre alpha.15. Alpha.14 kan ikke læse en alpha.15-boks, alpha.15 kan ikke læse en alpha.14-boks, og ingen af dem kan læse den andens pakker eller lister over dødmærker. Opdater alle enheder på samme tid, og opret boksen igen som beskrevet ovenfor.</p>
 
 </article>
   </div>
@@ -106,7 +106,7 @@
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
-    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Viden</h2><nav aria-label="Viden"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
     <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
