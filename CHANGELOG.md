@@ -28,6 +28,8 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- A published version now always has its data. A file changed between the scan and its upload could leave the file list naming content that neither the author nor a storage had, and another device waited for it for ever. With peers, the new versions of files up to 16 MiB (512 MiB together) are now sealed into `publish-staging` in the device directory before the list goes out; the upload and the peers read those copies, which are removed once a storage holds them. Other new versions are listed only when they are stored (or, after a finished pass, when the file here is still unchanged), so files over 16 MiB now reach peers after their upload, not before it.
+
 - `varsto update --daily --check` no longer offers the daily build that is already running when its binary was installed by hand (a macOS disk image): the build id is now compiled into daily binaries.
 - Linux: with a service that runs without a login (systemd linger),
   `varsto service remember` now keeps the passphrase with `systemd-creds`
