@@ -193,6 +193,35 @@ fn pairing_grants_wait_for_the_joiner() {
         walk(&grants).len() > before,
         "no grant record on the storage"
     );
+    assert!(a.never_joined().is_empty());
+}
+
+/// `fsck` answers 2 when a storage of the device cannot be reached and what
+/// was checked is clean.
+#[test]
+fn fsck_exits_2_for_an_unreached_storage() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut a, _key) = Engine::init(&root.path().join("a"), "laptop", PASS).unwrap();
+    for name in ["one", "two"] {
+        a.add_storage(StorageSpec::LocalDir {
+            name: name.into(),
+            path: root.path().join(name),
+            cold: false,
+            carrier: false,
+            place: String::new(),
+            min_free: None,
+        })
+        .unwrap();
+    }
+    let docs = root.path().join("docs");
+    a.add_folder("docs", &docs).unwrap();
+    fs::write(docs.join("a.txt"), b"some words").unwrap();
+    a.sync(None).unwrap();
+    assert_eq!(a.fsck(false).unwrap().exit_code, 0);
+    a.set_storage_down_for_tests("two", true);
+    let r = a.fsck(false).unwrap();
+    assert_eq!(r.exit_code, 2, "{r:?}");
+    assert_eq!(r.unreached_storages, ["two"]);
 }
 
 fn walk(dir: &Path) -> Vec<std::path::PathBuf> {

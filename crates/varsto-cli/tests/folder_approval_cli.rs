@@ -223,6 +223,8 @@ fn request_approve_members_deny_and_remove() {
     assert_eq!(ok(&v.c, &["folder", "members", "docs"])["epoch"], 1);
     // B no longer has a role at the new epoch.
     assert!(ok(&v.b, &["folder", "members", "docs"])["your_role"].is_null());
+    // Being removed is no damage.
+    ok(&v.b, &["fsck"]);
 }
 
 #[test]
