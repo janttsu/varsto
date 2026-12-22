@@ -49,8 +49,10 @@ fn put_staged(root: &Path, object: &ObjectName, ct: &[u8]) -> Result<Option<Path
 fn sync_staged(root: &Path, _written: &[PathBuf]) -> Result<()> {
     use std::os::fd::AsRawFd;
     let dir = fs::File::open(root).with_context(|| format!("open {}", root.display()))?;
+    // The system call itself: Android's C library has no `syncfs` below
+    // API 28.
     // SAFETY: `syncfs` only reads the descriptor, which `dir` keeps open.
-    if unsafe { libc::syncfs(dir.as_raw_fd()) } != 0 {
+    if unsafe { libc::syscall(libc::SYS_syncfs, dir.as_raw_fd()) } != 0 {
         return Err(std::io::Error::last_os_error())
             .with_context(|| format!("sync {}", root.display()));
     }
