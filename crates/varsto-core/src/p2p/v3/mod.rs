@@ -303,7 +303,11 @@ impl Responder {
             crate::util::now_utc(),
             &self.nonces,
         ) {
-            Ok(d) => Ok(DeviceId::from_bytes(&d)),
+            Ok(d) => {
+                let asker = DeviceId::from_bytes(&d);
+                super::note_inbound(&asker);
+                Ok(asker)
+            }
             Err(e) => Err((403, format!("forbidden: {e}").into_bytes())),
         }
     }
@@ -517,7 +521,10 @@ impl BatchSource for Snapshot {
 
 /// Tell every peer this device published something, with its head list;
 /// the answers (proofs and their lists) come back per peer.
-pub fn notify_changed(peers: &super::Peers, mine: &[HeadRef]) -> Vec<(DeviceId, HeadsAnswer)> {
+pub fn notify_changed(
+    peers: &std::sync::Arc<super::Peers>,
+    mine: &[HeadRef],
+) -> Vec<(DeviceId, HeadsAnswer)> {
     let path =
         heads::list_path(heads::CHANGED_PREFIX, mine).unwrap_or_else(|| "/p2p/changed".into());
     peers

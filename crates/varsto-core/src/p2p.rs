@@ -1277,6 +1277,11 @@ pub struct Peers {
     /// Held while `get` tries a resting peer once more (`revive`), so that
     /// one request does it and the others wait for its outcome.
     reviving: Mutex<()>,
+    /// Devices whose control request outlived `control_deadline` and still
+    /// runs: not asked another one beside it (`ask_each`).
+    overdue: Mutex<std::collections::BTreeSet<DeviceId>>,
+    /// `CONTROL_DEADLINE`, shorter in tests.
+    control_deadline: Duration,
     pub timeout: Duration,
     /// Where downloads are counted: the QUIC node's counters when it runs.
     traffic: Arc<Traffic>,
@@ -1568,6 +1573,34 @@ pub(crate) fn tests_revive_wait_failures() -> u32 {
 
 /// Requests `Peers::ask_each` has in flight at once.
 const ASK_PARALLEL: usize = 8;
+/// How long `Peers::ask_each` waits for a peer's answer before it goes on
+/// without it. Longer than a LAN handshake timeout, so an address nobody
+/// listens on still fails the ordinary way.
+const CONTROL_DEADLINE: Duration = Duration::from_secs(4);
+/// A peer that did not answer within `CONTROL_DEADLINE` rests this long,
+/// doubling per time in a row up to `STALL_MAX`. An answer, a beacon, an
+/// explicit sync or a request from it ends the rest.
+const STALL_BASE: Duration = Duration::from_secs(60);
+const STALL_MAX: Duration = Duration::from_secs(10 * 60);
+
+/// When each device last made a request to us that we accepted.
+static INBOUND: Mutex<BTreeMap<DeviceId, Instant>> = Mutex::new(BTreeMap::new());
+
+/// `device` made an authorized request to this process: it is alive.
+pub(crate) fn note_inbound(device: &DeviceId) {
+    INBOUND
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(device.clone(), Instant::now());
+}
+
+/// One request of `ask_each`, shared with the thread that makes it.
+#[derive(Default)]
+struct Asked {
+    done: bool,
+    /// The caller stopped waiting for it.
+    late: bool,
+}
 /// A peer that lacked the objects asked lately is asked first again after
 /// this long, doubling per miss in a row up to `PROBE_MAX`: another device
 /// pulling the same folder holds more of it every second.
@@ -1585,11 +1618,31 @@ struct Health {
     last_ok: Option<Instant>,
     /// When `get` (or a sign of life) last ended or tried its rest.
     revived: Option<Instant>,
+    /// Not asked before this: it hung on a control request. Apart from
+    /// `rest_until`, so that the later failure of that same request does
+    /// not shorten it.
+    stall_until: Option<Instant>,
+    stalled_at: Option<Instant>,
+    /// Times in a row it hung.
+    stalls: u32,
 }
 
 impl Health {
     fn resting(&self, now: Instant) -> bool {
-        self.rest_until.is_some_and(|t| now < t)
+        self.rest_until.is_some_and(|t| now < t) || self.stalled(now)
+    }
+
+    fn stalled(&self, now: Instant) -> bool {
+        self.stall_until.is_some_and(|t| now < t)
+    }
+
+    /// It did not answer a control request in time: rest, longer each time.
+    fn stall(&mut self) {
+        let now = Instant::now();
+        self.stalls = self.stalls.saturating_add(1);
+        let doubling = 1u32 << (self.stalls.min(5) - 1);
+        self.stall_until = Some(now + (STALL_BASE * doubling).min(STALL_MAX));
+        self.stalled_at = Some(now);
     }
 
     fn answered(&mut self) {
@@ -1816,6 +1869,8 @@ impl Peers {
             routes: Mutex::new(BTreeMap::new()),
             health: Mutex::default(),
             reviving: Mutex::new(()),
+            overdue: Mutex::default(),
+            control_deadline: CONTROL_DEADLINE,
             timeout: Duration::from_millis(1500),
             traffic,
             objects: Mutex::default(),
@@ -1924,8 +1979,9 @@ impl Peers {
         let mut health = previous.health.lock().unwrap().clone();
         let mut state = previous.state.lock().unwrap().clone();
         for (dev, h) in health.iter_mut() {
-            if h.rest_until.is_some() && changed(dev) {
+            if (h.rest_until.is_some() || h.stall_until.is_some()) && changed(dev) {
                 h.rest_until = None;
+                h.stall_until = None;
                 h.failures = 0;
                 if let Some(p) = self.peers.iter().find(|p| &p.device == dev) {
                     state.retain(|a, st| st.ok || !p.tcp.contains(a));
@@ -1954,6 +2010,7 @@ impl Peers {
     /// most recently, then those that failed fewest times in a row (a
     /// device that never answered comes last).
     fn ordered(&self) -> Vec<PeerInfo> {
+        self.end_stalls_on_contact();
         let now = Instant::now();
         let routes = self.routes.lock().unwrap();
         let health = self.health.lock().unwrap();
@@ -1971,6 +2028,17 @@ impl Peers {
         v
     }
 
+    /// End the rest of a peer that hung and has made a request to us since.
+    fn end_stalls_on_contact(&self) {
+        let inbound = INBOUND.lock().unwrap_or_else(|e| e.into_inner());
+        for (dev, h) in self.health.lock().unwrap().iter_mut() {
+            if h.stall_until.is_some() && inbound.get(dev).is_some_and(|t| h.stalled_at < Some(*t))
+            {
+                h.stall_until = None;
+            }
+        }
+    }
+
     /// The devices worth asking now, best first (as `ask_each` asks them).
     pub fn ordered_devices(&self) -> Vec<DeviceId> {
         self.ordered().into_iter().map(|p| p.device).collect()
@@ -1978,6 +2046,7 @@ impl Peers {
 
     /// Whether `device` rests now (a failed attempt, `Health`).
     pub fn is_resting(&self, device: &DeviceId) -> bool {
+        self.end_stalls_on_contact();
         self.health
             .lock()
             .unwrap()
@@ -2007,6 +2076,7 @@ impl Peers {
             for (dev, h) in health.iter_mut() {
                 if h.resting(now) && (h.last_ok.is_some() || h.failures <= REVIVE_WAIT_FAILURES) {
                     h.rest_until = None;
+                    h.stall_until = None;
                     woken.push(dev.clone());
                 }
             }
@@ -2039,6 +2109,7 @@ impl Peers {
                 return false;
             }
             h.rest_until = None;
+            h.stall_until = None;
             h.revived = Some(now);
         }
         if let Some(p) = self.peers.iter().find(|p| &p.device == device) {
@@ -2958,7 +3029,8 @@ impl Peers {
                 .iter()
                 .filter_map(|p| {
                     let h = health.get(&p.device)?;
-                    (h.resting(now) && h.last_ok.is_some()).then(|| (p.clone(), h.clone()))
+                    (h.resting(now) && !h.stalled(now) && h.last_ok.is_some())
+                        .then(|| (p.clone(), h.clone()))
                 })
                 .collect()
         };
@@ -3062,7 +3134,10 @@ impl Peers {
     /// (`v3::heads`): each answer carries the peer's own list and proofs of
     /// what it holds beyond ours, returned per peer. Best effort: a peer
     /// that does not answer finds the change at its next interval anyway.
-    pub fn notify_changed(&self, mine: &[v3::HeadRef]) -> Vec<(DeviceId, v3::HeadsAnswer)> {
+    pub fn notify_changed(
+        self: &Arc<Self>,
+        mine: &[v3::HeadRef],
+    ) -> Vec<(DeviceId, v3::HeadsAnswer)> {
         v3::notify_changed(self, mine)
     }
 
@@ -3076,22 +3151,69 @@ impl Peers {
 
     /// One request to every peer worth asking now: `(device, status, body)`
     /// of those that answered, in the order `ordered` gives. The requests
-    /// run side by side, at most `ASK_PARALLEL` at once, so that peers that
-    /// are gone cost one timeout together instead of one each in turn.
-    pub fn ask_each(&self, path: &str) -> Vec<(DeviceId, u16, Vec<u8>)> {
-        let order = self.ordered();
+    /// run side by side, at most `ASK_PARALLEL` at once, and each is waited
+    /// for `CONTROL_DEADLINE`: a peer that hangs then rests (`Health::stall`)
+    /// while its request ends in the background, where an answer that still
+    /// comes ends the rest.
+    pub fn ask_each(self: &Arc<Self>, path: &str) -> Vec<(DeviceId, u16, Vec<u8>)> {
+        let mut order = self.ordered();
+        {
+            let overdue = self.overdue.lock().unwrap();
+            order.retain(|p| !overdue.contains(&p.device));
+        }
         let mut out = Vec::new();
         for group in order.chunks(ASK_PARALLEL) {
-            let answers: Vec<Option<(u16, Vec<u8>, Route)>> = std::thread::scope(|s| {
-                let running: Vec<_> = group
-                    .iter()
-                    .map(|p| s.spawn(move || self.fetch(p, path)))
-                    .collect();
-                running
-                    .into_iter()
-                    .map(|h| h.join().ok().flatten())
-                    .collect()
-            });
+            let (tx, rx) = std::sync::mpsc::channel();
+            let mut waiting = BTreeMap::new();
+            for (i, p) in group.iter().enumerate() {
+                let asked = Arc::new(Mutex::new(Asked::default()));
+                let (peers, p, path) = (self.clone(), p.clone(), path.to_string());
+                let (tx, shared) = (tx.clone(), asked.clone());
+                let spawned = std::thread::Builder::new()
+                    .name("p2p-ask".into())
+                    .spawn(move || {
+                        let got = peers.fetch(&p, &path);
+                        let mut a = shared.lock().unwrap();
+                        a.done = true;
+                        if a.late {
+                            // A relay that could not reach it answers for
+                            // itself, not for the peer.
+                            if matches!(&got, Some((502, _, r)) if r.is_relayed()) {
+                                peers.stall(&p.device);
+                            }
+                            peers.overdue.lock().unwrap().remove(&p.device);
+                        }
+                        let _ = tx.send((i, got));
+                    });
+                if spawned.is_ok() {
+                    waiting.insert(i, asked);
+                }
+            }
+            drop(tx);
+            let mut answers: Vec<Option<(u16, Vec<u8>, Route)>> = vec![None; group.len()];
+            let deadline = Instant::now() + self.control_deadline;
+            while !waiting.is_empty() {
+                let left = deadline.saturating_duration_since(Instant::now());
+                let Ok((i, got)) = rx.recv_timeout(left) else {
+                    break;
+                };
+                waiting.remove(&i);
+                answers[i] = got;
+            }
+            for (i, asked) in waiting {
+                let mut a = asked.lock().unwrap();
+                if !a.done {
+                    a.late = true;
+                    let p = &group[i];
+                    self.overdue.lock().unwrap().insert(p.device.clone());
+                    self.stall(&p.device);
+                    log(&format!("{}: no answer in time, resting", self.who(p)));
+                }
+            }
+            // Those that finished just as the wait ended.
+            while let Ok((i, got)) = rx.try_recv() {
+                answers[i] = got;
+            }
             for (p, got) in group.iter().zip(answers) {
                 if let Some((status, body, _)) = got {
                     out.push((p.device.clone(), status, body));
@@ -3099,6 +3221,16 @@ impl Peers {
             }
         }
         out
+    }
+
+    /// `device` hung on a control request (`Health::stall`).
+    fn stall(&self, device: &DeviceId) {
+        self.health
+            .lock()
+            .unwrap()
+            .entry(device.clone())
+            .or_default()
+            .stall();
     }
 
     /// Which peers answer right now, and over which path.

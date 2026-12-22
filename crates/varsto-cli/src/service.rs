@@ -17,6 +17,7 @@ use notify::Watcher;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1189,6 +1190,12 @@ impl ServiceState {
         self.low_space = short;
     }
     pub fn record_sync(&mut self, reports: &[(PullReport, PushReport)]) {
+        self.record_sync_of(reports, false);
+    }
+
+    /// `record_sync`; `partial`: the round synced only the folder that
+    /// changed, so it says nothing about the others' storages.
+    fn record_sync_of(&mut self, reports: &[(PullReport, PushReport)], partial: bool) {
         self.last_sync_utc = Some(varsto_core::util::now_utc());
         // The replica copies what this sync put on its source.
         crate::replica_service::wake();
@@ -1324,6 +1331,9 @@ impl ServiceState {
                 .push_str(&format!("; {} not synced", not_synced.len()));
             Some(format!("not synced: {}", not_synced.join("; ")))
         };
+        if partial {
+            left_out.extend(self.storage_problems.iter().cloned());
+        }
         for s in left_out.difference(&self.storage_problems) {
             let text =
                 format!("{s} was left out of the last sync (no disk attached, full, or no room)");
@@ -2841,6 +2851,9 @@ pub fn run(opts: Options) -> Result<()> {
     let mut watcher = make_watcher(tx)?;
     let mut watched: Vec<PathBuf> = Vec::new();
     let mut last_change: Option<Instant> = None;
+    // The watched folders with a change no round has taken yet. Kept over
+    // the passes of the loop: the round starts `debounce` after the event.
+    let mut dirty = BTreeSet::<PathBuf>::new();
     let mut next_sync = Instant::now();
     // Folders known at the last sync; a new one is announced to the peers.
     let mut known_folders = usize::MAX;
@@ -2941,10 +2954,9 @@ pub fn run(opts: Options) -> Result<()> {
             }
         }
         // Drain change notifications.
-        let mut dirty_paths: Vec<PathBuf> = Vec::new();
         while let Ok(p) = rx.try_recv() {
             last_change = Some(Instant::now());
-            dirty_paths.push(p);
+            note_dirty(&mut dirty, &watched, &p);
         }
         // Re-evaluate watched folders when the engine or its folders changed.
         {
@@ -3239,6 +3251,7 @@ pub fn run(opts: Options) -> Result<()> {
         let records_wait = records_held(&conditions, requested);
         if unlocked && !paused && records_wait.is_some() && (due_change || due_timer || requested) {
             last_change = None;
+            dirty.clear();
             // The post that ends the camera link asks for a round (`round_due`).
             let mut st = desktop::lock_idle(&state);
             st.service.sync_requested = false;
@@ -3291,42 +3304,37 @@ pub fn run(opts: Options) -> Result<()> {
             if let Some(e) = st.engine.as_ref() {
                 e.begin_records_round();
             }
-            // A file watcher names the folders that changed. An interval
-            // or an explicit request still syncs every folder.
-            let only_files = due_change && !requested && !due_timer;
-            let only: Option<Vec<String>> = match st.engine.as_ref() {
-                Some(e) if only_files && !dirty_paths.is_empty() => {
-                    let mounts: Vec<(String, PathBuf)> = e
+            // A change on this device syncs its own folder alone, at once.
+            // A round asked for, or due by the timer, syncs every folder,
+            // the changed ones first.
+            let (changed, whole, mounted) = match st.engine.as_ref() {
+                Some(e) => {
+                    let folders: Vec<(String, PathBuf, bool)> = e
                         .folders()
                         .into_iter()
-                        .filter_map(|(r, m)| m.map(|p| (r.name.clone(), p)))
+                        .filter_map(|(r, m)| {
+                            let root = m?;
+                            // What a round of every folder leaves out.
+                            let syncs = (!r.is_strongroom() || e.is_unlocked(&r.folder_id))
+                                && !e.is_held(&r.folder_id);
+                            Some((r.folder_id.to_string(), root, syncs))
+                        })
                         .collect();
-                    let mut ids: Vec<String> = Vec::new();
-                    for path in &dirty_paths {
-                        let mut best: Option<(usize, String)> = None;
-                        for (name, root) in &mounts {
-                            if path.starts_with(root) {
-                                let n = root.as_os_str().len();
-                                if best.as_ref().map(|(len, _)| n > *len).unwrap_or(true) {
-                                    best = Some((n, name.clone()));
-                                }
-                            }
-                        }
-                        if let Some((_, name)) = best {
-                            if !ids.iter().any(|id| id == &name) {
-                                ids.push(name);
-                            }
-                        }
-                    }
-                    dirty_paths.clear();
-                    (!ids.is_empty() && ids.len() != mounts.len()).then_some(ids)
+                    let (changed, whole) = changed_folders(&dirty, &folders);
+                    (changed, whole, folders.len())
                 }
-                _ => None,
+                None => Default::default(),
             };
+            dirty.clear();
+            let alone = !whole && changed.len() == 1 && mounted > 1;
+            let only = (due_change && !requested && !due_timer && alone)
+                .then(|| changed.iter().cloned().collect::<Vec<_>>());
+            let partial = only.is_some();
             // The sync lets waiting requests have the engine between its
             // parts (`sync_handing_over`).
-            let (back, result) =
-                sync_handing_over(st, only, &|w| peer_check_between_parts(w, p2p.as_ref()));
+            let (back, result) = sync_handing_over(st, only, &changed, &|w| {
+                peer_check_between_parts(w, p2p.as_ref())
+            });
             st = back;
             if let Some(Ok(reports)) = &result {
                 {
@@ -3354,7 +3362,7 @@ pub fn run(opts: Options) -> Result<()> {
             desktop::refresh_status(&mut st, true);
             match result {
                 Some(Ok(reports)) => {
-                    st.service.record_sync(&reports);
+                    st.service.record_sync_of(&reports, partial);
                     // Something new went out (files, or a folder the other
                     // devices have not seen): tell them to fetch it now.
                     let folders = st.engine.as_ref().map(|e| e.folders().len()).unwrap_or(0);
@@ -3410,8 +3418,11 @@ pub fn run(opts: Options) -> Result<()> {
                 e.end_records_round();
             }
             st.service.folders_changed = true; // folders may have arrived from other devices
-            next_sync = Instant::now() + Duration::from_secs(interval);
-            st.service.next_sync_utc = Some(varsto_core::util::now_utc() + interval as i64);
+                                               // A round of one folder does not put off the round of all.
+            if !partial {
+                next_sync = Instant::now() + Duration::from_secs(interval);
+                st.service.next_sync_utc = Some(varsto_core::util::now_utc() + interval as i64);
+            }
         } else if !unlocked {
             next_sync = Instant::now() + Duration::from_secs(5);
         }
@@ -3430,6 +3441,42 @@ pub fn run(opts: Options) -> Result<()> {
         std::process::exit(75);
     }
     Ok(())
+}
+
+/// Note a watcher event at `path`: every watched folder that holds it. A
+/// path under none is noted as the empty path (which root changed is not
+/// known), so the set stays small however many events come.
+fn note_dirty(dirty: &mut BTreeSet<PathBuf>, watched: &[PathBuf], path: &Path) {
+    let mut found = false;
+    for root in watched.iter().filter(|r| path.starts_with(r)) {
+        found = true;
+        dirty.insert(root.clone());
+    }
+    if !found {
+        dirty.insert(PathBuf::new());
+    }
+}
+
+/// The ids of the folders `(id, root, syncs)` with a root in `dirty`, and
+/// whether only a round of every folder covers the changes (one is in no
+/// folder that syncs).
+fn changed_folders(
+    dirty: &BTreeSet<PathBuf>,
+    folders: &[(String, PathBuf, bool)],
+) -> (BTreeSet<String>, bool) {
+    let mut ids = BTreeSet::new();
+    let mut whole = false;
+    for path in dirty {
+        let mut found = false;
+        for (id, _, syncs) in folders.iter().filter(|(_, root, _)| root == path) {
+            if *syncs {
+                found = true;
+                ids.insert(id.clone());
+            }
+        }
+        whole |= !found;
+    }
+    (ids, whole)
 }
 
 /// Does a watcher event mean that something may have changed? Opening or
@@ -3765,6 +3812,7 @@ fn peer_check_between_parts(st: &mut desktop::Work<'_>, p2p: Option<&P2p>) {
 fn sync_handing_over<'a>(
     mut st: desktop::Work<'a>,
     only: Option<Vec<String>>,
+    first: &BTreeSet<String>,
     between: &dyn Fn(&mut desktop::Work<'a>),
 ) -> (desktop::Work<'a>, Option<Result<RoundReports>>) {
     let targets: Vec<Option<String>> = match only {
@@ -3776,6 +3824,7 @@ fn sync_handing_over<'a>(
     let mut parts = 0u32;
     for target in targets {
         let mut cursor = varsto_core::engine::SyncCursor::default();
+        cursor.first = first.clone();
         loop {
             let Some(e) = st.engine.as_mut() else {
                 // Locked while a request had the engine: what was synced
@@ -4600,6 +4649,37 @@ WantedBy=default.target
         }
         done.push("your vault and folders were not touched".into());
         Ok(done)
+    }
+}
+
+#[cfg(test)]
+mod change_tests {
+    use super::*;
+
+    #[test]
+    fn a_change_names_its_folder_and_an_unknown_one_means_all() {
+        let watched = [PathBuf::from("/w/a"), PathBuf::from("/w/b")];
+        let folders = [
+            ("a".to_string(), watched[0].clone(), true),
+            ("b".to_string(), watched[1].clone(), true),
+            ("held".to_string(), PathBuf::from("/w/held"), false),
+        ];
+        let mut dirty = BTreeSet::new();
+        for name in ["x", "y", "sub/z"] {
+            note_dirty(&mut dirty, &watched, &watched[1].join(name));
+        }
+        assert_eq!(dirty.len(), 1);
+        let (ids, whole) = changed_folders(&dirty, &folders);
+        assert_eq!(ids, BTreeSet::from(["b".to_string()]));
+        assert!(!whole);
+
+        note_dirty(&mut dirty, &watched, Path::new("/elsewhere/x"));
+        note_dirty(&mut dirty, &watched, Path::new("/elsewhere/y"));
+        assert_eq!(dirty.len(), 2);
+        assert!(changed_folders(&dirty, &folders).1);
+
+        let held = BTreeSet::from([PathBuf::from("/w/held")]);
+        assert_eq!(changed_folders(&held, &folders), (BTreeSet::new(), true));
     }
 }
 

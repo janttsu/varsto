@@ -353,6 +353,8 @@ struct DeviceCache {
 /// caller from one part to the next.
 #[derive(Debug, Default)]
 pub struct SyncCursor {
+    /// Folder ids synced before the others (they changed on this device).
+    pub first: BTreeSet<String>,
     /// Folders synced to their end (by id or the name asked for).
     pub done: BTreeSet<String>,
     /// Folders synced, also when paused or converted, over every part.
@@ -8723,7 +8725,7 @@ impl Engine {
         // The restic device keeps every folder: new ones are attached in
         // its mirror as soon as their record is here.
         self.restic_auto_attach();
-        let names: Vec<String> = match folder {
+        let mut names: Vec<String> = match folder {
             Some(f) => vec![f.to_string()],
             None => self
                 .folders()
@@ -8736,6 +8738,8 @@ impl Engine {
                 .map(|(r, _)| r.folder_id.to_string())
                 .collect(),
         };
+        // Stable: the others keep their order.
+        names.sort_by_key(|n| !cursor.first.contains(n));
         let mut out = Vec::new();
         if names.is_empty() {
             // Nothing attached yet (a device that just joined): still learn the
@@ -8758,6 +8762,7 @@ impl Engine {
             done,
             synced,
             first_failure,
+            ..
         } = cursor;
         for name in left {
             // Between folders: another request waits for the engine.
