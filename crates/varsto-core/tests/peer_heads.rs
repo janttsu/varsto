@@ -198,7 +198,7 @@ fn the_changed_message_carries_head_lists_both_ways() {
     let serving = common::p2p::Serving::start(&mut a);
     common::p2p::connect(&mut a, &serving, &mut [&mut b]);
     let _ = varsto_core::p2p::take_change_heard();
-    let peers = b.p2p_peers_tcp().unwrap();
+    let peers = std::sync::Arc::new(b.p2p_peers_tcp().unwrap());
     let mine = b.head_list();
     let answers = peers.notify_changed(&mine);
     assert!(varsto_core::p2p::take_change_heard());
