@@ -14,6 +14,15 @@ the membership of the vault) are small and go on any network, so the other
 devices learn at once that you took a photo or renamed a file, and you see
 what they changed. Only the blocks, the contents of the files, wait.
 
+Small is relative: a vault has hundreds of such records, so a record read
+once is not downloaded again while the storage still lists it. Every sync
+asks each storage for the names; a new device, a removal, a new key or any
+other change is a new name and is read at once. A storage that swaps the
+contents of a record under its old name (damage or tampering) cannot be seen
+from the names: the kept copy is used for at most an hour on a computer and a
+day on a phone, then the record is read from the storage again. The copies
+are kept in memory, so a restart of the service reads everything once.
+
 ## Sync on: mobile data and Wi-Fi networks
 
 Each folder has two choices on each device (Folders, the folder's menu,
@@ -101,7 +110,8 @@ On a phone:
   sync, besides what you ask for (opening a file, "Do it now"); a file whose
   blocks waited a day goes anyway, on a network its folder allows. While
   roaming or with the data saver on mobile data, or when the phone is too
-  hot, Varsto does only what you ask for.
+  hot, Varsto does only what you ask for. A change another device
+  announces is not something you asked for: it waits too.
 - On battery the phone syncs every 30 minutes instead of every 5, and at once
   when files change or another device says it published something.
 - A phone on mobile data serves no blocks to your other devices; they fetch

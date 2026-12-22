@@ -822,6 +822,22 @@ impl Engine {
         self.records.set_max_age(age);
     }
 
+    /// A round for a step that reads records outside a sync (the device
+    /// check), so that it uses the records kept (`round_records`); it
+    /// ends when the guard is dropped. Inside a running round: a no-op.
+    pub(super) fn records_round_guard(&self) -> RecordsRound {
+        RecordsRound {
+            records: self.records.clone(),
+            owner: self.records.begin(),
+        }
+    }
+
+    /// Tests: as if the kept records had been read `by` earlier.
+    #[doc(hidden)]
+    pub fn age_kept_records(&self, by: std::time::Duration) {
+        self.records.age_records(by);
+    }
+
     /// End the record cache's round.
     pub fn end_records_round(&self) {
         log_round(&self.records);
@@ -934,7 +950,7 @@ impl Engine {
 }
 
 /// Ends the record cache's round it started, also when the round panics.
-struct RecordsRound {
+pub(super) struct RecordsRound {
     records: crate::round_records::RoundRecords,
     owner: bool,
 }

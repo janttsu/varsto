@@ -181,6 +181,11 @@ impl RecordsRefused {
         true
     }
 
+    /// The names of the refused records.
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.reported.iter()
+    }
+
     pub fn get(&self, kind: Kind) -> u64 {
         self.by_kind.get(kind.name()).copied().unwrap_or(0)
     }
