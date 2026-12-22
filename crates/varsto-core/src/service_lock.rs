@@ -12,7 +12,7 @@
 //! would then lock a new file. The holder's process number is written beside
 //! it (`service.pid`), since a locked file cannot be read on Windows.
 
-use crate::engine::home_lock::try_lock;
+use crate::engine::home_lock::{try_lock, write_pid};
 use anyhow::{Context, Result};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -105,12 +105,15 @@ impl ServiceLock {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        let pid_file = home.join(PID_FILE);
-        if let Err(e) = std::fs::write(&pid_file, std::process::id().to_string()) {
-            log::warn!("{}: {e}", pid_file.display());
-        }
+        write_pid(&home.join(PID_FILE));
         Ok(ServiceLock { _file: file })
     }
+}
+
+/// For the background service: its operations give up on a device directory
+/// another process keeps, with a message, instead of waiting without limit.
+pub fn bound_home_lock_waits() {
+    crate::engine::home_lock::bound_waits();
 }
 
 /// Who holds the service lock of `home`, without waiting; `None` when no

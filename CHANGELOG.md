@@ -29,8 +29,8 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
-- One service per device directory: a stopped or hung service no longer counts as absent. `varsto service run` takes a lock (`service.lock`) before it writes anything and keeps it until it exits; a second one names the holder and exits with code 73, and the tray starts no service while the lock is held. A service removes `service.json` only when the file names its own process.
-- Linux tray: it starts the systemd user unit, when that serves the same device directory, instead of a child of its own, and a child it does start quits when the tray dies, so that no orphan service is left behind.
+- One service per device directory: a stopped or hung service no longer counts as absent. `varsto service run` takes a lock (`service.lock`) before it writes anything and keeps it until it exits; a second one names the holder and exits with code 73, and the tray starts no service while the lock is held. A service removes `service.json` only when the file names its own process. The supervisors know code 73: the systemd unit does not restart on it (`RestartPreventExitStatus=73`, written by `varsto service install`), the launchd agent waits for the lock instead of exiting, and the macOS menu bar and Android apps ask again after a minute. The service waits at most 60 s for another process using the device directory, then reports which and tries again later.
+- Linux tray: it starts the systemd user unit, when that serves the same device directory, instead of a child of its own, and a child it does start quits when the tray dies, so that no orphan service is left behind. A silent service no longer holds up the menu, and a tray that cannot show an icon keeps looking after the service instead of exiting.
 - `varsto update --daily --check` no longer offers the daily build that is already running when its binary was installed by hand (a macOS disk image): the build id is now compiled into daily binaries.
 - Linux: with a service that runs without a login (systemd linger),
   `varsto service remember` now keeps the passphrase with `systemd-creds`

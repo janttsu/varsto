@@ -534,6 +534,8 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
     var process: Process?
+    /// Another service holds the device directory (exit 73): no new try before this.
+    var heldUntil: Date?
     var client: ServiceClient!
     var home: URL!
     var binary: URL!
@@ -744,6 +746,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var agentTried = false
     func ensureService() {
         if let p = process, p.isRunning { return }
+        if let t = heldUntil, t > Date() { return }
         if client.info() != nil, client.call("GET", "/api/service") != nil { return } // started elsewhere (launch agent)
         // Background sync runs as a launch agent, so it keeps going when this
         // window app quits and is the same service the command line uses.
@@ -782,6 +785,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let how = proc.terminationReason == .uncaughtSignal ? "signal" : "status"
             vlog(proc.terminationStatus == 0 || proc.terminationStatus == 75 ? .info : .warn, "service",
                  "service run (pid \(proc.processIdentifier)) exited with \(how) \(proc.terminationStatus); restarting")
+            // 73 = another service holds the device directory: wait for it, do not respawn at once.
+            if proc.terminationStatus == 73 {
+                DispatchQueue.main.async { self?.heldUntil = Date().addingTimeInterval(60) }
+                return
+            }
             // 75 = restart after a self-update; anything else: restart after a pause.
             DispatchQueue.main.asyncAfter(deadline: .now() + (proc.terminationStatus == 75 ? 0.5 : 3)) { self?.ensureService() }
         }

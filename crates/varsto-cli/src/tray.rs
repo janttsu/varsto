@@ -355,17 +355,78 @@ fn die_with_parent(cmd: &mut Command) {
     }
 }
 
+/// What the last look at the service found.
+#[derive(Default, Clone)]
+struct Seen {
+    /// The answer of `GET /api/state`, when there was one.
+    state: Option<serde_json::Value>,
+    paused: bool,
+    /// The process (or "?") that holds the device directory and has not
+    /// answered for [`SILENT_FOR`].
+    silent: Option<String>,
+}
+
+/// Looks at the service from a thread of its own: a service that does not
+/// answer then holds up neither the menu nor the supervisor.
+struct Probe {
+    home: PathBuf,
+    /// Since when a service that holds the lock has not answered.
+    silent_since: Option<Instant>,
+    paused: bool,
+}
+
+impl Probe {
+    fn look(&mut self) -> Seen {
+        let state = service::read_service_file(&self.home).and_then(|f| {
+            let url = format!("http://127.0.0.1:{}/api/state", f.port);
+            let text = service::http_call_once("GET", &url, &f.token, None, SHOW_WAIT).ok()?;
+            serde_json::from_str::<serde_json::Value>(&text).ok()
+        });
+        let mut silent = None;
+        if let Some(st) = &state {
+            self.silent_since = None;
+            self.paused = st["service"]["paused"].as_bool().unwrap_or(false);
+        } else {
+            match service_lock::holder(&self.home) {
+                Some(h) if service::status(&self.home).is_none() => {
+                    let since = *self.silent_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= SILENT_FOR {
+                        silent = Some(h.pid.map_or_else(|| "?".into(), |p| p.to_string()));
+                    }
+                }
+                _ => self.silent_since = None,
+            }
+        }
+        Seen {
+            state,
+            paused: self.paused,
+            silent,
+        }
+    }
+
+    fn start(home: PathBuf, seen: Arc<Mutex<Seen>>) {
+        let mut probe = Probe {
+            home,
+            silent_since: None,
+            paused: false,
+        };
+        std::thread::spawn(move || loop {
+            let found = probe.look();
+            // Soon again while the service is coming up.
+            let pause = if found.state.is_some() { 5 } else { 1 };
+            *seen.lock().unwrap() = found;
+            std::thread::sleep(Duration::from_secs(pause));
+        });
+    }
+}
+
 /// Supervises the service child process.
 pub struct Supervisor {
     home: PathBuf,
     interval: u64,
     child: Option<Child>,
     started: Option<Instant>,
-    /// Since when a service that holds the lock has not answered.
-    silent_since: Option<Instant>,
-    /// It has not for [`SILENT_FOR`]: nothing more is asked of it, so that
-    /// the menu does not hang with it.
-    hung: bool,
+    seen: Arc<Mutex<Seen>>,
 }
 
 impl Supervisor {
@@ -375,8 +436,7 @@ impl Supervisor {
             interval,
             child: None,
             started: None,
-            silent_since: None,
-            hung: false,
+            seen: Arc::default(),
         }
     }
 
@@ -451,7 +511,8 @@ impl Supervisor {
     }
 
     pub fn call(&self, method: &str, path: &str, body: &str) -> Result<serde_json::Value> {
-        if self.hung {
+        // Nothing is asked of a silent service: the menu would hang with it.
+        if self.seen.lock().unwrap().silent.is_some() {
             return Err(anyhow!("the service is not responding"));
         }
         let f = self.file().ok_or_else(|| anyhow!("service not running"))?;
@@ -459,11 +520,11 @@ impl Supervisor {
         // One try: the menu does not wait for a busy service.
         let body = (method != "GET").then_some(body);
         let method = if body.is_none() { "GET" } else { "POST" };
-        let shown = method == "GET" && (path == "/api/state" || path == "/api/service");
-        let wait = if shown {
-            SHOW_WAIT
-        } else {
+        // Only installing an update takes long.
+        let wait = if path == "/api/update" {
             Duration::from_secs(600)
+        } else {
+            Duration::from_secs(30)
         };
         let text = service::http_call_once(method, &url, &f.token, body, wait)?;
         Ok(serde_json::from_str(&text)?)
@@ -488,14 +549,15 @@ impl Supervisor {
         crate::desktop::ui_language(&self.home)
     }
 
-    pub fn status_line(&mut self) -> String {
+    pub fn status_line(&self) -> String {
         let lang = self.lang();
         let lang = lang.as_str();
-        // Asked even of a hung service, to notice that it answers again.
-        self.hung = false;
-        match self.call("GET", "/api/state", "") {
-            Ok(st) => {
-                self.silent_since = None;
+        let seen = self.seen.lock().unwrap().clone();
+        if let Some(pid) = &seen.silent {
+            return fill(tr(lang, "Not responding (process {})"), &[pid]);
+        }
+        match seen.state {
+            Some(st) => {
                 if !st["has_vault"].as_bool().unwrap_or(false) {
                     return tr(lang, "Not set up yet: open Varsto").into();
                 }
@@ -545,21 +607,20 @@ impl Supervisor {
                     (None, _) => fill(tr(lang, "{} · no sync yet"), &[state]),
                 }
             }
-            Err(_) => match service_lock::holder(&self.home) {
-                Some(h) if service::status(&self.home).is_none() => {
-                    let since = *self.silent_since.get_or_insert_with(Instant::now);
-                    if since.elapsed() < SILENT_FOR {
-                        return tr(lang, "Service starting…").into();
-                    }
-                    self.hung = true;
-                    let pid = h.pid.map_or_else(|| "?".into(), |p| p.to_string());
-                    fill(tr(lang, "Not responding (process {})"), &[&pid])
-                }
-                _ => {
-                    self.silent_since = None;
-                    tr(lang, "Service starting…").into()
-                }
-            },
+            None => tr(lang, "Service starting…").into(),
+        }
+    }
+
+    /// Whether syncing was paused at the last look.
+    fn paused(&self) -> bool {
+        self.seen.lock().unwrap().paused
+    }
+
+    /// Pause or resume, and show it before the next look.
+    fn set_paused(&mut self, paused: bool) {
+        let body = format!("{{\"paused\": {paused}}}");
+        if self.call("POST", "/api/service/pause", &body).is_ok() {
+            self.seen.lock().unwrap().paused = paused;
         }
     }
 
@@ -645,12 +706,19 @@ pub fn run(home: PathBuf, interval: u64, open_at_start: bool) -> Result<()> {
         return Ok(());
     }
     let sup: Shared = Arc::new(Mutex::new(Supervisor::new(home.clone(), interval)));
+    Probe::start(home.clone(), sup.lock().unwrap().seen.clone());
     sup.lock().unwrap().ensure_running()?;
     if open_at_start {
         std::thread::sleep(Duration::from_millis(800));
         sup.lock().unwrap().open_ui();
     }
-    platform::run(sup, &home)
+    // Without an icon (no StatusNotifier host) the service is still looked
+    // after: a child of this process ends when it does.
+    if let Err(e) = platform::run(sup.clone(), &home) {
+        eprintln!("no tray icon: {e:#}");
+        supervise(&sup)?;
+    }
+    Ok(())
 }
 
 /// A newer version found by the automatic check (no menu item asks for it).
@@ -716,10 +784,7 @@ mod platform {
             let _ = s.ensure_running();
             self.lang = s.lang();
             self.status = s.status_line();
-            self.paused = s
-                .call("GET", "/api/service", "")
-                .map(|v| v["paused"].as_bool().unwrap_or(false))
-                .unwrap_or(false);
+            self.paused = s.paused();
             if self
                 .update_checked
                 .is_none_or(|t| t.elapsed() >= UPDATE_EVERY)
@@ -780,12 +845,7 @@ mod platform {
                     label: tr(lang, "Pause syncing").into(),
                     checked: self.paused,
                     activate: Box::new(|t: &mut Self| {
-                        let body = format!("{{\"paused\": {}}}", !t.paused);
-                        let _ = t
-                            .sup
-                            .lock()
-                            .unwrap()
-                            .call("POST", "/api/service/pause", &body);
+                        t.sup.lock().unwrap().set_paused(!t.paused);
                         t.refresh();
                     }),
                     ..Default::default()
@@ -920,13 +980,7 @@ mod platform {
                 let mut s = sup.lock().unwrap();
                 match id.as_str() {
                     "open" => s.open_ui(),
-                    "pause" => {
-                        let _ = s.call(
-                            "POST",
-                            "/api/service/pause",
-                            &format!("{{\"paused\": {}}}", pause.is_checked()),
-                        );
-                    }
+                    "pause" => s.set_paused(pause.is_checked()),
                     "update" => {
                         if let Some(n) = &newer {
                             note.set_text(install_newer(&mut s, n));
@@ -955,9 +1009,7 @@ mod platform {
                     }
                 }
                 status.set_text(s.status_line());
-                if let Ok(v) = s.call("GET", "/api/service", "") {
-                    pause.set_checked(v["paused"].as_bool().unwrap_or(false));
-                }
+                pause.set_checked(s.paused());
                 if update_checked.is_none_or(|t| t.elapsed() >= UPDATE_EVERY) {
                     update_checked = Some(Instant::now());
                     newer = check_newer(&mut s);
@@ -988,10 +1040,15 @@ mod platform {
     use super::*;
     pub fn run(sup: Shared, _home: &Path) -> Result<()> {
         // macOS uses the native menu-bar app; keep the service alive here.
-        loop {
-            std::thread::sleep(Duration::from_secs(5));
-            sup.lock().unwrap().ensure_running()?;
-        }
+        supervise(&sup)
+    }
+}
+
+/// Keep the service running, with no icon to serve.
+fn supervise(sup: &Shared) -> Result<()> {
+    loop {
+        std::thread::sleep(Duration::from_secs(5));
+        sup.lock().unwrap().ensure_running()?;
     }
 }
 
