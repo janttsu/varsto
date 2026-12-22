@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use varsto_core::engine::{PullReport, PushReport};
 use varsto_core::notify::Category;
+use varsto_core::service_lock::{AlreadyRunning, ServiceLock};
 use varsto_core::wakeups;
 use varsto_core::Engine;
 
@@ -2680,6 +2681,37 @@ pub struct Options {
 /// to quit may still be on its way out.
 const LOCK_WAIT: Duration = Duration::from_secs(3);
 
+/// The service lock of `home`. launchd relaunches a job that fails for ever
+/// and cannot be told to leave one exit code alone, so under it a held lock
+/// is waited for, slowly; `None` when asked to quit meanwhile.
+fn take_service_lock(home: &Path) -> Result<Option<ServiceLock>> {
+    let mut told = false;
+    loop {
+        match ServiceLock::acquire(home, LOCK_WAIT) {
+            Ok(lock) => return Ok(Some(lock)),
+            Err(e) if e.is::<AlreadyRunning>() && under_launchd() => {
+                if !told {
+                    log::warn!("{e:#}; waiting for it");
+                    told = true;
+                }
+                for _ in 0..60 {
+                    if QUIT.load(Ordering::SeqCst) {
+                        return Ok(None);
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Whether launchd runs this as the agent `service install` writes.
+fn under_launchd() -> bool {
+    cfg!(target_os = "macos")
+        && std::env::var_os("XPC_SERVICE_NAME").is_some_and(|n| n == "net.varsto.app")
+}
+
 /// Remove `service.json` only when it names `pid`: another service (of an
 /// older version) may have written its own since.
 fn remove_own_service_file(home: &Path, pid: u32) {
@@ -2694,7 +2726,10 @@ pub fn run(opts: Options) -> Result<()> {
     // starting one) would fight over the service file and the folders. The
     // lock comes before anything is bound or written and is held until this
     // returns; a stopped or hung service keeps it.
-    let _service_lock = varsto_core::service_lock::ServiceLock::acquire(&opts.home, LOCK_WAIT)?;
+    let Some(_service_lock) = take_service_lock(&opts.home)? else {
+        return Ok(()); // asked to quit while waiting
+    };
+    varsto_core::service_lock::bound_home_lock_waits();
     // A service of an older version takes no lock: ask for it as well.
     if let Some((f, _)) = status(&opts.home) {
         if f.pid != std::process::id() {
@@ -4410,6 +4445,7 @@ StartLimitBurst={START_LIMIT_BURST}
 ExecStart={exec} service run --port 0 --interval {interval_secs}
 Restart=on-failure
 RestartSec={RESTART_SEC}
+RestartPreventExitStatus=73
 
 [Install]
 WantedBy=default.target
@@ -5047,6 +5083,9 @@ mod tests {
             "ExecStart=/home/me/.local/bin/varsto --home /h service run --port 0 --interval 300\n"
         ));
         assert!(text.contains("WantedBy=default.target\n"));
+        // Another service holds the device directory: no retries into the
+        // start limit.
+        assert!(text.contains("RestartPreventExitStatus=73\n"), "{text}");
         let field = |key: &str| -> u64 {
             text.lines()
                 .find_map(|line| line.strip_prefix(key)?.parse().ok())
