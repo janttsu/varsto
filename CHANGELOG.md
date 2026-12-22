@@ -28,6 +28,8 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- `varsto fsck` now exits non-zero for everything it reports as wrong, a pack copy missing on one storage included. Exit codes: 0 clean; 1 data at risk or wrong (also when fsck itself fails); 2 clean as far as checked, but a storage of this device could not be reached. A storage this device was never given stays 0 and is named. The JSON report has `exit_code`, `unreached_storages` and `storages_not_given`. A record missing on one of several storages is still only listed.
+- Pairing: folders are granted only after the joining device has joined and published its own device record. Before, the grants were written before the answer was sent, so a device that was declined by a timeout or went away was left with access. A device that joins without reaching a storage, or too late, gets no folders and asks for them (`varsto folder request`). `varsto device list` names ids that hold access but never joined; nothing is revoked automatically.
 - `varsto update --daily --check` no longer offers the daily build that is already running when its binary was installed by hand (a macOS disk image): the build id is now compiled into daily binaries.
 - Linux: with a service that runs without a login (systemd linger),
   `varsto service remember` now keeps the passphrase with `systemd-creds`

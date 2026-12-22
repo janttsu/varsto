@@ -10,9 +10,10 @@
 //! that of storage format 3 (`v3`): the joining device's hello carries its
 //! K6 and K8 public keys and name, bound into both key confirmations; the
 //! offering device shows the name and the six-word fingerprint of the keys,
-//! asks its person, writes the grants of the folders they ticked, and only
-//! then sends its storage settings, secrets included, sealed under the
-//! shared key, with the vault key sealed to the joiner's K8 inside. An offer
+//! asks its person and only then sends its storage settings, secrets
+//! included, sealed under the shared key, with the vault key sealed to the
+//! joiner's K8 inside; the folders the person ticked are granted once the
+//! joining device has published its own device record. An offer
 //! serves one device, lasts ten minutes and closes after three failed
 //! attempts.
 //!
