@@ -25,6 +25,11 @@ on:
         type: string
         required: false
         default: ""
+      build_id:
+        description: Daily build id (YYYYMMDD-commit) compiled into the binaries, so a copy knows its own build however it was installed
+        type: string
+        required: false
+        default: ""
 
 # Read by default. contents: write is only on the jobs that attach a draft
 # release (v* tags) or publish the screenshots-latest pre-release. Build,
@@ -49,6 +54,8 @@ defaults:
 
 env:
   CARGO_TERM_COLOR: always
+  # Empty outside the daily workflow. The updater reads it with option_env!.
+  VARSTO_BUILD_ID: ${{ inputs.build_id }}
 
 jobs:
   linux:

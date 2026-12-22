@@ -28,6 +28,7 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- `varsto update --daily --check` no longer offers the daily build that is already running when its binary was installed by hand (a macOS disk image): the build id is now compiled into daily binaries.
 - Linux: with a service that runs without a login (systemd linger),
   `varsto service remember` now keeps the passphrase with `systemd-creds`
   before trying the desktop keyring, so the service unlocks at boot. A service
