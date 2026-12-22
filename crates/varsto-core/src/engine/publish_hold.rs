@@ -27,12 +27,12 @@ const STAGE_TOTAL_MAX: u64 = 512 << 20;
 /// Disk space sealing always leaves free.
 const STAGE_FREE_RESERVE: u64 = 1 << 30;
 
-/// Write a sealed copy (nothing if an intact one is there). Not synced to
-/// disk: every read checks the hash, and a torn copy is written again.
-fn put_staged(root: &Path, object: &ObjectName, ct: &[u8]) -> Result<()> {
+/// Write a sealed copy (nothing if an intact one is there). Made durable by
+/// `sync_staged`, once for all copies of a push. Returns the path written.
+fn put_staged(root: &Path, object: &ObjectName, ct: &[u8]) -> Result<Option<PathBuf>> {
     let path = cache_path(root, object);
     if fs::read(&path).is_ok_and(|b| b == ct) {
-        return Ok(());
+        return Ok(None);
     }
     let dir = path.parent().ok_or_else(|| anyhow!("bad staging path"))?;
     fs::create_dir_all(dir)?;
@@ -41,6 +41,32 @@ fn put_staged(root: &Path, object: &ObjectName, ct: &[u8]) -> Result<()> {
         .and_then(|mut f| f.write_all(ct))
         .with_context(|| format!("write temporary file {}", tmp.display()))?;
     fs::rename(&tmp, &path).with_context(|| format!("rename into {}", path.display()))?;
+    Ok(Some(path))
+}
+
+/// Put the copies just written, and their names, on disk: one `syncfs`.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn sync_staged(root: &Path, _written: &[PathBuf]) -> Result<()> {
+    use std::os::fd::AsRawFd;
+    let dir = fs::File::open(root).with_context(|| format!("open {}", root.display()))?;
+    // SAFETY: `syncfs` only reads the descriptor, which `dir` keeps open.
+    if unsafe { libc::syncfs(dir.as_raw_fd()) } != 0 {
+        return Err(std::io::Error::last_os_error())
+            .with_context(|| format!("sync {}", root.display()));
+    }
+    Ok(())
+}
+
+/// Without `syncfs`: each copy just written.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn sync_staged(_root: &Path, written: &[PathBuf]) -> Result<()> {
+    for path in written {
+        fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .and_then(|f| f.sync_all())
+            .with_context(|| format!("sync {}", path.display()))?;
+    }
     Ok(())
 }
 
@@ -49,10 +75,61 @@ impl Engine {
         self.home.join(STAGING_DIR)
     }
 
-    /// A sealed copy, if this device has an intact one.
+    /// A sealed copy, if this device has an intact one. A damaged copy is
+    /// removed, so that it is not taken for one by `has_staged`.
     pub(super) fn staged_object(&self, object: &ObjectName) -> Option<Vec<u8>> {
-        let bytes = fs::read(cache_path(&self.staging_root(), object)).ok()?;
-        (ObjectName::from_bytes(&crypto::hash(&bytes)) == *object).then_some(bytes)
+        let path = cache_path(&self.staging_root(), object);
+        let bytes = fs::read(&path).ok()?;
+        if ObjectName::from_bytes(&crypto::hash(&bytes)) != *object {
+            let _ = fs::remove_file(&path);
+            return None;
+        }
+        Some(bytes)
+    }
+
+    /// Whether the copies of `f` are there, by name and size only: they are
+    /// read and hashed when uploaded or served.
+    fn has_staged(&self, f: &FileState) -> bool {
+        let root = self.staging_root();
+        f.chunks.iter().all(|c| {
+            fs::metadata(cache_path(&root, &c.object)).is_ok_and(|m| m.is_file() && m.len() > 0)
+        })
+    }
+
+    /// Seal the blocks of one file, each checked against what the scan found;
+    /// a file that changed since is left unsealed.
+    fn seal_file(
+        &self,
+        fk: &FolderKeys,
+        root: &Path,
+        state: &FolderState,
+        f: &FileState,
+        used: &mut u64,
+        written: &mut Vec<PathBuf>,
+    ) -> Result<()> {
+        if self.stage_fault.as_deref() == Some(f.path.as_str()) {
+            bail!("injected staging failure");
+        }
+        let staging = self.staging_root();
+        let handle = fs::File::open(self.disk_of(root, state, &f.path))?;
+        let params = self.chunker_for(f.size, fk);
+        let mut expected = f.chunks.iter();
+        for chunk in Chunker::new(std::io::BufReader::new(handle), params)? {
+            let (chunk, Some(c)) = (chunk?, expected.next()) else {
+                break;
+            };
+            if ChunkId::from_bytes(&crypto::keyed_hash(&fk.hash, &chunk)) != c.chunk {
+                break;
+            }
+            let ct =
+                crate::chunk_seal::seal_chunk(fk, &self.vault.vault_id, &c.chunk, c.epoch, &chunk)?;
+            if ObjectName::from_bytes(&crypto::hash(&ct)) != c.object {
+                break;
+            }
+            written.extend(put_staged(&staging, &c.object, &ct)?);
+            *used += ct.len() as u64;
+        }
+        Ok(())
     }
 
     /// The files whose version in `state` this device has not listed yet.
@@ -100,27 +177,22 @@ impl Engine {
                     .is_empty()
             })
         };
-        let sealed = |f: &FileState| {
-            f.chunks
-                .iter()
-                .all(|c| self.staged_object(&c.object).is_some())
-        };
+        // Stored now, or the copies are gone: nothing left to upload. The
+        // list is changed in place: an error below must not empty it.
         let before = state.owed.len();
-        // Stored now, or the copies are gone: nothing left to upload.
-        let mut owed: Vec<FileState> = std::mem::take(&mut state.owed)
-            .into_iter()
-            .filter(|f| !stored(f) && sealed(f))
-            .collect();
-        let mut changed = owed.len() != before;
-        let new: Vec<&FileState> = self
+        state.owed.retain(|f| !stored(f) && self.has_staged(f));
+        let mut changed = state.owed.len() != before;
+        let new: Vec<FileState> = self
             .unlisted(manifests, state)?
             .into_iter()
             .filter(|f| f.size <= self.stage_file_max)
-            .filter(|f| !owed.iter().any(|o| o.chunks == f.chunks) && !stored(f))
+            .filter(|f| !state.owed.iter().any(|o| o.chunks == f.chunks) && !stored(f))
+            .cloned()
             .collect();
+        let staging = self.staging_root();
+        let mut written = Vec::new();
         if !new.is_empty() {
             let fk = self.folder_keys(rec)?;
-            let staging = self.staging_root();
             let mut used: u64 = walkdir::WalkDir::new(&staging)
                 .into_iter()
                 .filter_map(|e| e.ok())
@@ -140,43 +212,31 @@ impl Engine {
                 if used + f.size > room {
                     continue;
                 }
-                let Ok(handle) = fs::File::open(self.disk_of(root, state, &f.path)) else {
+                // One file that cannot be sealed does not stop the others.
+                if let Err(e) = self.seal_file(&fk, root, state, &f, &mut used, &mut written) {
+                    log::warn!("push {}: {} not sealed: {e:#}", rec.name, f.path);
                     continue;
-                };
-                let params = self.chunker_for(f.size, &fk);
-                let mut expected = f.chunks.iter();
-                for chunk in Chunker::new(std::io::BufReader::new(handle), params)? {
-                    let (Ok(chunk), Some(c)) = (chunk, expected.next()) else {
-                        break;
-                    };
-                    if ChunkId::from_bytes(&crypto::keyed_hash(&fk.hash, &chunk)) != c.chunk {
-                        break;
-                    }
-                    let ct = crate::chunk_seal::seal_chunk(
-                        &fk,
-                        &self.vault.vault_id,
-                        &c.chunk,
-                        c.epoch,
-                        &chunk,
-                    )?;
-                    if ObjectName::from_bytes(&crypto::hash(&ct)) != c.object {
-                        break;
-                    }
-                    put_staged(&staging, &c.object, &ct)?;
-                    used += ct.len() as u64;
                 }
-                if sealed(f) {
-                    owed.push(f.clone());
+                if f.chunks
+                    .iter()
+                    .all(|c| self.staged_object(&c.object).is_some())
+                {
+                    state.owed.push(f);
                     changed = true;
                 }
             }
         }
-        state.owed = owed;
+        // On disk before a file list relies on them.
+        let synced = if written.is_empty() {
+            Ok(())
+        } else {
+            sync_staged(&staging, &written)
+        };
         if changed {
             // Kept also when the upload fails.
             self.save_state(&rec.folder_id, state)?;
         }
-        Ok(())
+        synced
     }
 
     /// The paths whose new version must not be named: the file is no longer
