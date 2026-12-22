@@ -57,6 +57,8 @@ spec still names them because sections were written as the work was done.
 - The debug line about a record that is not kept locally says what is wrong with it.
 - `varsto status` and the interface no longer present an old status as current: the service renews the kept answer after each sync round, before a long job when the device directory changed (also by another process) and when a page asks during a sync; the command line reads it itself when `VARSTO_PASSPHRASE` is set and otherwise says how old the answer is.
 - First sync in the interface: "busy" answers are no longer written to Activity or name internal requests; a page opened during a long sync shows the status from when it started instead of blank counts; the visualization says it is busy instead of locked; a folder being scanned or uploaded no longer reads as empty; a policy is not shown green before anything is stored; uploads show the time left; the setup forms suggest the computer's name as the device name.
+- A change to a file now syncs its own folder, two seconds after the last change. The service used to forget which folder had changed and synced every folder each time. A round that does cover every folder takes the changed ones first, and a round of one folder leaves the interval round where it was.
+- A peer that stops answering (a hung process, a sleeping computer) no longer holds a sync round for a minute. The exchange with peers that starts a round and the change notices wait 4 seconds for each; a peer that takes longer rests for a minute, doubling up to ten, until it answers, is heard on the network, makes a request of its own or you sync by hand.
 
 ### Changed
 
