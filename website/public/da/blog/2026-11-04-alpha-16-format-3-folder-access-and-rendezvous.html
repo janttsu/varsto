@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha.16: lagringsformat 3, mappeadgang efter godkendelse og en rendezvous-tjeneste: Varsto</title>
-<meta name="description" content="Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen; mapper åbnes for en enhed efter en ejers godkendelse; enheder finder hinanden via en valgfri rendezvous-tjeneste; tilslutning og medlemsændringer virker offline; og import fra torrents og YouTube.">
+<meta name="description" content="Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen. En mappe åbnes for en enhed, når en ejer godkender det. Enheder finder hinanden via en valgfri rendezvous-tjeneste. Tilslutning af enheder og ændringer i medlemskab virker offline. Og der er import fra torrents og YouTube.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/da/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Alpha.16: lagringsformat 3, mappeadgang efter godkendelse og en rendezvous-tjeneste: Varsto">
-<meta property="og:description" content="Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen; mapper åbnes for en enhed efter en ejers godkendelse; enheder finder hinanden via en valgfri rendezvous-tjeneste; tilslutning og medlemsændringer virker offline; og import fra torrents og YouTube.">
+<meta property="og:description" content="Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen. En mappe åbnes for en enhed, når en ejer godkender det. Enheder finder hinanden via en valgfri rendezvous-tjeneste. Tilslutning af enheder og ændringer i medlemskab virker offline. Og der er import fra torrents og YouTube.">
 <meta property="og:url" content="https://varsto.net/da/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -27,7 +27,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.16: lagringsformat 3, mappeadgang efter godkendelse og en rendezvous-tjeneste","description":"Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen; mapper åbnes for en enhed efter en ejers godkendelse; enheder finder hinanden via en valgfri rendezvous-tjeneste; tilslutning og medlemsændringer virker offline; og import fra torrents og YouTube.","datePublished":"2026-11-04","url":"https://varsto.net/da/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.16: lagringsformat 3, mappeadgang efter godkendelse og en rendezvous-tjeneste","description":"Et nyt lagringsformat med en hovedbog på pakkeniveau, signerede poster og gendannelsesord, så eksisterende bokse skal oprettes igen. En mappe åbnes for en enhed, når en ejer godkender det. Enheder finder hinanden via en valgfri rendezvous-tjeneste. Tilslutning af enheder og ændringer i medlemskab virker offline. Og der er import fra torrents og YouTube.","datePublished":"2026-11-04","url":"https://varsto.net/da/blog/2026-11-04-alpha-16-format-3-folder-access-and-rendezvous.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=b620ae0afb">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -35,7 +35,7 @@
 <body>
 <a class="skip" href="#main">Gå til indholdet</a>
 <div class="alpha" role="note" data-nosnippet>
-  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, formaterne kan ændre sig uden migrering, og kryptografien er ikke gennemgået af uafhængige. Sørg for at have dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
 </div>
 <header class="site">
   <div class="wrap">
@@ -61,62 +61,62 @@
 <main id="main">
   <div class="wrap">
 <article class="prose"><h1>Alpha.16: lagringsformat 3, mappeadgang efter godkendelse og en rendezvous-tjeneste</h1><p class="note"><time datetime="2026-11-04">2026-11-04</time></p>
-<p>Den aktuelle udgivelse er <a href="https://varsto.net/da/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">0.0.1-alpha.18</a>. Dette indlæg beskriver en ældre udgivelse. <a href="https://varsto.net/da/downloads/">Downloads</a> tilbyder alpha.18, og kildekoden ligger på <a href="https://github.com/janttsu/varsto">GitHub</a>.</p>
-<p>Alpha.16 ændrer lagringsformatet igen. Det er det vigtigste at vide, før du opdaterer: bokse, der er lavet med alpha.15 eller tidligere, kan ikke åbnes med denne version og skal oprettes igen. Resten af udgivelsen er en lang liste af ændringer i, hvordan enheder tilslutter sig, finder hinanden og klarer et dårligt netværk, en ny Import-side og et stort sæt rettelser og hærdning fra en gennemgang af det nye format.</p>
+<p>Den aktuelle udgivelse er <a href="https://varsto.net/da/blog/2026-12-12-alpha-18-format-4-and-the-post-quantum-chain.html">0.0.1-alpha.18</a>. Dette indlæg beskriver en ældre udgivelse. Under <a href="https://varsto.net/da/downloads/">Downloads</a> ligger alpha.18, og kildekoden ligger på <a href="https://github.com/janttsu/varsto">GitHub</a>.</p>
+<p>Alpha.16 ændrer lagringsformatet igen. Det er det vigtigste at vide, før du opdaterer: bokse, der er oprettet med alpha.15 eller tidligere, kan ikke åbnes med denne version og skal oprettes igen. Resten af udgivelsen er en lang række ændringer i, hvordan enheder sluttes til boksen, finder hinanden og klarer sig på et dårligt netværk, den nye side Import og en stor mængde rettelser og hærdning efter en gennemgang af det nye format.</p>
 <h2 id="sådan-opretter-du-en-boks-igen">Sådan opretter du en boks igen</h2>
-<p>Der er ingen migrering. Alpha.16 afviser en ældre boks, når den åbnes, eller når en enhed tilslutter sig gennem dens lagringsplads, og meddelelsen siger, hvad du skal gøre. Alpha.15 afviser en format 3-boks på samme måde, så de to versioner kan ikke dele en boks i nogen af retningerne. Alle enheder i en boks skal køre alpha.16. Behold dine filer, hvor de er, og gør så følgende:</p>
+<p>Der er ingen migrering. Alpha.16 afviser en ældre boks, når den åbner den, eller når en enhed sluttes til boksen gennem dens lagringsplads, og beskeden fortæller, hvad du skal gøre. Alpha.15 afviser på samme måde en boks i format 3, så de to versioner kan ikke dele en boks, hverken den ene eller den anden vej. Alle enheder i en boks skal køre alpha.16. Lad dine filer blive, hvor de er, og gør så følgende:</p>
 <ol type="1">
-<li>Gem alpha.15-programmet, hvis du kan få brug for at læse den gamle boks.</li>
-<li><code>varsto reset --yes</code> på enheden, derefter <code>varsto init</code>. Den udskriver et sæt med to ordlister: boksordene og, nyt i format 3, gendannelsesordene. Gem begge.</li>
+<li>Behold alpha.15-programmet, hvis du kan få brug for at læse den gamle boks.</li>
+<li><code>varsto reset --yes</code> på enheden og derefter <code>varsto init</code>. Kommandoen udskriver et gendannelsessæt med to rækker ord: boksordene og, som noget nyt i format 3, gendannelsesordene. Opbevar begge dele.</li>
 <li>Tilføj lagringspladserne igen, tilføj mapperne (her bliver du bedt om gendannelsesordene), og synkroniser.</li>
 </ol>
 <h2 id="android-afinstaller-den-gamle-apk-først">Android: afinstaller den gamle APK først</h2>
-<p>Android-pakken er nu en udgivelsessigneret APK (<code>varsto-&lt;version&gt;-android.apk</code>), ikke en debug-build, så en senere udgivelse installeres oven på den som en opdatering. Den er signeret med en ny nøgle. En installation af en tidligere debug-APK (alpha.15 eller en ældre daglig build) kan ikke opdateres til den: Android afviser opdateringen. Afinstaller den gamle app først, og installer derefter den nye. Afinstallation fjerner den pågældende enheds kopi af boksen, så sørg for, at boksen har en anden enhed eller en lagringsplads, før du gør det. Den daglige Android-download forbliver en debug-build under navnet <code>varsto-daily-android-debug.apk</code>.</p>
+<p>Android-pakken er nu en APK, der er signeret til udgivelse (<code>varsto-&lt;version&gt;-android.apk</code>), og ikke en debug-build, så en senere udgivelse kan installeres oven på den som en opdatering. Den er signeret med en ny nøgle. En tidligere debug-APK, der allerede er installeret (alpha.15 eller en ældre daglig build), kan ikke opdateres til den, for Android afviser opdateringen. Afinstaller først den gamle app, og installer så den nye. Afinstallationen fjerner enhedens kopi af boksen, så sørg for, at boksen har en anden enhed eller en lagringsplads, før du gør det. Den daglige download til Android er fortsat en debug-build med navnet <code>varsto-daily-android-debug.apk</code>.</p>
 <h2 id="lagringsformat-3">Lagringsformat 3</h2>
-<p>Format 3 er beskrevet i afsnit 77 i specifikationen og i designdokumentet for format 3. Det, det ændrer for en bruger:</p>
+<p>Format 3 er beskrevet i afsnit 77 i specifikationen og i designdokumentet for format 3. For en bruger ændrer det følgende:</p>
 <ul>
-<li>Hovedbogen opregner ikke længere alle blokke. Den gør krav på pakker i nogle få faste størrelser (256 KiB til 64 MiB, udfyldt), så en lagringsplads ser størrelsesklasser og ikke, hvor mange blokke eller filer der er.</li>
-<li>Hvert udgivet objekt bortset fra en pakke er en signeret post, der navngiver den nøgle, den er forseglet med. Manifester, papirkurvslister og øjebliksbilleder er en base plus små deltaer, og hver mappe har et signeret blokkort pr. skrivende enhed.</li>
-<li>En mappenøgle når kun en enhed som en tildeling, som en ejer har godkendt. En enhed, der tilslutter sig med boksordene, ser mappenavne og har intet indhold; den beder om adgang med <code>varsto folder request</code>, en ejer sammenligner seks ord, der vises på begge enheder, og godkender med <code>varsto folder approve</code> (også <code>requests</code>, <code>deny</code>, <code>members</code>, <code>role</code>). Baggrundstjenesten godkender aldrig. Brugerfladen har kortet Mappeadgang på siden Filer.</li>
-<li>Hver mappenøgle-epoke har en gendannelseskopi under gendannelsesordene. <code>varsto folder add</code> laver den, <code>varsto recovery escrow</code> skriver en manglende senere, og <code>varsto status</code> advarer, indtil det er sket. <code>varsto join --recovery-words</code> åbner hver mappe, der har en gendannelseskopi.</li>
-<li>Peers taler kun TLS, med tokens bundet til forbindelsen, og sammenligner hovedbogens spidser, så en lagringsplads, der tilbageholder eller ruller batches tilbage, opdages, og siden Hjælp og en notifikation gør opmærksom på det.</li>
-<li>Fjernelse af en enhed holder nu: en tilbagekaldt enhed får ikke den næste mappenøgle, og dens poster holder op med at tælle ved fjernelsen.</li>
+<li>Hovedbogen opregner ikke længere hver enkelt blok. Den melder om pakker i nogle få faste størrelser (256 KiB til 64 MiB, udfyldt), så en lagringsplads ser størrelsesklasser og ikke, hvor mange blokke eller filer der er.</li>
+<li>Hvert objekt, der sendes, er, bortset fra pakker, en signeret post, der angiver, hvilken nøgle den er forseglet med. Manifester, papirkurvslister og øjebliksbilleder består af en basis plus små deltaer, og hver mappe har et signeret blokkort for hver enhed, der skriver til den.</li>
+<li>En mappenøgle når kun frem til en enhed som en nøgletildeling, som en ejer har godkendt. En enhed, der sluttes til boksen med boksordene, kan se mappenavne, men har intet indhold. Den beder om adgang med <code>varsto folder request</code>, en ejer sammenligner seks ord, der vises på begge enheder, og godkender med <code>varsto folder approve</code> (der er også <code>requests</code>, <code>deny</code>, <code>members</code> og <code>role</code>). Baggrundstjenesten godkender aldrig noget. I brugerfladen er der et kort, Mappeadgang, på siden Filer.</li>
+<li>Hver nøgleepoke for en mappenøgle har en gendannelseskopi, der er beskyttet af gendannelsesordene. <code>varsto folder add</code> opretter den, <code>varsto recovery escrow</code> skriver en manglende kopi senere, og <code>varsto status</code> advarer, indtil det er sket. <code>varsto join --recovery-words</code> åbner alle mapper, der har en gendannelseskopi.</li>
+<li>Peers taler kun sammen over TLS med tokens, der er bundet til forbindelsen, og de sammenligner, hvor langt hovedbogen er nået hos hver af dem. Dermed bliver det opdaget, hvis en lagringsplads holder batches tilbage eller ruller dem tilbage, og siden Hjælp og en notifikation gør opmærksom på det.</li>
+<li>Når en enhed fjernes, bliver den nu ved med at være fjernet: en tilbagekaldt enhed får ikke den næste mappenøgle tildelt, og dens poster tæller ikke længere fra det tidspunkt, den blev fjernet.</li>
 </ul>
-<h2 id="at-finde-hinanden-rendezvous-tjenesten">At finde hinanden: rendezvous-tjenesten</h2>
-<p>Enheder kan finde hinanden på tværs af netværk via en valgfri rendezvous-tjeneste, som standard <code>https://varsto.net/rv</code>. En enhed efterlader sin forseglede peer-post der, læser boksens poster, finder sin egen offentlige adresse og når, hvis ingen adresse svarer, en peer gennem koordineret hole punching eller, som sidste udvej, et ende-til-ende-krypteret relæ (vist som <code>relayed via rendezvous</code>). En enhed, der tilslutter sig og ikke finder noget på sit netværk, kan slå et tilbud op med en kode eller et link og blive parret gennem relæet. Tjenesten ser tags, IP-adresser og antal bytes, aldrig boksens identitet eller indhold. <code>varsto p2p rendezvous set &lt;url&gt; | on | --off | status</code> eller Peers-siden ændrer det, og du kan selv hoste serveren (<code>varsto-rendezvous</code>, en statisk Linux-binærfil i den daglige build; standard-UDP-porten er 3334). Alt virker også uden den.</p>
-<h2 id="et-dårligt-netværk-og-arbejde-offline">Et dårligt netværk og arbejde offline</h2>
+<h2 id="sådan-finder-enhederne-hinanden-rendezvous-tjenesten">Sådan finder enhederne hinanden: rendezvous-tjenesten</h2>
+<p>Enheder kan finde hinanden fra forskellige netværk via en valgfri rendezvous-tjeneste, som standard <code>https://varsto.net/rv</code>. En enhed lægger sin forseglede peerpost der, læser boksens poster og finder sin egen offentlige adresse. Hvis ingen adresse svarer, når den en peer gennem koordineret hole punching eller, som sidste udvej, gennem et ende-til-ende-krypteret relæ (vises som <code>relayed via rendezvous</code>). En enhed, der skal sluttes til boksen og ikke finder noget på sit eget netværk, kan slå et tilbud op med en kode eller et link og blive parret gennem relæet. Tjenesten ser tags, IP-adresser og antal bytes, men aldrig boksens identitet eller indhold. Du ændrer indstillingen med <code>varsto p2p rendezvous set &lt;url&gt; | on | --off | status</code> eller på siden Peers, og du kan selv hoste serveren (<code>varsto-rendezvous</code>, et statisk Linux-program i den daglige build; UDP-porten er som standard 3334). Alt virker også uden tjenesten.</p>
+<h2 id="dårligt-netværk-og-arbejde-offline">Dårligt netværk og arbejde offline</h2>
 <ul>
-<li>En lagringsplads, der ikke kan nås, får ikke længere en hel synkronisering til at fejle. Den markeres som nede for kørslen og hviler mellem kørsler, og de andre lagringspladser fortsætter; det, den gik glip af, kopieres dertil senere.</li>
-<li>S3- og rclone-kald har tidsgrænser, der passer til overførslens størrelse, genforsøg og genoptagelige multipart-uploads, så en langsom forbindelse koster sekunder, ikke minutter.</li>
-<li>Peer-to-peer virker uden nogen lagringsplads, fra en gemt peer-fortegnelse, så LAN-synkronisering virker uden internet.</li>
-<li>Tilslutning ved parring kræver ikke længere, at en lagringsplads svarer, og medlemsændringer (tilføje en mappe, godkende, ændre en rolle, dele) gemmes først på enheden og sendes, når en lagringsplads svarer. <code>varsto status</code> siger «N changes waiting to upload».</li>
-<li>Lokale handlinger (importer, Papirkurv-siden, miniaturebilleder, filskrivninger) bliver færdige, mens en lagringsplads er nede, og melder «upload afventer».</li>
+<li>En lagringsplads, der ikke kan nås, får ikke længere hele synkroniseringen til at fejle. Den markeres som nede under kørslen og får en pause mellem kørslerne, mens de andre lagringspladser fortsætter. Det, den gik glip af, kopieres dertil senere.</li>
+<li>Kald til S3 og rclone har tidsgrænser, der passer til overførslens størrelse, nye forsøg og multipart-uploads, der kan genoptages, så en langsom forbindelse koster sekunder og ikke minutter.</li>
+<li>Peer-to-peer virker helt uden lagringsplads ud fra en gemt peerfortegnelse, så synkronisering på det lokale netværk virker uden internet.</li>
+<li>Når en enhed sluttes til boksen ved parring, behøver en lagringsplads ikke længere at svare. Ændringer i medlemskab (tilføjelse af en mappe, godkendelse, ændring af en rolle, deling) gemmes først på enheden og sendes, når en lagringsplads svarer. <code>varsto status</code> skriver »N changes waiting to upload«.</li>
+<li>Lokale handlinger (import, siden Papirkurv, miniaturebilleder, skrivning af filer) bliver gjort færdige, mens en lagringsplads er nede, og melder »afventer upload«.</li>
 <li>Brugerfladen, systembakken, kommandolinjen og MCP fryser ikke længere, mens en synkronisering venter på en død forbindelse.</li>
 </ul>
-<h2 id="importer">Importer</h2>
+<h2 id="import">Import</h2>
 <ul>
-<li>Én Import-side for alle kilder (en mappe eller disk, et git-annex-repository, et clouddrev via rclone, en torrent, YouTube) med en liste over importer i gang.</li>
-<li><code>varsto import torrent</code> importerer torrents, der er større end disken, i batches, der bevarer en reserve af ledig plads; en fil forlader downloaddisken først, når dens blokke ligger på en lagringsplads, og mappens lagringsregel er opfyldt.</li>
-<li><code>varsto import youtube</code> arkiverer kanaler, afspilningslister og videoer i mapper med yt-dlp, med høflige standardindstillinger og en reserve af ledig plads.</li>
+<li>Én side, Import, til alle kilder (en mappe eller en disk, et git-annex-repository, et skydrev via rclone, en torrent, YouTube) med en liste over de importer, der er i gang.</li>
+<li><code>varsto import torrent</code> importerer torrents, der er større end disken, i batches og holder en reserve af ledig plads. En fil forlader først downloaddisken, når dens blokke ligger på en lagringsplads, og mappens lagringsregel er opfyldt.</li>
+<li><code>varsto import youtube</code> arkiverer kanaler, playlister og videoer i mapper med yt-dlp, med hensynsfulde standardindstillinger og en reserve af ledig plads.</li>
 </ul>
 <h2 id="diske-og-servere">Diske og servere</h2>
 <ul>
-<li><code>varsto mailbox</code> mellemlagrer blokke fra en tilsluttet disk til en puljedisk eller lagringsplads, der er væk, i en holdbar, hashkontrolleret udbakke, så en blok, der kun findes på disk A, når disk B, når B tilsluttes.</li>
-<li><code>varsto service remember</code> virker uden en skrivebordssession (over SSH, på servere) gennem <code>systemd-creds</code> eller kernens nøglering; <code>varsto service forget</code> fjerner det.</li>
-<li><code>varsto service stop</code> forbliver nu stoppet, og en selvopdatering genstarter stadig tjenesten.</li>
+<li><code>varsto mailbox</code> mellemlagrer blokke fra en tilsluttet disk til en puljedisk eller en lagringsplads, der ikke er til stede, i en holdbar udbakke med hashkontrol. En blok, der kun ligger på disk A, når dermed frem til disk B, når B bliver tilsluttet.</li>
+<li><code>varsto service remember</code> virker uden en skrivebordssession (over SSH, på servere) ved hjælp af <code>systemd-creds</code> eller kernens nøglering. <code>varsto service forget</code> fjerner det igen.</li>
+<li>Efter <code>varsto service stop</code> bliver tjenesten nu ved med at være stoppet, og en selvopdatering genstarter stadig tjenesten.</li>
 </ul>
 <h2 id="rettelser-og-hærdning">Rettelser og hærdning</h2>
 <ul>
-<li>Pull overskriver ikke længere en fil, der er redigeret efter scanningen, og én dårlig fil stopper ikke længere en mappes pull eller push. En ulæselig fil eller mappe tælles i stedet for at få filer under den til at se slettede ud.</li>
-<li>Medlemskab: fjernelse af en enhed gælder for senere tilkomne og for mapper, der ikke fik nye nøgler, og kun en administrators epoke, tilbagekaldelse eller sletning bliver accepteret.</li>
-<li>Tømning, fjernelse af lagringsplads og oprydningen efter isætning af en disk beholder enhver pakke, der kan være den eneste kopi. Reparation, push efter en manglende batch og tilknytning efter frakobling er rettet.</li>
-<li>S3-områdelæsninger får ikke længere <code>fsck</code> til at kalde hver pakke for kort.</li>
-<li>Visualiseringen viser en indlæsningsbesked eller en besked om tom boks i stedet for eksempelscenen, og miniaturebilleder vises på siden.</li>
-<li>TLS-håndtryk har en frist, der holder, og en adresse kan højst have 64 uafsluttede. En fastlåst lokal klient kan ikke længere fryse det lokale API. Rendezvous-serveren har en hastighedsgrænse pr. forespørgselsklasse og begrænset hukommelse til opslag. Afhængighedsadvarsler fra <code>cargo audit</code> er rettet.</li>
-<li>GitHub-workflows kører kun med læserettigheder, undtagen hvor de udgiver.</li>
+<li>Pull overskriver ikke længere en fil, der er redigeret efter scanningen, og en enkelt dårlig fil stopper ikke længere en mappes pull eller push. En fil eller mappe, der ikke kan læses, tælles med, i stedet for at filerne under den ser ud til at være slettet.</li>
+<li>Medlemskab: fjernelsen af en enhed gælder også for enheder, der kommer til senere, og for mapper, der ikke har fået nye nøgler, og kun en administrators epoke, tilbagekaldelse eller sletteordre bliver overtaget.</li>
+<li>Tømning, fjernelse af en lagringsplads og oprydningen, efter at en disk er sat i, beholder alle pakker, der kan være den eneste kopi. Reparation, push efter en manglende batch og tilknytning efter frakobling er rettet.</li>
+<li>Læsning af byteområder på S3 får ikke længere <code>fsck</code> til at melde, at alle pakker er for korte.</li>
+<li>Visualiseringen viser en besked om indlæsning eller om en tom boks i stedet for eksempelscenen, og miniaturebilleder vises på siden.</li>
+<li>TLS-håndtryk har en tidsfrist, der bliver overholdt, og en adresse kan højst have 64 uafsluttede håndtryk. En lokal klient, der er gået i stå, kan ikke længere få det lokale API til at fryse. Rendezvous-serveren har en hastighedsgrænse pr. forespørgselsklasse og begrænset hukommelse til opslag. De advarsler om afhængigheder, som <code>cargo audit</code> rapporterer, er rettet.</li>
+<li>GitHub-workflows kører kun med læserettigheder, undtagen hvor de udgiver noget.</li>
 </ul>
 <h2 id="kompatibilitet">Kompatibilitet</h2>
-<p>Alle enheder i en boks skal køre alpha.16. Alpha.15 kan ikke læse en alpha.16-boks, og alpha.16 kan ikke læse en alpha.15-boks. Opdater alle enheder samtidig, og opret boksen igen som beskrevet ovenfor. Det er stadig en alpha: ikke til produktionsdata. Den fulde liste står i ændringsloggen.</p>
+<p>Alle enheder i en boks skal køre alpha.16. Alpha.15 kan ikke læse en alpha.16-boks, og alpha.16 kan ikke læse en alpha.15-boks. Opdater alle enheder på samme tid, og opret boksen igen som beskrevet ovenfor. Det er stadig en alfaversion: ikke til produktionsdata. Den fulde liste står i ændringsloggen.</p>
 
 </article>
   </div>
@@ -125,7 +125,7 @@
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
-    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Viden</h2><nav aria-label="Viden"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
     <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">

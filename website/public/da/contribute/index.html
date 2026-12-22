@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bidrag: Varsto</title>
-<meta name="description" content="Hjælp med at bygge Varsto, et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering skrevet i Rust: arkitektur, hvor der er brug for hjælp, hvordan du bygger og tester det, og licensvilkårene.">
+<meta name="description" content="Vær med til at bygge Varsto, et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering, skrevet i Rust: arkitekturen, hvor der er brug for hjælp, hvordan du bygger og tester koden, og licensvilkårene.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/da/contribute/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Varsto">
 <meta property="og:title" content="Bidrag: Varsto">
-<meta property="og:description" content="Hjælp med at bygge Varsto, et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering skrevet i Rust: arkitektur, hvor der er brug for hjælp, hvordan du bygger og tester det, og licensvilkårene.">
+<meta property="og:description" content="Vær med til at bygge Varsto, et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering, skrevet i Rust: arkitekturen, hvor der er brug for hjælp, hvordan du bygger og tester koden, og licensvilkårene.">
 <meta property="og:url" content="https://varsto.net/da/contribute/">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -34,7 +34,7 @@
 <body>
 <a class="skip" href="#main">Gå til indholdet</a>
 <div class="alpha" role="note" data-nosnippet>
-  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, formaterne kan ændre sig uden migrering, og kryptografien er ikke gennemgået af uafhængige. Sørg for at have dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
 </div>
 <header class="site">
   <div class="wrap">
@@ -53,33 +53,33 @@
       <a class="iconbtn gh" href="https://github.com/janttsu/varsto" rel="noopener" aria-label="GitHub"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
       <button class="iconbtn theme" id="theme-toggle" type="button" aria-label="Theme"><svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg><svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zM16.3 17.7l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></button>
       <a class="button small" href="../../da/downloads/">Download</a>
-      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/compare/">Sammenligning</a><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/downloads/">Downloads</a><a href="../../da/blog/">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
+      <details class="pop menu"><summary class="iconbtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></summary><nav class="pop-body" aria-label="Menu"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/compare/">Sammenligning</a><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/downloads/">Downloads</a><a href="../../da/blog/">Blog</a><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/" aria-current="page">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></details>
     </div>
   </div>
 </header>
 <main id="main">
   <div class="wrap">
-    <h1>Byg Varsto sammen med os</h1>
-    <p class="lead">Varsto er et ende-til-ende-krypteret værktøj til synkronisering og sikkerhedskopiering til lagring, du allerede har: S3-buckets, NAS-delinger, rclone-remotes, gamle diske og dine egne enheder. Kernen er skrevet i Rust, kildekoden er offentlig på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>, og lagringsformatet er specificeret skriftligt. Det er en tidlig alfa, og det er det bedste tidspunkt at præge den på.</p>
+    <h1>Vær med til at bygge Varsto</h1>
+    <p class="lead">Varsto er et ende-til-ende-krypteret værktøj til filsynkronisering og sikkerhedskopiering, som bruger de lagringspladser, du allerede har: S3-buckets, netværksdrev på en NAS, rclone-remotes, gamle diske og dine egne enheder. Kernen er skrevet i Rust, kildekoden ligger offentligt på <a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a>, og lagringsformatet er beskrevet i en skriftlig specifikation. Varsto er en tidlig alfaversion, og det er det bedste tidspunkt at være med til at forme projektet på.</p>
     <p><a class="button" href="https://github.com/janttsu/varsto" rel="noopener">Kildekode på GitHub</a> <a class="button secondary" href="https://github.com/janttsu/varsto/issues" rel="noopener">Issues</a> <a class="button secondary" href="../../docs/contributing.html">Regler for bidrag</a></p>
-    <p>Issue-trackeren er der, hvor arbejdet bliver listet. Mærkaterne <code>help wanted</code> og <code>good first issue</code> markerer opgaver, en ny bidragyder kan tage. En fejlrapport eller en lille rettelse af dokumentationen er velkommen, når den liste er tom.</p>
+    <p>Arbejdet står i issue-trackeren. Mærkaterne <code>help wanted</code> og <code>good first issue</code> viser opgaver, som en ny bidragyder kan tage. Er listen tom, er en fejlrapport eller en lille rettelse i dokumentationen også velkommen.</p>
 
-    <h2>Hvad du kunne arbejde på</h2>
+    <h2>Det kommer du til at arbejde med</h2>
     <div class="grid">
-      <section class="card"><h3>En Rust-kerne med en skriftlig specifikation</h3><p><code>varsto-core</code> rummer motoren: indholdsstyret opdeling i bidder, XChaCha20-Poly1305-kryptering, en signeret hovedbog med hybride Ed25519- + ML-DSA-87-signaturer, placering og lagringsregler, peer-to-peer-udveksling af blokke med NAT-gennemgang og lagringsbackends til mapper, S3 og rclone. Hvert objekt på lagringen er beskrevet i <a href="../../docs/alpha-0-format.html">specifikationen af lagringsformatet</a>.</p></section>
-      <section class="card"><h3>Én binær fil, mange skaller</h3><p><code>varsto-cli</code> er kommandolinjen, baggrundstjenesten, bakkeikonet og en lokal webgrænseflade (almindelig HTML, CSS og JavaScript). Tynde native skaller pakker den ind: Swift til macOS og iOS, Kotlin til Android, via <code>varsto-ffi</code>.</p></section>
-      <section class="card"><h3>Tests, der kører hele netværk</h3><p>Ud over enheds- og integrationstests spiller et laboratorium af virtuelle maskiner bærbare, stationære computere og servere bag hjemmeroutere, symmetrisk NAT og et offentligt internet, med en S3-server og lagringsudfald, nedbrud og urafvigelser efter behov. Se <a href="../../docs/testing.html">Test</a>.</p></section>
+      <section class="card"><h3>En Rust-kerne med en skriftlig specifikation</h3><p><code>varsto-core</code> indeholder selve motoren: indholdsdefineret opdeling i bidder, kryptering med XChaCha20-Poly1305, en signeret hovedbog med hybride signaturer (Ed25519 + ML-DSA-87), placering og lagringsregler, peer-to-peer-udveksling af blokke med NAT-traversering og backends til mapper, S3 og rclone. Hvert objekt, der ligger på en lagringsplads, er beskrevet i <a href="../../docs/alpha-0-format.html">specifikationen af lagringsformatet</a>.</p></section>
+      <section class="card"><h3>Ét program, mange skaller</h3><p><code>varsto-cli</code> er kommandolinjen, baggrundstjenesten, ikonet i systembakken og en lokal webbrugerflade (ren HTML, CSS og JavaScript). Tynde native skaller pakker det ind: Swift til macOS og iOS og Kotlin til Android, via <code>varsto-ffi</code>.</p></section>
+      <section class="card"><h3>Tests, der kører hele netværk</h3><p>Ud over enheds- og integrationstests findes der et laboratorium af virtuelle maskiner. De spiller bærbare, stationære computere og servere bag hjemmeroutere, symmetrisk NAT og et offentligt internet. Der er også en S3-server, og udfald på lagringspladser, nedbrud og ure, der går forkert, kan fremkaldes efter behov. Se <a href="../../docs/testing.html">Test</a>.</p></section>
     </div>
 
-    <h2>Hvor der er brug for hjælp</h2>
+    <h2>Her er der brug for hjælp</h2>
     <ul>
-      <li><strong>Sikkerhedsgennemgang</strong> af <a href="../../docs/key-hierarchy.html">nøglehierarkiet</a>, <a href="../../docs/threat-model.html">trusselsmodellen</a> og formatspecifikationen. Fund indberettes gennem <a href="../../docs/security-policy.html">sikkerhedspolitikken</a>.</li>
-      <li><strong>Platforme:</strong> Windows-bakkeikonet og integrationen med Stifinder, iOS-appen på rigtige enheder, Androids baggrundsadfærd på forskellige producenters telefoner.</li>
-      <li><strong>Netværk:</strong> peer-to-peer og NAT-gennemgang på andre netværk end vedligeholderens egne: carrier-grade NAT, kun IPv6, virksomhedsfirewalls.</li>
-      <li><strong>Lagring:</strong> test mod flere S3-kompatible udbydere og rclone-backends og deres særheder (intervallæsninger, urafvigelser, konsistens i oplistninger).</li>
-      <li><strong>Pakning:</strong> Flatpak, Homebrew, AUR, winget og andre pakkehåndteringer.</li>
-      <li><strong>Oversættelser:</strong> grænsefladen findes på engelsk, finsk, svensk, tysk, spansk og russisk, og dette websted findes på de sprog og på fransk; flere sprog og gennemgang ved modersmålstalende er velkomne. Ordbøgerne er JSON-filer i <code>crates/varsto-cli/ui/i18n/</code>.</li>
-      <li><strong>Dokumentation</strong> og fejlrapporter fra rigtige opsætninger: <a href="https://github.com/janttsu/varsto/issues" rel="noopener">issue-trackeren</a> (spørgsmål og idéer kan også sendes til GitHub-diskussioner; et eget community-forum er planlagt, se <a href="../../forum/">forumsiden</a>).</li>
+      <li><strong>Sikkerhedsgennemgang</strong> af <a href="../../docs/key-hierarchy.html">nøglehierarkiet</a>, <a href="../../docs/threat-model.html">trusselsmodellen</a> og formatspecifikationen. Fund indberettes efter <a href="../../docs/security-policy.html">sikkerhedspolitikken</a>.</li>
+      <li><strong>Platforme:</strong> ikonet i systembakken og integrationen med Stifinder på Windows, iOS-appen på rigtige enheder og Androids opførsel i baggrunden på telefoner fra forskellige producenter.</li>
+      <li><strong>Netværk:</strong> peer-to-peer og NAT-traversering på andre netværk end vedligeholderens egne: carrier-grade NAT, rene IPv6-netværk, virksomhedsfirewalls.</li>
+      <li><strong>Lagringspladser:</strong> test mod flere S3-kompatible udbydere og rclone-backends og deres særheder (læsning af byteintervaller, ure, der går forkert, konsistens i fillister).</li>
+      <li><strong>Pakker:</strong> Flatpak, Homebrew, AUR, winget og andre pakkesystemer.</li>
+      <li><strong>Oversættelser:</strong> brugerfladen findes på engelsk, finsk, svensk, tysk, spansk og russisk, og dette websted findes på de samme sprog og på fransk. Flere sprog er velkomne, og det er gennemlæsning ved folk, der har sproget som modersmål, også. Ordbøgerne er JSON-filer i <code>crates/varsto-cli/ui/i18n/</code>.</li>
+      <li><strong>Dokumentation</strong> og fejlrapporter fra rigtige opsætninger: <a href="https://github.com/janttsu/varsto/issues" rel="noopener">issue-trackeren</a> (spørgsmål og ideer kan også sendes til GitHub Discussions; der er planer om et selvstændigt forum, se <a href="../../forum/">forumsiden</a>).</li>
     </ul>
 
     <h2>Kom i gang</h2>
@@ -87,10 +87,10 @@
 cd varsto
 cargo build --release
 cargo test --workspace</code></pre>
-    <p>En stabil Rust-værktøjskæde (1.85 eller nyere) er nok til kernen og kommandolinjen. <a href="../../docs/quick-start.html">Hurtigstarten</a> opretter en boks i en lokal mappe på et minut, så du kan prøve ændringer uden nogen cloud-konto. Før en pull request skal <code>cargo fmt --all --check</code>, <code>cargo clippy --workspace --all-targets</code> og testene bestå, og ny adfærd kræver tests. Åbn gerne et issue før store ændringer.</p>
+    <p>En stabil Rust-værktøjskæde (1.85 eller nyere) er nok til kernen og kommandolinjen. Med <a href="../../docs/quick-start.html">hurtigstartvejledningen</a> opretter du en boks i en lokal mappe på et minut, så du kan prøve dine ændringer uden en konto hos en skyudbyder. Før en pull request skal <code>cargo fmt --all --check</code>, <code>cargo clippy --workspace --all-targets</code> og testene gå igennem, og ny funktionalitet skal have tests. Opret gerne et issue først, hvis du planlægger store ændringer.</p>
 
     <h2>Licens</h2>
-    <p>Varsto er open source under <a href="../../docs/licence.html">GNU Affero General Public License, version 3 only</a> (AGPL-3.0-only), med nogle få <a href="../../docs/licence-additional-terms.html">yderligere vilkår</a>: ændrede versioner beholder linjen "Based on Varsto, https://github.com/janttsu/varsto", markeres som ændrede, må udgives gennem App Store og får ingen rettigheder til navnet eller logoet. Udgivelser før den 30. november 2026 forbliver under PolyForm Shield License 1.0.0. Bidrag accepteres under samme licens og <a href="../../docs/cla.html">bidragsaftalen</a>: du beholder din ophavsret; skriv "I agree to CLA.md" i pull requesten. Detaljerne står i <a href="../../docs/contributing.html">reglerne for bidrag</a>. Hvis du forbedrer Varsto i en fork, så send venligst ændringen tilbage. Alt i repositoryet er skrevet på engelsk.</p>
+    <p>Varsto er open source under <a href="../../docs/licence.html">GNU Affero General Public License, version 3 only</a> (AGPL-3.0-only) med nogle få <a href="../../docs/licence-additional-terms.html">tillægsvilkår</a>: ændrede versioner beholder linjen "Based on Varsto, https://github.com/janttsu/varsto", markeres som ændrede, må distribueres gennem App Store og får ingen rettigheder til navnet eller logoet. Udgivelser fra før den 30. november 2026 er fortsat under PolyForm Shield License 1.0.0. Bidrag modtages under samme licens og <a href="../../docs/cla.html">bidragsaftalen</a>. Du beholder din ophavsret. Skriv »I agree to CLA.md« i pull requesten. Detaljerne står i <a href="../../docs/contributing.html">reglerne for bidrag</a>. Hvis du forbedrer Varsto i en fork, vil vi gerne have ændringen sendt tilbage. Alt i repositoryet er skrevet på engelsk.</p>
 
   </div>
 </main>
@@ -98,8 +98,8 @@ cargo test --workspace</code></pre>
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
-    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/">Blog</a></nav></div>
-    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
+    <div><h2>Viden</h2><nav aria-label="Viden"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/">Blog</a></nav></div>
+    <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/" aria-current="page">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">
     <span>Varsto er et arbejdsnavn. Kildekode: <a href="https://github.com/janttsu/varsto">github.com/janttsu/varsto</a>, open source under GNU AGPL-3.0 med yderligere vilkår.</span>

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alpha.9: data, hvor du vil have dem, reparation helt af sig selv, signerede opdateringer og alle platforme bygget i det åbne: Varsto</title>
-<meta name="description" content="Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, tabte kopier repareres automatisk, opdateringer signeres med en offline nøgle, peer-to-peer-downloads henter mange blokke ad gangen, og hver pakke bygges, testes og fotograferes nu på GitHubs runnere.">
+<title>Alpha.9: data, hvor du vil have dem, automatisk reparation, signerede opdateringer og alle platforme bygget i fuld offentlighed: Varsto</title>
+<meta name="description" content="Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, mistede kopier repareres automatisk, opdateringer signeres med en nøgle, der holdes offline, peer-to-peer-downloads henter mange blokke ad gangen, og alle pakker bygges, testes og fotograferes nu på GitHubs runnere.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://varsto.net/da/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Varsto">
-<meta property="og:title" content="Alpha.9: data, hvor du vil have dem, reparation helt af sig selv, signerede opdateringer og alle platforme bygget i det åbne: Varsto">
-<meta property="og:description" content="Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, tabte kopier repareres automatisk, opdateringer signeres med en offline nøgle, peer-to-peer-downloads henter mange blokke ad gangen, og hver pakke bygges, testes og fotograferes nu på GitHubs runnere.">
+<meta property="og:title" content="Alpha.9: data, hvor du vil have dem, automatisk reparation, signerede opdateringer og alle platforme bygget i fuld offentlighed: Varsto">
+<meta property="og:description" content="Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, mistede kopier repareres automatisk, opdateringer signeres med en nøgle, der holdes offline, peer-to-peer-downloads henter mange blokke ad gangen, og alle pakker bygges, testes og fotograferes nu på GitHubs runnere.">
 <meta property="og:url" content="https://varsto.net/da/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <meta property="og:image" content="https://varsto.net/assets/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -27,7 +27,7 @@
 <link rel="alternate" hreflang="de" href="https://varsto.net/de/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <link rel="alternate" hreflang="es" href="https://varsto.net/es/blog/2026-10-10-alpha-9-placement-repair-signed.html">
 <link rel="alternate" hreflang="ru" href="https://varsto.net/ru/blog/2026-10-10-alpha-9-placement-repair-signed.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.9: data, hvor du vil have dem, reparation helt af sig selv, signerede opdateringer og alle platforme bygget i det åbne","description":"Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, tabte kopier repareres automatisk, opdateringer signeres med en offline nøgle, peer-to-peer-downloads henter mange blokke ad gangen, og hver pakke bygges, testes og fotograferes nu på GitHubs runnere.","datePublished":"2026-10-10","url":"https://varsto.net/da/blog/2026-10-10-alpha-9-placement-repair-signed.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Alpha.9: data, hvor du vil have dem, automatisk reparation, signerede opdateringer og alle platforme bygget i fuld offentlighed","description":"Mapper kan placeres på udvalgte lagringspladser og flyttes mellem dem, mistede kopier repareres automatisk, opdateringer signeres med en nøgle, der holdes offline, peer-to-peer-downloads henter mange blokke ad gangen, og alle pakker bygges, testes og fotograferes nu på GitHubs runnere.","datePublished":"2026-10-10","url":"https://varsto.net/da/blog/2026-10-10-alpha-9-placement-repair-signed.html","inLanguage":"da","author":{"@type":"Organization","name":"The Varsto Authors"},"image":"https://varsto.net/assets/img/og-card.png"}</script>
 <link rel="alternate" type="application/rss+xml" title="Varsto blog" href="../../da/blog/feed.xml">
 <link rel="stylesheet" href="../../assets/css/site.css?v=b620ae0afb">
 <script src="../../assets/js/theme.js?v=c66b8308e9"></script>
@@ -35,7 +35,7 @@
 <body>
 <a class="skip" href="#main">Gå til indholdet</a>
 <div class="alpha" role="note" data-nosnippet>
-  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, lagringsformatet kan ændre sig uden migrering, og krypteringen er endnu ikke blevet gennemgået af udenforstående. Behold dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
+  <div class="wrap"><strong>Alfasoftware, ikke til produktionsdata.</strong> Fejl kan føre til datatab, formaterne kan ændre sig uden migrering, og kryptografien er ikke gennemgået af uafhængige. Sørg for at have dine egne sikkerhedskopier, og kontroller, at du kan gendanne fra dem.</div>
 </div>
 <header class="site">
   <div class="wrap">
@@ -60,24 +60,24 @@
 </header>
 <main id="main">
   <div class="wrap">
-<article class="prose"><h1>Alpha.9: data, hvor du vil have dem, reparation helt af sig selv, signerede opdateringer og alle platforme bygget i det åbne</h1><p class="note"><time datetime="2026-10-10">2026-10-10</time></p>
-<p>Alpha.9 (en build, der aldrig blev tagget for sig; dens ændringer udkom i alpha.10) handler om det lange løb: at bestemme, hvor data ligger, at få dem tilbage til de kopier, din lagringsregel kræver, uden at du skal bede om det, og at kunne stole på den opdatering, der bringer den næste version.</p>
+<article class="prose"><h1>Alpha.9: data, hvor du vil have dem, automatisk reparation, signerede opdateringer og alle platforme bygget i fuld offentlighed</h1><p class="note"><time datetime="2026-10-10">2026-10-10</time></p>
+<p>Alpha.9 (en build, der aldrig fik sit eget tag; ændringerne udkom i alpha.10) handler om det lange løb: at bestemme, hvor data ligger, at få dem tilbage på de kopier, din lagringsregel kræver, uden at du skal bede om det, og at kunne stole på den opdatering, der leverer den næste version.</p>
 <h2 id="data-hvor-du-vil-have-dem">Data, hvor du vil have dem</h2>
-<p>Hver mappe kan nu have en placering: de lagringspladser, dens blokke går til. Data kan flyttes fra én lagringsplads til en anden (en hel mappe eller kun filer, der har været ubrugt i et antal dage), blok for blok, hvor hver blok skrives og læses tilbage på den nye lagringsplads, før den gamle kopi slettes, og en afbrudt flytning fortsætter blot, når den køres igen. En pulje af flytbare diske kan bede om kopier på diske, der opbevares forskellige steder, for eksempel én derhjemme og én på arbejdet, og Varsto fylder hver disk med det, dens sted stadig mangler.</p>
-<h2 id="reparation-helt-af-sig-selv">Reparation helt af sig selv</h2>
-<p>Når en kopi forsvinder, en lagringsplads fjernes, eller en kontrol mislykkes, lægger den enhed, der har dataene, blokken tilbage, hvor mappens lagringsregel og placering vil have den, fra sine egne filer, den krypterede blokcache, en anden lagringsplads eller en peer. Reparationskøen er synlig i brugerfladen og med <code>varsto repair</code>.</p>
+<p>Hver mappe kan nu have en placering, altså de lagringspladser, dens blokke gemmes på. Data kan flyttes fra én lagringsplads til en anden (en hel mappe eller kun filer, der har været inaktive i et antal dage). Det sker blok for blok: hver blok gemmes på den nye lagringsplads og læses tilbage derfra, før den gamle kopi slettes, og en afbrudt flytning fortsætter bare, næste gang den køres. En pulje af flytbare diske kan kræve kopier på diske, der opbevares forskellige steder, for eksempel én derhjemme og én på arbejdet, og Varsto fylder hver disk med det, der stadig mangler på dens sted.</p>
+<h2 id="automatisk-reparation">Automatisk reparation</h2>
+<p>Når en kopi forsvinder, en lagringsplads fjernes, eller en verificering mislykkes, lægger den enhed, der har dataene, blokken tilbage, hvor mappens lagringsregel og placering kræver den. Blokken hentes fra enhedens egne filer, den krypterede blokcache, en anden lagringsplads eller en peer. Reparationskøen kan ses i brugerfladen og med <code>varsto repair</code>.</p>
 <h2 id="signerede-opdateringer">Signerede opdateringer</h2>
-<p>Hver udgivelses liste over kontrolsummer er nu signeret med projektets udgivelsesnøgle, som aldrig forlader vedligeholderens maskine, og opdateringsprogrammet afviser en udgivelse, der ikke er signeret med den. Det sammenligner også kontrolsummen med den, der er vedhæftet GitHub-udgivelsen, en anden kanal. <code>varsto verify-release</code> kontrollerer en download manuelt, og det gør <code>minisign</code> også. <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a> forklarer ordningen.</p>
+<p>Listen med kontrolsummer for hver udgivelse er nu signeret med projektets udgivelsesnøgle, som aldrig forlader vedligeholderens maskine, og opdateringsprogrammet afviser en udgivelse, der ikke er signeret med den. Det sammenligner også kontrolsummen med den, der er vedhæftet udgivelsen på GitHub, altså gennem en anden kanal. Med <code>varsto verify-release</code> kan du kontrollere en download manuelt, og det kan du også med <code>minisign</code>. <a href="https://github.com/janttsu/varsto/blob/main/RELEASING.md">RELEASING.md</a> forklarer ordningen.</p>
 <h2 id="hurtigere-peer-to-peer">Hurtigere peer-to-peer</h2>
-<p>Downloads holder op til otte blokke undervejs (dengang), henter små filer i forvejen på tværs af en mappe og deler én forbindelse pr. peer; en enhed, der leverer blokke, starter ikke længere sin egen fulde synkronisering med få sekunders mellemrum. <a href="../benchmarks/">Benchmarks</a> sammenligner Paris, Amsterdam og Warszawa, peer-to-peer over for en S3-bucket.</p>
-<h2 id="bygget-i-det-åbne">Bygget i det åbne</h2>
-<p>Alle platforme bygges og testes nu på GitHubs runnere ved hver ændring: Linux- og Windows-pakkerne (Windows-pakken testet på Windows Server 2025, inklusive menupunkterne i Stifinder), Android-appen i emulatoren, macOS-diskbilledet og iOS-appen på Apple Silicon. De samme kørsler tager <a href="../screenshots/">skærmbillederne</a>, så billederne på dette websted følger den nyeste build.</p>
+<p>Downloads har op til otte blokke undervejs ad gangen (på det tidspunkt), henter små filer i en mappe på forhånd og deler én forbindelse pr. peer. En enhed, der leverer blokke, starter ikke længere selv en fuld synkronisering med få sekunders mellemrum. <a href="../benchmarks/">Benchmarks</a> sammenligner Paris, Amsterdam og Warszawa, peer-to-peer over for en S3-bucket.</p>
+<h2 id="bygget-i-fuld-offentlighed">Bygget i fuld offentlighed</h2>
+<p>Alle platforme bygges og testes nu på GitHubs runnere ved hver ændring: pakkerne til Linux og Windows (Windows-pakken er testet på Windows Server 2025, også menupunkterne i Stifinder), Android-appen i emulatoren, diskbilledet til macOS og iOS-appen på Apple Silicon. De samme kørsler tager <a href="../screenshots/">skærmbillederne</a>, så billederne her på webstedet følger den nyeste build.</p>
 <h2 id="og-mere">Og mere</h2>
-<p>Deling registrerer med fingeraftryk, hvem der bad om adgang, fjernelse af et medlem flytter delingen til nye nøgler, og en Strongroom kan få nye nøgler; filer kan hentes eller frigøres fra filhåndteringen på Linux (Nautilus, Dolphin, Nemo) og Windows (Stifinder); mapperækker beholder deres to hovedknapper og lægger resten i en menu; macOS-appen og telefonappsene siger til, når en nyere version venter på downloadsiden, i stedet for at kalde sig selv opdaterede; og store hovedbogs-batches fejler ikke længere på S3.</p>
-<h2 id="opdater-hver-enhed-før-du-flytter-data">Opdater hver enhed, før du flytter data</h2>
-<p>Flytning af data skriver en ny slags hovedbogspost, som alpha.8 og tidligere ikke kan læse: deres synkroniseringer ville fejle fra den første flytning. Opdater først alle dine enheder. Fra og med denne version springes ukendte poster over, så senere tilføjelser ikke ødelægger den. Klienter til og med alpha.8 kontrollerer kun kontrolsummen, når de opdaterer; denne udgivelse er den første, hvis opdateringsprogram insisterer på signaturen.</p>
-<h2 id="stadig-alpha">Stadig alpha</h2>
-<p>Kryptografien er ikke auditeret, formatet kan stadig ændre sig, og en fejl kan ødelægge data. Brug testdata, og behold dine egne sikkerhedskopier.</p>
+<p>Ved deling registreres det med fingeraftryk, hvem der har bedt om adgang. Når et medlem fjernes, skifter delingen til nye nøgler, og en Strongroom kan få nye nøgler. Filer kan hentes eller frigøres fra filhåndteringen på Linux (Nautilus, Dolphin, Nemo) og Windows (Stifinder). Mapperækkerne beholder deres to vigtigste knapper og samler resten i en menu. macOS-appen og telefonappsene fortæller, når der ligger en nyere version på downloadsiden, i stedet for at melde, at de er opdaterede. Og store hovedbogsbatches fejler ikke længere på S3.</p>
+<h2 id="opdater-alle-enheder-før-du-flytter-data">Opdater alle enheder, før du flytter data</h2>
+<p>Når data flyttes, skrives der en ny slags hovedbogspost, som alpha.8 og tidligere ikke kan læse. Deres synkroniseringer ville fejle fra og med den første flytning. Opdater alle dine enheder først. Fra og med denne version springes ukendte poster over, så senere tilføjelser ikke får den til at fejle. Klienter til og med alpha.8 kontrollerer kun kontrolsummen, når de opdaterer. Denne udgivelse er den første, hvor opdateringsprogrammet kræver signaturen.</p>
+<h2 id="stadig-en-alfaversion">Stadig en alfaversion</h2>
+<p>Kryptografien er ikke gennemgået af uafhængige, formatet kan stadig ændre sig, og en fejl kan ødelægge data. Brug testdata, og hav dine egne sikkerhedskopier.</p>
 
 </article>
   </div>
@@ -86,7 +86,7 @@
   <div class="wrap foot-grid">
     <div><a class="brand" href="../../da/"><img src="../../assets/img/logo.svg" alt="" width="26" height="26"><span>Varsto</span></a><p>Krypteret filsynkronisering og sikkerhedskopiering til dine egne lagringspladser.</p></div>
     <div><h2>Produkt</h2><nav aria-label="Produkt"><a href="../../da/">Projekt</a><a href="../../da/features/">Funktioner</a><a href="../../da/use-cases/">Anvendelsesmuligheder</a><a href="../../da/screenshots/">Skærmbilleder</a><a href="../../da/downloads/">Downloads</a></nav></div>
-    <div><h2>Lær mere</h2><nav aria-label="Lær mere"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
+    <div><h2>Viden</h2><nav aria-label="Viden"><a href="../../da/how-it-works/">Sådan virker det</a><a href="../../da/compare/">Sammenligning</a><a href="../../docs/">Dokumentation (en)</a><a href="../../da/blog/" aria-current="page">Blog</a></nav></div>
     <div><h2>Fællesskab</h2><nav aria-label="Fællesskab"><a href="../../forum/">Forum (en)</a><a href="../../da/contribute/">Bidrag</a><a href="https://github.com/janttsu/varsto" rel="noopener">GitHub</a></nav></div>
   </div>
   <div class="wrap foot-lines">

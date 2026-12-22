@@ -205,7 +205,7 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         &[
             ("fi", "Lataa {} osoitteesta {}"),
             ("sv", "Ladda ned {} från {}"),
-            ("da", "Download {} fra {}"),
+            ("da", "Hent {} fra {}"),
             ("de", "{} von {} herunterladen"),
             ("es", "Descarga {} desde {}"),
             ("ru", "Скачайте {} с {}"),
