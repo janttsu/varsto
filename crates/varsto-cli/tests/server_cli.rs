@@ -108,6 +108,9 @@ fn a_server_joins_with_one_token_and_the_replica_waits_for_nothing_else() {
         fs::read(root.join("server-shared").join("plan.txt")).unwrap(),
         b"shared plan"
     );
+    // A member device holds one folder's key: nothing of what it cannot
+    // open makes its `fsck` fail.
+    ok(&server, &["fsck"]);
     let status = ok(&server, &["replica", "status"]);
     assert_eq!(status["holds_keys"], false);
     assert!(status["storage"].as_str().unwrap().starts_with("replica:"));

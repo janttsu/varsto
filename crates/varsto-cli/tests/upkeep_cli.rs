@@ -375,3 +375,90 @@ fn quota_and_drain_commands() {
     assert_eq!(list.as_array().unwrap().len(), 1);
     assert_eq!(list[0]["name"], "new");
 }
+
+/// The exit code and JSON report of `varsto fsck` with `args`.
+fn fsck_code(home: &Path, args: &[&str]) -> (i32, serde_json::Value) {
+    let out = Command::new(env!("CARGO_BIN_EXE_varsto"))
+        .arg("--home")
+        .arg(home)
+        .args(["--json", "fsck"])
+        .args(args)
+        .env("VARSTO_PASSPHRASE", "test passphrase")
+        .output()
+        .expect("run varsto");
+    // With --fix a repair report follows the fsck report.
+    let report = serde_json::Deserializer::from_slice(&out.stdout)
+        .into_iter::<serde_json::Value>()
+        .next()
+        .and_then(Result::ok)
+        .unwrap_or_else(|| panic!("no report: {}", String::from_utf8_lossy(&out.stderr)));
+    (out.status.code().unwrap(), report)
+}
+
+/// Delete one pack file of the storage in `dir`.
+fn delete_a_pack(dir: &Path) {
+    let mut dirs = vec![dir.join("packs")];
+    while let Some(d) = dirs.pop() {
+        for e in fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                dirs.push(p);
+            } else {
+                fs::remove_file(p).unwrap();
+                return;
+            }
+        }
+    }
+    panic!("no pack in {}", dir.display());
+}
+
+/// `fsck` exits 1 for a missing copy and 0 once it is repaired; a claim on a
+/// storage a device was never given leaves it 0 and is named.
+#[test]
+fn fsck_exit_codes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (a, b) = (root.join("a"), root.join("b"));
+    let (one, two) = (root.join("one"), root.join("two"));
+    let docs = root.join("docs");
+    let init = ok(&a, &["init", "--name", "laptop"]);
+    let key = init["vault_key"].as_str().unwrap().to_string();
+    ok(&a, &["storage", "add-local", "one", one.to_str().unwrap()]);
+    ok(&a, &["storage", "add-local", "two", two.to_str().unwrap()]);
+    ok(&a, &["folder", "add", "docs", docs.to_str().unwrap()]);
+    fs::write(docs.join("a.txt"), b"some words").unwrap();
+    ok(&a, &["push", "docs"]);
+    let (code, r) = fsck_code(&a, &[]);
+    assert_eq!((code, r["exit_code"].as_i64()), (0, Some(0)), "{r}");
+
+    delete_a_pack(&two);
+    let (code, r) = fsck_code(&a, &[]);
+    assert_eq!((code, r["exit_code"].as_i64()), (1, Some(1)), "{r}");
+    assert_eq!(r["format3"]["missing_copies"][0]["storage"], "two", "{r}");
+    ok(&a, &["repair"]);
+    let (code, r) = fsck_code(&a, &[]);
+    assert_eq!(code, 0, "{r}");
+
+    delete_a_pack(&two);
+    let (code, r) = fsck_code(&a, &["--fix"]);
+    assert_eq!((code, r["exit_code"].as_i64()), (0, Some(0)), "{r}");
+
+    // A device that was given only the first storage.
+    ok_with_key(
+        &b,
+        &key,
+        &[
+            "join",
+            "--name",
+            "desk",
+            "--storage-path",
+            one.to_str().unwrap(),
+        ],
+    );
+    let (code, r) = fsck_code(&b, &[]);
+    assert_eq!(code, 0, "{r}");
+    assert!(
+        !r["storages_not_given"].as_array().unwrap().is_empty(),
+        "{r}"
+    );
+}
