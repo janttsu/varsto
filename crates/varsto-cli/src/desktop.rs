@@ -5231,6 +5231,8 @@ fn api_unlocked(
     .with_context(|| path.to_string())
 }
 
+pub(crate) use f3_api::{grant_joined, PairGrant};
+
 /// Folder membership of storage format 3 in the local API (work package
 /// 8b): requests, approval, roles, removal, recovery copies and the pairing
 /// question.
@@ -5464,11 +5466,10 @@ mod f3_api {
             v["ask"] = json!({"name": j.name, "folders": folders});
         }
 
-        /// The person's answer: with `allow`, the grants for the ticked
-        /// folders (by default none) are made first, then the vault key
-        /// is sent; without, the joining device is declined. The grants are
-        /// kept on this device and reach the storages with the sync this
-        /// asks for: the pairing never waits on a storage.
+        /// The person's answer: with `allow`, the vault key is sent;
+        /// without, the joining device is declined. The grants for the
+        /// ticked folders (by default none) are not made here: they wait
+        /// until the joining device is in (`grant_joined`).
         fn answer_pair(
             engine: &mut Engine,
             service: &mut ServiceState,
@@ -5483,7 +5484,7 @@ mod f3_api {
                 .clone()
                 .ok_or_else(|| anyhow!("no device is waiting for an answer"))?;
             let allow = input.get("allow").and_then(|v| v.as_bool()) == Some(true);
-            let mut granted = Vec::new();
+            let mut wanted = None;
             if allow {
                 // The person must have typed the words the joining device
                 // displays; they are compared here, not in the page.
@@ -5507,25 +5508,79 @@ mod f3_api {
                     .unwrap_or_default();
                 if !folders.is_empty() {
                     let role = opt(input, "role").unwrap_or_else(|| "editor".into());
-                    engine.f3_pair_grants(
-                        &ask.name,
-                        &ask.signing_pub,
-                        &ask.kem_pub,
-                        &folders,
-                        &role,
-                    )?;
-                    granted = folders;
+                    engine.f3_pair_check(&folders, &role)?;
+                    wanted = Some(PairGrant {
+                        joiner: ask,
+                        folders,
+                        role,
+                        until: std::time::Instant::now() + GRANT_WITHIN,
+                    });
                 }
             }
-            let mut st = g.state.lock().unwrap_or_else(|e| e.into_inner());
-            st.answer = Some(allow);
-            g.cv.notify_all();
-            drop(st);
-            if !granted.is_empty() {
+            let pending = wanted.as_ref().map(|w| w.folders.clone());
+            {
+                let mut st = g.state.lock().unwrap_or_else(|e| e.into_inner());
+                // The question timed out meanwhile: nothing was sent.
+                if st.ask.is_none() {
+                    bail!("no device is waiting for an answer");
+                }
+                st.answer = Some(allow);
+                g.cv.notify_all();
+            }
+            if let Some(w) = wanted {
+                service
+                    .pair_grants
+                    .retain(|p| p.joiner.signing_pub != w.joiner.signing_pub);
+                service.pair_grants.push(w);
+            }
+            Ok(json!({"ok": true, "allowed": allow, "pending": pending.unwrap_or_default()}))
+        }
+
+        /// How long an approved joining device has to finish joining.
+        const GRANT_WITHIN: std::time::Duration = std::time::Duration::from_secs(3600);
+
+        /// Folders ticked at a pairing, waiting for the joining device.
+        pub struct PairGrant {
+            joiner: Joiner,
+            folders: Vec<String>,
+            role: String,
+            until: std::time::Instant,
+        }
+
+        /// Make the grants of the pairings whose joining device is in by now
+        /// (the service calls this with its check for new devices). One that
+        /// does not finish joining in time gets none. Kept in memory: a
+        /// restart of the service drops them, and the device then asks for
+        /// its folders (`folder request`).
+        pub fn grant_joined(engine: &mut Engine, service: &mut ServiceState) {
+            let mut granted = false;
+            service.pair_grants.retain(|p| {
+                match engine.f3_pair_grants(
+                    &p.joiner.signing_pub,
+                    &p.joiner.kem_pub,
+                    &p.folders,
+                    &p.role,
+                ) {
+                    Ok(Some(_)) => {
+                        granted = true;
+                        return false;
+                    }
+                    Ok(None) => {}
+                    Err(e) => log::warn!("pairing: folders not granted yet: {e:#}"),
+                }
+                let keep = std::time::Instant::now() < p.until;
+                if !keep {
+                    log::warn!(
+                        "pairing: {} did not finish joining: no folders were granted",
+                        p.joiner.name
+                    );
+                }
+                keep
+            });
+            if granted {
                 service.request_sync();
                 varsto_core::events::publish("folder.changed", json!({"what": "pair-grant"}));
             }
-            Ok(json!({"ok": true, "allowed": allow, "granted": granted}))
         }
     }
 }
@@ -8565,7 +8620,7 @@ mod tests {
         assert!(!format!("{e:#}").contains("must be"), "{e:#}");
     }
 
-    /// ticked folders are granted before the vault key goes out.
+    /// ticked folders are granted only to a device that has joined.
     #[test]
     fn pairing_asks_the_person_and_grants_only_ticked_folders() {
         let tmp = tempfile::tempdir().unwrap();
@@ -8637,7 +8692,7 @@ mod tests {
             assert!(format!("{e:#}").contains("six words"), "{e:#}");
             assert!(!h.is_finished());
         }
-        // Ticking one folder grants it and no other.
+        // Ticking one folder asks for it; nothing is granted yet.
         let done = api(
             &mut st,
             Method::Post,
@@ -8646,8 +8701,41 @@ mod tests {
             &json!({"allow": true, "folders": ["docs"], "words": words.to_uppercase()}),
         )
         .unwrap();
-        assert_eq!(done["granted"], json!(["docs"]));
+        assert_eq!(done["pending"], json!(["docs"]));
         h.join().unwrap().unwrap();
+        // It received the vault key but never joined: no grant.
+        grant_joined(st.engine.as_mut().unwrap(), &mut st.service);
+        let members = st.engine.as_mut().unwrap().f3_members("docs").unwrap();
+        assert!(!members.participants.iter().any(|p| p.device_id == device));
+        assert_eq!(st.service.pair_grants.len(), 1);
+
+        // A device that does join gets the ticked folder once it is in.
+        let started = api(&mut st, Method::Post, "/api/pair/start", "", &json!({})).unwrap();
+        let code = started["code"].as_str().unwrap().to_string();
+        let addr = format!("127.0.0.1:{}", started["port"].as_u64().unwrap());
+        let home = tmp.path().join("laptop2");
+        let h = std::thread::spawn(move || {
+            let keys = varsto_core::pair::v3::PairingKeys::generate();
+            let bundle =
+                varsto_core::pair::receive(&code, &keys.join_keys("laptop2"), Some(&addr)).unwrap();
+            let pass = "correct horse battery staple";
+            let (e, _) = Engine::join_paired(&home, "laptop2", pass, &bundle, keys).unwrap();
+            e.device_id().to_string()
+        });
+        wait_ask(&mut st);
+        let words = f3_api::pending_words().unwrap();
+        api(
+            &mut st,
+            Method::Post,
+            "/api/pair/answer",
+            "",
+            &json!({"allow": true, "folders": ["docs"], "words": words}),
+        )
+        .unwrap();
+        let device = h.join().unwrap();
+        grant_joined(st.engine.as_mut().unwrap(), &mut st.service);
+        // Only the one that never joined still waits.
+        assert_eq!(st.service.pair_grants.len(), 1);
         let a = st.engine.as_mut().unwrap();
         let docs = a.f3_members("docs").unwrap();
         assert!(

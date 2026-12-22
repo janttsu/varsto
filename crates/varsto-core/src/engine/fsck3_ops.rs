@@ -82,6 +82,79 @@ impl Commit for Sink3<'_> {
     }
 }
 
+/// One storage of this device, as the `fsck` exit code sees it.
+struct Configured {
+    name: String,
+    cold: bool,
+    carrier: bool,
+    /// Left out of this run after failures (`health`).
+    down: bool,
+}
+
+/// What `fsck_exit` decides.
+#[derive(Debug, PartialEq, Eq)]
+struct Verdict {
+    code: u8,
+    /// `code` once every damaged pack copy has been repaired.
+    repaired: u8,
+    unreached: Vec<String>,
+    not_given: Vec<String>,
+}
+
+/// The exit code of `fsck`. 1: something is wrong or at risk (a missing,
+/// damaged or unreadable copy, a damaged file, a lost or refused record, a
+/// fork, a map finding, an unhealthy ledger). 2: nothing wrong in what was
+/// checked, but a storage of this device could not be listed or read. 0:
+/// clean. Cold storages (never read by `fsck`) and storages this device was
+/// never given do not count; a copy missing on a transferrer does not count,
+/// it empties itself on purpose.
+fn fsck_exit(f: &Fsck3Report, storages: &[Configured], ledger_ok: bool) -> Verdict {
+    let carrier = |name: &str| storages.iter().any(|s| s.carrier && s.name == name);
+    let mut unreached: BTreeSet<String> =
+        f.storage_errors.iter().map(|e| e.storage.clone()).collect();
+    unreached.extend(
+        storages
+            .iter()
+            .filter(|s| s.down && !s.cold)
+            .map(|s| s.name.clone()),
+    );
+    let mut not_given = Vec::new();
+    for name in &f.unchecked_storages {
+        match storages.iter().find(|s| &s.name == name) {
+            None => not_given.push(name.clone()),
+            Some(s) if !s.cold => {
+                unreached.insert(name.clone());
+            }
+            Some(_) => {}
+        }
+    }
+    // What a repair of pack copies can clear.
+    let damage = f
+        .missing_copies
+        .iter()
+        .chain(&f.wrong_length)
+        .chain(&f.corrupt_copies)
+        .any(|i| !carrier(&i.storage))
+        || !f.damaged_files.is_empty()
+        || f.blocks.missing > 0;
+    // Everything else `Fsck3Report::problems` counts, and the ledger.
+    let other = !ledger_ok
+        || !f.verify_errors.is_empty()
+        || !f.records.missing.is_empty()
+        || !f.records.refused.is_empty()
+        || !f.forked_devices.is_empty()
+        || !f.forked_streams.is_empty()
+        || f.maps.iter().any(|m| m.problems() > 0);
+    let rest = if unreached.is_empty() { 0 } else { 2 };
+    let repaired = if other { 1 } else { rest };
+    Verdict {
+        code: if damage { 1 } else { repaired },
+        repaired,
+        unreached: unreached.into_iter().collect(),
+        not_given,
+    }
+}
+
 /// A folder held here: id, name, block map table, every writer's manifests.
 type HeldFolder = (
     Id16,
@@ -104,6 +177,26 @@ impl Engine {
             out.push((id, rec.name.clone(), self.table3(&id)?, manifests));
         }
         Ok(out)
+    }
+
+    /// Fill the exit code of `report` from the format-3 report.
+    pub(super) fn fsck_verdict(&self, f: &Fsck3Report, report: &mut FsckReport) {
+        let storages: Vec<Configured> = self
+            .config
+            .storages
+            .iter()
+            .map(|s| Configured {
+                name: s.name().to_string(),
+                cold: s.is_cold(),
+                carrier: s.is_carrier(),
+                down: self.storage_down(s.name()),
+            })
+            .collect();
+        let v = fsck_exit(f, &storages, report.ledger_health.is_ok());
+        report.exit_code = v.code;
+        report.exit_code_repaired = v.repaired;
+        report.unreached_storages = v.unreached;
+        report.storages_not_given = v.not_given;
     }
 
     /// `fsck` of format 3 over the hot storages (cold ones are left
@@ -733,4 +826,76 @@ fn hash32(s: &str) -> [u8; 32] {
     let mut out = [0u8; 32];
     let _ = hex::decode_to_slice(s, &mut out);
     out
+}
+
+#[cfg(test)]
+mod exit_tests {
+    use super::*;
+    use crate::fsck3::{PackIssue, StorageError};
+
+    fn storage(name: &str) -> Configured {
+        Configured {
+            name: name.into(),
+            cold: false,
+            carrier: false,
+            down: false,
+        }
+    }
+
+    fn missing_on(name: &str) -> PackIssue {
+        PackIssue {
+            storage: name.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn exit_codes() {
+        let mut cold = storage("cold");
+        cold.cold = true;
+        let mut bus = storage("bus");
+        bus.carrier = true;
+        let all = [storage("a"), storage("b"), cold, bus];
+        let clean = Fsck3Report::default();
+        assert_eq!(fsck_exit(&clean, &all, true).code, 0);
+        assert_eq!(fsck_exit(&clean, &all, false).code, 1);
+
+        // A storage never given to this device, and a cold one: still 0.
+        let mut r = Fsck3Report {
+            unchecked_storages: vec!["cold".into(), "elsewhere".into()],
+            ..Default::default()
+        };
+        let v = fsck_exit(&r, &all, true);
+        assert_eq!(v.code, 0);
+        assert_eq!(v.not_given, ["elsewhere"]);
+        assert!(v.unreached.is_empty());
+
+        // A storage of this device left out, or failing: 2.
+        r.unchecked_storages = vec!["b".into()];
+        assert_eq!(fsck_exit(&r, &all, true).code, 2);
+        r.unchecked_storages.clear();
+        r.storage_errors.push(StorageError {
+            storage: "a".into(),
+            detail: "no answer".into(),
+        });
+        let v = fsck_exit(&r, &all, true);
+        assert_eq!((v.code, v.repaired), (2, 2));
+        assert_eq!(v.unreached, ["a"]);
+
+        // Damage wins over unreached; a repair brings it back to 2.
+        r.missing_copies.push(missing_on("b"));
+        let v = fsck_exit(&r, &all, true);
+        assert_eq!((v.code, v.repaired), (1, 2));
+
+        // A repair does not clear other findings.
+        r.forked_devices.push("d".into());
+        assert_eq!(fsck_exit(&r, &all, true).repaired, 1);
+
+        // A transferrer empties itself.
+        let r = Fsck3Report {
+            missing_copies: vec![missing_on("bus")],
+            ..Default::default()
+        };
+        assert_eq!(fsck_exit(&r, &all, true).code, 0);
+    }
 }
