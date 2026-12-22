@@ -18,6 +18,7 @@ spec still names them because sections were written as the work was done.
 
 ### Added
 
+- The tray's status line says when the service holds the device directory but has not answered for two minutes ("Not responding", with its process number), how long a long job has been running, and when no round has finished for three intervals (at least 30 minutes).
 - Danish (dansk): the web interface, the tray and macOS menu bar, the Android and iOS texts, and the website (pages and blog) can now be read in Danish. The command line stays English. The Danish screenshots appear on the website after the next CI run.
 
 - Files tab: folders open one level at a time (subfolders first, a path line with Up, Backspace and the Android Back button go up; the filter still searches every level), sorting by name, size, modified date, state or last use (column headers on wide screens, a sort menu on narrow ones, remembered in this browser), compact rows that mark only files that are not on this device, a thumbnail that falls back to a type icon, and one sticky toolbar with the rarely used actions in a menu. The Folder access card is collapsed with a count unless something needs a decision, and the banners above the list take one line. Arrow keys, Enter, Backspace and `/` work on a desktop; `scripts/test/files-browser-ui.test.js` tests the tree and the order.
@@ -28,6 +29,8 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- One service per device directory: a stopped or hung service no longer counts as absent. `varsto service run` takes a lock (`service.lock`) before it writes anything and keeps it until it exits; a second one names the holder and exits with code 73, and the tray starts no service while the lock is held. A service removes `service.json` only when the file names its own process.
+- Linux tray: it starts the systemd user unit, when that serves the same device directory, instead of a child of its own, and a child it does start quits when the tray dies, so that no orphan service is left behind.
 - `varsto update --daily --check` no longer offers the daily build that is already running when its binary was installed by hand (a macOS disk image): the build id is now compiled into daily binaries.
 - Linux: with a service that runs without a login (systemd linger),
   `varsto service remember` now keeps the passphrase with `systemd-creds`
