@@ -6753,7 +6753,10 @@ fn main() {
         log::error!(ms = timer.ms(); "command failed: {e:#}");
         varsto_core::logging::flush();
         eprintln!("error: {e:#}");
-        std::process::exit(1);
+        // A second service for a device directory has its own code, so
+        // that a supervisor or a script can tell it from a failure.
+        let second = e.is::<varsto_core::service_lock::AlreadyRunning>();
+        std::process::exit(if second { 73 } else { 1 });
     }
     log::debug!(ms = timer.ms(); "command done");
     after_command(&cli);
