@@ -2483,8 +2483,9 @@ fn freezer(to: SocketAddr, frozen: Arc<AtomicBool>) -> SocketAddr {
 
 #[test]
 fn a_peer_that_hangs_costs_the_control_deadline_once_and_then_rests() {
-    // Device numbers of no other test: requests received are process-wide.
-    let (a, b) = (Dev::new(201), Dev::new(202));
+    // Device numbers no other test makes requests with: received requests
+    // are noted process-wide.
+    let (a, b) = (Dev::new(7), Dev::new(8));
     let tmp = tempfile::tempdir().unwrap();
     let srv = object_server(
         &a,
