@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use varsto_core::service_lock;
 
 /// Menu and status texts in the interface language the user picked in the
 /// web UI (`<home>/ui-language`): English is the key; Finnish, Swedish,
@@ -179,6 +180,39 @@ const TR: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "Not responding (process {})",
+        &[
+            ("fi", "Ei vastaa (prosessi {})"),
+            ("sv", "Svarar inte (process {})"),
+            ("da", "Svarer ikke (proces {})"),
+            ("de", "Reagiert nicht (Prozess {})"),
+            ("es", "No responde (proceso {})"),
+            ("ru", "Не отвечает (процесс {})"),
+        ],
+    ),
+    (
+        "Busy for {} min",
+        &[
+            ("fi", "Työn alla {} min"),
+            ("sv", "Upptagen i {} min"),
+            ("da", "Optaget i {} min"),
+            ("de", "Seit {} min beschäftigt"),
+            ("es", "Ocupado desde hace {} min"),
+            ("ru", "Занято уже {} мин"),
+        ],
+    ),
+    (
+        "No sync for {} min",
+        &[
+            ("fi", "Ei synkronointia {} min"),
+            ("sv", "Ingen synkronisering på {} min"),
+            ("da", "Ingen synkronisering i {} min"),
+            ("de", "Seit {} min nicht synchronisiert"),
+            ("es", "Sin sincronizar desde hace {} min"),
+            ("ru", "Нет синхронизации {} мин"),
+        ],
+    ),
+    (
         "Updating to {}…",
         &[
             ("fi", "Päivitetään versioon {}…"),
@@ -282,12 +316,56 @@ fn fill(text: &str, args: &[&str]) -> String {
         .fold(text.to_string(), |s, a| s.replacen("{}", a, 1))
 }
 
+/// How long a service may leave the tray without an answer before the tray
+/// says so: a start unlocks the vault before it serves.
+const SILENT_FOR: Duration = Duration::from_secs(120);
+/// How long the tray waits for the answers it shows.
+const SHOW_WAIT: Duration = Duration::from_secs(10);
+/// The shortest time without a finished round that the tray reports.
+const STALE_SECS: i64 = 30 * 60;
+
+/// Minutes without a finished round, once that is longer than three
+/// intervals and [`STALE_SECS`].
+fn stale_minutes(now: i64, last_sync: i64, interval_secs: i64) -> Option<i64> {
+    let age = now - last_sync;
+    (age > interval_secs.saturating_mul(3).max(STALE_SECS)).then_some(age / 60)
+}
+
+/// Linux: the child gets SIGTERM (a clean quit) when the tray dies, however
+/// it dies, so that no orphan keeps the device directory. The kernel ties
+/// this to the spawning thread: spawn only from one that lives as long as
+/// the tray.
+#[cfg(target_os = "linux")]
+fn die_with_parent(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    let parent = std::process::id();
+    // SAFETY: between fork and exec only prctl and getppid are called, both
+    // async-signal-safe, and nothing is allocated.
+    unsafe {
+        cmd.pre_exec(move || {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM as libc::c_ulong) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            // The tray died before the line above: do not start.
+            if libc::getppid() as u32 != parent {
+                return Err(std::io::ErrorKind::Interrupted.into());
+            }
+            Ok(())
+        });
+    }
+}
+
 /// Supervises the service child process.
 pub struct Supervisor {
     home: PathBuf,
     interval: u64,
     child: Option<Child>,
     started: Option<Instant>,
+    /// Since when a service that holds the lock has not answered.
+    silent_since: Option<Instant>,
+    /// It has not for [`SILENT_FOR`]: nothing more is asked of it, so that
+    /// the menu does not hang with it.
+    hung: bool,
 }
 
 impl Supervisor {
@@ -297,10 +375,13 @@ impl Supervisor {
             interval,
             child: None,
             started: None,
+            silent_since: None,
+            hung: false,
         }
     }
 
-    /// Start the service unless one is already answering.
+    /// Start the service unless one holds the device directory (answering
+    /// or not) or answers. On Linux the user unit is preferred to a child.
     pub fn ensure_running(&mut self) -> Result<()> {
         if let Some(c) = self.child.as_mut() {
             match c.try_wait()? {
@@ -315,8 +396,17 @@ impl Supervisor {
                     }
                 }
             }
-        } else if service::status(&self.home).is_some() {
-            return Ok(()); // started by something else (launch agent, CLI)
+        }
+        // Started by something else (systemd, launch agent, command line).
+        // The lock also covers one that is stopped or hung; the question
+        // over HTTP covers one of an older version, which takes no lock.
+        if service_lock::holder(&self.home).is_some() || service::status(&self.home).is_some() {
+            return Ok(());
+        }
+        // systemd runs one instance of the unit: no race with its own start.
+        #[cfg(target_os = "linux")]
+        if service::linux::start_unit_for(&self.home) {
+            return Ok(());
         }
         let mut opts = std::fs::OpenOptions::new();
         opts.create(true).append(true);
@@ -349,6 +439,8 @@ impl Supervisor {
             }
         }
         std::fs::create_dir_all(&self.home)?;
+        #[cfg(target_os = "linux")]
+        die_with_parent(&mut cmd);
         self.child = Some(cmd.spawn()?);
         self.started = Some(Instant::now());
         Ok(())
@@ -359,12 +451,20 @@ impl Supervisor {
     }
 
     pub fn call(&self, method: &str, path: &str, body: &str) -> Result<serde_json::Value> {
+        if self.hung {
+            return Err(anyhow!("the service is not responding"));
+        }
         let f = self.file().ok_or_else(|| anyhow!("service not running"))?;
         let url = format!("http://127.0.0.1:{}{}", f.port, path);
         // One try: the menu does not wait for a busy service.
         let body = (method != "GET").then_some(body);
         let method = if body.is_none() { "GET" } else { "POST" };
-        let wait = std::time::Duration::from_secs(600);
+        let shown = method == "GET" && (path == "/api/state" || path == "/api/service");
+        let wait = if shown {
+            SHOW_WAIT
+        } else {
+            Duration::from_secs(600)
+        };
         let text = service::http_call_once(method, &url, &f.token, body, wait)?;
         Ok(serde_json::from_str(&text)?)
     }
@@ -388,11 +488,14 @@ impl Supervisor {
         crate::desktop::ui_language(&self.home)
     }
 
-    pub fn status_line(&self) -> String {
+    pub fn status_line(&mut self) -> String {
         let lang = self.lang();
         let lang = lang.as_str();
+        // Asked even of a hung service, to notice that it answers again.
+        self.hung = false;
         match self.call("GET", "/api/state", "") {
             Ok(st) => {
+                self.silent_since = None;
                 if !st["has_vault"].as_bool().unwrap_or(false) {
                     return tr(lang, "Not set up yet: open Varsto").into();
                 }
@@ -422,13 +525,41 @@ impl Supervisor {
                 } else {
                     tr(lang, "Up to date")
                 };
+                let busy = sv["busy_secs"].as_i64().filter(|s| *s >= 60);
+                let stale = sv["last_sync_utc"].as_i64().and_then(|t| {
+                    let interval = sv["interval_secs"].as_i64().unwrap_or(0);
+                    stale_minutes(varsto_core::util::now_utc(), t, interval)
+                });
+                let paused = sv["paused"].as_bool().unwrap_or(false);
                 match (last, sv["last_error"].as_str()) {
                     (_, Some(e)) if !e.is_empty() => fill(tr(lang, "Problem: {}"), &[e]),
+                    _ if busy.is_some() => fill(
+                        tr(lang, "Busy for {} min"),
+                        &[&(busy.unwrap_or(0) / 60).to_string()],
+                    ),
+                    _ if !paused && stale.is_some() => fill(
+                        tr(lang, "No sync for {} min"),
+                        &[&stale.unwrap_or(0).to_string()],
+                    ),
                     (Some(l), _) => fill(tr(lang, "{} · last sync {}"), &[state, &l]),
                     (None, _) => fill(tr(lang, "{} · no sync yet"), &[state]),
                 }
             }
-            Err(_) => tr(lang, "Service starting…").into(),
+            Err(_) => match service_lock::holder(&self.home) {
+                Some(h) if service::status(&self.home).is_none() => {
+                    let since = *self.silent_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() < SILENT_FOR {
+                        return tr(lang, "Service starting…").into();
+                    }
+                    self.hung = true;
+                    let pid = h.pid.map_or_else(|| "?".into(), |p| p.to_string());
+                    fill(tr(lang, "Not responding (process {})"), &[&pid])
+                }
+                _ => {
+                    self.silent_since = None;
+                    tr(lang, "Service starting…").into()
+                }
+            },
         }
     }
 
@@ -867,6 +998,45 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_service_is_spawned_while_one_holds_the_device_directory() {
+        // The lock alone, with nothing answering: a stopped or hung service.
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().to_path_buf();
+        let _held = service_lock::ServiceLock::acquire(&home, Duration::ZERO).unwrap();
+        let mut s = Supervisor::new(home.clone(), 300);
+        s.ensure_running().unwrap();
+        assert!(s.child.is_none());
+        assert!(!home.join("service.log").exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_child_ends_with_what_spawned_it() {
+        use std::os::unix::process::ExitStatusExt;
+        // The kernel's signal follows the spawning thread, which stands in
+        // for the tray here.
+        let mut child = std::thread::spawn(|| {
+            let mut cmd = Command::new("sleep");
+            cmd.arg("60");
+            die_with_parent(&mut cmd);
+            cmd.spawn().unwrap()
+        })
+        .join()
+        .unwrap();
+        assert_eq!(child.wait().unwrap().signal(), Some(libc::SIGTERM));
+    }
+
+    #[test]
+    fn a_long_time_without_a_round_is_reported() {
+        assert_eq!(stale_minutes(10_000, 9_000, 300), None);
+        assert_eq!(stale_minutes(10_000, 8_200, 300), None);
+        assert_eq!(stale_minutes(10_000, 8_000, 300), Some(33));
+        // Three intervals where they are longer than half an hour.
+        assert_eq!(stale_minutes(10_000, 7_000, 1_200), None);
+        assert_eq!(stale_minutes(10_000, 6_000, 1_200), Some(66));
+    }
 
     #[test]
     fn translations_keep_placeholders() {

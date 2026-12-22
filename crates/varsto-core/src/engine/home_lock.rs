@@ -22,6 +22,8 @@
 use super::*;
 
 const LOCK_FILE: &str = "home.lock";
+/// The process that took `home.lock` last, so that a waiting one can name it.
+const PID_FILE: &str = "home.pid";
 const GEN_FILE: &str = "home.gen";
 /// Serialises `clock.json` reservations. Separate from `home.lock`: a
 /// reservation must not bump `home.gen` or reload the whole device
@@ -58,16 +60,33 @@ impl HomeLock {
     fn take(home: &Path) -> Result<HomeLock> {
         let (file, path) = Self::open(home)?;
         if !try_lock(&file)? {
-            log::info!("another process is using this device directory; waiting for it");
+            let holder = std::fs::read_to_string(path.with_file_name(PID_FILE)).unwrap_or_default();
+            log::info!(
+                holder = holder.trim();
+                "another process is using this device directory; waiting for it"
+            );
             lock(&file).with_context(|| format!("lock {}", path.display()))?;
         }
+        Self::record_holder(&path);
         Ok(HomeLock { _file: file })
+    }
+
+    /// Note who has the lock; only for messages, so a failure is ignored.
+    fn record_holder(lock_path: &Path) {
+        let _ = std::fs::write(
+            lock_path.with_file_name(PID_FILE),
+            std::process::id().to_string(),
+        );
     }
 
     /// The lock when nobody holds it, without waiting.
     fn take_if_free(home: &Path) -> Result<Option<HomeLock>> {
-        let (file, _) = Self::open(home)?;
-        Ok(try_lock(&file)?.then_some(HomeLock { _file: file }))
+        let (file, path) = Self::open(home)?;
+        if !try_lock(&file)? {
+            return Ok(None);
+        }
+        Self::record_holder(&path);
+        Ok(Some(HomeLock { _file: file }))
     }
 }
 
@@ -105,7 +124,7 @@ pub(crate) fn lock_file(file: &std::fs::File) -> Result<()> {
 }
 
 #[cfg(unix)]
-fn try_lock(file: &std::fs::File) -> Result<bool> {
+pub(crate) fn try_lock(file: &std::fs::File) -> Result<bool> {
     use std::os::unix::io::AsRawFd;
     let r = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     if r == 0 {
@@ -136,7 +155,7 @@ fn lock(file: &std::fs::File) -> Result<()> {
 
 #[cfg(not(unix))]
 #[allow(clippy::incompatible_msrv)]
-fn try_lock(file: &std::fs::File) -> Result<bool> {
+pub(crate) fn try_lock(file: &std::fs::File) -> Result<bool> {
     match file.try_lock() {
         Ok(()) => Ok(true),
         Err(std::fs::TryLockError::WouldBlock) => Ok(false),
