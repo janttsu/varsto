@@ -102,6 +102,64 @@ fn join_end(
     (o.status.success(), seen, text(&o.stdout))
 }
 
+/// The files under the storage's grants, by path.
+fn grants(storage: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut dirs = vec![storage.join("vault").join("grants")];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            if e.path().is_dir() {
+                dirs.push(e.path());
+            } else {
+                out.push(e.path().display().to_string());
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+#[test]
+fn a_joiner_that_quits_after_the_words_gets_no_grant() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let (a, b) = (root.join("a"), root.join("b"));
+    let storage = root.join("storage");
+    ok(&a, &["init", "--name", "alpha"]);
+    ok(
+        &a,
+        &["storage", "add-local", "box", storage.to_str().unwrap()],
+    );
+    ok(&a, &["folder", "create-f3", "docs"]);
+    let before = grants(&storage);
+    assert!(!before.is_empty(), "the creator's own grant");
+
+    let (mut child, code, port) = offer(&a, &["--folders", "docs"]);
+    let mut err = BufReader::new(child.stderr.take().unwrap());
+    let (mut jchild, mine, _jerr, _) = join_start(&b, "phone", &code, port);
+    let mut seen = String::new();
+    while !seen.contains("phone asks to join.") {
+        assert!(err.read_line(&mut seen).unwrap() > 0, "not asked: {seen}");
+    }
+    // The joining device goes away before the person answers.
+    jchild.kill().unwrap();
+    jchild.wait().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(format!("{mine}\n").as_bytes())
+        .unwrap();
+    // The offer stays open for another try; give a wrong order time to show.
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    let after = grants(&storage);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(before, after, "no grant for a device that never joined");
+    let members = ok(&a, &["folder", "members", "docs"]);
+    assert_eq!(members["participants"].as_array().unwrap().len(), 1);
+}
+
 #[test]
 fn pairing_asks_shows_both_sides_the_words_and_grants_only_the_named_folder() {
     let tmp = tempfile::tempdir().unwrap();

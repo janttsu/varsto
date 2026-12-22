@@ -54,6 +54,8 @@ pub struct ServiceState {
     /// Storage format 3: folder requests already announced to the page
     /// (`folder.request`), as `<folder>/<device>/<words>`.
     pub seen_requests: std::collections::BTreeSet<String>,
+    /// Folder grants of pairings, waiting for the joining device to be in.
+    pub(crate) pair_grants: Vec<desktop::PairGrant>,
     /// Storage requests (`varsto storage requests`) already notified.
     pub seen_storage_requests: std::collections::BTreeSet<String>,
     /// When a push message about new files in a folder was sent last.
@@ -3246,6 +3248,12 @@ pub fn run(opts: Options) -> Result<()> {
                         }
                         watch_every = WATCH_MAX;
                         next_watch = Instant::now() + WATCH_MAX;
+                    }
+                }
+                {
+                    let st = &mut *st;
+                    if let Some(e) = st.engine.as_mut() {
+                        desktop::grant_joined(e, &mut st.service);
                     }
                 }
                 if let Some(p) = &p2p {
