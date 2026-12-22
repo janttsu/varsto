@@ -281,3 +281,29 @@ fn a_sealed_version_is_uploaded_after_the_file_moved_on() {
     assert_eq!(push.chunks_uploaded, 2, "{push:?}");
     drop(serving);
 }
+
+#[test]
+fn a_staging_failure_keeps_the_sealed_versions() {
+    slow_uploads();
+    let mut p = pair("fault");
+    let serving = connect(&mut p);
+    refuse_packs(&mut p.a);
+    fs::write(p.a_dir.join("f.bin"), b"sealed before the failure").unwrap();
+    assert!(p.a.push("fault").is_err());
+
+    // Sealing one file fails: the others are sealed, and what was sealed
+    // before stays to be uploaded.
+    p.a.set_stage_fault_for_tests(Some("a.bin"));
+    fs::write(p.a_dir.join("a.bin"), b"cannot be sealed").unwrap();
+    fs::write(p.a_dir.join("z.bin"), b"sealed after the failure").unwrap();
+    assert!(p.a.push("fault").is_err());
+
+    p.a.set_stage_fault_for_tests(None);
+    p.a.set_pack_write_hook(None);
+    fs::write(p.a_dir.join("f.bin"), b"f, the next version").unwrap();
+    fs::write(p.a_dir.join("z.bin"), b"z, the next version").unwrap();
+    let push = p.a.push("fault").unwrap();
+    // a.bin, the new f and z, and the sealed versions they replaced.
+    assert_eq!(push.chunks_uploaded, 5, "{push:?}");
+    drop(serving);
+}

@@ -914,6 +914,8 @@ pub struct Engine {
     changed_in_upload: bool,
     /// Larger files are not sealed before publishing (`publish_hold`).
     stage_file_max: u64,
+    /// Tests: sealing this path fails.
+    stage_fault: Option<String>,
     /// How long that may go on before this device uploads them itself.
     left_to_peers_limit: std::time::Duration,
     /// A round's first pass (`announce_first`): pushes publish their
@@ -2278,6 +2280,7 @@ impl Engine {
             stored_now: HashSet::new(),
             changed_in_upload: false,
             stage_file_max: publish_hold::STAGE_FILE_MAX,
+            stage_fault: None,
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             announce_only: false,
             pack_target_for_tests: None,
@@ -2404,6 +2407,7 @@ impl Engine {
             stored_now: HashSet::new(),
             changed_in_upload: false,
             stage_file_max: publish_hold::STAGE_FILE_MAX,
+            stage_fault: None,
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             announce_only: false,
             pack_target_for_tests: None,
@@ -2771,6 +2775,12 @@ impl Engine {
     #[doc(hidden)]
     pub fn set_stage_limit_for_tests(&mut self, bytes: u64) {
         self.stage_file_max = bytes;
+    }
+
+    /// Tests: sealing `path` before publishing fails.
+    #[doc(hidden)]
+    pub fn set_stage_fault_for_tests(&mut self, path: Option<&str>) {
+        self.stage_fault = path.map(str::to_string);
     }
 
     /// How often a long push with peers publishes what it stored so far.
