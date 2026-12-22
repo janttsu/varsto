@@ -373,7 +373,7 @@ pub struct CatchUp {
 /// storage and handed to `sink`. `T` is the batch body type.
 #[allow(clippy::too_many_arguments)]
 pub fn catch_up<T: RecordBody>(
-    peers: &super::super::Peers,
+    peers: &std::sync::Arc<super::super::Peers>,
     mine: &[HeadRef],
     vault: &Id16,
     acceptor: &Acceptor<'_>,

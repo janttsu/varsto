@@ -310,6 +310,12 @@ enum Cmd {
     /// Compare the ledger with the storages: every claimed pack present at its size class, every
     /// block of a current file in a pack, every announced record on the storages; --verify reads
     /// every pack whole and hashes it against its id.
+    ///
+    /// Exit codes: 0 clean; 1 something is wrong or at risk (also when fsck itself fails); 2 nothing
+    /// wrong in what was checked, but a storage of this device could not be reached (a wrong
+    /// command line also ends with 2). Cold storages and storages this device was never given are
+    /// not checked and do not change the code. A record that one storage has and another lacks is
+    /// listed but does not change it either.
     Fsck {
         #[arg(long)]
         verify: bool,
@@ -2092,6 +2098,41 @@ fn open_link(home: &Path, uri: &str) -> Result<()> {
 
 fn bail_usage<T>(msg: &str) -> Result<T> {
     Err(anyhow!("{msg}"))
+}
+
+/// The folder grants of a pairing, made once the joining device is in: its
+/// own device record is waited for. Without it nothing is granted.
+fn grant_when_joined(
+    engine: &mut Engine,
+    j: &varsto_core::pair::v3::Joiner,
+    folders: &[String],
+    role: &str,
+) -> Result<()> {
+    let wait = std::time::Duration::from_secs(300);
+    eprintln!(
+        "waiting for {} to finish joining before granting {}",
+        j.name,
+        folders.join(", ")
+    );
+    let start = std::time::Instant::now();
+    loop {
+        let why = match engine.f3_pair_grants(&j.signing_pub, &j.kem_pub, folders, role) {
+            Ok(Some(_)) => {
+                println!("granted {}: {}", role, folders.join(", "));
+                return Ok(());
+            }
+            Ok(None) => "it has not finished joining".to_string(),
+            Err(e) => format!("{e:#}"),
+        };
+        if start.elapsed() >= wait {
+            bail!(
+                "no folders were granted to {}: {why}. When it has joined, run `varsto folder request <folder>` on it and `varsto folder approve <folder> {}` here",
+                j.name,
+                j.name
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
 }
 
 /// A secret that must not ride in the command line (it would show in `ps`,
@@ -4920,7 +4961,22 @@ fn run(cli: &Cli) -> Result<()> {
         )?,
         Cmd::Fsck { verify, fix } => {
             let mut engine = open_engine(&home)?;
-            let r = engine.fsck(*verify)?;
+            let mut r = engine.fsck(*verify)?;
+            // Repaired before the report is printed, so that its exit code is
+            // the one this command ends with.
+            let repair = (*fix && r.repairs_queued > 0).then(|| {
+                let mut opts = varsto_core::engine::RepairOptions::manual();
+                opts.scan = false;
+                engine.repair(&opts)
+            });
+            if let Some(Ok(rep)) = &repair {
+                if rep.unrepairable.is_empty()
+                    && rep.unreachable.is_empty()
+                    && rep.left_for_next_run == 0
+                {
+                    r.exit_code = r.exit_code_repaired;
+                }
+            }
             print(cli, &r, |r| {
                 let summary = match &r.format3 {
                     Some(f) => f.describe(),
@@ -4932,7 +4988,7 @@ fn run(cli: &Cli) -> Result<()> {
                         r.objects_corrupt
                     ),
                 };
-                summary
+                let mut out = summary
                     + &format!(
                         " | repairs queued {} | cold skipped {:?}",
                         r.repairs_queued, r.storages_skipped_cold
@@ -4941,20 +4997,26 @@ fn run(cli: &Cli) -> Result<()> {
                         String::new()
                     } else {
                         format!("\nledger: {}", r.ledger_health.describe())
-                    }
+                    };
+                if !r.unreached_storages.is_empty() {
+                    out += &format!(
+                        "\nnot checked, could not be reached: {}",
+                        r.unreached_storages.join(", ")
+                    );
+                }
+                if !r.storages_not_given.is_empty() {
+                    out += &format!(
+                        "\nnot checked, never given to this device: {}",
+                        r.storages_not_given.join(", ")
+                    );
+                }
+                out
             })?;
-            let mut repaired_all = false;
-            if *fix && r.repairs_queued > 0 {
-                let mut opts = varsto_core::engine::RepairOptions::manual();
-                opts.scan = false;
-                let rep = engine.repair(&opts)?;
-                print(cli, &rep, upkeep::describe_repair)?;
-                repaired_all = rep.unrepairable.is_empty() && rep.left_for_next_run == 0;
+            if let Some(rep) = repair {
+                print(cli, &rep?, upkeep::describe_repair)?;
             }
-            if (!r.chunks_missing.is_empty() || !r.objects_corrupt.is_empty()) && !repaired_all
-                || !r.forked_devices.is_empty()
-            {
-                std::process::exit(1);
+            if r.exit_code != 0 {
+                std::process::exit(r.exit_code.into());
             }
         }
         Cmd::Dupes { folder } => {
@@ -5622,6 +5684,12 @@ fn run(cli: &Cli) -> Result<()> {
                             }
                         );
                     }
+                    for (id, folders) in engine.never_joined() {
+                        out += &format!(
+                            "{id} (never joined), holds access to {}\n",
+                            folders.join(", ")
+                        );
+                    }
                     let pending = engine.credentials_to_rotate();
                     if !pending.is_empty() {
                         out += &format!(
@@ -5699,8 +5767,9 @@ fn run(cli: &Cli) -> Result<()> {
                     let key =
                         varsto_core::crypto::SecretKey::from_hex(&engine.export_vault_key()?)?;
                     bundle.vault_key = String::new();
-                    // The offer's thread asks; this one answers, after the
-                    // person compared the words and the grants are written.
+                    // The offer's thread asks; this one answers once the
+                    // person compared the words. Folders are granted last,
+                    // when the joining device is in.
                     let (ask_tx, ask_rx) = mpsc::channel::<Joiner>();
                     let (answer_tx, answer_rx) = mpsc::channel::<bool>();
                     let answer_rx = std::sync::Mutex::new(answer_rx);
@@ -5757,6 +5826,7 @@ fn run(cli: &Cli) -> Result<()> {
                         "The code works once and for {} minutes.",
                         st.expires_in_secs.div_ceil(60)
                     );
+                    let mut approved: Option<Joiner> = None;
                     loop {
                         if let Ok(j) = ask_rx.recv_timeout(std::time::Duration::from_millis(500)) {
                             eprintln!("{} asks to join.", j.name);
@@ -5770,19 +5840,15 @@ fn run(cli: &Cli) -> Result<()> {
                                 eprintln!("those are not the words of {}", j.name);
                             }
                             if allow && !folders.is_empty() {
-                                match engine.f3_pair_grants(
-                                    &j.name,
-                                    &j.signing_pub,
-                                    &j.kem_pub,
-                                    folders,
-                                    role,
-                                ) {
-                                    Ok(_) => println!("granted {}: {}", role, folders.join(", ")),
-                                    Err(e) => {
-                                        eprintln!("the folders could not be granted: {e:#}");
-                                        allow = false;
-                                    }
+                                // Refused now rather than after the joining
+                                // device is in.
+                                if let Err(e) = engine.f3_pair_check(folders, role) {
+                                    eprintln!("the folders cannot be granted: {e:#}");
+                                    allow = false;
                                 }
+                            }
+                            if allow {
+                                approved = Some(j.clone());
                             }
                             if !allow {
                                 eprintln!("not letting {} join", j.name);
@@ -5795,16 +5861,8 @@ fn run(cli: &Cli) -> Result<()> {
                                 (Some(n), _) => println!("Sent the vault to {n}."),
                                 (None, r) => bail!("pairing closed: {}", r.unwrap_or_default()),
                             }
-                            // The folder grants were kept on this device so
-                            // the pairing did not wait on a storage: they go
-                            // out now, or with the next sync.
-                            match engine.flush_records3() {
-                                Ok(f) if f.waiting > 0 => eprintln!(
-                                    "{} changes waiting to upload: they go out with the next sync",
-                                    f.waiting
-                                ),
-                                Ok(_) => {}
-                                Err(e) => eprintln!("the folder grants wait to upload: {e:#}"),
+                            if let Some(j) = approved.as_ref().filter(|_| !folders.is_empty()) {
+                                grant_when_joined(&mut engine, j, folders, role)?;
                             }
                             break;
                         }
