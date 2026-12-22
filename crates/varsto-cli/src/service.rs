@@ -3125,7 +3125,9 @@ pub fn run(opts: Options) -> Result<()> {
         // Another device published something (a folder, files, itself): sync
         // now, and look for new devices soon.
         if varsto_core::p2p::take_change_heard() {
-            state.lock().unwrap().service.sync_requested = true;
+            // Due like the timer, not asked for by a person: every hold of
+            // `records_held` applies (roaming, data saver, heat).
+            next_sync = Instant::now();
             watch_every = WATCH_MIN;
             next_watch = Instant::now();
         }
@@ -4626,8 +4628,20 @@ mod tests {
             roaming: true,
             ..mobile.clone()
         });
+        // A change heard from a peer is not a person's request: the same
+        // holds keep its round back.
         assert_eq!(records_held(&phone, false), Some(Reason::Wifi));
         assert_eq!(records_held(&phone, true), None);
+        phone.post(DeviceConditions {
+            data_saver: true,
+            ..mobile.clone()
+        });
+        assert_eq!(records_held(&phone, false), Some(Reason::Wifi));
+        phone.post(DeviceConditions {
+            thermal: Some(varsto_core::conditions::Thermal::Severe),
+            ..mobile.clone()
+        });
+        assert_eq!(records_held(&phone, false), Some(Reason::Hot));
         phone.post(DeviceConditions {
             camera_link: true,
             ..mobile

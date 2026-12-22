@@ -28,6 +28,8 @@ spec still names them because sections were written as the work was done.
 
 ### Fixed
 
+- A sync round with nothing new no longer downloads the vault's records again (membership, devices, folders, grants, key epochs, peer records): a record read once is kept in memory while the storage still lists it, and each storage is asked for the names under `vault/` with one listing. A removal or any other membership change is a new record and is read in the next round as before. What changes: a storage that replaces the bytes of a record under its old name is now noticed within an hour (a day on a phone) instead of at the next round. This saves mobile data, battery and storage requests.
+- A phone that hears from another device that it published something no longer syncs while roaming, with the data saver on mobile data, or when it is too hot: only what you ask for runs then, as documented.
 - `varsto update --daily --check` no longer offers the daily build that is already running when its binary was installed by hand (a macOS disk image): the build id is now compiled into daily binaries.
 - Linux: with a service that runs without a login (systemd linger),
   `varsto service remember` now keeps the passphrase with `systemd-creds`
