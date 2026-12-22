@@ -992,6 +992,12 @@ impl Engine {
                     }
                 }
             }
+            // Sealed versions still to be uploaded.
+            for c in state.owed.iter().flat_map(|f| f.chunks.iter()) {
+                if !self.durably_stored(&view, &durable, &m.folder_id, &c.object) {
+                    keep.insert(c.object.to_string());
+                }
+            }
             // A version this device's published list still names and no
             // storage holds stays, also once the file has moved on.
             let folder = members3::bin(&m.folder_id)?;
