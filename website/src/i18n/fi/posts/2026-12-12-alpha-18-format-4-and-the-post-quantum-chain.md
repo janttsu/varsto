@@ -18,7 +18,7 @@ Jos avaat vanhan holvin alpha.18:lla silti, saat yhden selkeän viestin virheen 
 
 Allekirjoitetuissa tietueissa on kaksi allekirjoitusta, Ed25519 ja ML-DSA-87, ja molemmat on todennettava. Avaimet sinetöidään laitteille X25519:llä ja ML-KEM-1024:llä. Aiemmat alphat käyttivät pienempiä joukkoja, ML-DSA-65:tä ja ML-KEM-768:aa. Formaatti 4 siirtyy suurimpiin, mitä hilapaperien jälkeinen neuvo suositteli. Jokainen allekirjoitus ja sinetöity avain nimeää algoritminsa, ja allekirjoitus kattaa nimen. Lukija hyväksyy täsmälleen yhden joukon. Pelkästään klassinen allekirjoitus, formaatin 3 tietue sekä kaikki vanhan kokoiset avaimet, allekirjoitukset ja salatekstit hylätään.
 
-Tallennusrakenteen numero pysyy 3:na. Tietueformaatti on 4. `varsto status` kertoo nyt molemmat: `storage layout 3 records format 4`. Uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla tietokoneilla ja palvelimilla. Puhelimet ja olemassa olevat tiedostot pitävät 64 MiB:n alarajan. [Formaattimuistiinpanoissa](../docs/alpha-0-format.html) on yksityiskohdat.
+Tallennusrakenteen numero pysyy 3:na. Tietueformaatti on 4. `varsto status` kertoo nyt molemmat: `storage layout 3 records format 4`. Uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla tietokoneilla ja palvelimilla. Puhelimet ja olemassa olevat tiedostot pitävät 64 MiB:n alarajan. [Formaattimuistiinpanoissa](../../docs/alpha-0-format.html) on yksityiskohdat.
 
 ## Päivitykset, jotka vaativat kaksi allekirjoitusta
 
@@ -77,4 +77,4 @@ Pitkä lista on muutoslokissa. Huomaat nämä:
 1. Päätä, kytketäänkö automaattiset päivitykset pois Windows-tietokoneilta, joilla on yhä alpha.17:n holvi, kuten yllä kuvattiin.
 2. Asenna alpha.18 [lataussivulta](https://varsto.net/downloads/) ja luo uusi holvi.
 3. Muodosta laiteparit uudelleen ja päivitä oma kohtaamispaikkapalvelimesi, jos sellaista ylläpidät.
-4. Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat [issues-sivulle](https://github.com/janttsu/varsto/issues). Tietoturvaongelmissa noudata [tietoturvakäytäntöä](../docs/security-policy.html) äläkä avaa julkista issuea.
+4. Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat [issues-sivulle](https://github.com/janttsu/varsto/issues). Tietoturvaongelmissa noudata [tietoturvakäytäntöä](../../docs/security-policy.html) äläkä avaa julkista issuea.

@@ -72,7 +72,7 @@
 <p>Jos avaat vanhan holvin alpha.18:lla silti, saat yhden selkeän viestin virheen sijaan jokaisesta tietueesta. Se ei tarvitse salasanalausetta eikä muuta mitään. Komentorivi, <code>varsto join</code>, taustapalvelu, käyttöliittymä, ilmaisinalueen kuvake ja macOS:n valikkorivi kertovat kaikki saman asian, ja käyttöliittymä tarjoaa painikkeen, jolla aloitat alusta. Palvelu jää käyntiin lukittuna ja jättää vanhan holvin kansiokopiot rauhaan.</p>
 <h2 id="formaatti-4">Formaatti 4</h2>
 <p>Allekirjoitetuissa tietueissa on kaksi allekirjoitusta, Ed25519 ja ML-DSA-87, ja molemmat on todennettava. Avaimet sinetöidään laitteille X25519:llä ja ML-KEM-1024:llä. Aiemmat alphat käyttivät pienempiä joukkoja, ML-DSA-65:tä ja ML-KEM-768:aa. Formaatti 4 siirtyy suurimpiin, mitä hilapaperien jälkeinen neuvo suositteli. Jokainen allekirjoitus ja sinetöity avain nimeää algoritminsa, ja allekirjoitus kattaa nimen. Lukija hyväksyy täsmälleen yhden joukon. Pelkästään klassinen allekirjoitus, formaatin 3 tietue sekä kaikki vanhan kokoiset avaimet, allekirjoitukset ja salatekstit hylätään.</p>
-<p>Tallennusrakenteen numero pysyy 3:na. Tietueformaatti on 4. <code>varsto status</code> kertoo nyt molemmat: <code>storage layout 3 records format 4</code>. Uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla tietokoneilla ja palvelimilla. Puhelimet ja olemassa olevat tiedostot pitävät 64 MiB:n alarajan. <a href="../docs/alpha-0-format.html">Formaattimuistiinpanoissa</a> on yksityiskohdat.</p>
+<p>Tallennusrakenteen numero pysyy 3:na. Tietueformaatti on 4. <code>varsto status</code> kertoo nyt molemmat: <code>storage layout 3 records format 4</code>. Uudet avaintiedostot käyttävät Argon2id:tä 256 MiB:n muistilla tietokoneilla ja palvelimilla. Puhelimet ja olemassa olevat tiedostot pitävät 64 MiB:n alarajan. <a href="../../docs/alpha-0-format.html">Formaattimuistiinpanoissa</a> on yksityiskohdat.</p>
 <h2 id="päivitykset-jotka-vaativat-kaksi-allekirjoitusta">Päivitykset, jotka vaativat kaksi allekirjoitusta</h2>
 <p>Jokainen julkaisun ja päivittäisen tarkistussummaluettelon allekirjoitetaan kahdesti: Ed25519:llä (minisign) ja SLH-DSA-SHAKE-256s:llä, tiivistepohjaisella menetelmällä, joka ei nojaa elliptisiin käyriin eikä hiloihin. <code>varsto update</code> ei asenna mitään, ellei molempia voida todentaa ohjelmaan sisäänrakennetuilla avaimilla, ja Android-sovelluksen päivittäjä tekee saman. Julkaisu- ja päivittäisavaimet ovat erilliset. Alpha.18:aa vanhempi versio tarkistaa vain Ed25519-allekirjoituksen, joten siirtymää sellaisesta versiosta tähän suojaa yksi allekirjoitus.</p>
 <h2 id="laitteesta-laitteeseen">Laitteesta laitteeseen</h2>
@@ -113,7 +113,7 @@
 <li>Päätä, kytketäänkö automaattiset päivitykset pois Windows-tietokoneilta, joilla on yhä alpha.17:n holvi, kuten yllä kuvattiin.</li>
 <li>Asenna alpha.18 <a href="https://varsto.net/fi/downloads/">lataussivulta</a> ja luo uusi holvi.</li>
 <li>Muodosta laiteparit uudelleen ja päivitä oma kohtaamispaikkapalvelimesi, jos sellaista ylläpidät.</li>
-<li>Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat <a href="https://github.com/janttsu/varsto/issues">issues-sivulle</a>. Tietoturvaongelmissa noudata <a href="../docs/security-policy.html">tietoturvakäytäntöä</a> äläkä avaa julkista issuea.</li>
+<li>Kerro meille, jos löydät ongelman. Tavalliset viat kuuluvat <a href="https://github.com/janttsu/varsto/issues">issues-sivulle</a>. Tietoturvaongelmissa noudata <a href="../../docs/security-policy.html">tietoturvakäytäntöä</a> äläkä avaa julkista issuea.</li>
 </ol>
 
 </article>
