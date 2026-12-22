@@ -107,12 +107,14 @@ impl Engine {
         rec: &FolderRecord,
         state: &FolderState,
         utc: i64,
+        withheld: &BTreeSet<String>,
     ) -> Result<()> {
         let mut hist = self.open_history(&rec.folder_id);
         let me = self.vault.device_id.clone();
         let cands: Vec<Candidate> = state
             .files
             .values()
+            .filter(|f| !withheld.contains(&f.path))
             .map(|f| Candidate {
                 state: f,
                 source: &me,

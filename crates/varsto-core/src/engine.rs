@@ -96,6 +96,7 @@ mod pack_upkeep;
 mod peer_records;
 mod placement;
 mod protection;
+mod publish_hold;
 mod quotas;
 mod read_watch;
 mod records3_io;
@@ -902,6 +903,8 @@ pub struct Engine {
     /// How often a long push with peers publishes what it stored so far
     /// (`EarlyPublish`).
     early_publish: EarlyPublish,
+    /// Objects the running push saw a storage take (`publish_hold`).
+    stored_now: HashSet<ObjectName>,
     /// How long that may go on before this device uploads them itself.
     left_to_peers_limit: std::time::Duration,
     /// A round's first pass (`announce_first`): pushes publish their
@@ -1288,6 +1291,7 @@ fn apply_upload(
     }
     match d.outcome {
         Ok(written) => {
+            me.stored_now.insert(d.object.clone());
             if written {
                 report.chunks_uploaded += 1;
                 report.bytes_uploaded += d.size;
@@ -2262,6 +2266,7 @@ impl Engine {
             snapshot_sink: None,
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
+            stored_now: HashSet::new(),
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             announce_only: false,
             pack_target_for_tests: None,
@@ -2385,6 +2390,7 @@ impl Engine {
             snapshot_sink: None,
             fresh: Default::default(),
             early_publish: EarlyPublish::default(),
+            stored_now: HashSet::new(),
             left_to_peers_limit: LEFT_TO_PEERS_LIMIT,
             announce_only: false,
             pack_target_for_tests: None,
@@ -4670,6 +4676,18 @@ impl Engine {
             return Ok(report);
         }
         let epoch = self.folder_keys(&rec)?.epoch;
+        // A published version must have its data (`publish_hold`): what
+        // goes out before the upload is first sealed into a copy that
+        // edits of the file do not touch, and the upload reads that copy.
+        self.stored_now.clear();
+        if self.has_peers() && !rec.is_backup() && !self.mount_is_encrypted(&rec.folder_id) {
+            if let Err(e) = self.stage_for_publish(&rec, &root, &state) {
+                log::warn!(
+                    "push {}: not every change sealed for peers: {e:#}",
+                    rec.name
+                );
+            }
+        }
         // Unpublished changes, with peers: the file list goes out before
         // the upload (spec section 77.23). The other devices fetch the new
         // files from this device peer to peer (it holds them: `held`) while
@@ -4677,13 +4695,17 @@ impl Engine {
         // reach them only once its whole upload is done. A device that
         // cannot reach this one finds the blocks on the storages later.
         // Without peers nobody could fetch from here before the upload, and
-        // the push keeps to one map record and one batch.
+        // the push keeps to one map record and one batch. A new version
+        // that is neither sealed nor stored waits for the upload.
         if self.has_peers() && Manifest::files_hash(&state.files) != state.published_hash {
-            if let Some(seq) = self.publish_manifest(&folder, epoch, &state)? {
+            let withheld = self.withheld_versions(&rec, &root, &state, true)?;
+            if let Some(seq) = self.publish_manifest(&folder, epoch, &state, &withheld)? {
                 report.manifest_seq = Some(seq);
                 state.published_seq = seq;
-                state.published_hash = Manifest::files_hash(&state.files);
-                let _ = self.history_from_own(&rec, &state, util::now_utc());
+                if withheld.is_empty() {
+                    state.published_hash = Manifest::files_hash(&state.files);
+                }
+                let _ = self.history_from_own(&rec, &state, util::now_utc(), &withheld);
                 // Now, not at the end of the push: the other devices learn
                 // of the new record from this batch.
                 self.flush_pending()?;
@@ -4743,12 +4765,21 @@ impl Engine {
                     });
             }
         }
-        if let Some(seq) = self.publish_manifest(&folder, epoch, &state)? {
+        // A file that changed while it was uploaded is not named: its
+        // announced content is nowhere. After an upload that did not run to
+        // its end (another request waits, or this is the round's first
+        // pass) only sealed and stored versions are named; otherwise a file
+        // still unchanged here counts as held by this device.
+        let strict = self.announce_only || report.yielded;
+        let withheld = self.withheld_versions(&rec, &root, &state, strict)?;
+        if let Some(seq) = self.publish_manifest(&folder, epoch, &state, &withheld)? {
             report.manifest_seq = Some(seq);
             state.published_seq = seq;
-            state.published_hash = Manifest::files_hash(&state.files);
+            if withheld.is_empty() {
+                state.published_hash = Manifest::files_hash(&state.files);
+            }
             // This device's own versions enter its change history as published.
-            let _ = self.history_from_own(&rec, &state, util::now_utc());
+            let _ = self.history_from_own(&rec, &state, util::now_utc(), &withheld);
         }
         // Deletions found by this scan, restores and purges reach the
         // other devices' trash.
@@ -5121,7 +5152,15 @@ impl Engine {
                     break 'files;
                 }
                 files_left = files_left.saturating_sub(1);
-                if encrypted_here {
+                // Sealed before the file list went out (`publish_hold`):
+                // the announced content is uploaded even if the file has
+                // changed since.
+                let staged = !encrypted_here
+                    && file
+                        .chunks
+                        .iter()
+                        .all(|c| self.staged_object(&c.object).is_some());
+                if encrypted_here || staged {
                     // Kept encrypted here: the objects come from the block cache.
                     let progress =
                         crate::progress::Transfer::upload(&rec.name, &file.path, file.size);
@@ -5142,7 +5181,12 @@ impl Engine {
                         if targets.is_empty() {
                             continue;
                         }
-                        let Some(ct) = self.cached_object(&expected.object) else {
+                        let ct = if staged {
+                            self.staged_object(&expected.object)
+                        } else {
+                            self.cached_object(&expected.object)
+                        };
+                        let Some(ct) = ct else {
                             continue;
                         };
                         let targets: Vec<String> = targets
@@ -5182,6 +5226,7 @@ impl Engine {
                 }
                 let disk = self.disk_of(root, state, &file.path);
                 let Ok(handle) = fs::File::open(&disk) else {
+                    log::warn!("push {}: {} cannot be read for upload", rec.name, file.path);
                     continue;
                 };
                 let progress = crate::progress::Transfer::upload(&rec.name, &file.path, file.size);
@@ -5203,7 +5248,13 @@ impl Engine {
                         break;
                     };
                     if expected.chunk != chunk_id {
-                        // The file changed under us; the next scan will pick it up.
+                        // The file changed under us; the next scan will pick
+                        // it up, and this version is not named (`publish_hold`).
+                        log::warn!(
+                            "push {}: {} changed before it was uploaded",
+                            rec.name,
+                            file.path
+                        );
                         break;
                     }
                     let targets: Vec<String> = missing_on(expected)
@@ -8217,6 +8268,8 @@ impl Engine {
         if self.block_cache_root().is_dir() {
             local_roots.push(self.block_cache_root());
         }
+        // Versions sealed before their file list went out (`publish_hold`).
+        local_roots.push(self.staging_root());
         // Blocks the mailbox staged (section 78): the device where their
         // target is docked takes them from here.
         let outbox = crate::mailbox::Outbox::new(&self.home);
@@ -8882,7 +8935,7 @@ impl Engine {
                 return Err(e);
             }
         }
-        if !more && self.block_cache_root().is_dir() {
+        if !more && (self.block_cache_root().is_dir() || self.staging_root().is_dir()) {
             // Blocks no cached file needs any more (a newer version arrived,
             // a file was deleted) leave the block cache once stored elsewhere.
             self.gc_block_cache()?;
@@ -9686,6 +9739,7 @@ pub fn reset_device(home: &Path) -> Result<Vec<String>> {
         "ledger",
         "trash",
         BLOCK_CACHE_DIR,
+        publish_hold::STAGING_DIR,
         EXPORT_DIR,
         crate::replica::REPLICA_DIR,
     ] {

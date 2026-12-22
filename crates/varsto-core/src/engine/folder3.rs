@@ -401,6 +401,7 @@ impl Engine {
         folder: &Id16,
         epoch: u32,
         state: &FolderState,
+        withheld: &BTreeSet<String>,
     ) -> Result<Option<u64>> {
         let storages = self.record_storages()?;
         // With every storage down the record waits on this device and goes
@@ -427,6 +428,18 @@ impl Engine {
                     current.entry(p.clone()).or_insert_with(|| e.clone());
                 }
             }
+        }
+        // Versions whose data is nowhere yet (`publish_hold`): the list
+        // keeps what it named for the path before, or leaves the path out.
+        for path in withheld {
+            match manifests
+                .views
+                .get(&self.me3())
+                .and_then(|own| own.files.get(path))
+            {
+                Some(e) => current.insert(path.clone(), e.clone()),
+                None => current.remove(path),
+            };
         }
         let (vault, me, vault_keys) = self.record_writer_parts();
         let view = self.view3()?;

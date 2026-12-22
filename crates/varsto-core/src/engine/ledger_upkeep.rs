@@ -1194,7 +1194,9 @@ pub(super) mod tests {
             let written = a.upload_missing(&rec, &root, &state, &mut report).unwrap();
             let view = a.view3().unwrap();
             a.publish_map3(&folder, epoch, &written, &view).unwrap();
-            let seq = a.publish_manifest(&folder, epoch, &state).unwrap();
+            let seq = a
+                .publish_manifest(&folder, epoch, &state, &Default::default())
+                .unwrap();
             assert!(seq.is_some(), "the new manifest was written");
             assert!(
                 a.home.join("ledger/pending3.json").is_file(),
