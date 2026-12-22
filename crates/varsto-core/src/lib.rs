@@ -85,6 +85,7 @@ pub mod s3;
 pub mod sanitize;
 pub mod scrub;
 pub mod scrub3;
+pub mod service_lock;
 pub mod share;
 pub mod snapshot3;
 pub mod staged_move;
