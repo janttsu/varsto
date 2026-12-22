@@ -1525,7 +1525,7 @@ struct HeadsSetup {
     ledger: Arc<Ledger>,
     ra: Arc<Responder>,
     _srv: TcpServer,
-    peers_b: Peers,
+    peers_b: Arc<Peers>,
     trust: Trust,
 }
 
@@ -1542,7 +1542,7 @@ fn heads_setup() -> HeadsSetup {
     let mut body_a = a.body(srv.addr.port());
     body_a.seq = 1;
     let dir_b = dir_with(&b, vec![body_a]);
-    let peers_b = Peers::build_v3(b.client(), &dir_b, &[], None);
+    let peers_b = Arc::new(Peers::build_v3(b.client(), &dir_b, &[], None));
     let trust = trust_of(&[&a, &b]);
     HeadsSetup {
         a,
@@ -1979,7 +1979,12 @@ fn peers_that_are_gone_cost_one_timeout_together_and_rest_longer_each_time() {
         .map(|(d, h)| record_at(d, h.addr.port(), 1))
         .collect();
     bodies.push(record_at(&a, srv.addr.port(), 1));
-    let peers = Peers::build_v3(b.client(), &dir_with(&b, bodies), &[], None);
+    let peers = Arc::new(Peers::build_v3(
+        b.client(),
+        &dir_with(&b, bodies),
+        &[],
+        None,
+    ));
     // Each of the six costs a handshake timeout (3 s); in turn that was
     // 18 s before the live one was even asked.
     let t = std::time::Instant::now();
@@ -2440,4 +2445,81 @@ fn quic_serves_nothing_before_the_binding_and_refuses_a_replayed_one() {
         })
         .unwrap();
     assert_eq!(status, 200);
+}
+
+/// A TCP forwarder to `to` that stops passing bytes on once `frozen`, with
+/// every connection left open: a peer process that hangs.
+fn freezer(to: SocketAddr, frozen: Arc<AtomicBool>) -> SocketAddr {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for client in l.incoming().flatten() {
+            let Ok(server) = std::net::TcpStream::connect(to) else {
+                continue;
+            };
+            let ways = [
+                (client.try_clone().unwrap(), server.try_clone().unwrap()),
+                (server, client),
+            ];
+            for (mut from, mut into) in ways {
+                let frozen = frozen.clone();
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 4096];
+                    while let Ok(n @ 1..) = from.read(&mut buf) {
+                        while frozen.load(std::sync::atomic::Ordering::SeqCst) {
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                        if into.write_all(&buf[..n]).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        }
+    });
+    addr
+}
+
+#[test]
+fn a_peer_that_hangs_costs_the_control_deadline_once_and_then_rests() {
+    // Device numbers no other test makes requests with: received requests
+    // are noted process-wide.
+    let (a, b) = (Dev::new(7), Dev::new(8));
+    let tmp = tempfile::tempdir().unwrap();
+    let srv = object_server(
+        &a,
+        responder_for(&a, &[&b]),
+        "127.0.0.1:0".parse().unwrap(),
+        tmp.path(),
+    );
+    let frozen = Arc::new(AtomicBool::new(false));
+    let front = freezer(srv.addr, frozen.clone());
+    let peers = Arc::new(Peers::build_v3(
+        b.client(),
+        &dir_with(&b, vec![record_at(&a, front.port(), 1)]),
+        &[],
+        None,
+    ));
+    assert_eq!(peers.ask_each("/p2p/info").len(), 1);
+
+    frozen.store(true, std::sync::atomic::Ordering::SeqCst);
+    let t = std::time::Instant::now();
+    assert!(peers.ask_each("/p2p/info").is_empty());
+    assert!(t.elapsed() < Duration::from_secs(8), "{:?}", t.elapsed());
+    assert!(peers.is_resting(&a.device()));
+    // Resting: not asked, and an explicit sync does not add a request
+    // beside the one still running.
+    let t = std::time::Instant::now();
+    assert!(peers.ask_each("/p2p/info").is_empty());
+    peers.wake();
+    assert!(peers.ask_each("/p2p/info").is_empty());
+    assert!(t.elapsed() < Duration::from_secs(1), "{:?}", t.elapsed());
+
+    // A request from it ends the rest.
+    peers.stall(&a.device());
+    assert!(peers.is_resting(&a.device()));
+    crate::p2p::note_inbound(&a.device());
+    assert!(peers.ordered_devices().contains(&a.device()));
+    frozen.store(false, std::sync::atomic::Ordering::SeqCst);
 }

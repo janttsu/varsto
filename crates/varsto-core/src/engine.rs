@@ -358,6 +358,8 @@ struct DeviceCache {
 /// caller from one part to the next.
 #[derive(Debug, Default)]
 pub struct SyncCursor {
+    /// Folder ids synced before the others (they changed on this device).
+    pub first: BTreeSet<String>,
     /// Folders synced to their end (by id or the name asked for).
     pub done: BTreeSet<String>,
     /// Folders synced, also when paused or converted, over every part.
@@ -753,6 +755,21 @@ pub struct FsckReport {
     /// The format-3 report the counters above are taken from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format3: Option<crate::fsck3::Fsck3Report>,
+    /// The exit code of `varsto fsck` (`engine::fsck3_ops::fsck_exit`): 0
+    /// clean, 1 data at risk or wrong, 2 clean as far as checked but a
+    /// storage of this device was not reached.
+    #[serde(default)]
+    pub exit_code: u8,
+    /// Storages of this device that could not be checked, wholly or partly.
+    #[serde(default)]
+    pub unreached_storages: Vec<String>,
+    /// Storages the ledger places packs on that this device was never given:
+    /// not checked, and no reason for a non-zero exit code.
+    #[serde(default)]
+    pub storages_not_given: Vec<String>,
+    /// `exit_code` once every damaged pack copy has been repaired.
+    #[serde(skip)]
+    pub exit_code_repaired: u8,
 }
 
 /// What `disk add` did.
@@ -8852,7 +8869,7 @@ impl Engine {
         // The restic device keeps every folder: new ones are attached in
         // its mirror as soon as their record is here.
         self.restic_auto_attach();
-        let names: Vec<String> = match folder {
+        let mut names: Vec<String> = match folder {
             Some(f) => vec![f.to_string()],
             None => self
                 .folders()
@@ -8865,6 +8882,8 @@ impl Engine {
                 .map(|(r, _)| r.folder_id.to_string())
                 .collect(),
         };
+        // Stable: the others keep their order.
+        names.sort_by_key(|n| !cursor.first.contains(n));
         let mut out = Vec::new();
         if names.is_empty() {
             // Nothing attached yet (a device that just joined): still learn the
@@ -8887,6 +8906,7 @@ impl Engine {
             done,
             synced,
             first_failure,
+            ..
         } = cursor;
         for name in left {
             // Between folders: another request waits for the engine.
@@ -9441,7 +9461,6 @@ impl Engine {
             forked_devices: f.forked_devices.clone(),
             storages_skipped_cold: cold,
             repairs_queued: damage.len() as u64,
-            format3: Some(f),
             ..Default::default()
         };
         // Pools: packs whose disks are all away are counted, not failed.
@@ -9450,6 +9469,8 @@ impl Engine {
         self.queue_damage(damage)?;
         let _ = self.ledger_lost_everywhere(false);
         report.ledger_health = self.ledger_health();
+        self.fsck_verdict(&f, &mut report);
+        report.format3 = Some(f);
         Ok(report)
     }
 
