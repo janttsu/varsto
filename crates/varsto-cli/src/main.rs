@@ -2108,11 +2108,7 @@ fn grant_when_joined(
     folders: &[String],
     role: &str,
 ) -> Result<()> {
-    let wait = std::env::var("VARSTO_TEST_PAIR_JOIN_WAIT_MS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .map(std::time::Duration::from_millis)
-        .unwrap_or(std::time::Duration::from_secs(300));
+    let wait = std::time::Duration::from_secs(300);
     eprintln!(
         "waiting for {} to finish joining before granting {}",
         j.name,
@@ -2135,7 +2131,7 @@ fn grant_when_joined(
                 j.name
             );
         }
-        std::thread::sleep(std::time::Duration::from_secs(2).min(wait));
+        std::thread::sleep(std::time::Duration::from_secs(2));
     }
 }
 

@@ -695,6 +695,9 @@ impl Engine {
                 let dev = DeviceId::from_bytes(&p.device);
                 if m.devices.get(&p.device).is_none()
                     && !m.revoked.contains(&p.device)
+                    // Another person's device in a shared folder has a
+                    // member entry instead of a device record.
+                    && !m.members.members.keys().any(|(_, d)| *d == p.device)
                     && !named.contains(&dev)
                     && m.registry.role(&p.device, id, epoch).is_some()
                 {
