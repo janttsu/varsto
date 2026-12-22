@@ -20,8 +20,44 @@
 //! again from disk before going on.
 
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const LOCK_FILE: &str = "home.lock";
+/// The process that took `home.lock` last, so that a waiting one can name it.
+const PID_FILE: &str = "home.pid";
+/// How long the background service waits for `home.lock` before it gives the
+/// operation up, to try again in a later round. Commands wait without limit.
+const SERVICE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+static BOUNDED: AtomicBool = AtomicBool::new(false);
+
+/// From now on this process waits for `home.lock` at most [`SERVICE_WAIT`].
+pub(crate) fn bound_waits() {
+    BOUNDED.store(true, Ordering::Relaxed);
+}
+
+/// Note this process in `path`, replacing the file in one step so that a
+/// reader never sees half a number. Only for messages: a failure is ignored.
+pub(crate) fn write_pid(path: &Path) {
+    let pid = std::process::id();
+    let tmp = path.with_extension(format!("pid.tmp-{pid}"));
+    if std::fs::write(&tmp, pid.to_string()).is_err() || std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// Try for the lock on `file` until `limit` has passed; false when it has.
+fn lock_within(file: &std::fs::File, limit: std::time::Duration) -> Result<bool> {
+    let started = std::time::Instant::now();
+    loop {
+        if try_lock(file)? {
+            return Ok(true);
+        }
+        if started.elapsed() >= limit {
+            return Ok(false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
 const GEN_FILE: &str = "home.gen";
 /// Serialises `clock.json` reservations. Separate from `home.lock`: a
 /// reservation must not bump `home.gen` or reload the whole device
@@ -58,16 +94,38 @@ impl HomeLock {
     fn take(home: &Path) -> Result<HomeLock> {
         let (file, path) = Self::open(home)?;
         if !try_lock(&file)? {
-            log::info!("another process is using this device directory; waiting for it");
-            lock(&file).with_context(|| format!("lock {}", path.display()))?;
+            let holder = std::fs::read_to_string(path.with_file_name(PID_FILE)).unwrap_or_default();
+            log::info!(
+                holder = holder.trim();
+                "another process is using this device directory; waiting for it"
+            );
+            if !BOUNDED.load(Ordering::Relaxed) {
+                lock(&file).with_context(|| format!("lock {}", path.display()))?;
+            } else if !lock_within(&file, SERVICE_WAIT)? {
+                bail!(
+                    "another process (process {}) has been using this device directory for over {} s; trying again later",
+                    holder.trim(),
+                    SERVICE_WAIT.as_secs()
+                );
+            }
         }
+        Self::record_holder(&path);
         Ok(HomeLock { _file: file })
+    }
+
+    /// Note who has the lock.
+    fn record_holder(lock_path: &Path) {
+        write_pid(&lock_path.with_file_name(PID_FILE));
     }
 
     /// The lock when nobody holds it, without waiting.
     fn take_if_free(home: &Path) -> Result<Option<HomeLock>> {
-        let (file, _) = Self::open(home)?;
-        Ok(try_lock(&file)?.then_some(HomeLock { _file: file }))
+        let (file, path) = Self::open(home)?;
+        if !try_lock(&file)? {
+            return Ok(None);
+        }
+        Self::record_holder(&path);
+        Ok(Some(HomeLock { _file: file }))
     }
 }
 
@@ -105,7 +163,7 @@ pub(crate) fn lock_file(file: &std::fs::File) -> Result<()> {
 }
 
 #[cfg(unix)]
-fn try_lock(file: &std::fs::File) -> Result<bool> {
+pub(crate) fn try_lock(file: &std::fs::File) -> Result<bool> {
     use std::os::unix::io::AsRawFd;
     let r = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     if r == 0 {
@@ -136,7 +194,7 @@ fn lock(file: &std::fs::File) -> Result<()> {
 
 #[cfg(not(unix))]
 #[allow(clippy::incompatible_msrv)]
-fn try_lock(file: &std::fs::File) -> Result<bool> {
+pub(crate) fn try_lock(file: &std::fs::File) -> Result<bool> {
     match file.try_lock() {
         Ok(()) => Ok(true),
         Err(std::fs::TryLockError::WouldBlock) => Ok(false),
@@ -272,5 +330,27 @@ impl Engine {
             log::warn!("membership records kept here could not be read: {e:#}");
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bounded_wait_gives_up_and_the_holder_is_recorded_whole() {
+        let tmp = tempfile::tempdir().unwrap();
+        let held = HomeLock::take(tmp.path()).unwrap();
+        let state = tmp.path().join("state");
+        assert_eq!(
+            std::fs::read_to_string(state.join(PID_FILE)).unwrap(),
+            std::process::id().to_string()
+        );
+        let (file, _) = HomeLock::open(tmp.path()).unwrap();
+        let limit = std::time::Duration::from_millis(200);
+        assert!(!lock_within(&file, limit).unwrap());
+        drop(held);
+        assert!(lock_within(&file, limit).unwrap());
+        assert_eq!(std::fs::read_dir(&state).unwrap().count(), 2);
     }
 }
