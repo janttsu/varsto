@@ -503,13 +503,23 @@ fn check_records(input: &Fsck3Input, probe: &dyn super::RecordProbe, rep: &mut F
                 storage: storage.to_string(),
                 detail,
             };
-            let good = states
-                .iter()
-                .any(|(_, s)| matches!(s, RecordState::Accepted | RecordState::Present));
+            // A record of a folder whose key this device does not hold cannot
+            // be opened here, which is nothing wrong.
+            let held = input.folders.iter().any(|f| f.id == *scope);
+            let good = states.iter().any(|(_, s)| match s {
+                RecordState::Accepted | RecordState::Present => true,
+                RecordState::Sealed => !held,
+                _ => false,
+            });
             let mut absent: Vec<&str> = Vec::new();
             for (name, st) in &states {
                 match st {
                     RecordState::Accepted | RecordState::Present => {}
+                    RecordState::Sealed if !held => {}
+                    RecordState::Sealed => rep
+                        .records
+                        .refused
+                        .push(issue(name, "the key it names is not held here".into())),
                     RecordState::Waiting => rep.records.waiting.push(issue(
                         name,
                         "waits for an announcement that is not accepted".into(),
