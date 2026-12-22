@@ -20,6 +20,8 @@ import java.util.Locale
 /** Foreground service that runs the Rust `varsto service` binary shipped as a native library. */
 class VarstoService : Service() {
     private var process: Process? = null
+    /** Another service holds the device directory (exit 73): no new try before this. */
+    @Volatile private var heldUntil = 0L
     private var camera: CameraUpload? = null
     private var conditions: Conditions? = null
     private val videoThumbs by lazy { VideoThumbs(this) }
@@ -107,11 +109,13 @@ class VarstoService : Service() {
 
     private fun ensureRunning() {
         process?.let { if (it.isAlive) return }
+        if (System.currentTimeMillis() < heldUntil) return
         val bin = File(applicationInfo.nativeLibraryDir, "libvarsto.so")
         val home = File(filesDir, "vault")
         home.mkdirs()
-        // A state file from a previous run would carry a stale token.
-        File(home, "service.json").delete()
+        // A state file from a previous run would carry a stale token. Not while another
+        // service holds the directory (heldUntil set): the file is then its own.
+        if (heldUntil == 0L) File(home, "service.json").delete()
         val pb = ProcessBuilder(bin.absolutePath, "--home", home.absolutePath, "service", "run", "--port", "17891", "--interval", "300")
         // Tell the interface it runs on a phone: folders get their place without
         // asking the user for a path. "Encrypted on this phone" folders keep only
@@ -144,8 +148,10 @@ class VarstoService : Service() {
         Thread {
             val rc = process?.waitFor() ?: -1
             val secs = (System.currentTimeMillis() - started) / 1000
-            // 75 = restart after a self-update; otherwise wait a little before restarting.
-            val delay = if (rc == 75) 500L else 3000L
+            // 75 = restart after a self-update; 73 = another service holds the directory, so
+            // ask again slowly; otherwise wait a little before restarting.
+            val delay = when (rc) { 75 -> 500L; 73 -> 60_000L; else -> 3000L }
+            heldUntil = if (rc == 73) System.currentTimeMillis() + delay - 1000 else 0L
             AppLog.log(if (rc == 0 || rc == 75) AppLog.INFO else AppLog.WARN, "service",
                 "service process exited with code $rc after $secs s; restarting in $delay ms", null)
             Thread.sleep(delay)
