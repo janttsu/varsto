@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use varsto_core::engine::{PullReport, PushReport};
 use varsto_core::notify::Category;
+use varsto_core::service_lock::{AlreadyRunning, ServiceLock};
 use varsto_core::wakeups;
 use varsto_core::Engine;
 
@@ -2678,10 +2679,60 @@ pub struct Options {
     pub open_browser: bool,
 }
 
+/// How long a starting service waits for the lock: one that was just asked
+/// to quit may still be on its way out.
+const LOCK_WAIT: Duration = Duration::from_secs(3);
+
+/// The service lock of `home`. launchd relaunches a job that fails for ever
+/// and cannot be told to leave one exit code alone, so under it a held lock
+/// is waited for, slowly; `None` when asked to quit meanwhile.
+fn take_service_lock(home: &Path) -> Result<Option<ServiceLock>> {
+    let mut told = false;
+    loop {
+        match ServiceLock::acquire(home, LOCK_WAIT) {
+            Ok(lock) => return Ok(Some(lock)),
+            Err(e) if e.is::<AlreadyRunning>() && under_launchd() => {
+                if !told {
+                    log::warn!("{e:#}; waiting for it");
+                    told = true;
+                }
+                for _ in 0..60 {
+                    if QUIT.load(Ordering::SeqCst) {
+                        return Ok(None);
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Whether launchd runs this as the agent `service install` writes.
+fn under_launchd() -> bool {
+    cfg!(target_os = "macos")
+        && std::env::var_os("XPC_SERVICE_NAME").is_some_and(|n| n == "net.varsto.app")
+}
+
+/// Remove `service.json` only when it names `pid`: another service (of an
+/// older version) may have written its own since.
+fn remove_own_service_file(home: &Path, pid: u32) {
+    if read_service_file(home).is_some_and(|f| f.pid == pid) {
+        let _ = fs::remove_file(service_file(home));
+    }
+}
+
 /// Run the service until quit. Blocks the calling thread.
 pub fn run(opts: Options) -> Result<()> {
     // One service per home: a second one (the app and the launch agent both
-    // starting one) would fight over the service file and the folders.
+    // starting one) would fight over the service file and the folders. The
+    // lock comes before anything is bound or written and is held until this
+    // returns; a stopped or hung service keeps it.
+    let Some(_service_lock) = take_service_lock(&opts.home)? else {
+        return Ok(()); // asked to quit while waiting
+    };
+    varsto_core::service_lock::bound_home_lock_waits();
+    // A service of an older version takes no lock: ask for it as well.
     if let Some((f, _)) = status(&opts.home) {
         if f.pid != std::process::id() {
             println!(
@@ -3431,7 +3482,7 @@ pub fn run(opts: Options) -> Result<()> {
     // Stop peer-to-peer first: the router mappings are removed on the way.
     drop(p2p);
     let restart = state.lock().unwrap().service.restart_requested;
-    let _ = fs::remove_file(service_file(&opts.home));
+    remove_own_service_file(&opts.home, std::process::id());
     server.unblock();
     if restart {
         // Exit code 75 tells a supervisor (launchd, systemd, the tray app) to start us again.
@@ -4402,11 +4453,30 @@ StartLimitBurst={START_LIMIT_BURST}
 ExecStart={exec} service run --port 0 --interval {interval_secs}
 Restart=on-failure
 RestartSec={RESTART_SEC}
+RestartPreventExitStatus=73
 
 [Install]
 WantedBy=default.target
 "
         )
+    }
+
+    /// Whether `unit` (the text of the user unit) runs the service of `home`.
+    pub(super) fn unit_serves(unit: &str, home: &Path) -> bool {
+        let wanted = format!(" --home {} service run ", quote(home));
+        unit.lines()
+            .any(|l| l.starts_with("ExecStart=") && l.contains(&wanted))
+    }
+
+    /// Start the installed user unit when it serves `home`. False when there
+    /// is none or systemd refused (no user manager, start limit reached).
+    pub fn start_unit_for(home: &Path) -> bool {
+        unit_path()
+            .ok()
+            .and_then(|p| fs::read_to_string(p).ok())
+            .is_some_and(|text| unit_serves(&text, home))
+            && systemd_user()
+            && systemctl(&["start", UNIT]).is_ok()
     }
 
     fn active_state() -> Result<String> {
@@ -5021,6 +5091,9 @@ mod tests {
             "ExecStart=/home/me/.local/bin/varsto --home /h service run --port 0 --interval 300\n"
         ));
         assert!(text.contains("WantedBy=default.target\n"));
+        // Another service holds the device directory: no retries into the
+        // start limit.
+        assert!(text.contains("RestartPreventExitStatus=73\n"), "{text}");
         let field = |key: &str| -> u64 {
             text.lines()
                 .find_map(|line| line.strip_prefix(key)?.parse().ok())
@@ -5090,5 +5163,36 @@ mod tests {
         // Any other answer is final.
         let e = ask(&scripted(&[400, 200]), 5000).unwrap_err().to_string();
         assert!(e.starts_with("service answered 400: "), "{e}");
+    }
+}
+
+#[cfg(test)]
+mod own_service_file_tests {
+    use super::*;
+
+    #[test]
+    fn service_file_is_removed_only_by_the_process_it_names() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = ServiceFile {
+            pid: 41,
+            port: 1,
+            token: "t".into(),
+            started_utc: 0,
+            version: "0".into(),
+        };
+        write_service_file(tmp.path(), &file).unwrap();
+        remove_own_service_file(tmp.path(), 42);
+        assert!(service_file(tmp.path()).exists());
+        remove_own_service_file(tmp.path(), 41);
+        assert!(!service_file(tmp.path()).exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_unit_is_started_only_for_the_home_it_serves() {
+        let unit = linux::unit_text("/opt/v/varsto --home /srv/a/.varsto", 300);
+        assert!(linux::unit_serves(&unit, Path::new("/srv/a/.varsto")));
+        assert!(!linux::unit_serves(&unit, Path::new("/srv/a")));
+        assert!(!linux::unit_serves(&unit, Path::new("/srv/b/.varsto")));
     }
 }
