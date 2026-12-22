@@ -389,7 +389,7 @@ impl RoundRecords {
     }
 
     /// The keys of `prefix` from this round's listing of `vault/`.
-    fn from_whole(&self, storage: &str, prefix: &str, start_after: &str) -> Option<Vec<String>> {
+    fn out_of_whole(&self, storage: &str, prefix: &str, start_after: &str) -> Option<Vec<String>> {
         let mut i = self.lock();
         if !i.active || i.suspended {
             return None;
@@ -569,7 +569,7 @@ impl CachedRecords {
             return Ok(None);
         }
         let name = self.inner.name();
-        if let Some(v) = self.round.from_whole(name, prefix, start_after) {
+        if let Some(v) = self.round.out_of_whole(name, prefix, start_after) {
             return Ok(Some(v));
         }
         if !self.round.wants_whole(name) {
