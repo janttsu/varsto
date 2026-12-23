@@ -1908,7 +1908,7 @@ impl Engine {
         if publish {
             let folder = members3::bin(&rec.folder_id)?;
             let epoch = self.folder_keys(rec)?.epoch;
-            if let Some(seq) = self.publish_manifest(&folder, epoch, state)? {
+            if let Some(seq) = self.publish_manifest(&folder, epoch, state, &BTreeSet::new())? {
                 state.published_seq = seq;
                 state.published_hash = Manifest::files_hash(&state.files);
             }
