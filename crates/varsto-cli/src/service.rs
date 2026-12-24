@@ -300,6 +300,7 @@ impl ServiceState {
         // Added apart: one more key in the literal passes the macro's
         // recursion limit.
         v["forward"] = json!(self.forward);
+        v["round_done"] = json!(self.last_round.as_ref().map_or(0, |r| r.round));
         v["p2p_rendezvous"] = json!(self.p2p_rendezvous);
         v["p2p_rendezvous_text"] = json!(self.p2p_rendezvous.describe());
         v["forward_text"] = json!(self.forward.as_ref().map(|f| f.describe()));
@@ -325,7 +326,6 @@ impl ServiceState {
             "last_error": self.last_error,
             "next_sync_utc": self.next_sync_utc,
             "syncs": self.syncs,
-            "round_done": self.last_round.as_ref().map_or(0, |r| r.round),
             "policy_worst": self.policy_worst,
             "policies": self.policies,
             "p2p_listen": self.p2p_listen,
