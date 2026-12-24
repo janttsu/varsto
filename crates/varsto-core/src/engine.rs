@@ -378,7 +378,7 @@ pub struct SyncPart {
     pub more: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Default)]
+#[derive(Clone, Debug, Serialize, serde::Deserialize, Default)]
 pub struct PushReport {
     pub folder: String,
     pub files_scanned: u64,
@@ -441,7 +441,7 @@ pub struct PushReport {
     pub yielded: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Default)]
+#[derive(Clone, Debug, Serialize, serde::Deserialize, Default)]
 pub struct PullReport {
     /// Chunks fetched from peers instead of storages.
     #[serde(default)]

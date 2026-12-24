@@ -202,8 +202,15 @@ enum Cmd {
     Push { folder: String },
     /// Fetch other devices' changes and apply them.
     Pull { folder: String },
-    /// Pull then push, for one folder or all attached folders.
-    Sync { folder: Option<String> },
+    /// Pull then push, for one folder or all attached folders. When the
+    /// background service runs, it does the sync (every folder, also when
+    /// one is named; the named one is reported) and this waits for it.
+    Sync {
+        folder: Option<String>,
+        /// Ask the background service and return without waiting.
+        #[arg(long)]
+        no_wait: bool,
+    },
     /// Move a folder's blocks (or those of its idle files) from one storage
     /// to another: copy, check, then remove from the old one. Never drops a
     /// copy the folder's policy needs, nor the last one; run it again to
@@ -4739,16 +4746,17 @@ fn run(cli: &Cli) -> Result<()> {
                 format!("{}: {} manifests, {} updated, {} deleted, {} conflicts, {} chunks downloaded; unavailable: {:?}; forked: {:?}{}{}{}", r.folder, r.manifests_applied, r.files_updated, r.files_deleted, r.conflicts, r.chunks_downloaded, r.files_unavailable, r.forked_devices, if r.disks_needed.is_empty() { String::new() } else { format!("; attach disk {}", r.disks_needed.join(", ")) }, renamed_note(&r.renamed_locally), role_notes(r, None))
             })?;
         }
-        Cmd::Sync { folder } => {
+        Cmd::Sync { folder, no_wait } => {
+            if sync_through_service(cli, &home, folder.as_deref(), *no_wait)? {
+                return Ok(());
+            }
             let mut engine = open_engine(&home)?;
             // Asked for by hand: a storage resting after failures is tried
             // again now (storage health layer, spec section 79).
             engine.retry_storages_now();
             let r = engine.sync(folder.as_deref())?;
             warn_ledger(&engine.ledger_health());
-            print(cli, &r, |r| {
-                r.iter().map(|(pl, ps)| if let Some(p) = &pl.paused { format!("{}: PAUSED: {}", pl.folder, p.message) } else { format!("{}: pulled {} updated/{} deleted/{} conflicts, pushed {} changed/{} chunks{}{}{}{}", pl.folder, pl.files_updated, pl.files_deleted, pl.conflicts, ps.files_changed, ps.chunks_uploaded, if pl.disks_needed.is_empty() { String::new() } else { format!("; attach disk {}", pl.disks_needed.join(", ")) }, if ps.storages_unavailable.is_empty() { String::new() } else { format!("; not written to {}", ps.storages_unavailable.join(", ")) }, renamed_note(&pl.renamed_locally), role_notes(pl, Some(ps))) }).collect::<Vec<_>>().join("\n")
-            })?;
+            print(cli, &r, sync_text)?;
         }
         Cmd::FetchPlan { folder, paths } => {
             let mut engine = Engine::open(&home, &passphrase()?)?;
@@ -7539,6 +7547,117 @@ fn strongroom_rekey(
         );
     }
     Ok(())
+}
+
+type SyncReports = Vec<(
+    varsto_core::engine::PullReport,
+    varsto_core::engine::PushReport,
+)>;
+
+/// One line per folder of a sync.
+fn sync_text(r: &SyncReports) -> String {
+    r.iter().map(|(pl, ps)| if let Some(p) = &pl.paused { format!("{}: PAUSED: {}", pl.folder, p.message) } else { format!("{}: pulled {} updated/{} deleted/{} conflicts, pushed {} changed/{} chunks{}{}{}{}", pl.folder, pl.files_updated, pl.files_deleted, pl.conflicts, ps.files_changed, ps.chunks_uploaded, if pl.disks_needed.is_empty() { String::new() } else { format!("; attach disk {}", pl.disks_needed.join(", ")) }, if ps.storages_unavailable.is_empty() { String::new() } else { format!("; not written to {}", ps.storages_unavailable.join(", ")) }, renamed_note(&pl.renamed_locally), role_notes(pl, Some(ps))) }).collect::<Vec<_>>().join("\n")
+}
+
+/// `call_service`, asking again for as long as the service says it is busy.
+fn call_service_patiently(
+    home: &std::path::Path,
+    path: &str,
+    body: serde_json::Value,
+) -> Result<Option<serde_json::Value>> {
+    loop {
+        match call_service(home, path, body.clone()) {
+            Err(e) if format!("{e:#}").contains("still busy") => {}
+            other => return other,
+        }
+    }
+}
+
+/// `sync` while the background service runs: opening the vault here would
+/// lock the service out for the whole upload, with no peers served and new
+/// devices not seen. The service is asked for a round instead, and unless
+/// `no_wait`, this waits for its end. False: no service runs.
+fn sync_through_service(
+    cli: &Cli,
+    home: &std::path::Path,
+    folder: Option<&str>,
+    no_wait: bool,
+) -> Result<bool> {
+    let body = serde_json::json!({"background": true, "folder": folder});
+    let Some(queued) = call_service_patiently(home, "/api/sync", body)? else {
+        return Ok(false);
+    };
+    if no_wait {
+        print(cli, &queued, |_| {
+            "sync asked from the background service".to_string()
+        })?;
+        return Ok(true);
+    }
+    let round = queued["round"].as_u64().ok_or_else(|| {
+        anyhow!("the background service is an older version and does not report when the sync ends; it was asked to sync (restart it to wait here)")
+    })?;
+    eprintln!("The background service is syncing; waiting for it to finish...");
+    let sf = service::read_service_file(home)
+        .ok_or_else(|| anyhow!("the background service stopped before the sync ended"))?;
+    let get = |path: &str| -> Result<serde_json::Value> {
+        let url = format!("http://127.0.0.1:{}{path}", sf.port);
+        Ok(serde_json::from_str(&service::http_get(&url, &sf.token)?)?)
+    };
+    let mut failures = 0;
+    loop {
+        match get("/api/service").and_then(|s| Ok((s, get("/api/state")?))) {
+            Ok((summary, state)) => {
+                failures = 0;
+                if summary["round_done"].as_u64().unwrap_or(0) >= round {
+                    break;
+                }
+                if state["unlocked"] == false {
+                    bail!("the vault was locked before the sync ended");
+                }
+                if summary["paused"] == true && summary["busy"].is_null() {
+                    bail!("the background service is paused, so nothing was synced; it syncs once resumed");
+                }
+            }
+            Err(e) => {
+                failures += 1;
+                if failures >= 5 {
+                    return Err(e.context("the background service stopped answering"));
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    let outcome = loop {
+        match get("/api/sync/result") {
+            Err(e) if format!("{e:#}").contains("still busy") => {}
+            other => break other?,
+        }
+    };
+    let mut reports: SyncReports = serde_json::from_value(outcome["reports"].clone())?;
+    let wanted = &queued["folder"];
+    if let Some(name) = wanted["name"].as_str() {
+        // A folder that failed is reported by its id.
+        reports.retain(|(pl, _)| pl.folder == name || wanted["id"] == pl.folder.as_str());
+    }
+    if !reports.is_empty() {
+        print(cli, &reports, sync_text)?;
+    }
+    if let Some(error) = outcome["error"].as_str() {
+        bail!("sync failed: {error}");
+    }
+    if reports.is_empty() {
+        if let Some(name) = folder {
+            bail!("{name} was not synced (a locked Strongroom or a held folder is left out)");
+        }
+    }
+    let failed: Vec<String> = reports
+        .iter()
+        .filter_map(|(pl, _)| pl.error.as_ref().map(|e| format!("{}: {e}", pl.folder)))
+        .collect();
+    if !failed.is_empty() {
+        bail!("not synced: {}", failed.join("; "));
+    }
+    Ok(true)
 }
 
 /// `p2p traffic`: the running service's counters as a table, once or every
