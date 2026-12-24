@@ -46,6 +46,14 @@ pub struct ServiceFile {
 
 varsto_core::redacted_debug!(ServiceFile { pid, port, started_utc, version ; token });
 
+/// How a whole sync round ended (`GET /api/sync/result`). The reports name
+/// files, so they are not part of the summary.
+pub(crate) struct RoundOutcome {
+    pub round: u64,
+    pub error: Option<String>,
+    pub reports: Vec<(PullReport, PushReport)>,
+}
+
 /// Runtime state of the service, shared with the API.
 #[derive(Default)]
 pub struct ServiceState {
@@ -70,6 +78,13 @@ pub struct ServiceState {
     pub last_error: Option<String>,
     pub next_sync_utc: Option<i64>,
     pub sync_requested: bool,
+    /// Rounds begun by the service loop, those left out included: a request
+    /// is served by the first whole round after it (`/api/sync`).
+    pub(crate) rounds: u64,
+    /// The last whole round, for a command that waits for it.
+    pub(crate) last_round: Option<RoundOutcome>,
+    /// Why the running round ended before its last folder.
+    pub(crate) round_cut: Option<String>,
     pub folders_changed: bool,
     pub syncs: u64,
     /// Set after a successful self-update: the loop exits so the supervisor restarts us.
@@ -285,6 +300,7 @@ impl ServiceState {
         // Added apart: one more key in the literal passes the macro's
         // recursion limit.
         v["forward"] = json!(self.forward);
+        v["round_done"] = json!(self.last_round.as_ref().map_or(0, |r| r.round));
         v["p2p_rendezvous"] = json!(self.p2p_rendezvous);
         v["p2p_rendezvous_text"] = json!(self.p2p_rendezvous.describe());
         v["forward_text"] = json!(self.forward.as_ref().map(|f| f.describe()));
@@ -3318,6 +3334,12 @@ pub fn run(opts: Options) -> Result<()> {
             next_sync = Instant::now() + Duration::from_secs(interval);
             st.service.next_sync_utc = Some(varsto_core::util::now_utc() + interval as i64);
             st.service.waiting.reason = records_wait;
+            st.service.rounds += 1;
+            st.service.last_round = Some(RoundOutcome {
+                round: st.service.rounds,
+                error: records_wait.map(|r| format!("not synced: {}", r.describe())),
+                reports: Vec::new(),
+            });
             log::debug!(
                 "sync round left out: {}",
                 records_wait.map(|r| r.describe()).unwrap_or_default()
@@ -3330,7 +3352,13 @@ pub fn run(opts: Options) -> Result<()> {
             // get the summary from before the round (marked busy) and
             // the cached reads, and pause, lock and quit answer at once.
             let mut st = desktop::checkout(&state, "sync");
+            // A request may have come while the engine was waited for: this
+            // round serves it, so it syncs every folder.
+            let requested = requested || st.service.sync_requested;
             st.service.sync_requested = false;
+            st.service.rounds += 1;
+            let round = st.service.rounds;
+            st.service.round_cut = None;
             // On a phone on battery the timer waits longer (`conditions`).
             let interval = conditions.sync_interval(st.service.interval_secs);
             if let Some(p) = &p2p {
@@ -3419,6 +3447,28 @@ pub fn run(opts: Options) -> Result<()> {
             // What the pages and the command line read during the upkeep and
             // the next round is from after this one.
             desktop::refresh_status(&mut st, true);
+            if !partial {
+                let locked = || Some("the vault was locked during the sync".to_string());
+                let (error, reports) = match &result {
+                    Some(Ok(reports)) => {
+                        let error = if st.engine.is_none() {
+                            locked()
+                        } else if st.service.paused {
+                            Some("the service was paused before the sync ended".to_string())
+                        } else {
+                            st.service.round_cut.take()
+                        };
+                        (error, reports.clone())
+                    }
+                    Some(Err(e)) => (Some(format!("{e:#}")), Vec::new()),
+                    None => (locked(), Vec::new()),
+                };
+                st.service.last_round = Some(RoundOutcome {
+                    round,
+                    error,
+                    reports,
+                });
+            }
             match result {
                 Some(Ok(reports)) => {
                     st.service.record_sync_of(&reports, partial);
@@ -3912,6 +3962,7 @@ fn sync_handing_over<'a>(
                 {
                     log::warn!("sync stopped after {} folders: {err:#}", all.len());
                     st.service.last_error = Some(format!("{err:#}"));
+                    st.service.round_cut = st.service.last_error.clone();
                     return (st, Some(Ok(all)));
                 }
                 Err(err) => return (st, Some(Err(err))),

@@ -2073,6 +2073,7 @@ const STATE_ROUTES: &[&str] = &[
     "/api/state",
     "/api/reset",
     "/api/service",
+    "/api/sync/result",
     "/api/help",
     "/api/logs",
     "/api/logs/level",
@@ -3025,6 +3026,19 @@ fn api(st: &mut State, method: Method, path: &str, query: &str, input: &Value) -
             Ok(json!({"ok": true, "removed": removed}))
         }
         (Method::Get, "/api/service") => Ok(service_summary(st)),
+        // The last whole round, once a waiting command sees it has ended.
+        (Method::Get, "/api/sync/result") => {
+            let unlocked = unlocked_now(st);
+            Ok(match &st.service.last_round {
+                Some(r) => json!({
+                    "round": r.round,
+                    "error": r.error,
+                    // Reports name files: not while the vault is locked.
+                    "reports": r.reports.iter().filter(|_| unlocked).collect::<Vec<_>>(),
+                }),
+                None => json!({"round": 0, "error": null, "reports": []}),
+            })
+        }
         // The Help page: where this device stands, where the data is and what
         // to do next. Works without a vault and while it is locked too.
         // Sentences come as {t, p} like the recovery guide's; `?format=text`
@@ -4241,11 +4255,30 @@ fn api_unlocked(
             // Queued for the service's own sync round, which runs with the
             // engine out of the state: the answer comes at once. Asked for
             // by hand: storages resting after failures are tried again.
+            // A named folder is checked here: the round syncs every folder.
+            let folder = match opt(input, "folder") {
+                Some(f) => {
+                    let (rec, path) = engine
+                        .folders()
+                        .into_iter()
+                        .find(|(r, _)| {
+                            let id = r.folder_id.to_string();
+                            r.name == f || id == f || (f.len() >= 8 && id.starts_with(&f))
+                        })
+                        .ok_or_else(|| anyhow!("unknown folder {f}"))?;
+                    if path.is_none() {
+                        bail!("folder {} is not attached on this device", rec.name);
+                    }
+                    Some(json!({"id": rec.folder_id.to_string(), "name": rec.name}))
+                }
+                None => None,
+            };
             do_it_now(engine, input);
             engine.retry_storages_now();
             engine.retry_peers_now();
             service.request_sync();
-            Ok(json!({"ok": true, "queued": true}))
+            // The first round to begin from now on serves this request.
+            Ok(json!({"ok": true, "queued": true, "round": service.rounds + 1, "folder": folder}))
         }
         (Method::Post, "/api/sync") => {
             // Runs with the engine taken out of the state (`run_api`):
