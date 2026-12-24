@@ -84,7 +84,7 @@ pub struct ServiceState {
     /// The last whole round, for a command that waits for it.
     pub(crate) last_round: Option<RoundOutcome>,
     /// Why the running round ended before its last folder.
-    round_cut: Option<String>,
+    pub(crate) round_cut: Option<String>,
     pub folders_changed: bool,
     pub syncs: u64,
     /// Set after a successful self-update: the loop exits so the supervisor restarts us.
