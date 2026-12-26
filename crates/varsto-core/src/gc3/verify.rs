@@ -8,7 +8,8 @@
 //! checks every member against its name, fetches corrupt members from
 //! elsewhere, writes the good members into a new pack on that storage
 //! (cold ones too: a damaged pack must not keep counting), puts `lost`
-//! marks on places no copy of the pack gives, and drops the damaged pack.
+//! marks on places no copy of the pack gives (only when every storage that
+//! holds the pack was read), and drops the damaged pack.
 //! A pack missing on one storage but held on another is copied whole.
 //! Which packs to verify when, in which lanes and how fast (section 39)
 //! stays with the caller; these functions handle one pack.
@@ -218,6 +219,10 @@ pub struct RepairReport {
     /// and the files using them are damaged until a device that holds them
     /// writes them again.
     pub lost: Vec<ObjectBin>,
+    /// Members not read from this pack whose place got no `lost` mark,
+    /// because another storage holding the pack could not be asked from
+    /// here.
+    pub unread_elsewhere: u64,
     /// New packs on the storage, and the map record listing them.
     pub new_packs: Vec<PackId>,
     pub map_seq: u64,
@@ -276,16 +281,24 @@ pub fn repair_pack(
         }
         // The same place on another storage that holds the pack.
         let mut same = None;
+        // A holder this device could not ask (not one of its storages, or
+        // not answering now) may well have the place.
+        let mut unread = false;
         for h in view.holders(pack) {
             if h == storage {
                 continue;
             }
-            let Some(s) = storages.open(h) else { continue };
-            if let Ok(Some(b)) = s.get_range(&key, o as u64, l as u64) {
-                if crate::crypto::hash(&b) == row.object {
+            let Some(s) = storages.open(h) else {
+                unread = true;
+                continue;
+            };
+            match s.get_range(&key, o as u64, l as u64) {
+                Ok(Some(b)) if crate::crypto::hash(&b) == row.object => {
                     same = Some(b);
                     break;
                 }
+                Ok(_) => {}
+                Err(_) => unread = true,
             }
         }
         if let Some(b) = same {
@@ -293,7 +306,16 @@ pub fn repair_pack(
             keep.push((*row, b));
             continue;
         }
-        lost_places.push((row.object, row.place));
+        // A `lost` mark is on the place itself and so counts on every
+        // storage that holds the pack: it is put only when each of them was
+        // read and none gave the bytes. Marked on the word of a device that
+        // reaches one storage only, the intact copies elsewhere stopped
+        // counting and every other device uploaded the blocks again.
+        if unread {
+            report.unread_elsewhere += 1;
+        } else {
+            lost_places.push((row.object, row.place));
+        }
         match fetch(row).filter(|b| crate::crypto::hash(b) == row.object) {
             Some(b) => {
                 report.from_elsewhere.push(row.object);
