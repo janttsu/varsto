@@ -118,19 +118,113 @@ fn a_two_folder_round_reads_each_record_once() {
     assert_eq!(after_repeats, 0, "reads repeated after the change");
 }
 
-#[test]
-fn records_are_read_again_in_the_next_round() {
-    let tmp = tempfile::tempdir().unwrap();
-    let (_a, mut b) = pair(tmp.path());
-    let first = round_reads(&mut b);
-    let second = round_reads(&mut b);
-    // Nothing is carried over: the second round reads the membership too.
-    let key = first
+/// Device B after a few rounds with nothing new to take in.
+fn settled(root: &Path) -> (Engine, Engine) {
+    let (mut a, mut b) = pair(root);
+    b.sync(None).unwrap();
+    a.sync(None).unwrap();
+    b.sync(None).unwrap();
+    (a, b)
+}
+
+/// Reads under `vault/` and listings of records in `m`. The storage's
+/// identity is read fresh by design, and letters are not records.
+fn vault_traffic(m: &BTreeMap<String, u64>) -> (Vec<String>, u64) {
+    let gets = m
         .keys()
-        .find(|l| l.contains(" list vault/devices/") || l.contains(" get vault/devices/"))
-        .expect("the round reads the device records")
-        .clone();
-    assert!(second.contains_key(&key), "{key} not read in round two");
+        .filter(|l| l.contains(" get vault/") && !l.contains("storage-id"))
+        .cloned()
+        .collect();
+    let lists = m
+        .iter()
+        .filter(|(l, _)| l.contains(" list vault/") || l.contains(" list_after vault/"))
+        .filter(|(l, _)| !l.contains("vault/letters/"))
+        .map(|(_, n)| *n)
+        .sum();
+    (gets, lists)
+}
+
+/// The next round still looks for new names, but reads nothing it has read.
+#[test]
+fn a_round_with_nothing_new_reads_no_record_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (_a, mut b) = settled(tmp.path());
+    let calls = Arc::new(StorageCalls::default());
+    calls.log_reads.store(true, Ordering::Relaxed);
+    b.count_storage_calls(calls.clone());
+    // Counting reopens the storages, which drops what was kept.
+    b.sync(None).unwrap();
+    let before = calls.read_log.lock().unwrap().len();
+    b.sync(None).unwrap();
+    let log: Vec<String> = calls.read_log.lock().unwrap()[before..].to_vec();
+    let mut m = BTreeMap::new();
+    for l in &log {
+        *m.entry(l.clone()).or_insert(0) += 1;
+    }
+    let (gets, lists) = vault_traffic(&m);
+    assert!(gets.is_empty(), "records read again: {gets:#?}\n{log:#?}");
+    assert_eq!(lists, 1, "one listing of vault/: {log:#?}");
+    // Reads and listings of the whole round, the identity reads aside.
+    let requests = log.iter().filter(|l| !l.contains("storage-id")).count();
+    assert!(requests <= 10, "{requests} requests: {log:#?}");
+}
+
+/// Bytes replaced under a name a storage already had are not seen by the
+/// listing: the record is read again once the kept one is old enough.
+#[test]
+fn a_record_replaced_under_its_name_is_read_again_when_due() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (_a, mut b) = settled(tmp.path());
+    let calls = Arc::new(StorageCalls::default());
+    calls.log_reads.store(true, Ordering::Relaxed);
+    b.count_storage_calls(calls.clone());
+    b.sync(None).unwrap();
+    let name = calls
+        .read_log
+        .lock()
+        .unwrap()
+        .iter()
+        .find_map(|l| {
+            l.strip_prefix("box get ")
+                .filter(|n| n.starts_with("vault/devices/"))
+                .map(str::to_string)
+        })
+        .expect("a fresh cache reads the device records");
+    fs::write(tmp.path().join("box").join(&name), b"replaced").unwrap();
+    let read = |b: &mut Engine| {
+        let from = calls.read_log.lock().unwrap().len();
+        b.sync(None).unwrap();
+        calls.read_log.lock().unwrap()[from..].contains(&format!("box get {name}"))
+    };
+    assert!(!read(&mut b), "within the interval the kept record is used");
+    b.age_kept_records(varsto_core::round_records::full_read_every(false));
+    assert!(read(&mut b), "{name} is read from the storage again");
+}
+
+/// A removal is a new name: the next round reads it, whatever is kept.
+#[test]
+fn a_revocation_is_seen_by_the_next_round_with_records_kept() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut a, mut b) = settled(tmp.path());
+    let c = common::join_approved(
+        &tmp.path().join("c-home"),
+        "tablet",
+        PASS,
+        &a.export_vault_key().unwrap(),
+        local(tmp.path()),
+        &mut a,
+    );
+    a.sync(None).unwrap();
+    b.sync(None).unwrap();
+    b.sync(None).unwrap();
+    a.revoke_device("tablet", false).unwrap();
+    b.sync(None).unwrap();
+    assert!(b
+        .status()
+        .unwrap()
+        .revoked
+        .contains_key(c.device_id().as_str()));
+    assert_eq!(b.key_epoch(), a.key_epoch());
 }
 
 /// A storage that answered early in the round and then goes down: what was

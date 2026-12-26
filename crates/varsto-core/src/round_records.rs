@@ -13,6 +13,24 @@
 //! and `list_after` under `vault/` and `org/` are asked of each storage once;
 //! the answer, also "not there", is kept for the later calls.
 //!
+//! Listings: every listing under `vault/` of a round is taken from one
+//! listing of `vault/` on that storage (until this engine writes there; from
+//! then on each prefix is listed on its own).
+//!
+//! Records across rounds: a record (`vault/**.rec`) is written once
+//! (put-if-absent), so its bytes, once read from a storage, are kept in
+//! memory and used in later rounds while **that same storage still lists the
+//! name**. A new membership change, revocation or epoch is a new name: it is
+//! listed and read in the next round. What a listing cannot show is a storage
+//! that replaces the bytes under a name; a kept record is therefore used for
+//! at most [`full_read_every`] after it was read from the storage (an hour,
+//! a day on a phone) and then read again. The copy is kept per storage, never
+//! shared between storages (two devices can write one epoch number on two of
+//! them), in memory only (a restart reads everything once), and only for
+//! bytes that are a record of that very name. It is dropped by an own write
+//! or delete of the name, by any error of the storage, when the record is
+//! refused, and when the storage list or a secret changes.
+//!
 //! What keeps it correct:
 //!
 //! - A write or delete through any handle of this engine drops every kept
@@ -40,9 +58,9 @@
 
 use crate::storage::Storage;
 use anyhow::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// How long an answer is used inside one round.
 pub const MAX_AGE: Duration = Duration::from_secs(300);
@@ -53,6 +71,56 @@ const MAX_VALUE: usize = 1 << 20;
 /// The most entries and bytes kept at once.
 pub const MAX_ENTRIES: usize = 2000;
 pub const MAX_BYTES: usize = 16 << 20;
+
+/// The most records and bytes kept across rounds; what does not fit is read
+/// again in every round.
+pub const MAX_KEPT: usize = 20_000;
+pub const MAX_KEPT_BYTES: usize = 32 << 20;
+
+/// How long a record read from a storage is used before it is read again.
+pub fn full_read_every(mobile: bool) -> Duration {
+    Duration::from_secs(if mobile { 24 * 3600 } else { 3600 })
+}
+
+fn full_read_now() -> Duration {
+    full_read_every(crate::conditions::process().view().mobile)
+}
+
+/// Whether the bytes under `key` never change, so they may be kept across
+/// rounds.
+fn keepable(key: &str) -> bool {
+    cacheable(key) && key.starts_with("vault/") && key.ends_with(".rec")
+}
+
+/// Whether a listing of `prefix` can be taken from the listing of `vault/`.
+fn in_whole(prefix: &str) -> bool {
+    cacheable(prefix) && prefix.starts_with("vault/") && prefix.ends_with('/')
+}
+
+fn filtered(keys: &[String], prefix: &str, start_after: &str) -> Vec<String> {
+    keys.iter()
+        .filter(|k| k.starts_with(prefix) && k.as_str() > start_after)
+        .cloned()
+        .collect()
+}
+
+/// One record as a storage gave it.
+struct Record {
+    /// Both clocks: the monotonic one stands still while a device sleeps,
+    /// the wall clock can be set back.
+    at: Instant,
+    wall: SystemTime,
+    bytes: Vec<u8>,
+}
+
+impl Record {
+    fn expired(&self, max: Duration) -> bool {
+        self.at.elapsed() >= max || self.wall.elapsed().map_or(true, |d| d >= max)
+    }
+}
+
+/// (storage, key)
+type Name = (String, String);
 
 /// Whether the objects under `key` (a key or a listing prefix) are records
 /// that may be kept for the round.
@@ -105,6 +173,16 @@ struct Inner {
     entries: HashMap<Key, (Instant, Value)>,
     bytes: usize,
     stats: RoundStats,
+    /// This round's listing of `vault/`, by storage.
+    whole: HashMap<String, (Instant, Arc<Vec<String>>)>,
+    /// Storages written to in this round: listed prefix by prefix.
+    dirty: HashSet<String>,
+    /// Record names a storage listed in this round: only these are answered
+    /// from `records`.
+    named: HashSet<Name>,
+    /// Kept across rounds.
+    records: HashMap<Name, Record>,
+    record_bytes: usize,
 }
 
 impl Default for Inner {
@@ -118,6 +196,11 @@ impl Default for Inner {
             entries: HashMap::new(),
             bytes: 0,
             stats: RoundStats::default(),
+            whole: HashMap::new(),
+            dirty: HashSet::new(),
+            named: HashSet::new(),
+            records: HashMap::new(),
+            record_bytes: 0,
         }
     }
 }
@@ -127,6 +210,28 @@ impl Inner {
         self.entries.clear();
         self.bytes = 0;
         self.suspended = false;
+        self.whole.clear();
+        self.dirty.clear();
+        self.named.clear();
+    }
+    fn clear_records(&mut self) {
+        self.records.clear();
+        self.record_bytes = 0;
+    }
+    fn remove_record(&mut self, name: &Name) {
+        if let Some(old) = self.records.remove(name) {
+            self.record_bytes -= old.bytes.len();
+        }
+    }
+    fn retain_records(&mut self, mut keep: impl FnMut(&Name, &Record) -> bool) {
+        self.records.retain(|n, r| keep(n, r));
+        self.record_bytes = self.records.values().map(|r| r.bytes.len()).sum();
+    }
+    /// The names of `keys` that are records were listed by `storage`.
+    fn note_named(&mut self, storage: &str, keys: &[String]) {
+        for k in keys.iter().filter(|k| keepable(k)) {
+            self.named.insert((storage.to_string(), k.clone()));
+        }
     }
     fn recount(&mut self) {
         self.bytes = self.entries.values().map(|(_, v)| size_of(v)).sum();
@@ -180,6 +285,7 @@ impl RoundRecords {
         if !on {
             i.active = false;
             i.reset();
+            i.clear_records();
         }
     }
 
@@ -191,12 +297,141 @@ impl RoundRecords {
         std::mem::take(&mut i.stats)
     }
 
-    /// Drop what is kept, the round goes on (something other than this
-    /// engine may have changed the records).
+    /// Drop everything kept, also across rounds; the round goes on
+    /// (something other than this engine may have changed the records).
     pub fn clear(&self) {
         let mut i = self.lock();
         i.entries.clear();
         i.bytes = 0;
+        i.whole.clear();
+        i.named.clear();
+        i.clear_records();
+    }
+
+    /// Tests: as if the kept records had been read `by` earlier.
+    pub fn age_records(&self, by: Duration) {
+        for r in self.lock().records.values_mut() {
+            r.wall -= by;
+        }
+    }
+
+    /// Records that were refused: read them from the storage again.
+    pub fn forget_names<'a>(&self, keys: impl Iterator<Item = &'a String>) {
+        let keys: HashSet<&str> = keys.map(String::as_str).collect();
+        if keys.is_empty() {
+            return;
+        }
+        let mut i = self.lock();
+        i.retain_records(|(_, k), _| !keys.contains(k.as_str()));
+        i.entries
+            .retain(|k, _| !matches!(k, Key::Get(_, o) if keys.contains(o.as_str())));
+        i.recount();
+    }
+
+    /// The bytes of a record read in an earlier call, if this storage listed
+    /// the name in this round and they are not too old.
+    fn record(&self, storage: &str, key: &str) -> Option<Vec<u8>> {
+        if !keepable(key) {
+            return None;
+        }
+        let max = full_read_now();
+        let mut i = self.lock();
+        if !i.active || i.suspended {
+            return None;
+        }
+        let name = (storage.to_string(), key.to_string());
+        if !i.named.contains(&name) {
+            return None;
+        }
+        let got = i.records.get(&name).filter(|r| !r.expired(max))?;
+        let bytes = got.bytes.clone();
+        i.stats.hits += 1;
+        Some(bytes)
+    }
+
+    /// Keep what `storage` gave under `key` (`None`: nothing is there).
+    fn keep_record(&self, storage: &str, key: &str, got: Option<&[u8]>, since: u64) {
+        if !keepable(key) {
+            return;
+        }
+        let max = full_read_now();
+        let name = (storage.to_string(), key.to_string());
+        let mut i = self.lock();
+        i.remove_record(&name);
+        let Some(bytes) = got else { return };
+        if !i.active
+            || i.suspended
+            || i.generation != since
+            || bytes.len() > MAX_VALUE
+            // Junk is not kept: the good record may follow under the name.
+            || crate::record::misfit(key, bytes).is_some()
+        {
+            return;
+        }
+        let full = |i: &Inner| {
+            i.records.len() >= MAX_KEPT || i.record_bytes + bytes.len() > MAX_KEPT_BYTES
+        };
+        if full(&i) {
+            i.retain_records(|_, r| !r.expired(max));
+            if full(&i) {
+                return;
+            }
+        }
+        i.record_bytes += bytes.len();
+        i.records.insert(
+            name,
+            Record {
+                at: Instant::now(),
+                wall: SystemTime::now(),
+                bytes: bytes.to_vec(),
+            },
+        );
+    }
+
+    /// The keys of `prefix` from this round's listing of `vault/`.
+    fn out_of_whole(&self, storage: &str, prefix: &str, start_after: &str) -> Option<Vec<String>> {
+        let mut i = self.lock();
+        if !i.active || i.suspended {
+            return None;
+        }
+        let max_age = i.max_age;
+        let keys = match i.whole.get(storage) {
+            Some((at, keys)) if at.elapsed() < max_age => keys.clone(),
+            _ => return None,
+        };
+        i.stats.hits += 1;
+        Some(filtered(&keys, prefix, start_after))
+    }
+
+    /// Whether `vault/` should be listed as a whole on `storage` now.
+    fn wants_whole(&self, storage: &str) -> bool {
+        let i = self.lock();
+        i.active && !i.suspended && !i.dirty.contains(storage)
+    }
+
+    fn keep_whole(&self, storage: &str, keys: &[String], since: u64) {
+        let mut i = self.lock();
+        if !i.active || i.suspended || i.generation != since {
+            return;
+        }
+        i.stats.misses += 1;
+        // A record the storage no longer lists is read again if it returns.
+        let listed: HashSet<&str> = keys.iter().map(String::as_str).collect();
+        i.retain_records(|(s, k), _| s != storage || listed.contains(k.as_str()));
+        i.named.retain(|(s, _)| s != storage);
+        i.note_named(storage, keys);
+        i.whole.insert(
+            storage.to_string(),
+            (Instant::now(), Arc::new(keys.to_vec())),
+        );
+    }
+
+    /// A listing of one prefix on its own (kept or fresh) named `keys`.
+    fn named(&self, storage: &str, keys: &[String]) {
+        let mut i = self.lock();
+        if i.active && !i.suspended {
+            i.note_named(storage, keys);
+        }
     }
 
     /// While suspended nothing is answered from or added to what is kept;
@@ -214,9 +449,9 @@ impl RoundRecords {
     /// Drop everything kept for `storage` (it failed).
     fn forget_storage(&self, storage: &str) {
         let mut i = self.lock();
-        if i.entries.is_empty() {
-            return;
-        }
+        i.whole.remove(storage);
+        i.named.retain(|(s, _)| s != storage);
+        i.retain_records(|(s, _), _| s != storage);
         i.entries.retain(|k, _| match k {
             Key::Get(s, _) | Key::List(s, _) | Key::ListAfter(s, _, _) => s != storage,
         });
@@ -284,6 +519,11 @@ impl RoundRecords {
         }
         let mut i = self.lock();
         i.generation += 1;
+        let name = (storage.to_string(), key.to_string());
+        i.dirty.insert(name.0.clone());
+        i.whole.remove(storage);
+        i.named.remove(&name);
+        i.remove_record(&name);
         if i.entries.is_empty() {
             return;
         }
@@ -321,6 +561,25 @@ impl CachedRecords {
     fn name_owned(&self) -> String {
         self.inner.name().to_string()
     }
+
+    /// The listing of `prefix` out of the round's one listing of `vault/`,
+    /// made now if there is none. `None`: list the prefix on its own.
+    fn listed_as_whole(&self, prefix: &str, start_after: &str) -> Result<Option<Vec<String>>> {
+        if !in_whole(prefix) {
+            return Ok(None);
+        }
+        let name = self.inner.name();
+        if let Some(v) = self.round.out_of_whole(name, prefix, start_after) {
+            return Ok(Some(v));
+        }
+        if !self.round.wants_whole(name) {
+            return Ok(None);
+        }
+        let since = self.round.generation();
+        let all = self.failed(self.inner.list("vault/"))?;
+        self.round.keep_whole(name, &all, since);
+        Ok(Some(filtered(&all, prefix, start_after)))
+    }
 }
 
 impl Storage for CachedRecords {
@@ -343,8 +602,13 @@ impl Storage for CachedRecords {
         if let Some(Value::Object(o)) = self.round.lookup(&k) {
             return Ok(o);
         }
+        if let Some(b) = self.round.record(self.inner.name(), key) {
+            return Ok(Some(b));
+        }
         let since = self.round.generation();
         let out = self.failed(self.inner.get(key))?;
+        self.round
+            .keep_record(self.inner.name(), key, out.as_deref(), since);
         self.round.keep(k, Value::Object(out.clone()), since);
         Ok(out)
     }
@@ -353,7 +617,11 @@ impl Storage for CachedRecords {
             return self.failed(self.inner.get_bounded(key, max));
         }
         let k = Key::Get(self.name_owned(), key.to_string());
-        if let Some(Value::Object(o)) = self.round.lookup(&k) {
+        let kept = self.round.lookup(&k).or_else(|| {
+            let b = self.round.record(self.inner.name(), key)?;
+            Some(Value::Object(Some(b)))
+        });
+        if let Some(Value::Object(o)) = kept {
             return match o {
                 Some(b) if b.len() as u64 > max => {
                     Err(crate::storage::too_large(key, b.len() as u64, max))
@@ -364,6 +632,8 @@ impl Storage for CachedRecords {
         // Not kept when it is too large: the backend refuses it.
         let since = self.round.generation();
         let out = self.failed(self.inner.get_bounded(key, max))?;
+        self.round
+            .keep_record(self.inner.name(), key, out.as_deref(), since);
         self.round.keep(k, Value::Object(out.clone()), since);
         Ok(out)
     }
@@ -374,12 +644,17 @@ impl Storage for CachedRecords {
         if !cacheable(prefix) {
             return self.failed(self.inner.list(prefix));
         }
+        if let Some(v) = self.listed_as_whole(prefix, "")? {
+            return Ok(v);
+        }
         let k = Key::List(self.name_owned(), prefix.to_string());
         if let Some(Value::Keys(v)) = self.round.lookup(&k) {
+            self.round.named(self.inner.name(), &v);
             return Ok(v);
         }
         let since = self.round.generation();
         let out = self.failed(self.inner.list(prefix))?;
+        self.round.named(self.inner.name(), &out);
         self.round.keep(k, Value::Keys(out.clone()), since);
         Ok(out)
     }
@@ -387,16 +662,21 @@ impl Storage for CachedRecords {
         if !cacheable(prefix) {
             return self.failed(self.inner.list_after(prefix, start_after));
         }
+        if let Some(v) = self.listed_as_whole(prefix, start_after)? {
+            return Ok(v);
+        }
         let k = Key::ListAfter(
             self.name_owned(),
             prefix.to_string(),
             start_after.to_string(),
         );
         if let Some(Value::Keys(v)) = self.round.lookup(&k) {
+            self.round.named(self.inner.name(), &v);
             return Ok(v);
         }
         let since = self.round.generation();
         let out = self.failed(self.inner.list_after(prefix, start_after))?;
+        self.round.named(self.inner.name(), &out);
         self.round.keep(k, Value::Keys(out.clone()), since);
         Ok(out)
     }
@@ -515,7 +795,8 @@ mod tests {
                 .is_empty());
         }
         assert_eq!(calls.gets.load(Ordering::Relaxed), 2);
-        assert_eq!(calls.lists.load(Ordering::Relaxed), 3);
+        // One listing of `vault/` answers all three.
+        assert_eq!(calls.lists.load(Ordering::Relaxed), 1);
         // Not records: always read.
         s.get("chunks/aa/x").unwrap();
         s.get("chunks/aa/x").unwrap();
@@ -523,8 +804,8 @@ mod tests {
         s.get("vault/letters/1").unwrap();
         assert_eq!(calls.gets.load(Ordering::Relaxed), 6);
         let st = rr.end();
-        assert_eq!(st.misses, 5);
-        assert_eq!(st.hits, 10);
+        assert_eq!(st.misses, 3);
+        assert_eq!(st.hits, 12);
         s.get("vault/devices/a/1").unwrap();
         assert_eq!(calls.gets.load(Ordering::Relaxed), 7);
     }
@@ -539,7 +820,7 @@ mod tests {
         s.put_if_absent("vault/folders/f/1", b"v").unwrap();
         assert_eq!(s.get("vault/folders/f/1").unwrap(), Some(b"v".to_vec()));
         assert_eq!(s.list("vault/folders/").unwrap().len(), 1);
-        // Another prefix stays kept.
+        // After a write each prefix is listed on its own.
         s.list("vault/grants/").unwrap();
         assert_eq!(calls.lists.load(Ordering::Relaxed), 3);
         s.delete("vault/folders/f/1").unwrap();
@@ -603,6 +884,71 @@ mod tests {
         // suspended); epochs/1 is still kept.
         assert_eq!(calls.gets.load(Ordering::Relaxed), 6);
         rr.end();
+    }
+
+    /// An envelope as far as `misfit` looks (nothing is signed).
+    fn a_record() -> (String, Vec<u8>) {
+        use crate::record::{KeyId, Kind, SignedRecord};
+        let rec = SignedRecord {
+            format: crate::record::FORMAT,
+            kind: Kind::Device.code(),
+            vault: [4u8; 16],
+            scope: [0u8; 16],
+            device: [3u8; 16],
+            seq: 1,
+            part: 0,
+            parts: 1,
+            key_id: KeyId::Registry(0).to_string(),
+            body_hash: [0u8; 32],
+            sig_alg: crate::algs::sig::ED25519_MLDSA87,
+            sig: vec![0; 64 + 4627],
+            body: Vec::new(),
+        };
+        let name = format!(
+            "vault/devices/{}/0000000000000001-0000.rec",
+            hex::encode([3u8; 16])
+        );
+        let bytes = rec.encode();
+        assert_eq!(crate::record::misfit(&name, &bytes), None);
+        (name, bytes)
+    }
+
+    #[test]
+    fn a_record_is_read_again_only_when_it_has_to_be() {
+        let (s, calls, rr) = setup();
+        let (name, bytes) = a_record();
+        s.put_if_absent(&name, &bytes).unwrap();
+        let prefix = name[..=name.rfind('/').unwrap()].to_string();
+        let gets = || calls.gets.load(Ordering::Relaxed);
+        let round = |list: bool| {
+            rr.begin();
+            if list {
+                assert_eq!(s.list(&prefix).unwrap(), vec![name.clone()]);
+            }
+            assert_eq!(s.get(&name).unwrap().as_ref(), Some(&bytes));
+            rr.end();
+        };
+        round(true);
+        assert_eq!(gets(), 1);
+        round(true);
+        assert_eq!(gets(), 1, "kept across rounds");
+        round(false);
+        assert_eq!(gets(), 2, "not listed in the round: read");
+        rr.age_records(full_read_every(false));
+        round(true);
+        assert_eq!(gets(), 3, "read again once old");
+        rr.clear();
+        round(true);
+        assert_eq!(gets(), 4, "dropped with the storage list");
+        rr.forget_names([&name].into_iter());
+        round(true);
+        assert_eq!(gets(), 5, "dropped when refused");
+        s.delete(&name).unwrap();
+        rr.begin();
+        assert!(s.list(&prefix).unwrap().is_empty());
+        assert_eq!(s.get(&name).unwrap(), None);
+        rr.end();
+        assert!(full_read_every(true) <= Duration::from_secs(24 * 3600));
     }
 
     #[test]
