@@ -90,6 +90,18 @@ pub struct PoolDisk {
     pub write_failed_utc: i64,
 }
 
+/// Remove an object file from a pool disk: in the log with the reason,
+/// like every delete on a storage.
+fn remove_logged(path: &Path, why: &str) -> std::io::Result<()> {
+    let r = fs::remove_file(path);
+    match &r {
+        Ok(()) => log::info!("pool disk: removed {} ({why})", path.display()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => log::warn!("pool disk: {} not removed ({why}): {e}", path.display()),
+    }
+    r
+}
+
 fn is_zero_i64(v: &i64) -> bool {
     *v == 0
 }
@@ -532,7 +544,7 @@ fn write_checked(path: &Path, key: &str, data: &[u8], label: &str) -> Result<()>
         match read_back_hash(path) {
             Ok(h) if hex::encode(h) == want => return Ok(()),
             _ => {
-                let _ = fs::remove_file(path);
+                let _ = remove_logged(path, "a write that read back wrong");
             }
         }
     }
@@ -1456,7 +1468,7 @@ impl PoolStorage {
         let (mut n, mut bytes) = (0u64, 0u64);
         for (key, size) in pending {
             let path = Self::data_path(mount, &key)?;
-            let _ = fs::remove_file(&path);
+            let _ = remove_logged(&path, "a delete queued while the disk was away");
             n += 1;
             bytes += size;
             if let Some(d) = st.index.disks.get_mut(disk_id) {
@@ -1546,7 +1558,10 @@ impl PoolStorage {
                 Some((s, _)) if s == size => {}
                 found => {
                     if found.is_some() {
-                        let _ = fs::remove_file(Self::data_path(&mount, &key)?);
+                        let _ = remove_logged(
+                            &Self::data_path(&mount, &key)?,
+                            "its size is not the recorded one",
+                        );
                         out.bad.push(key.clone());
                     } else {
                         out.missing.push(key.clone());
@@ -1582,7 +1597,12 @@ impl PoolStorage {
                 }
                 StrayAction::Keep => {}
                 StrayAction::Delete => {
-                    if fs::remove_file(Self::data_path(&mount, &key)?).is_ok() {
+                    if remove_logged(
+                        &Self::data_path(&mount, &key)?,
+                        "not placed on this disk, and dropped or no object",
+                    )
+                    .is_ok()
+                    {
                         out.unneeded_removed += 1;
                         out.unneeded_bytes += size;
                     }
@@ -1696,7 +1716,7 @@ impl PoolStorage {
                     }
                     Ok(Some(false)) => {
                         if let Ok(path) = Self::data_path(&mount, key) {
-                            let _ = fs::remove_file(&path);
+                            let _ = remove_logged(&path, "a copy that does not match its name");
                         }
                         gone.push((key.clone(), true));
                     }
@@ -1853,7 +1873,7 @@ impl PoolStorage {
                         out.bad.push(key.clone());
                         forget(&mut st, key);
                         if let Ok(path) = Self::data_path(&mount, key) {
-                            let _ = fs::remove_file(&path);
+                            let _ = remove_logged(&path, "a copy that does not match its name");
                         }
                     }
                 }
@@ -1914,7 +1934,7 @@ impl PoolStorage {
             |_, (key, path, size), good| {
                 if !good {
                     out.bad.push(key.clone());
-                    let _ = fs::remove_file(path);
+                    let _ = remove_logged(path, "a copy that does not match its name");
                     return true;
                 }
                 let entry = st
@@ -1978,7 +1998,10 @@ impl PoolStorage {
         let mut st = self.state.lock().unwrap();
         let attached = self.attached(&mut st);
         if let Some(mount) = attached.get(disk_id) {
-            let _ = fs::remove_file(Self::data_path(mount, key)?);
+            let _ = remove_logged(
+                &Self::data_path(mount, key)?,
+                "a copy that does not match its name",
+            );
         }
         let mut left = false;
         if let Some(e) = st.index.objects.get_mut(key) {

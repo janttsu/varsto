@@ -647,7 +647,8 @@ impl ServiceState {
     /// once about every copy that could not be repaired.
     pub fn repair_if_due(&mut self, engine: &mut Engine) {
         if engine.repair_due(varsto_core::util::now_utc()) {
-            match engine.repair(&varsto_core::engine::RepairOptions::service()) {
+            let queued = engine.repair_status().queued;
+            match engine.repair(&varsto_core::engine::RepairOptions::service_for(queued)) {
                 Ok(r) => {
                     log::info!(
                         "automatic repair: {} copies repaired, {} could not be repaired, {} left for later",

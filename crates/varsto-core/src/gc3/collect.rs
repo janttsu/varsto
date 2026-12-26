@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Garbage collection (section 3, "Garbage collection"): which places are
 //! collectable, which packs are dropped, rewritten or compacted, and the
-//! orphan rule.
+//! leftover rule (unknown packs are never deleted).
 //!
 //! One run is one action: the new packs of rewrites and compactions are
 //! written first, then one map delta lists their members, then one batch
@@ -26,15 +26,12 @@ use crate::packs::{self, pack_key, pack_of_key};
 /// Knobs of one run; the defaults are the design's numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GcOptions {
-    /// Now (UTC seconds): cold minimum durations and the orphan rule.
+    /// Now (UTC seconds): cold minimum durations, and when an unknown pack
+    /// was first seen.
     pub now_utc: i64,
     /// Hot packs of a smaller class are compacted once their live members
     /// fill this many bytes (64 MiB).
     pub compact_bytes: u64,
-    /// An unclaimed pack no map lists goes after this long (48 hours).
-    pub orphan_secs: i64,
-    /// A storage that is nearly full: orphans older than 24 hours go too.
-    pub tight: bool,
 }
 
 impl Default for GcOptions {
@@ -42,8 +39,6 @@ impl Default for GcOptions {
         GcOptions {
             now_utc: crate::util::now_utc(),
             compact_bytes: super::COMPACT_BYTES,
-            orphan_secs: super::ORPHAN_SECS,
-            tight: false,
         }
     }
 }
@@ -583,7 +578,10 @@ pub fn collect(
             continue;
         };
         match st.delete(&pack_key(&hex::encode(id))) {
-            Ok(()) => report.bytes_freed += size,
+            Ok(()) => {
+                log::info!(storage = s.as_str(); "gc: removed pack {} after its drop was recorded", hex::encode(id));
+                report.bytes_freed += size
+            }
             Err(e) => {
                 log::warn!(storage = s.as_str(); "gc: delete pack {}: {e:#}", hex::encode(id));
                 report.delete_failed.push((id, s));
@@ -603,21 +601,24 @@ pub struct OrphanState {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OrphanReport {
-    /// Unclaimed packs no map lists, deleted after the orphan time.
-    pub orphans_deleted: u64,
     /// Packs the view shows dropped from the storage, still there (a
     /// crash between the batch and the delete): deleted.
     pub leftovers_deleted: u64,
-    /// Unclaimed packs still within the orphan time.
-    pub orphans_waiting: u64,
+    /// Packs no claim and no map of this vault names: left alone.
+    pub unknown: u64,
     pub skipped: Vec<String>,
 }
 
-/// The orphan rule: a pack on one of `names` that the view does not show
-/// held there and no map table of `tables` lists is deleted once it was
-/// first seen `opts.orphan_secs` ago; a pack the view shows deliberately
-/// dropped there goes at once. Runs only on own full devices with write
-/// role (`standing` of any folder this device collects).
+/// Leftovers and unknown packs on `names`. A pack the view shows
+/// deliberately dropped from a storage and that is still there (a crash
+/// between the batch and the delete) is deleted: this vault's ledger names
+/// it. A pack that no claim and no map table of `tables` names is never
+/// deleted, however long it has been there: nothing shows that it is this
+/// vault's (another vault may use the same bucket or directory by mistake,
+/// and another device's claim may not have arrived yet). Such packs are
+/// counted, and `state` keeps when each was first seen. Runs only on own
+/// full devices with write role (`standing` of any folder this device
+/// collects).
 pub fn collect_orphans(
     standing: &Standing,
     storages: &dyn Storages,
@@ -661,8 +662,14 @@ pub fn collect_orphans(
                 continue;
             }
             if view.dropped_from(&id, name) {
-                if s.delete(&key).is_ok() {
-                    report.leftovers_deleted += 1;
+                match s.delete(&key) {
+                    Ok(()) => {
+                        log::info!(storage = name.as_str(), key = key.as_str(); "gc: removed a pack the ledger shows dropped from the storage");
+                        report.leftovers_deleted += 1;
+                    }
+                    Err(e) => {
+                        log::warn!(storage = name.as_str(), key = key.as_str(); "gc: dropped pack not removed: {e:#}")
+                    }
                 }
                 continue;
             }
@@ -670,22 +677,13 @@ pub fn collect_orphans(
                 continue;
             }
             present.insert(hex_id.to_string());
-            let first = *seen.entry(hex_id.to_string()).or_insert(opts.now_utc);
-            let wait = if opts.tight {
-                opts.orphan_secs.min(super::ORPHAN_TIGHT_SECS)
-            } else {
-                opts.orphan_secs
-            };
-            if opts.now_utc - first >= wait {
-                if s.delete(&key).is_ok() {
-                    report.orphans_deleted += 1;
-                    present.remove(hex_id);
-                }
-            } else {
-                report.orphans_waiting += 1;
-            }
+            seen.entry(hex_id.to_string()).or_insert(opts.now_utc);
         }
         seen.retain(|k, _| present.contains(k));
+        if !present.is_empty() {
+            report.unknown += present.len() as u64;
+            log::warn!(storage = name.as_str(); "gc: {} packs on the storage are named by no claim and no block map of this vault; they are left alone", present.len());
+        }
     }
     Ok(report)
 }

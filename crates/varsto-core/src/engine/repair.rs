@@ -96,6 +96,12 @@ pub(super) fn pack_damage(
     }
 }
 
+/// More damaged copies than this in the queue: a mass loss
+/// ([`RepairOptions::service_for`]).
+pub const MASS_LOSS_COPIES: u64 = 8;
+/// What one run of the service repairs at most after a mass loss.
+pub const MASS_LOSS_RUN_BYTES: u64 = 8 << 30;
+
 /// How one repair run behaves.
 #[derive(Clone, Debug)]
 pub struct RepairOptions {
@@ -123,6 +129,21 @@ impl RepairOptions {
             max_blocks: 500,
             max_bytes: 256 * 1024 * 1024,
         }
+    }
+
+    /// The service's run when `queued` copies wait. A few damaged copies
+    /// are repaired within the small budget of [`RepairOptions::service`];
+    /// when many wait (a storage lost its packs: more than
+    /// [`MASS_LOSS_COPIES`]), a run takes up to [`MASS_LOSS_RUN_BYTES`], so
+    /// that the storage is whole again in hours, not weeks. The conditions
+    /// of the device (network, power) still stop a run between packs.
+    pub fn service_for(queued: u64) -> Self {
+        let mut o = Self::service();
+        if queued > MASS_LOSS_COPIES {
+            o.max_blocks = u64::MAX;
+            o.max_bytes = MASS_LOSS_RUN_BYTES;
+        }
+        o
     }
 
     /// `varsto repair`: scan, then everything, without a budget.

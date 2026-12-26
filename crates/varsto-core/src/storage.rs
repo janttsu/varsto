@@ -117,6 +117,11 @@ pub fn is_network_error(e: &anyhow::Error) -> bool {
         {
             return true;
         }
+        // A storage of another vault is left alone like one that is away:
+        // the run goes on with the other storages (`VaultOwned`).
+        if c.downcast_ref::<OtherVault>().is_some() {
+            return true;
+        }
         if let Some(u) = c.downcast_ref::<ureq::Error>() {
             match u {
                 ureq::Error::Timeout(_)
@@ -1436,8 +1441,146 @@ impl Storage for LoggedStorage {
     fn delete(&self, key: &str) -> Result<()> {
         let t = crate::logging::Timer::start();
         let r = self.inner.delete(key);
+        // Every delete is in the log, blocks and packs too: what left a
+        // storage, and when, must be answerable afterwards.
+        match &r {
+            Ok(()) => {
+                log::info!(storage = self.inner.name(), backend = self.backend, key = key; "storage delete")
+            }
+            Err(e) => {
+                log::warn!(storage = self.inner.name(), backend = self.backend, key = key; "storage delete failed: {e:#}")
+            }
+        }
         self.done("delete", key, 0, |_: &()| 0, t, &r);
         r
+    }
+}
+
+/// The storage's vault marker (`vault/meta.json`) does not name this
+/// vault: the bucket or directory was emptied and set up again for another
+/// vault, or two vaults were pointed at one place.
+#[derive(Debug, Clone)]
+pub struct OtherVault {
+    pub storage: String,
+}
+
+impl std::fmt::Display for OtherVault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "storage {} belongs to another vault: this device writes and deletes nothing there (remove the storage from this device, or give this vault a bucket or directory of its own)",
+            self.storage
+        )
+    }
+}
+
+impl std::error::Error for OtherVault {}
+
+/// A storage that is changed only while its vault marker names this vault
+/// (the engine's storages, pools apart: a pool disk carries its own
+/// marker). The marker is read before the first write or delete through
+/// this handle. A storage without a marker (a new one, or one that lost
+/// everything) gets this vault's marker first, written only if absent, so
+/// of two vaults that meet on one storage exactly one goes on and the
+/// other gets [`OtherVault`] for every write and delete.
+pub struct VaultOwned {
+    inner: Box<dyn Storage>,
+    meta: crate::vault::VaultMeta,
+    ours: std::sync::atomic::AtomicBool,
+}
+
+impl VaultOwned {
+    pub fn new(inner: Box<dyn Storage>, meta: crate::vault::VaultMeta) -> Self {
+        VaultOwned {
+            inner,
+            meta,
+            ours: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    fn ensure_ours(&self) -> Result<()> {
+        use std::sync::atomic::Ordering;
+        if self.ours.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let key = crate::vault::VaultMeta::STORAGE_KEY;
+        let mut raw = self.inner.get(key)?;
+        if raw.is_none() {
+            self.inner
+                .put_if_absent(key, &serde_json::to_vec_pretty(&self.meta)?)?;
+            log::warn!(storage = self.inner.name(); "the storage had no vault marker: marked as this vault's");
+            // Another vault may have won the race: its marker is the one.
+            raw = self.inner.get(key)?;
+        }
+        let there = raw.and_then(|b| serde_json::from_slice::<crate::vault::VaultMeta>(&b).ok());
+        if there.is_some_and(|m| m.vault_id == self.meta.vault_id) {
+            self.ours.store(true, Ordering::Relaxed);
+            return Ok(());
+        }
+        Err(anyhow::Error::new(OtherVault {
+            storage: self.inner.name().to_string(),
+        }))
+    }
+}
+
+impl Storage for VaultOwned {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+    fn put_if_absent(&self, key: &str, data: &[u8]) -> Result<bool> {
+        // The marker itself is written only if absent: no check needed,
+        // and adding a storage writes it this way.
+        if key != crate::vault::VaultMeta::STORAGE_KEY {
+            self.ensure_ours()?;
+        }
+        self.inner.put_if_absent(key, data)
+    }
+    fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        self.inner.get(key)
+    }
+    fn get_bounded(&self, key: &str, max: u64) -> Result<Option<Vec<u8>>> {
+        self.inner.get_bounded(key, max)
+    }
+    fn exists(&self, key: &str) -> Result<bool> {
+        self.inner.exists(key)
+    }
+    fn list(&self, prefix: &str) -> Result<Vec<String>> {
+        self.inner.list(prefix)
+    }
+    fn list_after(&self, prefix: &str, start_after: &str) -> Result<Vec<String>> {
+        self.inner.list_after(prefix, start_after)
+    }
+    fn delete(&self, key: &str) -> Result<()> {
+        self.ensure_ours()?;
+        self.inner.delete(key)
+    }
+    fn get_range(&self, key: &str, offset: u64, len: u64) -> Result<Option<Vec<u8>>> {
+        self.inner.get_range(key, offset, len)
+    }
+    fn put_pack(&self, members: &[(String, &[u8])]) -> Result<Vec<bool>> {
+        self.ensure_ours()?;
+        self.inner.put_pack(members)
+    }
+    fn put_built_pack(
+        &self,
+        id: &str,
+        data: &[u8],
+        members: &[(String, crate::packs::PackLoc)],
+    ) -> Result<Option<Vec<bool>>> {
+        self.ensure_ours()?;
+        self.inner.put_built_pack(id, data, members)
+    }
+    fn pack_target(&self) -> usize {
+        self.inner.pack_target()
+    }
+    fn pack_location(&self, object: &str) -> Option<crate::packs::PackLoc> {
+        self.inner.pack_location(object)
+    }
+    fn take_new_packs(&self) -> Vec<crate::packs::NewPack> {
+        self.inner.take_new_packs()
+    }
+    fn conditional_writes(&self) -> Option<bool> {
+        self.inner.conditional_writes()
     }
 }
 
@@ -1475,5 +1618,69 @@ mod tests {
         s.delete("chunks/ab/one").unwrap();
         assert!(!s.exists("chunks/ab/one").unwrap());
         assert!(s.get("../x").is_err());
+    }
+
+    /// Two vaults pointed at one directory: the first to write marks it,
+    /// the other can read but neither writes nor deletes there.
+    #[test]
+    fn only_the_vault_named_by_the_marker_changes_a_storage() {
+        let dir = tempfile::tempdir().unwrap();
+        let open = |vault: &crate::ids::VaultId| {
+            VaultOwned::new(
+                Box::new(LocalDirStorage::new("t".into(), dir.path().join("store")).unwrap()),
+                crate::vault::VaultMeta {
+                    format_version: crate::FORMAT_VERSION,
+                    vault_id: vault.clone(),
+                    created_utc: 1,
+                },
+            )
+        };
+        let (ours, theirs) = (crate::ids::VaultId::random(), crate::ids::VaultId::random());
+        let key = crate::vault::VaultMeta::STORAGE_KEY;
+        let a = open(&ours);
+        // No marker yet: reading does not write one, the first write does.
+        assert!(a.get("ledger/dev/000").unwrap().is_none());
+        assert!(!a.exists(key).unwrap());
+        assert!(a.put_if_absent("ledger/dev/000", b"x").unwrap());
+        assert!(a.exists(key).unwrap());
+
+        let b = open(&theirs);
+        assert_eq!(b.get("ledger/dev/000").unwrap().unwrap(), b"x");
+        for e in [
+            b.put_if_absent("ledger/other/000", b"y").unwrap_err(),
+            b.delete("ledger/dev/000").unwrap_err(),
+            b.delete(key).unwrap_err(),
+            b.put_pack(&[("ab".repeat(32), &b"z"[..])]).unwrap_err(),
+        ] {
+            assert!(e.downcast_ref::<OtherVault>().is_some(), "{e:#}");
+            assert!(format!("{e:#}").contains("belongs to another vault"));
+            // Left out like a storage that is away: the run goes on.
+            assert!(is_network_error(&e));
+        }
+        // The marker cannot be taken over by writing it again.
+        assert!(!b.put_if_absent(key, b"{}").unwrap());
+        assert!(b.put_if_absent("ledger/other/000", b"y").is_err());
+        assert_eq!(
+            a.list("ledger").unwrap(),
+            vec!["ledger/dev/000".to_string()]
+        );
+
+        // Another handle of the first vault goes on, deletes included.
+        let again = open(&ours);
+        again.delete("ledger/dev/000").unwrap();
+        assert!(!a.exists("ledger/dev/000").unwrap());
+        // A marker nobody can read is nobody's.
+        let other = tempfile::tempdir().unwrap();
+        let raw = LocalDirStorage::new("t".into(), other.path().to_path_buf()).unwrap();
+        raw.put_if_absent(key, b"not json").unwrap();
+        let c = VaultOwned::new(
+            Box::new(raw),
+            crate::vault::VaultMeta {
+                format_version: crate::FORMAT_VERSION,
+                vault_id: ours,
+                created_utc: 1,
+            },
+        );
+        assert!(c.put_if_absent("ledger/dev/000", b"x").is_err());
     }
 }
