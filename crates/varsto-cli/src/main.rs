@@ -6855,6 +6855,7 @@ fn init_logging(cli: &Cli) {
     }
     log::info!(
         version = env!("CARGO_PKG_VERSION"),
+        build = update::build_label(),
         os = std::env::consts::OS,
         arch = std::env::consts::ARCH,
         home = home.display().to_string();
@@ -6863,11 +6864,23 @@ fn init_logging(cli: &Cli) {
     );
 }
 
-/// The command line with the values of secret options replaced.
+/// The command line with the values of secret options replaced. An access
+/// key id is not the secret, but it names an account at a provider and logs
+/// get shared: only its last four characters stay, enough to tell two keys
+/// apart.
 fn loggable_args(args: impl Iterator<Item = String>) -> String {
-    let secret = |a: &str| {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Hide {
+        No,
+        All,
+        KeyId,
+    }
+    let kind = |a: &str| {
         let a = a.trim_start_matches('-').to_ascii_lowercase();
-        [
+        if a.ends_with("access-key-id") {
+            return Hide::KeyId;
+        }
+        let secret = [
             "key",
             "secret",
             "words",
@@ -6881,29 +6894,115 @@ fn loggable_args(args: impl Iterator<Item = String>) -> String {
         .iter()
         .any(|w| a.contains(w))
             && !a.ends_with("key-id")
-            && !a.ends_with("key-file")
+            && !a.ends_with("key-file");
+        if secret {
+            Hide::All
+        } else {
+            Hide::No
+        }
+    };
+    let shown = |hide: Hide, value: &str| match hide {
+        Hide::No => value.to_string(),
+        Hide::All => varsto_core::logging::REDACTED.to_string(),
+        Hide::KeyId => masked_key_id(value),
     };
     let mut out: Vec<String> = Vec::new();
-    let mut hide_next = false;
+    let mut next = Hide::No;
     for a in args {
-        if hide_next {
-            out.push(varsto_core::logging::REDACTED.to_string());
-            hide_next = false;
+        if next != Hide::No {
+            out.push(shown(next, &a));
+            next = Hide::No;
             continue;
         }
         if a.starts_with("--") {
-            if let Some((name, _)) = a.split_once('=') {
-                if secret(name) {
-                    out.push(format!("{name}={}", varsto_core::logging::REDACTED));
+            if let Some((name, value)) = a.split_once('=') {
+                let hide = kind(name);
+                if hide != Hide::No {
+                    out.push(format!("{name}={}", shown(hide, value)));
                     continue;
                 }
-            } else if secret(&a) {
-                hide_next = true;
+            } else {
+                next = kind(&a);
             }
         }
         out.push(a);
     }
     out.join(" ")
+}
+
+/// An access key id for a log: its last four characters, or nothing of a
+/// short one.
+fn masked_key_id(id: &str) -> String {
+    let chars: Vec<char> = id.chars().collect();
+    if chars.len() < 12 {
+        return varsto_core::logging::REDACTED.to_string();
+    }
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{}{tail}", varsto_core::logging::REDACTED)
+}
+
+#[cfg(test)]
+mod loggable_args_tests {
+    use super::{loggable_args, masked_key_id};
+    use varsto_core::logging::REDACTED;
+
+    fn line(args: &[&str]) -> String {
+        loggable_args(args.iter().map(|a| a.to_string()))
+    }
+
+    #[test]
+    fn an_access_key_id_keeps_only_its_last_four_characters() {
+        let l = line(&[
+            "storage",
+            "add-s3",
+            "--endpoint",
+            "https://s3.example.com",
+            "--access-key-id",
+            "EXAMPLEKEYID00001234",
+            "box",
+        ]);
+        assert!(!l.contains("EXAMPLEKEYID"), "{l}");
+        assert_eq!(
+            l,
+            format!(
+                "storage add-s3 --endpoint https://s3.example.com --access-key-id {REDACTED}1234 box"
+            )
+        );
+        let l = line(&[
+            "init",
+            "--s3-access-key-id=EXAMPLEKEYID00005678",
+            "--s3-region",
+            "x",
+        ]);
+        assert_eq!(
+            l,
+            format!("init --s3-access-key-id={REDACTED}5678 --s3-region x")
+        );
+        // A short one could be guessed from four characters.
+        assert_eq!(masked_key_id("ABCDEFGH"), REDACTED);
+    }
+
+    #[test]
+    fn secret_options_lose_their_values_and_the_rest_stays() {
+        let l = line(&[
+            "pair",
+            "--code",
+            "123456",
+            "--passphrase=correct horse",
+            "--secret-file",
+            "/path/to/file",
+            "--key-file",
+            "/path/to/key",
+            "--name",
+            "desk",
+        ]);
+        assert_eq!(
+            l,
+            format!(
+                "pair --code {REDACTED} --passphrase={REDACTED} --secret-file {REDACTED} --key-file /path/to/key --name desk"
+            )
+        );
+    }
 }
 
 /// A command that runs a long operation itself (a disk check, a restore,

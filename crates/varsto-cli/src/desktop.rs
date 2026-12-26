@@ -1051,7 +1051,12 @@ fn handle_logged(fixed: &Fixed, request: Request) {
     let status = STATUS.with(|s| s.get());
     match result {
         Ok(()) => {
-            log::debug!(method = method, path = url, status = status, ms = t.ms(); "api request")
+            let ms = t.ms();
+            if routine_poll(&method, &url, status, ms) {
+                log::trace!(method = method, path = url, status = status, ms = ms; "api request")
+            } else {
+                log::debug!(method = method, path = url, status = status, ms = ms; "api request")
+            }
         }
         Err(e) => log::warn!(method = method, path = url, ms = t.ms(); "api request failed: {e:#}"),
     }
@@ -1189,7 +1194,14 @@ fn read_elsewhere(fixed: &Fixed, request: Request) -> Option<Request> {
                 serve_read(&state, &reads, request)
             }));
             match r {
-                Ok(Ok(how)) => log::debug!(method = "GET", path = url, answer = how, ms = t.ms(); "api request"),
+                Ok(Ok(how)) => {
+                    let ms = t.ms();
+                    if routine_poll("GET", &url, 200, ms) {
+                        log::trace!(method = "GET", path = url, answer = how, ms = ms; "api request")
+                    } else {
+                        log::debug!(method = "GET", path = url, answer = how, ms = ms; "api request")
+                    }
+                }
                 Ok(Err(e)) => log::warn!(method = "GET", path = url, ms = t.ms(); "api request failed: {e:#}"),
                 Err(_) => log::error!(method = "GET", path = url; "api read handler panicked"),
             }
@@ -1339,6 +1351,24 @@ fn serve_read(
 thread_local! {
     /// Status of the last JSON answer on this thread, for the request log.
     static STATUS: std::cell::Cell<u16> = const { std::cell::Cell::new(0) };
+}
+
+/// What the tray and the phone app ask every few seconds for as long as
+/// they run.
+const POLLED: &[&str] = &["/api/state", "/api/service/busy", "/api/thumbnails/wanted"];
+
+/// A poll that took longer than this is logged like any other request.
+const POLL_SLOW_MS: u64 = 250;
+
+/// Whether an answered request is one of the standing polls, answered well
+/// and at once. Those go to the log at `trace` only: at `debug` they were a
+/// quarter of a desktop's service log and pushed days of sync history out of
+/// the kept files. A slow or refused poll is still logged at `debug`.
+fn routine_poll(method: &str, url: &str, status: u16, ms: u64) -> bool {
+    method == "GET"
+        && status == 200
+        && ms < POLL_SLOW_MS
+        && POLLED.contains(&url.split('?').next().unwrap_or(""))
 }
 
 /// A request URL for the log: the path and query without the session token.
@@ -5620,6 +5650,20 @@ mod f3_api {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn standing_polls_answered_at_once_stay_out_of_the_debug_log() {
+        use super::routine_poll;
+        assert!(routine_poll("GET", "/api/state", 200, 0));
+        assert!(routine_poll("GET", "/api/service/busy?held_ms=0", 200, 3));
+        assert!(routine_poll("GET", "/api/thumbnails/wanted", 200, 1));
+        // Slow, refused, changing or other requests are logged as before.
+        assert!(!routine_poll("GET", "/api/state", 200, super::POLL_SLOW_MS));
+        assert!(!routine_poll("GET", "/api/state", 503, 0));
+        assert!(!routine_poll("POST", "/api/state", 200, 0));
+        assert!(!routine_poll("GET", "/api/status", 200, 0));
+        assert!(!routine_poll("GET", "/api/state/other", 200, 0));
+    }
+
     #[test]
     fn phones_accept_only_s3_and_rclone_storages() {
         for k in ["s3", "rclone"] {

@@ -1381,6 +1381,36 @@ fn repair_on(
     pack: &PackId,
     fetch: &dyn Fn(&MapRow) -> Option<Vec<u8>>,
 ) -> RepairReport {
+    repair_seen(w, d, storage, pack, None, fetch)
+}
+
+/// The storages as a device sees them that cannot reach `hidden`.
+struct Reach<'a> {
+    all: &'a StorageSet,
+    hidden: Option<&'a str>,
+}
+
+impl Storages for Reach<'_> {
+    fn open(&self, name: &str) -> Option<Arc<dyn Storage>> {
+        if self.hidden == Some(name) {
+            return None;
+        }
+        self.all.open(name)
+    }
+    fn info(&self, name: &str) -> StorageInfo {
+        self.all.info(name)
+    }
+}
+
+/// `repair_on` by a device that has no access to storage `hidden`.
+fn repair_seen(
+    w: &mut World,
+    d: usize,
+    storage: &str,
+    pack: &PackId,
+    hidden: Option<&str>,
+    fetch: &dyn Fn(&MapRow) -> Option<Vec<u8>>,
+) -> RepairReport {
     let class = w.view.pack(pack).unwrap().class;
     let bad = verify_pack(&*w.storage(storage), pack, class).unwrap();
     assert_eq!(bad.check, PackCheck::Mismatch);
@@ -1410,13 +1440,14 @@ fn repair_on(
             meta: &metas,
         };
         let standing = dev.standing();
+        let reach = Reach { all: &*set, hidden };
         repair_pack(
             &standing,
             &mut dev.map,
             &mut dev.table,
             view,
             &out,
-            &*set,
+            &reach,
             storage,
             pack,
             bad.damaged.as_deref().unwrap(),
@@ -1475,6 +1506,82 @@ fn a_corrupt_member_is_taken_from_the_local_file_when_no_storage_has_it() {
     for b in &blocks {
         assert_eq!(w.read(&fresh, b).as_ref(), Some(b));
     }
+}
+
+/// A device that reaches one storage only rebuilds a damaged pack there
+/// from its own files. The other storage's copy of the pack is intact and
+/// must go on counting: a `lost` mark on its places made every other device
+/// upload the same blocks to that storage again.
+#[test]
+fn a_repair_that_cannot_read_the_other_holder_leaves_its_places_unmarked() {
+    let a = 0;
+    let mut w = World::new(&[Class::Owner]);
+    let blocks = photo(&mut w);
+    let packs = w.push(a, &[("photo.jpg", &blocks)], &[hot()]);
+    let p = packs[0].clone();
+    let m = p.members[1];
+    w.flip(H1, &p.id, m.offset as usize + 5);
+    let local = blocks.clone();
+    let from_file = move |row: &MapRow| {
+        local
+            .iter()
+            .find(|b| crate::crypto::hash(b) == row.object)
+            .cloned()
+    };
+    let rep = repair_seen(&mut w, a, H1, &p.id, Some(H2), &from_file);
+    assert_eq!(rep.good, 2);
+    assert_eq!(rep.from_elsewhere, vec![m.object]);
+    assert!(rep.from_same_place.is_empty() && rep.lost.is_empty());
+    assert_eq!(rep.unread_elsewhere, 1);
+    assert_eq!(w.view.holders(&p.id), vec![H2]);
+    let fresh = w.fresh_reader("later");
+    let place = Place {
+        pack: p.id,
+        offset: m.offset,
+        len: m.len,
+    };
+    assert_eq!(fresh.is_marked(&place).unwrap(), None);
+    // The block counts on both storages: the old pack on h2, the new on h1.
+    let copies = w.view.block_copies(&m.object, &fresh);
+    let want: BTreeSet<String> = [H1.to_string(), H2.to_string()].into();
+    assert_eq!(copies, want);
+    for b in &blocks {
+        assert_eq!(w.read(&fresh, b).as_ref(), Some(b));
+    }
+}
+
+/// With every holder of the pack read and none giving the bytes, the place
+/// is marked as before, also when another copy of the block was found.
+#[test]
+fn a_place_no_holder_gives_is_marked_lost_when_all_holders_were_read() {
+    let a = 0;
+    let mut w = World::new(&[Class::Owner]);
+    let blocks = photo(&mut w);
+    let packs = w.push(a, &[("photo.jpg", &blocks)], &[hot()]);
+    let p = packs[0].clone();
+    let m = p.members[1];
+    w.flip(H1, &p.id, m.offset as usize + 5);
+    w.flip(H2, &p.id, m.offset as usize + 9);
+    let local = blocks.clone();
+    let from_file = move |row: &MapRow| {
+        local
+            .iter()
+            .find(|b| crate::crypto::hash(b) == row.object)
+            .cloned()
+    };
+    let rep = repair_seen(&mut w, a, H1, &p.id, None, &from_file);
+    assert_eq!(rep.from_elsewhere, vec![m.object]);
+    assert_eq!(rep.unread_elsewhere, 0);
+    let fresh = w.fresh_reader("later");
+    let place = Place {
+        pack: p.id,
+        offset: m.offset,
+        len: m.len,
+    };
+    assert_eq!(fresh.is_marked(&place).unwrap(), Some(MarkKind::Lost));
+    let copies = w.view.block_copies(&m.object, &fresh);
+    let want: BTreeSet<String> = [H1.to_string()].into();
+    assert_eq!(copies, want);
 }
 
 #[test]
