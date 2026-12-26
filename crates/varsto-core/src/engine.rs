@@ -723,6 +723,11 @@ pub struct StatusReport {
     /// Storages whose credentials should be replaced after a device was removed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub credentials_to_rotate: Vec<String>,
+    /// Storages whose newest listing does not show every pack the ledger
+    /// places there (`scrub::StorageListing`): the copies counted per
+    /// folder come from the ledger, this is what the storage itself says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub storage_gaps: Vec<crate::scrub::StorageListing>,
 }
 
 #[derive(Clone, Debug, Serialize, Default)]
@@ -2746,6 +2751,22 @@ impl Engine {
             None => backend,
         };
         let backend: Box<dyn Storage> = Box::new(crate::storage::LoggedStorage::new(backend, kind));
+        // Nothing is written to or deleted from a storage whose marker names
+        // another vault (`storage::VaultOwned`); the refusal reaches the
+        // health layer, which leaves the storage out like one that is away.
+        // A pool disk carries its own vault marker.
+        let backend: Box<dyn Storage> = if matches!(spec, StorageSpec::Pool { .. }) {
+            backend
+        } else {
+            Box::new(crate::storage::VaultOwned::new(
+                backend,
+                VaultMeta {
+                    format_version: crate::FORMAT_VERSION,
+                    vault_id: self.vault.vault_id.clone(),
+                    created_utc: self.vault.created_utc,
+                },
+            ))
+        };
         let backend: Box<dyn Storage> = match &self.storage_calls {
             Some(calls) => Box::new(crate::storage::CountingStorage::new(backend, calls.clone())),
             None => backend,
@@ -4881,7 +4902,7 @@ impl Engine {
 
     /// Best-effort delete of packs written in a push whose batch did not
     /// seal. A pack another device already fetched is ciphertext without a
-    /// claim; deleting it here is the same end the orphan sweep reaches.
+    /// claim. These are packs this very push wrote, by their ids.
     fn delete_unsealed_packs(&self, written: &[crate::blockmap::WrittenPack]) {
         let Ok(storages) = self.open_storages(true) else {
             return;
@@ -5454,8 +5475,9 @@ impl Engine {
         let per_storage = stored_packs(&storages, &info);
         if let Some(e) = first_error {
             // Packs written before the failure are claimed by nobody: the
-            // next push writes their blocks again and garbage collection
-            // takes the orphans after 48 hours (design section 3).
+            // next push writes their blocks again. The unclaimed packs
+            // stay on the storage: garbage collection never deletes a pack
+            // that no claim and no map names.
             return Err(e);
         }
         crate::blockmap::written_packs(&per_storage, &|o| info.get(o).copied())
@@ -8193,7 +8215,7 @@ impl Engine {
     /// map record at the end lists the rest. Nothing stored yet: nothing
     /// is published and the cadence keeps counting. A failure is logged:
     /// the packs it took are claimed by nobody, and the next push writes
-    /// their blocks again (orphans go after 48 hours).
+    /// their blocks again (the unclaimed packs stay on the storage).
     fn publish_stored_so_far(
         &mut self,
         name: &str,
@@ -9101,6 +9123,16 @@ impl Engine {
             let mut without = 0u64;
             let mut verified = 0u64;
             let mut blocks = BlockCounts::default();
+            // Copies known to be missing or damaged (the repair queue, fed
+            // by the listings and the checks) are not counted as copies.
+            let damaged: HashSet<(String, [u8; 32])> = self
+                .load_repair_queue()
+                .into_iter()
+                .filter_map(|d| {
+                    let pack: [u8; 32] = d.object.as_bytes().try_into().ok()?;
+                    Some((d.storage, pack))
+                })
+                .collect();
             for (c, object) in &chunks {
                 let kept: Vec<crate::storages3::BlockCopy> =
                     match (&table, crate::storages3::object_bin(object)) {
@@ -9109,6 +9141,7 @@ impl Engine {
                             crate::storages3::block_copy_details(&view3, &*t, &obj)
                                 .into_iter()
                                 .filter(|b| !carriers.contains(b.storage.as_str()))
+                                .filter(|b| !damaged.contains(&(b.storage.clone(), b.pack)))
                                 .collect()
                         }
                         _ => Vec::new(),
@@ -9217,6 +9250,7 @@ impl Engine {
         }
         Ok(StatusReport {
             storages_down: self.storage_health(),
+            storage_gaps: self.storage_gaps(),
             vault_id: self.vault.vault_id.to_string(),
             device_id: self.vault.device_id.to_string(),
             device_name: self.vault.device_name.clone(),

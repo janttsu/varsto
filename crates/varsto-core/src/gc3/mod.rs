@@ -84,11 +84,11 @@ pub use verify::{
     copy_missing_pack, other_places, repair_pack, verify_pack, PackCheck, RepairReport, Verified,
 };
 
-/// 48 hours: an unclaimed pack no map lists goes after this long.
-/// A nearly full storage uses 24 hours (`GcOptions::tight`).
+/// 48 hours: how long a pack file the ledger shows dropped must have sat
+/// on a pool disk before insert tidy removes it
+/// (`storages3::pools::CLEANUP_GRACE_SECS`). On other storages a pack
+/// that no claim and no map names is never deleted (`collect_orphans`).
 pub const ORPHAN_SECS: i64 = 48 * 3600;
-/// Used when a storage is nearly full.
-pub const ORPHAN_TIGHT_SECS: i64 = 24 * 3600;
 /// Hot packs smaller than this class are compacted once their live
 /// members fill it.
 pub const COMPACT_BYTES: u64 = crate::packs::HOT_TARGET as u64;

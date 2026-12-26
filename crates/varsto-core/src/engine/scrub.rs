@@ -215,7 +215,18 @@ impl Engine {
                 .into_values()
                 .flat_map(|m| m.into_values())
                 .collect(),
+            listings: st.listings.into_values().collect(),
         }
+    }
+
+    /// Storages whose newest listing does not show every pack the ledger
+    /// places there (`scrub::StorageListing`), for `status`.
+    pub(super) fn storage_gaps(&self) -> Vec<scrub::StorageListing> {
+        self.load_scrub_state()
+            .listings
+            .into_values()
+            .filter(|l| l.missing > 0)
+            .collect()
     }
 
     /// Whether the schedule says a run is due now.
@@ -348,6 +359,7 @@ impl Engine {
         });
         st.unrestored
             .retain(|f, m| folders.contains(f) && !m.is_empty());
+        st.listings.retain(|n, _| storages.contains(n));
         report.queued_for_repair = damage.len() as u64;
         self.queue_damage(damage)?;
         report.finished_utc = util::now_utc();
@@ -370,6 +382,8 @@ impl Engine {
     ) -> Result<()> {
         let schedule = self.config.scrub.clone();
         let mut readable: BTreeMap<String, Box<dyn Storage>> = BTreeMap::new();
+        // Cold storages this run does not read: listed all the same.
+        let mut listed_only: BTreeMap<String, Box<dyn Storage>> = BTreeMap::new();
         let mut remote: BTreeSet<String> = BTreeSet::new();
         let mut pools: Vec<StorageSpec> = Vec::new();
         let mut lanes: BTreeMap<String, LanePlan> = BTreeMap::new();
@@ -392,6 +406,9 @@ impl Engine {
                     report.skipped.push(format!(
                         "{name} (cold storage: read only when included, retrieval fees may apply)"
                     ));
+                    if let Ok(b) = self.open_spec(&spec) {
+                        listed_only.insert(name, b);
+                    }
                     continue;
                 }
                 Inclusion::Read => {}
@@ -448,6 +465,67 @@ impl Engine {
                 }
             }
         }
+        // One listing per storage against the packs the ledger places there
+        // (`scrub::StorageListing`): every pack the storage does not list
+        // goes to the repair queue now, whatever the pace of the reads.
+        // The view was read before the listing, so a pack stored meanwhile
+        // is not in question.
+        let mut unlisted: BTreeSet<(String, String)> = BTreeSet::new();
+        for (name, backend) in readable.iter().chain(listed_only.iter()) {
+            let claimed: Vec<String> = match items.get(name) {
+                Some(packs) => packs.keys().cloned().collect(),
+                // A cold storage that is only listed: by this device's name.
+                None => crate::scrub3::storage_items(&view, name)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .collect(),
+            };
+            let there: BTreeSet<String> = match backend.list(crate::packs::PREFIX) {
+                Ok(keys) => keys
+                    .iter()
+                    .filter_map(|k| crate::packs::pack_of_key(k))
+                    .map(str::to_string)
+                    .collect(),
+                Err(e) => {
+                    report.skipped.push(format!("{name} (not listed: {e:#})"));
+                    continue;
+                }
+            };
+            let mut listing = scrub::StorageListing {
+                storage: name.clone(),
+                checked_utc: now,
+                claimed: claimed.len() as u64,
+                missing: 0,
+            };
+            for id in claimed {
+                let mut pack = [0u8; 32];
+                if there.contains(&id) || hex::decode_to_slice(&id, &mut pack).is_err() {
+                    continue;
+                }
+                // A listing may lag or come back short: ask for the pack
+                // itself (no read) before calling it missing. No answer:
+                // not judged in this run.
+                if backend.exists(&crate::packs::pack_key(&id)).unwrap_or(true) {
+                    continue;
+                }
+                listing.missing += 1;
+                damage.push(super::repair::pack_damage(
+                    &view,
+                    &pack,
+                    name,
+                    DamageKind::Missing,
+                    "listing",
+                    now,
+                ));
+                unlisted.insert((name.clone(), id));
+            }
+            if listing.missing > 0 {
+                log::warn!(storage = name.as_str(); "{} of {} packs recorded on the storage are not there; queued for repair", listing.missing, listing.claimed);
+            }
+            st.listings.insert(name.clone(), listing.clone());
+            report.listings.push(listing);
+        }
+        drop(listed_only);
         let targets: Vec<crate::scrub3::PackTarget> = readable
             .iter()
             .map(|(name, backend)| crate::scrub3::PackTarget {
@@ -482,6 +560,12 @@ impl Engine {
                     crate::scrub3::MismatchKind::Missing => DamageKind::Missing,
                     _ => DamageKind::Corrupt,
                 };
+                // Queued by the listing above already.
+                if kind == DamageKind::Missing
+                    && unlisted.contains(&(m.name.clone(), m.pack.clone()))
+                {
+                    return true;
+                }
                 damage.push(super::repair::pack_damage(
                     &view, &pack, &m.name, kind, "scrub", now,
                 ));
