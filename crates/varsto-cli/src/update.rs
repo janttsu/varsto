@@ -1280,6 +1280,11 @@ pub fn installed_daily(home: &Path) -> Option<Installed> {
 /// itself, so it is right however the binary got here: a disk image dragged
 /// into Applications, a package, a copy by hand.
 fn embedded_build() -> Option<&'static str> {
+    // The daily workflow compiles its tests with the id too. They run as a
+    // build without one and pass an id to `installed_daily_with` instead.
+    if cfg!(test) {
+        return None;
+    }
     option_env!("VARSTO_BUILD_ID").filter(|b| valid_build_id(b))
 }
 

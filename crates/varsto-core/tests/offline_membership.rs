@@ -143,12 +143,11 @@ fn membership_changes_wait_on_the_device_while_the_bucket_is_away() {
     assert!(b.f3_folders().unwrap().iter().any(|f| f.folder == "photos"));
 }
 
-/// Pairing with folders named (`pair offer --folders`): the grants are made
-/// from this device's copy, and with the storage answering they are on it
-/// before the joining device gets its answer, so it holds the folder as
-/// soon as it has joined (lab `sync-to-second-device` attaches at once).
+/// Pairing with folders named (`pair offer --folders`): nothing is granted
+/// before the joining device is in; once it is, the grants are on the
+/// storage at once.
 #[test]
-fn pairing_grants_are_uploaded_before_the_answer() {
+fn pairing_grants_wait_for_the_joiner() {
     let root = tempfile::tempdir().unwrap();
     let storage = root.path().join("storage");
     let spec = StorageSpec::LocalDir {
@@ -163,23 +162,66 @@ fn pairing_grants_are_uploaded_before_the_answer() {
     a.add_storage(spec).unwrap();
     a.add_folder("docs", &root.path().join("docs")).unwrap();
     assert_eq!(a.records_waiting3(), 0);
-    let signer = varsto_core::crypto::SigningKey::generate();
-    let kem = varsto_core::kem::DecapsKey::generate();
-    a.f3_pair_grants(
-        "desk",
-        &signer.public().to_bytes(),
-        &kem.public().to_bytes(),
-        &["docs".to_string()],
-        "editor",
-    )
-    .unwrap();
+    let keys = varsto_core::pair::v3::PairingKeys::generate();
+    let signer = keys.signer.public().to_bytes();
+    let kem = keys.kem.public().to_bytes();
+    let docs = ["docs".to_string()];
+    let grants = storage.join("vault").join("grants");
+    let before = walk(&grants).len();
+    assert_eq!(
+        a.f3_pair_grants(&signer, &kem, &docs, "editor").unwrap(),
+        None
+    );
+    assert_eq!(
+        walk(&grants).len(),
+        before,
+        "granted before the joiner is in"
+    );
+
+    let bundle = a.pairing_bundle().unwrap();
+    Engine::join_paired(&root.path().join("b"), "desk", PASS, &bundle, keys).unwrap();
+    assert!(a
+        .f3_pair_grants(&signer, &kem, &docs, "editor")
+        .unwrap()
+        .is_some());
     assert_eq!(
         a.records_waiting3(),
         0,
         "the pairing's records wait on the device"
     );
-    let grants: Vec<_> = walk(&storage.join("vault").join("grants"));
-    assert!(!grants.is_empty(), "no grant record on the storage");
+    assert!(
+        walk(&grants).len() > before,
+        "no grant record on the storage"
+    );
+    assert!(a.never_joined().is_empty());
+}
+
+/// `fsck` answers 2 when a storage of the device cannot be reached and what
+/// was checked is clean.
+#[test]
+fn fsck_exits_2_for_an_unreached_storage() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut a, _key) = Engine::init(&root.path().join("a"), "laptop", PASS).unwrap();
+    for name in ["one", "two"] {
+        a.add_storage(StorageSpec::LocalDir {
+            name: name.into(),
+            path: root.path().join(name),
+            cold: false,
+            carrier: false,
+            place: String::new(),
+            min_free: None,
+        })
+        .unwrap();
+    }
+    let docs = root.path().join("docs");
+    a.add_folder("docs", &docs).unwrap();
+    fs::write(docs.join("a.txt"), b"some words").unwrap();
+    a.sync(None).unwrap();
+    assert_eq!(a.fsck(false).unwrap().exit_code, 0);
+    a.set_storage_down_for_tests("two", true);
+    let r = a.fsck(false).unwrap();
+    assert_eq!(r.exit_code, 2, "{r:?}");
+    assert_eq!(r.unreached_storages, ["two"]);
 }
 
 fn walk(dir: &Path) -> Vec<std::path::PathBuf> {

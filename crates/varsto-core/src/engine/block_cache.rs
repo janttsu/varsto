@@ -945,8 +945,21 @@ impl Engine {
     /// storage holds it). Objects the ledger does not know at all (an upload
     /// being encrypted) are left alone for a while. Returns objects removed.
     pub(super) fn gc_block_cache(&self) -> Result<u64> {
-        let dir = self.block_cache_root().join("chunks");
-        if !dir.is_dir() {
+        Ok(self.gc_objects(self.block_cache_root())? + self.gc_objects(self.staging_root())?)
+    }
+
+    /// `gc_block_cache` for one directory of objects: the block cache, or
+    /// the copies sealed for publishing (`publish_hold`).
+    fn gc_objects(&self, root: PathBuf) -> Result<u64> {
+        let dir = root.join("chunks");
+        // Nothing there: no folder state is read.
+        let empty = !walkdir::WalkDir::new(&dir)
+            .min_depth(2)
+            .max_depth(2)
+            .into_iter()
+            .filter_map(|e| e.ok())
+            .any(|e| e.file_type().is_file());
+        if empty {
             return Ok(0);
         }
         let view = self.view3()?;
@@ -976,6 +989,24 @@ impl Engine {
                         .or_insert_with(|| (m.folder_id.clone(), c.object.clone()));
                     if cached || !here {
                         keep.insert(name);
+                    }
+                }
+            }
+            // Sealed versions still to be uploaded.
+            for c in state.owed.iter().flat_map(|f| f.chunks.iter()) {
+                if !self.durably_stored(&view, &durable, &m.folder_id, &c.object) {
+                    keep.insert(c.object.to_string());
+                }
+            }
+            // A version this device's published list still names and no
+            // storage holds stays, also once the file has moved on.
+            let folder = members3::bin(&m.folder_id)?;
+            if let Some(own) = self.load_manifests(&folder).views.get(&self.me3()) {
+                for f in own.files.values().map(|e| e.to_state()) {
+                    for c in &f.chunks {
+                        if !self.durably_stored(&view, &durable, &m.folder_id, &c.object) {
+                            keep.insert(c.object.to_string());
+                        }
                     }
                 }
             }
