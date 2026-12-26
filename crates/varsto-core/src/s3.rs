@@ -277,6 +277,7 @@ impl S3Storage {
                 return Ok(false);
             }
         }
+        log::info!(storage = self.cfg.name.as_str(), key = key.as_str(); "s3: deleting this device's own probe object");
         if let Err(e) = self.delete(&key) {
             log::debug!(storage = self.cfg.name.as_str(); "s3: probe object not deleted: {e:#}");
         }

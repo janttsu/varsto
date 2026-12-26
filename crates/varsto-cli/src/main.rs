@@ -77,7 +77,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum GcCmd {
-    /// Delete unclaimed packs now, without the 48 hour wait.
+    /// Delete packs the ledger shows dropped from a storage that are still
+    /// there, and count the packs this vault does not know (never deleted).
     Orphans,
 }
 
@@ -4895,6 +4896,7 @@ fn run(cli: &Cli) -> Result<()> {
                         .collect::<Vec<_>>()
                         .join(", ")
                 );
+                out += &storage_trouble_lines(&serde_json::to_value(s).unwrap_or_default());
                 for f in &s.folders {
                     out += &format!("folder {} ({}): {} files, {} bytes, {} chunks, {} without storage copy, {} verified elsewhere, at {}\n", f.name, &f.folder_id[..8], f.files, f.bytes, f.chunks, f.chunks_without_storage_copy, f.chunks_verified_elsewhere, f.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "(not attached)".into()));
                     out += &folder_safety_lines(&serde_json::to_value(f).unwrap_or_default());
@@ -6624,11 +6626,19 @@ fn run(cli: &Cli) -> Result<()> {
             cmd: GcCmd::Orphans,
         } => {
             let mut engine = open_engine(&home)?;
-            let n = engine.gc_orphans_now()?;
+            let (n, unknown) = engine.gc_orphans_now()?;
             println!(
-                "removed {n} unclaimed pack{}",
-                if n == 1 { "" } else { "s" }
+                "removed {n} dropped pack{} that {} still there",
+                if n == 1 { "" } else { "s" },
+                if n == 1 { "was" } else { "were" }
             );
+            if unknown > 0 {
+                println!(
+                    "{unknown} pack{} on the storages {} named by no claim and no block map of this vault: left alone",
+                    if unknown == 1 { "" } else { "s" },
+                    if unknown == 1 { "is" } else { "are" }
+                );
+            }
         }
         Cmd::Ledger {
             cmd: Some(LedgerCmd::Status),
@@ -7303,6 +7313,7 @@ fn status_from_value(v: &serde_json::Value) -> String {
         })
         .unwrap_or_default();
     out += &format!("storages: {}\n", storages.join(", "));
+    out += &storage_trouble_lines(v);
     let rotate: Vec<String> = v
         .get("credentials_to_rotate")
         .and_then(|d| d.as_array())
@@ -7908,6 +7919,40 @@ fn folder_changes_text(v: &serde_json::Value) -> String {
         }
     }
     out.trim_end().to_string()
+}
+
+/// Status lines about the storages themselves: one that is left out (it
+/// cannot be reached, or it belongs to another vault), and one whose
+/// newest listing does not show every pack recorded there.
+fn storage_trouble_lines(v: &serde_json::Value) -> String {
+    let rows = |k: &str| {
+        v.get(k)
+            .and_then(|d| d.as_array())
+            .cloned()
+            .unwrap_or_default()
+    };
+    let text = |x: &serde_json::Value, k: &str| {
+        x.get(k).and_then(|n| n.as_str()).unwrap_or("").to_string()
+    };
+    let num = |x: &serde_json::Value, k: &str| x.get(k).and_then(|n| n.as_u64()).unwrap_or(0);
+    let mut out = String::new();
+    for d in rows("storages_down") {
+        out += &format!(
+            "storage {} is NOT USED now: {}\n",
+            text(&d, "storage"),
+            text(&d, "error")
+        );
+    }
+    for g in rows("storage_gaps") {
+        out += &format!(
+            "storage {}: {} of {} packs recorded there are MISSING (listed {}); repair writes them again from other copies\n",
+            text(&g, "storage"),
+            num(&g, "missing"),
+            num(&g, "claimed"),
+            varsto_core::util::format_date(g.get("checked_utc").and_then(|n| n.as_i64()).unwrap_or(0))
+        );
+    }
+    out
 }
 
 /// Mode, pause and waiting changes of a folder in status (a FolderStatus as JSON).
