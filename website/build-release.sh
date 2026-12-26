@@ -70,8 +70,22 @@ build_target() {
       cargo build --release --target "$t" -p varsto-cli 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
     *windows-gnu*)
       export CC_x86_64_pc_windows_gnu="${CC_x86_64_pc_windows_gnu:-x86_64-w64-mingw32-gcc}" AR_x86_64_pc_windows_gnu="${AR_x86_64_pc_windows_gnu:-x86_64-w64-mingw32-ar}"
+      # Programs that Rust 1.101.0 builds for this target crash when they start
+      # (a page fault in the first read of a thread-local, before any output):
+      # that release keeps thread-locals in the program's TLS section, and the
+      # mingw-w64 linker of the build machines resolves their offsets wrongly.
+      # Until a linker or a Rust release is known to work, the Windows programs
+      # are built with the last release whose programs start. VARSTO_WINDOWS_RUST
+      # names another toolchain; "default" uses the one every other target uses.
+      win_rust="${VARSTO_WINDOWS_RUST:-1.100.1}"
+      win_cargo=(cargo)
+      if [ "$win_rust" != default ] && command -v rustup >/dev/null; then
+        rustup toolchain install "$win_rust" --profile minimal --target "$t" >/dev/null
+        win_cargo=(cargo "+$win_rust")
+      fi
+      echo "   Rust for Windows: $("${win_cargo[@]}" --version)"
       # varsto.exe (service, tray, command line) and varsto-window.exe (the native window, WebView2).
-      cargo build --release --target "$t" -p varsto-cli -p varsto-window 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
+      "${win_cargo[@]}" build --release --target "$t" -p varsto-cli -p varsto-window 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
     *)
       cargo build --release --target "$t" -p varsto-cli 2>&1 | grep -vE "^\s+(Compiling|Downloaded|Downloading)" | tail -40 ;;
   esac
