@@ -19,7 +19,7 @@ use super::*;
 use crate::membership3::escrow::MissingEscrow;
 use crate::membership3::{EpochStart, Membership, PendingRequest, RecoveryKey, Removed, Role};
 use crate::record::{id16, Id16};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A request waiting for an owner's answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -621,42 +621,93 @@ impl Engine {
         crate::membership3::escrow::kit_text_with(&vault, epoch, &k3, k1, shares)
     }
 
+    /// Pairing: whether this device could grant `role` in `folders` (names or
+    /// ids), checked before the joining device is let in. Nothing is written.
+    pub fn f3_pair_check(&mut self, folders: &[String], role: &str) -> Result<()> {
+        parse_role(role)?;
+        self.enrolled3(Reach::Local, |m| {
+            for f in folders {
+                let id = find_folder(m, f)?;
+                let epoch = m.folder_epochs(&id).current();
+                if !m.registry.is_owner(&m.me, &id, epoch) {
+                    bail!("this device is not an owner of the folder {f}");
+                }
+            }
+            Ok(())
+        })
+    }
+
     /// Pairing (the offering device, after the person ticked folders for
-    /// the joining device): grants as an editor for every folder in
-    /// `folders` (names or ids). Returns the joining device's id.
-    ///
-    /// The pairing does not wait on a storage: the folder records and
-    /// grants are made from this device's copy of the records and kept
-    /// here. They are uploaded at once, before the joining device gets its
-    /// answer, so that it holds the folders as soon as it has joined; a
-    /// storage that cannot be reached gets them with the next flush (the
-    /// caller runs `flush_records3` again once the vault key went out, and
-    /// every sync does).
+    /// the joining device and it was let in): grants in every folder of
+    /// `folders` (names or ids), made only once the joining device is in,
+    /// that is once the device record it signed itself when joining is
+    /// read. `None` until then: nothing is written, call again. A device that
+    /// never finishes joining gets no grant. Returns its id.
     pub fn f3_pair_grants(
         &mut self,
-        name: &str,
         k6_public: &[u8],
         k8_public: &[u8],
         folders: &[String],
         role: &str,
-    ) -> Result<String> {
+    ) -> Result<Option<String>> {
         let role = parse_role(role)?;
-        self.enrolled3(Reach::Local, |m| {
+        let joiner =
+            crate::membership3::device_id(&crate::crypto::VerifyingKey::from_bytes(k6_public)?);
+        let granted = self.enrolled3(Reach::StoragesOrLocal, |m| {
+            let Some(name) = m.devices.get(&joiner).map(|d| d.name.clone()) else {
+                return Ok(None);
+            };
             let ids = folders
                 .iter()
                 .map(|f| find_folder(m, f))
                 .collect::<Result<Vec<_>>>()?;
-            let dev = m.grant_to_joiner(name, k6_public, k8_public, &ids, role)?;
-            Ok(hex::encode(dev))
-        })
-        .inspect(|_| match self.flush_records3() {
-            Ok(f) if f.waiting > 0 => log::info!(
-                "{} membership changes of the pairing wait for a storage",
-                f.waiting
-            ),
-            Ok(_) => {}
-            Err(e) => log::warn!("the pairing's folder grants wait to upload: {e:#}"),
-        })
+            let dev = m.grant_to_joiner(&name, k6_public, k8_public, &ids, role)?;
+            Ok(Some(hex::encode(dev)))
+        })?;
+        if granted.is_some() {
+            match self.flush_records3() {
+                Ok(f) if f.waiting > 0 => log::info!(
+                    "{} membership changes of the pairing wait for a storage",
+                    f.waiting
+                ),
+                Ok(_) => {}
+                Err(e) => log::warn!("the pairing's folder grants wait to upload: {e:#}"),
+            }
+        }
+        Ok(granted)
+    }
+
+    /// Device ids that hold a role in a folder but have no device record and
+    /// no name anywhere: they were granted access and never joined (an older
+    /// pairing that was not completed). With the folders they are listed in.
+    /// Listed only; nothing is revoked.
+    pub fn never_joined(&self) -> Vec<(String, Vec<String>)> {
+        let m = &self.f3.members;
+        let named: BTreeSet<DeviceId> = self
+            .known_device_names()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        let mut out: BTreeMap<DeviceId, Vec<String>> = BTreeMap::new();
+        for (id, folder) in &m.registry.folders {
+            let epoch = m.registry.epochs.get(id).map_or(0, |e| e.current());
+            for p in folder.participants() {
+                let dev = DeviceId::from_bytes(&p.device);
+                if m.devices.get(&p.device).is_none()
+                    && !m.revoked.contains(&p.device)
+                    // Another person's device in a shared folder has a
+                    // member entry instead of a device record.
+                    && !m.members.members.keys().any(|(_, d)| *d == p.device)
+                    && !named.contains(&dev)
+                    && m.registry.role(&p.device, id, epoch).is_some()
+                {
+                    out.entry(dev).or_default().push(folder.shown.clone());
+                }
+            }
+        }
+        out.into_iter()
+            .map(|(d, folders)| (d.to_string(), folders))
+            .collect()
     }
 }
 

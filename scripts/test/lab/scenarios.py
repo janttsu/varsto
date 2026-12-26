@@ -461,8 +461,12 @@ def s_pair():
     check("cloud: joined through it" in out, "desktop did not join through the S3 storage: " + out)
     joiner_words = re.search(r"This device's six words: (.+)", out)
     check(joiner_words and len(joiner_words.group(1).split()) == 6, "the new device showed no six words: " + out[-300:])
-    time.sleep(1)
-    offer = run("vl-laptop", "cat ~/pair.log").stdout
+    # The folder is granted once the new device has joined, after the offer sent the vault.
+    for _ in range(60):
+        offer = run("vl-laptop", "cat ~/pair.log").stdout
+        if "granted editor: docs" in offer:
+            break
+        time.sleep(1)
     # The offer took the words the new device showed (typed in by the lab) and does not
     # print the joiner's own: the join succeeding is the proof that they were the same.
     check("desktop asks to join." in offer and joiner_words.group(1) not in offer,

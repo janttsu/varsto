@@ -6,8 +6,8 @@ use crate::blockmap::BlockMap;
 use crate::ledger3::view::Announced;
 use crate::manifest3::ManifestBody;
 use crate::record::{
-    record_hash, Acceptor, Id16, Kind, Outcome, RecordKeys, RecordStore, RecordTrust, Refusal,
-    SignedRecord, StreamRef,
+    record_hash, Acceptor, Id16, Junk, Kind, Outcome, Parts, RecordKeys, RecordStore, RecordTrust,
+    Refusal, SignedRecord, StreamRef,
 };
 use crate::storage::Storage;
 use anyhow::Result;
@@ -30,6 +30,8 @@ pub enum RecordState {
     /// Complete, and its parts hash to the announced hash; the body is not
     /// opened (kinds whose body type is not part of this build).
     Present,
+    /// As `Present`, for a record this device holds no key to open.
+    Sealed,
     /// Valid, but no accepted batch announces it yet.
     Waiting,
     Missing,
@@ -44,6 +46,24 @@ pub enum RecordState {
 /// Reads one announced record from one storage.
 pub trait RecordProbe {
     fn probe(&self, storage: &dyn Storage, record: &RecordRef) -> Result<RecordState>;
+}
+
+/// Whether the complete parts hash to what the batch announced, without
+/// opening them.
+fn announced_bytes(parts: &Parts, r: &RecordRef) -> RecordState {
+    let mut envs = Vec::new();
+    for (name, bytes) in parts {
+        match SignedRecord::decode(bytes) {
+            Ok(e) => envs.push((name.clone(), e)),
+            Err(e) => return RecordState::Refused(format!("{name} does not parse ({e})")),
+        }
+    }
+    envs.sort_by_key(|(_, e)| e.part);
+    if record_hash(envs.iter().map(|(_, e)| &e.body_hash)) == r.announced.body_hash {
+        RecordState::Present
+    } else {
+        RecordState::Refused("its parts do not hash to what its batch announced".to_string())
+    }
 }
 
 /// The probe over `record::accept`: block maps and manifests are opened
@@ -62,6 +82,7 @@ fn outcome<T>(o: Outcome<T>) -> RecordState {
         Outcome::Refused(r) => match r.reason {
             Refusal::Incomplete { have, parts } => RecordState::Incomplete { have, parts },
             Refusal::Waiting => RecordState::Waiting,
+            Refusal::Junk(Junk::KeyNotHeld) => RecordState::Sealed,
             _ => RecordState::Refused(r.to_string()),
         },
     }
@@ -96,28 +117,18 @@ impl RecordProbe for AcceptorProbe<'_> {
                 }
             });
         }
-        Ok(match r.kind {
+        let state = match r.kind {
             Kind::BlockMap => outcome(store.acceptor.accept::<BlockMap>(&parts)),
             Kind::Manifest => outcome(store.acceptor.accept::<ManifestBody>(&parts)),
-            _ => {
-                let mut envs = Vec::new();
-                for (name, bytes) in &parts {
-                    match SignedRecord::decode(bytes) {
-                        Ok(e) => envs.push((name.clone(), e)),
-                        Err(e) => {
-                            return Ok(RecordState::Refused(format!("{name} does not parse ({e})")))
-                        }
-                    }
-                }
-                envs.sort_by_key(|(_, e)| e.part);
-                if record_hash(envs.iter().map(|(_, e)| &e.body_hash)) == r.announced.body_hash {
-                    RecordState::Present
-                } else {
-                    RecordState::Refused(
-                        "its parts do not hash to what its batch announced".to_string(),
-                    )
-                }
-            }
+            _ => return Ok(announced_bytes(&parts, r)),
+        };
+        // Not opened here: what is stored must still be what was announced.
+        Ok(match state {
+            RecordState::Sealed => match announced_bytes(&parts, r) {
+                RecordState::Present => RecordState::Sealed,
+                other => other,
+            },
+            other => other,
         })
     }
 }

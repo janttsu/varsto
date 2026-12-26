@@ -202,8 +202,15 @@ enum Cmd {
     Push { folder: String },
     /// Fetch other devices' changes and apply them.
     Pull { folder: String },
-    /// Pull then push, for one folder or all attached folders.
-    Sync { folder: Option<String> },
+    /// Pull then push, for one folder or all attached folders. When the
+    /// background service runs, it does the sync (every folder, also when
+    /// one is named; the named one is reported) and this waits for it.
+    Sync {
+        folder: Option<String>,
+        /// Ask the background service and return without waiting.
+        #[arg(long)]
+        no_wait: bool,
+    },
     /// Move a folder's blocks (or those of its idle files) from one storage
     /// to another: copy, check, then remove from the old one. Never drops a
     /// copy the folder's policy needs, nor the last one; run it again to
@@ -310,6 +317,12 @@ enum Cmd {
     /// Compare the ledger with the storages: every claimed pack present at its size class, every
     /// block of a current file in a pack, every announced record on the storages; --verify reads
     /// every pack whole and hashes it against its id.
+    ///
+    /// Exit codes: 0 clean; 1 something is wrong or at risk (also when fsck itself fails); 2 nothing
+    /// wrong in what was checked, but a storage of this device could not be reached (a wrong
+    /// command line also ends with 2). Cold storages and storages this device was never given are
+    /// not checked and do not change the code. A record that one storage has and another lacks is
+    /// listed but does not change it either.
     Fsck {
         #[arg(long)]
         verify: bool,
@@ -2092,6 +2105,41 @@ fn open_link(home: &Path, uri: &str) -> Result<()> {
 
 fn bail_usage<T>(msg: &str) -> Result<T> {
     Err(anyhow!("{msg}"))
+}
+
+/// The folder grants of a pairing, made once the joining device is in: its
+/// own device record is waited for. Without it nothing is granted.
+fn grant_when_joined(
+    engine: &mut Engine,
+    j: &varsto_core::pair::v3::Joiner,
+    folders: &[String],
+    role: &str,
+) -> Result<()> {
+    let wait = std::time::Duration::from_secs(300);
+    eprintln!(
+        "waiting for {} to finish joining before granting {}",
+        j.name,
+        folders.join(", ")
+    );
+    let start = std::time::Instant::now();
+    loop {
+        let why = match engine.f3_pair_grants(&j.signing_pub, &j.kem_pub, folders, role) {
+            Ok(Some(_)) => {
+                println!("granted {}: {}", role, folders.join(", "));
+                return Ok(());
+            }
+            Ok(None) => "it has not finished joining".to_string(),
+            Err(e) => format!("{e:#}"),
+        };
+        if start.elapsed() >= wait {
+            bail!(
+                "no folders were granted to {}: {why}. When it has joined, run `varsto folder request <folder>` on it and `varsto folder approve <folder> {}` here",
+                j.name,
+                j.name
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
 }
 
 /// A secret that must not ride in the command line (it would show in `ps`,
@@ -4698,16 +4746,17 @@ fn run(cli: &Cli) -> Result<()> {
                 format!("{}: {} manifests, {} updated, {} deleted, {} conflicts, {} chunks downloaded; unavailable: {:?}; forked: {:?}{}{}{}", r.folder, r.manifests_applied, r.files_updated, r.files_deleted, r.conflicts, r.chunks_downloaded, r.files_unavailable, r.forked_devices, if r.disks_needed.is_empty() { String::new() } else { format!("; attach disk {}", r.disks_needed.join(", ")) }, renamed_note(&r.renamed_locally), role_notes(r, None))
             })?;
         }
-        Cmd::Sync { folder } => {
+        Cmd::Sync { folder, no_wait } => {
+            if sync_through_service(cli, &home, folder.as_deref(), *no_wait)? {
+                return Ok(());
+            }
             let mut engine = open_engine(&home)?;
             // Asked for by hand: a storage resting after failures is tried
             // again now (storage health layer, spec section 79).
             engine.retry_storages_now();
             let r = engine.sync(folder.as_deref())?;
             warn_ledger(&engine.ledger_health());
-            print(cli, &r, |r| {
-                r.iter().map(|(pl, ps)| if let Some(p) = &pl.paused { format!("{}: PAUSED: {}", pl.folder, p.message) } else { format!("{}: pulled {} updated/{} deleted/{} conflicts, pushed {} changed/{} chunks{}{}{}{}", pl.folder, pl.files_updated, pl.files_deleted, pl.conflicts, ps.files_changed, ps.chunks_uploaded, if pl.disks_needed.is_empty() { String::new() } else { format!("; attach disk {}", pl.disks_needed.join(", ")) }, if ps.storages_unavailable.is_empty() { String::new() } else { format!("; not written to {}", ps.storages_unavailable.join(", ")) }, renamed_note(&pl.renamed_locally), role_notes(pl, Some(ps))) }).collect::<Vec<_>>().join("\n")
-            })?;
+            print(cli, &r, sync_text)?;
         }
         Cmd::FetchPlan { folder, paths } => {
             let mut engine = Engine::open(&home, &passphrase()?)?;
@@ -4920,7 +4969,22 @@ fn run(cli: &Cli) -> Result<()> {
         )?,
         Cmd::Fsck { verify, fix } => {
             let mut engine = open_engine(&home)?;
-            let r = engine.fsck(*verify)?;
+            let mut r = engine.fsck(*verify)?;
+            // Repaired before the report is printed, so that its exit code is
+            // the one this command ends with.
+            let repair = (*fix && r.repairs_queued > 0).then(|| {
+                let mut opts = varsto_core::engine::RepairOptions::manual();
+                opts.scan = false;
+                engine.repair(&opts)
+            });
+            if let Some(Ok(rep)) = &repair {
+                if rep.unrepairable.is_empty()
+                    && rep.unreachable.is_empty()
+                    && rep.left_for_next_run == 0
+                {
+                    r.exit_code = r.exit_code_repaired;
+                }
+            }
             print(cli, &r, |r| {
                 let summary = match &r.format3 {
                     Some(f) => f.describe(),
@@ -4932,7 +4996,7 @@ fn run(cli: &Cli) -> Result<()> {
                         r.objects_corrupt
                     ),
                 };
-                summary
+                let mut out = summary
                     + &format!(
                         " | repairs queued {} | cold skipped {:?}",
                         r.repairs_queued, r.storages_skipped_cold
@@ -4941,20 +5005,26 @@ fn run(cli: &Cli) -> Result<()> {
                         String::new()
                     } else {
                         format!("\nledger: {}", r.ledger_health.describe())
-                    }
+                    };
+                if !r.unreached_storages.is_empty() {
+                    out += &format!(
+                        "\nnot checked, could not be reached: {}",
+                        r.unreached_storages.join(", ")
+                    );
+                }
+                if !r.storages_not_given.is_empty() {
+                    out += &format!(
+                        "\nnot checked, never given to this device: {}",
+                        r.storages_not_given.join(", ")
+                    );
+                }
+                out
             })?;
-            let mut repaired_all = false;
-            if *fix && r.repairs_queued > 0 {
-                let mut opts = varsto_core::engine::RepairOptions::manual();
-                opts.scan = false;
-                let rep = engine.repair(&opts)?;
-                print(cli, &rep, upkeep::describe_repair)?;
-                repaired_all = rep.unrepairable.is_empty() && rep.left_for_next_run == 0;
+            if let Some(rep) = repair {
+                print(cli, &rep?, upkeep::describe_repair)?;
             }
-            if (!r.chunks_missing.is_empty() || !r.objects_corrupt.is_empty()) && !repaired_all
-                || !r.forked_devices.is_empty()
-            {
-                std::process::exit(1);
+            if r.exit_code != 0 {
+                std::process::exit(r.exit_code.into());
             }
         }
         Cmd::Dupes { folder } => {
@@ -5622,6 +5692,12 @@ fn run(cli: &Cli) -> Result<()> {
                             }
                         );
                     }
+                    for (id, folders) in engine.never_joined() {
+                        out += &format!(
+                            "{id} (never joined), holds access to {}\n",
+                            folders.join(", ")
+                        );
+                    }
                     let pending = engine.credentials_to_rotate();
                     if !pending.is_empty() {
                         out += &format!(
@@ -5699,8 +5775,9 @@ fn run(cli: &Cli) -> Result<()> {
                     let key =
                         varsto_core::crypto::SecretKey::from_hex(&engine.export_vault_key()?)?;
                     bundle.vault_key = String::new();
-                    // The offer's thread asks; this one answers, after the
-                    // person compared the words and the grants are written.
+                    // The offer's thread asks; this one answers once the
+                    // person compared the words. Folders are granted last,
+                    // when the joining device is in.
                     let (ask_tx, ask_rx) = mpsc::channel::<Joiner>();
                     let (answer_tx, answer_rx) = mpsc::channel::<bool>();
                     let answer_rx = std::sync::Mutex::new(answer_rx);
@@ -5757,6 +5834,7 @@ fn run(cli: &Cli) -> Result<()> {
                         "The code works once and for {} minutes.",
                         st.expires_in_secs.div_ceil(60)
                     );
+                    let mut approved: Option<Joiner> = None;
                     loop {
                         if let Ok(j) = ask_rx.recv_timeout(std::time::Duration::from_millis(500)) {
                             eprintln!("{} asks to join.", j.name);
@@ -5770,19 +5848,15 @@ fn run(cli: &Cli) -> Result<()> {
                                 eprintln!("those are not the words of {}", j.name);
                             }
                             if allow && !folders.is_empty() {
-                                match engine.f3_pair_grants(
-                                    &j.name,
-                                    &j.signing_pub,
-                                    &j.kem_pub,
-                                    folders,
-                                    role,
-                                ) {
-                                    Ok(_) => println!("granted {}: {}", role, folders.join(", ")),
-                                    Err(e) => {
-                                        eprintln!("the folders could not be granted: {e:#}");
-                                        allow = false;
-                                    }
+                                // Refused now rather than after the joining
+                                // device is in.
+                                if let Err(e) = engine.f3_pair_check(folders, role) {
+                                    eprintln!("the folders cannot be granted: {e:#}");
+                                    allow = false;
                                 }
+                            }
+                            if allow {
+                                approved = Some(j.clone());
                             }
                             if !allow {
                                 eprintln!("not letting {} join", j.name);
@@ -5795,16 +5869,8 @@ fn run(cli: &Cli) -> Result<()> {
                                 (Some(n), _) => println!("Sent the vault to {n}."),
                                 (None, r) => bail!("pairing closed: {}", r.unwrap_or_default()),
                             }
-                            // The folder grants were kept on this device so
-                            // the pairing did not wait on a storage: they go
-                            // out now, or with the next sync.
-                            match engine.flush_records3() {
-                                Ok(f) if f.waiting > 0 => eprintln!(
-                                    "{} changes waiting to upload: they go out with the next sync",
-                                    f.waiting
-                                ),
-                                Ok(_) => {}
-                                Err(e) => eprintln!("the folder grants wait to upload: {e:#}"),
+                            if let Some(j) = approved.as_ref().filter(|_| !folders.is_empty()) {
+                                grant_when_joined(&mut engine, j, folders, role)?;
                             }
                             break;
                         }
@@ -7481,6 +7547,117 @@ fn strongroom_rekey(
         );
     }
     Ok(())
+}
+
+type SyncReports = Vec<(
+    varsto_core::engine::PullReport,
+    varsto_core::engine::PushReport,
+)>;
+
+/// One line per folder of a sync.
+fn sync_text(r: &SyncReports) -> String {
+    r.iter().map(|(pl, ps)| if let Some(p) = &pl.paused { format!("{}: PAUSED: {}", pl.folder, p.message) } else { format!("{}: pulled {} updated/{} deleted/{} conflicts, pushed {} changed/{} chunks{}{}{}{}", pl.folder, pl.files_updated, pl.files_deleted, pl.conflicts, ps.files_changed, ps.chunks_uploaded, if pl.disks_needed.is_empty() { String::new() } else { format!("; attach disk {}", pl.disks_needed.join(", ")) }, if ps.storages_unavailable.is_empty() { String::new() } else { format!("; not written to {}", ps.storages_unavailable.join(", ")) }, renamed_note(&pl.renamed_locally), role_notes(pl, Some(ps))) }).collect::<Vec<_>>().join("\n")
+}
+
+/// `call_service`, asking again for as long as the service says it is busy.
+fn call_service_patiently(
+    home: &std::path::Path,
+    path: &str,
+    body: serde_json::Value,
+) -> Result<Option<serde_json::Value>> {
+    loop {
+        match call_service(home, path, body.clone()) {
+            Err(e) if format!("{e:#}").contains("still busy") => {}
+            other => return other,
+        }
+    }
+}
+
+/// `sync` while the background service runs: opening the vault here would
+/// lock the service out for the whole upload, with no peers served and new
+/// devices not seen. The service is asked for a round instead, and unless
+/// `no_wait`, this waits for its end. False: no service runs.
+fn sync_through_service(
+    cli: &Cli,
+    home: &std::path::Path,
+    folder: Option<&str>,
+    no_wait: bool,
+) -> Result<bool> {
+    let body = serde_json::json!({"background": true, "folder": folder});
+    let Some(queued) = call_service_patiently(home, "/api/sync", body)? else {
+        return Ok(false);
+    };
+    if no_wait {
+        print(cli, &queued, |_| {
+            "sync asked from the background service".to_string()
+        })?;
+        return Ok(true);
+    }
+    let round = queued["round"].as_u64().ok_or_else(|| {
+        anyhow!("the background service is an older version and does not report when the sync ends; it was asked to sync (restart it to wait here)")
+    })?;
+    eprintln!("The background service is syncing; waiting for it to finish...");
+    let sf = service::read_service_file(home)
+        .ok_or_else(|| anyhow!("the background service stopped before the sync ended"))?;
+    let get = |path: &str| -> Result<serde_json::Value> {
+        let url = format!("http://127.0.0.1:{}{path}", sf.port);
+        Ok(serde_json::from_str(&service::http_get(&url, &sf.token)?)?)
+    };
+    let mut failures = 0;
+    loop {
+        match get("/api/service").and_then(|s| Ok((s, get("/api/state")?))) {
+            Ok((summary, state)) => {
+                failures = 0;
+                if summary["round_done"].as_u64().unwrap_or(0) >= round {
+                    break;
+                }
+                if state["unlocked"] == false {
+                    bail!("the vault was locked before the sync ended");
+                }
+                if summary["paused"] == true && summary["busy"].is_null() {
+                    bail!("the background service is paused, so nothing was synced; it syncs once resumed");
+                }
+            }
+            Err(e) => {
+                failures += 1;
+                if failures >= 5 {
+                    return Err(e.context("the background service stopped answering"));
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    let outcome = loop {
+        match get("/api/sync/result") {
+            Err(e) if format!("{e:#}").contains("still busy") => {}
+            other => break other?,
+        }
+    };
+    let mut reports: SyncReports = serde_json::from_value(outcome["reports"].clone())?;
+    let wanted = &queued["folder"];
+    if let Some(name) = wanted["name"].as_str() {
+        // A folder that failed is reported by its id.
+        reports.retain(|(pl, _)| pl.folder == name || wanted["id"] == pl.folder.as_str());
+    }
+    if !reports.is_empty() {
+        print(cli, &reports, sync_text)?;
+    }
+    if let Some(error) = outcome["error"].as_str() {
+        bail!("sync failed: {error}");
+    }
+    if reports.is_empty() {
+        if let Some(name) = folder {
+            bail!("{name} was not synced (a locked Strongroom or a held folder is left out)");
+        }
+    }
+    let failed: Vec<String> = reports
+        .iter()
+        .filter_map(|(pl, _)| pl.error.as_ref().map(|e| format!("{}: {e}", pl.folder)))
+        .collect();
+    if !failed.is_empty() {
+        bail!("not synced: {}", failed.join("; "));
+    }
+    Ok(true)
 }
 
 /// `p2p traffic`: the running service's counters as a table, once or every
