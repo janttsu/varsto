@@ -1077,7 +1077,6 @@ fn compaction_merges_small_hot_packs() {
     let opts = GcOptions {
         now_utc: w.now,
         compact_bytes: 1 << 20,
-        ..GcOptions::default()
     };
     let r = w.collect_with(a, opts);
     assert_eq!(
@@ -1149,7 +1148,7 @@ fn a_failed_batch_deletes_nothing() {
 }
 
 #[test]
-fn an_orphan_pack_goes_after_48_hours_or_sooner_when_storage_is_tight() {
+fn a_pack_nobody_claims_is_never_deleted_and_a_dropped_leftover_goes() {
     let a = 0;
     let mut w = World::new(&[Class::Owner]);
     let blocks = photo(&mut w);
@@ -1192,10 +1191,9 @@ fn an_orphan_pack_goes_after_48_hours_or_sooner_when_storage_is_tight() {
     let standing = w.devs[a].standing();
     let mut state = OrphanState::default();
     let names = w.set.names();
-    let run_at = |w: &World, state: &mut OrphanState, tight: bool| {
+    let run = |w: &World, state: &mut OrphanState| {
         let opts = GcOptions {
             now_utc: w.now,
-            tight,
             ..GcOptions::default()
         };
         collect_orphans(
@@ -1209,19 +1207,19 @@ fn an_orphan_pack_goes_after_48_hours_or_sooner_when_storage_is_tight() {
         )
         .unwrap()
     };
-    let run = |w: &World, state: &mut OrphanState| run_at(w, state, false);
     let r = run(&w, &mut state);
-    assert_eq!(
-        (r.orphans_deleted, r.leftovers_deleted, r.orphans_waiting),
-        (0, 1, 1),
-        "{r:?}"
-    );
+    assert_eq!((r.leftovers_deleted, r.unknown), (1, 1), "{r:?}");
     assert!(!w.has_pack(H2, &kept) && w.has_pack(H1, &kept));
-    w.now += 23 * 3600;
-    assert_eq!(run_at(&w, &mut state, true).orphans_deleted, 0);
-    w.now += 3600;
-    assert_eq!(run_at(&w, &mut state, true).orphans_deleted, 1);
-    assert!(!w.has_pack(H1, &orphan));
+    // Nothing shows whose the unclaimed pack is (another vault on the same
+    // storage, a claim that has not arrived): it stays, however old.
+    let first_seen = state.first_seen.clone();
+    for hours in [23, 2, 24 * 400] {
+        w.now += hours * 3600;
+        let r = run(&w, &mut state);
+        assert_eq!((r.leftovers_deleted, r.unknown), (0, 1), "{r:?}");
+        assert!(w.has_pack(H1, &orphan), "an unknown pack is never deleted");
+    }
+    assert_eq!(state.first_seen, first_seen, "first seen stays");
     assert!(w.has_pack(H1, &kept), "a claimed pack stays");
 }
 

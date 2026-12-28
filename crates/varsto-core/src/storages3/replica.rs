@@ -138,6 +138,7 @@ pub fn replicate(
             if back.is_none_or(|b| crate::crypto::hash(&b) != id) {
                 round.report.packs_corrupt += 1;
                 // Our own write that reads back wrong goes again next round.
+                log::info!(key = key.as_str(); "replica: removing a pack that read back wrong after the write");
                 let _ = tgt.delete(&key);
                 continue;
             }

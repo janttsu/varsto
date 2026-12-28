@@ -309,6 +309,34 @@ pub struct TargetReport {
     pub behind: bool,
 }
 
+/// What a listing of a storage's packs showed against the ledger: the
+/// packs recorded there, and how many of them the storage does not list.
+/// One listing answers for every pack at once, so a storage that was
+/// emptied is noticed by the next run, not after a whole pass of reads.
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct StorageListing {
+    pub storage: String,
+    /// When the storage was listed (UTC seconds).
+    pub checked_utc: i64,
+    /// Packs the ledger places on the storage.
+    pub claimed: u64,
+    /// Of those, packs the storage does not list.
+    pub missing: u64,
+}
+
+impl StorageListing {
+    /// "storage box: 12 of 40 packs recorded there are missing (listed <date>)".
+    pub fn describe(&self) -> String {
+        format!(
+            "storage {}: {} of {} packs recorded there are missing (listed {})",
+            self.storage,
+            self.missing,
+            self.claimed,
+            crate::util::format_date(self.checked_utc)
+        )
+    }
+}
+
 /// What one run did.
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
 pub struct ScrubReport {
@@ -340,6 +368,12 @@ pub struct ScrubReport {
     /// Targets not read, with the reason.
     pub skipped: Vec<String>,
     pub targets: Vec<TargetReport>,
+    /// The storages listed in this run (cold ones too: a listing reads no
+    /// object), with the packs recorded there that they do not list. Those
+    /// packs are in the repair queue; they are not counted in `missing`,
+    /// which holds what the reads of this run found.
+    #[serde(default)]
+    pub listings: Vec<StorageListing>,
 }
 
 impl ScrubReport {
@@ -376,6 +410,9 @@ pub struct ScrubState {
     /// yet, by folder id and path: tried again on every run.
     #[serde(default)]
     pub unrestored: BTreeMap<String, BTreeMap<String, DamagedFile>>,
+    /// The newest listing of each storage (`StorageListing`), by name.
+    #[serde(default)]
+    pub listings: BTreeMap<String, StorageListing>,
 }
 
 /// Schedule, last run and progress, for the API, the CLI and the interface.
@@ -391,6 +428,8 @@ pub struct ScrubStatus {
     pub targets: BTreeMap<String, Sweep>,
     /// Damaged files still waiting for their recorded version.
     pub unrestored: Vec<DamagedFile>,
+    /// The newest listing of each storage against the ledger.
+    pub listings: Vec<StorageListing>,
 }
 
 impl ScrubStatus {
@@ -437,6 +476,9 @@ impl ScrubStatus {
                 "; {} waiting for a good copy",
                 plural(self.unrestored.len(), "damaged file", "damaged files")
             );
+        }
+        for l in self.listings.iter().filter(|l| l.missing > 0) {
+            out += &format!("; {}", l.describe());
         }
         if let Some(e) = &self.last_error {
             out += &format!("; last error: {e}");

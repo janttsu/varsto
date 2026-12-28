@@ -1698,7 +1698,7 @@ impl Engine {
                 .then(|| {
                     let pace = st.and_then(|s| {
                         let secs = (now - s.started_utc).max(1);
-                        (s.bytes_moved > 0).then(|| s.bytes_moved as f64 / secs as f64)
+                        (s.bytes_moved > 0).then_some(s.bytes_moved as f64 / secs as f64)
                     });
                     let budget = d.budget_bytes_per_day.map(|b| b as f64 / 86_400.0);
                     let rate = match (pace, budget) {
