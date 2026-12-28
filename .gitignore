@@ -19,3 +19,6 @@ apps/android/app/src/main/jniLibs/
 __pycache__/
 /target
 installer/windows/build/
+
+# Working notes stay out of the repository.
+HANDOVER.md

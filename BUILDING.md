@@ -2,7 +2,7 @@
 
 How every part of Varsto is built, where (GitHub Actions, your machine, the Scaleway fallback), and how the screenshots, the daily channel and the website are produced. Written from the scripts and workflows in this repository; if they disagree with this page, they are right and this page needs a fix.
 
-Related: [TESTING.md](TESTING.md) (tests and the VM lab: [docs/testing/lab.md](docs/testing/lab.md)), [RELEASING.md](RELEASING.md) (signing and publishing), [HANDOVER.md](HANDOVER.md) (current state), [CONTRIBUTING.md](CONTRIBUTING.md).
+Related: [TESTING.md](TESTING.md) (tests and the VM lab: [docs/testing/lab.md](docs/testing/lab.md)), [RELEASING.md](RELEASING.md) (signing and publishing), [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Default: let GitHub Actions build.** The repository is public, so GitHub-hosted runners are free, and they build every platform (including macOS and iOS, which need Apple hardware). Build locally for a quick check of one platform, and use the Scaleway fallback only when GitHub cannot be used.
 
@@ -161,9 +161,9 @@ A push to a branch that is not `main` and has no pull request starts nothing. Op
 | `screenshots` | `ubuntu-24.04` | runs after the platform jobs even if some failed; tests the website sync against a fixture; packs all screenshots with `scripts/screenshots/finalize.py --pack` | `screenshots` |
 | `screenshots-publish` | `ubuntu-24.04` | only on a push (`main` or a tag): uploads `screenshots.tar.gz` to the rolling pre-release `screenshots-latest` | none |
 
-The iOS `.ipa` is not part of `ci.yml`; it comes from `ios-ipa.yml`. The two publishing jobs run `gh` without a checkout, so they set `GH_REPO` ([HANDOVER.md](HANDOVER.md) tells why).
+The iOS `.ipa` is not part of `ci.yml`; it comes from `ios-ipa.yml`. The two publishing jobs run `gh` without a checkout, so they set `GH_REPO`, because `gh` finds no repository to work on there.
 
-Duration: [HANDOVER.md](HANDOVER.md) records about 1 h 45 min for the Linux job and about 1 h 10 min for the macOS job, which run in parallel; the whole workflow is as long as the slowest chain. `ios-ipa.yml` documents 15-25 minutes cold and 8-12 warm as an estimate. Rust caches (`Swatinem/rust-cache`) make repeat runs shorter.
+Duration: about 1 h 45 min for the Linux job and about 1 h 10 min for the macOS job, which run in parallel; the whole workflow is as long as the slowest chain. `ios-ipa.yml` documents 15-25 minutes cold and 8-12 warm as an estimate. Rust caches (`Swatinem/rust-cache`) make repeat runs shorter.
 
 ### `ios-ipa.yml`
 

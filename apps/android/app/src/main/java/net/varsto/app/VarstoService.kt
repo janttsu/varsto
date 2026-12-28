@@ -56,7 +56,7 @@ class VarstoService : Service() {
         AppLog.d("service", "onStartCommand action=${intent?.action ?: "none"} startId=$startId")
         try {
             // Android 14+: the type must be declared. specialUse, not dataSync: dataSync is
-            // cut off after 6 hours in 24 on Android 15+ (HANDOVER.md, Android keep-alive).
+            // cut off after 6 hours in 24 on Android 15+.
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(1, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {

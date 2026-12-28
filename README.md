@@ -176,4 +176,3 @@ The additional terms may be refined. Releases before 30 November 2026 (0.0.1-alp
 - [TESTING.md](TESTING.md)
 - [BUILDING.md](BUILDING.md) (every platform, CI, screenshots, daily channel, website)
 - [RELEASING.md](RELEASING.md)
-- [HANDOVER.md](HANDOVER.md) (current state)
