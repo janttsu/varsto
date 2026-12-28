@@ -4,6 +4,23 @@ State of the project for whoever (or whatever) picks it up next. Keep this
 file current in every pull request that changes the state it describes.
 English only, no personal data, no secrets.
 
+## State on 2026-12-28
+
+This file was not kept current between 2026-12-15 and this entry. For that time the CHANGELOG and the merged pull requests are the record; in short (2026-12-15 to 2026-12-24): devices that join during a long upload become peers at once (#233), relied-on copies are checked before any removal (#234), commands wait for a busy service (#235), file browsing (#236, #237), unlock at boot on Linux (#238), a quieter idle service (#239), Danish (#240, #244), website wording and fixes (#241, #242, #245), build id in daily builds (#243, #252), overview presentation (#246), one service per device directory (#247), a published version always has its data (#248), fsck exit codes and pairing grants only after the joiner is in (#249), the changed folder syncs first and hung peers are not waited for (#250), `varsto sync` goes through the running service (#253).
+
+`main` is at #253. The newest daily build was published on 2026-12-23 and does not contain #253.
+
+Open pull requests, none reviewed or merged (failing checks as of 2026-12-28):
+
+- #256: a storage is changed only by its own vault; missing packs are noticed within a day (iOS check fails).
+- #255: repair marks, start line and poll logging, Android notification (both Windows checks fail).
+- #254: one-line Clippy 1.101 fix, also part of #255 and #256 (both Windows checks fail).
+- #251: each vault record is read once (Linux and macOS checks fail).
+
+**Data loss hazard until #256 is merged and every device runs it:** two vaults must not use the same storage. A device of an old vault that still reaches a storage reused by a new vault deletes the packs it does not know after 48 hours, without logging them, while the new vault's status still counts those copies. Give each vault its own bucket or directory and its own credentials.
+
+Known and not yet covered by any pull request: `repair` reads every pack before it restores anything, prints no progress and holds the device directory so the background service cannot sync; the synchronous `/api/sync` (the sync button, "Sync now" on macOS) has the gap #253 closed for the command; abandoned multipart uploads are never aborted; a device reports packs of folders it cannot reach as unrepairable; the CI toolchain is not pinned.
+
 ## Deleting a removed storage's data (`fix/cli-busy-wait`, 2026-12-15)
 
 `remove_storage(delete_data)` runs `Engine::ensure_copies_elsewhere` (the removal plan's items through `DrainItem::recheck`, as a drain) before the storage is retired; no force option exists. Removal without deleting data is unchanged and does not check. Records and manifests on the storage are not checked. Test: `copies_checked::a_storage_is_not_emptied_without_checked_copies_elsewhere`.
