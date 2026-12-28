@@ -1288,6 +1288,18 @@ fn embedded_build() -> Option<&'static str> {
     option_env!("VARSTO_BUILD_ID").filter(|b| valid_build_id(b))
 }
 
+/// The build for the first line of a log: the daily build id inside this
+/// binary, or "none" for a build without one (a release, a local build).
+/// Releases and the daily builds made between them carry the same version,
+/// so the version alone does not tell which code wrote a log.
+pub fn build_label() -> &'static str {
+    build_label_of(embedded_build())
+}
+
+fn build_label_of(embedded: Option<&'static str>) -> &'static str {
+    embedded.unwrap_or("none")
+}
+
 /// `installed_daily` for a running binary whose SHA-256 is `running`.
 fn installed_daily_as(home: &Path, running: Option<&str>) -> Option<Installed> {
     installed_daily_with(home, running, embedded_build())
@@ -2932,6 +2944,12 @@ pub(crate) mod tests {
         assert!(!valid_build_id("20261016"));
         assert!(!valid_build_id("2026101-316c579"));
         assert!(!valid_build_id("20261016-XYZ1234"));
+    }
+
+    #[test]
+    fn the_log_start_line_names_the_build() {
+        assert_eq!(build_label_of(Some(BUILD)), BUILD);
+        assert_eq!(build_label_of(None), "none");
     }
 
     #[test]

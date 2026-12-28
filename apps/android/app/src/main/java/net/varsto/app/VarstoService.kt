@@ -29,9 +29,26 @@ class VarstoService : Service() {
     private val keepAlive by lazy {
         KeepAlive(this) { onCamera ->
             // The notification says why nothing moves while the phone is on the camera's Wi-Fi.
-            getSystemService(NotificationManager::class.java)
-                .notify(1, notification(if (onCamera) localized(this).getString(R.string.camera_link_paused) else null))
+            showStatus(if (onCamera) localized(this).getString(R.string.camera_link_paused) else null)
         }
+    }
+    private val statusLock = Any()
+    /** Whether the notification was posted, and with which text (null: the standing text). */
+    private var statusPosted = false
+    private var statusText: String? = null
+
+    /**
+     * Post the ongoing notification with [text], unless it shows that text already. Every post,
+     * also of an unchanged notification, wakes the launcher's badge and a paired watch; a camera
+     * scan ends with one, and scans follow every change of the network.
+     */
+    private fun showStatus(text: String?) {
+        synchronized(statusLock) {
+            if (statusPosted && statusText == text) return
+            statusPosted = true
+            statusText = text
+        }
+        getSystemService(NotificationManager::class.java).notify(1, notification(text))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -62,6 +79,10 @@ class VarstoService : Service() {
             } else {
                 startForeground(1, notification(null))
             }
+            synchronized(statusLock) {
+                statusPosted = true
+                statusText = null
+            }
         } catch (e: Exception) {
             AppLog.e("service", "startForeground was refused", e)
             stopSelf()
@@ -77,9 +98,7 @@ class VarstoService : Service() {
         GoproLink.listener = { cond.requestPost(0) }
         keepAlive.start()
         // Camera upload lives as long as this service; the interface pokes it after a settings change.
-        val cam = camera ?: CameraUpload(this) { text ->
-            getSystemService(NotificationManager::class.java).notify(1, notification(text))
-        }.also { camera = it }
+        val cam = camera ?: CameraUpload(this) { text -> showStatus(text) }.also { camera = it }
         cam.start()
         videoThumbs.start()
         cam.requestScan(if (intent?.action == ACTION_CAMERA_SCAN) 500 else 10_000)
