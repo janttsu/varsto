@@ -9,9 +9,11 @@
 //! on that storage and is read.
 //!
 //! A listing cannot show a storage that replaces the bytes under a name it
-//! already had. That is found by the reads that have not changed: every
-//! sync round reads the records from the storages, and this check does too
-//! once [`FULL_READ_SECS`] have passed since its last full read.
+//! already had. That is found when a record is read from the storage again:
+//! records read earlier are used for at most an hour, a day on a phone
+//! (`round_records::full_read_every`), by the sync rounds and by this check,
+//! which also reads through the membership once [`FULL_READ_SECS`] have
+//! passed since it last did.
 //!
 //! A name counts as seen only when its record was got: a read that failed
 //! or found nothing (`read_watch`) is tried again at the next check.
@@ -83,6 +85,8 @@ impl Engine {
                 log::warn!("membership changes not uploaded: {e:#}");
             }
         }
+        // Records read before are not read again (`round_records`).
+        let _round = self.records_round_guard();
         // Listed before the read: what lands during the read is new next
         // time.
         let listed = self.list_record_names()?;
@@ -188,6 +192,7 @@ impl Engine {
     /// records. One that was left out (down or resting), failed or did not
     /// give a record stays unread.
     pub fn read_peer_records(&mut self) -> (PeerDirectory, DirectoryRead) {
+        let _round = self.records_round_guard();
         let watch = self.read_watch.clone();
         let ((directory, read), gaps) = watch.watch(|| self.peer_directory_read());
         if self.vault.member || self.peer_devices().is_empty() {
@@ -205,9 +210,12 @@ impl Engine {
         self.read_watch.set_fault(hook);
     }
 
-    /// Tests: as if [`FULL_READ_SECS`] had passed since the last full read.
+    /// Tests: as if [`FULL_READ_SECS`] had passed since the last full read,
+    /// and the kept records were old enough to be read again.
     #[doc(hidden)]
     pub fn age_device_check(&mut self) {
+        let mobile = crate::conditions::process().view().mobile;
+        self.age_kept_records(crate::round_records::full_read_every(mobile));
         if let Some(t) = self.device_check.full_utc.as_mut() {
             *t -= FULL_READ_SECS;
         }

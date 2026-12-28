@@ -989,6 +989,8 @@ impl Engine {
     }
 
     fn adopt_members(&mut self, mut snapshot: Members3, keys: VaultKeys) -> Result<()> {
+        // A refused record is asked of the storage again, not kept.
+        self.records.forget_names(snapshot.refused.names());
         // Keys this device took from escrow (`recover_folders3`) are kept
         // in the local keyring only: they count as held.
         for k in self.keyring_keys()? {
